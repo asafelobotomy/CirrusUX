@@ -7,6 +7,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-11
+
+### Changed
+
+- The web panel is built with svelte 5.60.2, @lucide/svelte 1.87.0 and
+  vite 8.4.1 (Dependabot minor and patch updates).
+
 ## [0.11.0] - 2026-12-11
 
 ### Added
