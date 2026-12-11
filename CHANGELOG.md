@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-11
+
 ### Added
 
 - Build secrets and caches: a repository's Settings tab holds write-only
