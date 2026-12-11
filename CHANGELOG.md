@@ -35,6 +35,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   (`~/.ssh/proton-pass-ssh-agent.sock`), using whichever offers the
   release key, when `SSH_AUTH_SOCK` is unset.
 
+### Security
+
+- Builds need Go 1.27.5 or newer, which fixes standard-library
+  vulnerabilities in Go 1.27.4 (GO-2026-7052, GO-2026-7037 and others).
+
 ## [0.10.0] - 2026-11-19
 
 ### Added
