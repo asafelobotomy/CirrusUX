@@ -2,10 +2,20 @@ version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     schedule:
       interval: weekly
   - package-ecosystem: npm
     directory: /web
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     schedule:
       interval: weekly
     ignore:
@@ -15,5 +25,10 @@ updates:
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
     schedule:
       interval: weekly
