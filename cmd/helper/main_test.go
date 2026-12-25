@@ -251,3 +251,10 @@ func TestPlaces(t *testing.T) {
 		t.Error("entry names")
 	}
 }
+
+// loadConf reads one config file by itself.
+func loadConf(p string) (conf, error) {
+	var c conf
+	err := loadInto(&c, p)
+	return c, err
+}

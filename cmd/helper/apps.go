@@ -2,11 +2,11 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -14,12 +14,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"cirrusux/internal/appjob"
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/sysinfo"
 )
 
 // Saved, checked requests wait here for their job (root only).
@@ -164,33 +164,8 @@ func readRequest(dir, job string) ([]byte, error) {
 	if !helperapi.JobRe.MatchString(job) {
 		return nil, errors.New("not a job ID")
 	}
-	root, err := os.OpenRoot(filepath.Dir(dir))
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
-	name := filepath.Join(filepath.Base(dir), job+".json")
-	fi, err := root.Lstat(name)
-	if err != nil {
-		return nil, fmt.Errorf("request: %v", err)
-	}
-	// Whatever happens next, the request has been seen: it goes.
-	defer root.Remove(name)
-	if !fi.Mode().IsRegular() || fi.Size() > 16<<10 {
-		return nil, errors.New("request isn't a small regular file")
-	}
-	// The folder is the agent's, so the file may be swapped after the
-	// Lstat: open without blocking (a pipe would wait for a writer) and
-	// check again what was opened.
-	f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, fmt.Errorf("request: %v", err)
-	}
-	defer f.Close()
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
-		return nil, errors.New("request isn't a small regular file")
-	}
-	return io.ReadAll(io.LimitReader(f, 16<<10))
+	// Whatever it holds, the request has been seen: readAgentFile removes it.
+	return readAgentFile(dir, job+".json", 16<<10)
 }
 
 // portFree tries to bind the port: if it can, nothing else has it.
@@ -265,16 +240,4 @@ func hostGroups(p string) map[string]int {
 }
 
 // localZone is the machine's IANA zone name, for apps' TZ.
-func localZone() string {
-	if b, err := os.ReadFile("/etc/timezone"); err == nil {
-		if tz := strings.TrimSpace(string(b)); tz != "" {
-			return tz
-		}
-	}
-	if p, err := filepath.EvalSymlinks("/etc/localtime"); err == nil {
-		if _, tz, ok := strings.Cut(p, "zoneinfo/"); ok {
-			return tz
-		}
-	}
-	return "UTC"
-}
+func localZone() string { return cmp.Or(sysinfo.ZoneName(), "UTC") }

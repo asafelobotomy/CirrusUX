@@ -10,7 +10,7 @@
 
 **Tech Stack:** Go standard library only (`os/exec`, `net/http/cgi`, `crypto/sha256`); system `git` ≥ 2.30; Svelte 5 + TypeScript, no new npm packages; `node --test` for UI helpers.
 
-**Spec:** `docs/superpowers/specs/2026-11-07-git-hosting-design.md` (read it with this plan; values below come from it).
+**Spec:** `docs/history/GIT-HOSTING-DESIGN-2026-11-07.md` (read it with this plan; values below come from it).
 
 ## Global Constraints
 

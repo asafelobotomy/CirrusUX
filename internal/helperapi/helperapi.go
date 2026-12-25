@@ -1,9 +1,11 @@
 // Package helperapi is the contract between the agent (unprivileged) and
 // cirrusux-helper (root, via sudo). Every subcommand is fixed. The only
 // things the caller supplies are a job ID, a unit name, an archive entry's
-// name, a stay-awake length and a release tag, each matched against a fixed pattern in
-// the helper; paths come from root's own config file. The helper prints one
-// JSON value on stdout.
+// name, a stay-awake length and a release tag; for the Accounts page an
+// account name, a role, a public key or its fingerprint; and for the
+// Network page DNS servers, search domains and yes or no. Each is matched
+// against a fixed pattern in the helper; paths come from root's own config
+// file. The helper prints one JSON value on stdout.
 package helperapi
 
 import (

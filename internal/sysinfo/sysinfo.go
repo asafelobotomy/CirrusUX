@@ -5,6 +5,7 @@ package sysinfo
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,4 +59,20 @@ func ParseTimers(out string) ([]Timer, error) {
 	}
 	sort.Slice(timers, func(i, j int) bool { return timers[i].Next.Before(timers[j].Next) })
 	return timers, nil
+}
+
+// ZoneName is the machine's IANA time zone name from /etc/timezone or the
+// /etc/localtime link; "" when neither tells.
+func ZoneName() string {
+	if b, err := os.ReadFile("/etc/timezone"); err == nil {
+		if tz := strings.TrimSpace(string(b)); tz != "" {
+			return tz
+		}
+	}
+	if p, err := filepath.EvalSymlinks("/etc/localtime"); err == nil {
+		if _, tz, ok := strings.Cut(p, "zoneinfo/"); ok {
+			return tz
+		}
+	}
+	return ""
 }

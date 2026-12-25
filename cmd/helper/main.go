@@ -1,10 +1,10 @@
 // cirrusux-helper runs as root through one sudoers rule per command line.
 // Most subcommands only read; the rest are actions confirmed in the panel.
-// The only things taken from the caller are a job id, a unit name, an
-// archive entry's name, a stay-awake length and the app request file the
-// job id names, each checked against a fixed pattern (validArgs) and again
-// where it is used. Paths come from root's own config file (config.go) or
-// are built from those checked names, and nothing prints secrets.
+// The caller supplies only short values (a job id and the request file it
+// names, a unit, an archive entry, a release tag, an account, key or DNS
+// server: the full list is in helperapi), each checked against a fixed
+// pattern (validArgs) and again where it is used. Paths come from root's
+// own config file (config.go) or those checked names; no secret is printed.
 package main
 
 import (

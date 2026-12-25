@@ -7,6 +7,38 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Changed
+
+- Add a source (CirrusStore) no longer fetches a catalogue from this
+  machine or its own network: the address is whatever a signed-in person
+  types, and the check is on the address actually connected to, redirects
+  included. `CIRRUS_STORE_PREVIEW_PRIVATE=1` in gateway.env allows it for
+  a source you host at home. Sources root trusted aren't affected.
+- A built panel whose gateway is down, restarting or refusing the sign-in
+  now says it can't reach the gateway, with a Try again button, instead
+  of showing the demo's sample data as if it were the server. A static
+  host with no gateway still runs the demo.
+- SECURITY.md says what Accounts, Network changes, Terminal and Builds
+  let the panel do and how to leave each out; README, the roadmap and
+  the example settings files (`CIRRUS_TERMINAL`, `CIRRUS_GATEWAY_NAME`,
+  `STORAGE_ROOTS`, `FTPS_UID`, `FTPS_GID`) are up to date; the Git
+  hosting design and plan moved to `docs/history/`.
+
+### Fixed
+
+- Accounts: a new account never gets the number of a removed one whose
+  home folder was kept, so the old files don't become the new person's.
+  The same name again gets its old number, and its files, back.
+- Accounts: creating an administrator says that `sudo` needs a password,
+  set on the server with `sudo passwd NAME`; before, the account could
+  log in but not use `sudo`, and nothing said why.
+- Accounts: adding a key is refused, with the reason, when sshd reads
+  keys from somewhere other than `~/.ssh/authorized_keys`. The key used
+  to be written to a file sshd never looked at.
+- Network: a change the server undid by itself after two minutes now has
+  its own Changelog line. The Changelog used to show it as still set.
+- `make test-host` passes shellcheck 0.12.
+
 ## [0.11.1] - 2026-12-11
 
 ### Changed

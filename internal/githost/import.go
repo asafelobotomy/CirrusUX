@@ -120,10 +120,12 @@ func (h *Host) inside(ip netip.Addr) bool {
 	if h.insideFn != nil {
 		return h.insideFn(ip)
 	}
-	return insideNetwork(ip)
+	return InsideNetwork(ip)
 }
 
-func insideNetwork(ip netip.Addr) bool {
+// InsideNetwork reports an address on this machine or its network:
+// loopback, private, link-local, multicast or Tailscale's range.
+func InsideNetwork(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsUnspecified() || ip.IsMulticast() || cgnat.Contains(ip)

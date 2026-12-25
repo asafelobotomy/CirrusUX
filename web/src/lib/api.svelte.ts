@@ -1,6 +1,6 @@
 // Gateway API client. Every state-changing call carries X-Cirrus-Request,
 // which the gateway requires as CSRF protection.
-import { offlineFromResponse, parseBody, requestHeaders } from './apiCore';
+import { gatewayAfterFailure, offlineFromResponse, parseBody, requestHeaders } from './apiCore';
 
 export const mode = $state({
   /** true when a gateway answered; false runs the demo with sample data. */
@@ -60,8 +60,12 @@ interface Me {
   terminal?: boolean;
 }
 
-/** Looks for a gateway. Anything but a proper answer means demo mode. */
-export async function detectGateway(): Promise<boolean> {
+/**
+ * Looks for a gateway: live with one, demo on a static host. A built panel
+ * whose gateway can't answer is unreachable, with why; in development that
+ * is the demo too, since there's often no gateway running.
+ */
+export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: string }> {
   try {
     const me = await api<Me>('/api/me');
     Object.assign(mode, {
@@ -69,8 +73,9 @@ export async function detectGateway(): Promise<boolean> {
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
       features: [], git: me.git ?? false, terminal: me.terminal ?? false,
     });
-    return true;
-  } catch {
-    return false;
+    return 'live';
+  } catch (err) {
+    if (!import.meta.env.PROD || gatewayAfterFailure(err) === 'demo') return 'demo';
+    return { unreachable: err instanceof ApiError ? `${err.status}: ${err.message}`.slice(0, 200) : 'no answer' };
   }
 }

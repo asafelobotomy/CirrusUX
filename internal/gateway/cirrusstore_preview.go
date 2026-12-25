@@ -114,7 +114,10 @@ func (s *Server) previewSource(w http.ResponseWriter, r *http.Request) {
 // listed with its problem, as Check CirrusStore would leave it out.
 func (s *Server) fetchPreview(ctx context.Context, src store.Source) (SourcePreview, error) {
 	now := time.Now()
-	f, err := s.fetchSigned(ctx, src.URL+"index.json", store.MaxIndex)
+	f, err := fetchSignedWith(ctx, s.previewClient, src.URL+"index.json", store.MaxIndex)
+	if errors.Is(err, errPreviewInside) {
+		return SourcePreview{}, errPreviewInside
+	}
 	if err != nil {
 		return SourcePreview{}, err
 	}
@@ -141,7 +144,7 @@ func (s *Server) fetchPreview(ctx context.Context, src store.Source) (SourcePrev
 			p.Apps = append(p.Apps, pa)
 			continue
 		}
-		af, err := s.fetchSigned(ctx, src.URL+"apps/"+e.ID+".json", store.MaxApp)
+		af, err := fetchSignedWith(ctx, s.previewClient, src.URL+"apps/"+e.ID+".json", store.MaxApp)
 		if err == nil {
 			var a store.App
 			a, err = src.OpenApp(e.ID, af, now, e.Serial)

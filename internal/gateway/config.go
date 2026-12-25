@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"cirrusux/internal/sysinfo"
 )
 
 // Config comes from the environment (/etc/cirrusux/gateway.env, mode
@@ -84,6 +86,10 @@ type Config struct {
 	// machine's network (CIRRUS_GIT_IMPORT_PRIVATE=1).
 	GitImportPrivate bool
 
+	// StorePreviewPrivate lets Add a source check a catalogue on this
+	// machine or its network (CIRRUS_STORE_PREVIEW_PRIVATE=1).
+	StorePreviewPrivate bool
+
 	// Terminal: SSH and SFTP in the browser (terminal.go), off by default.
 	Terminal TerminalConfig
 }
@@ -132,6 +138,7 @@ func ConfigFromEnv() (Config, error) {
 
 		AssistantDailyTokens: envInt("CIRRUS_ASSISTANT_DAILY_TOKENS", 200_000),
 		DigestAssistant:      os.Getenv("CIRRUS_DIGEST_ASSISTANT") == "1",
+		StorePreviewPrivate:  os.Getenv("CIRRUS_STORE_PREVIEW_PRIVATE") == "1",
 	}
 	c.ServerHost = env("CIRRUS_SERVER_HOST", c.ServerName)
 
@@ -274,17 +281,7 @@ func localZoneName() string {
 	if tz := strings.TrimPrefix(os.Getenv("TZ"), ":"); tz != "" && !strings.HasPrefix(tz, "/") {
 		return tz
 	}
-	if b, err := os.ReadFile("/etc/timezone"); err == nil {
-		if tz := strings.TrimSpace(string(b)); tz != "" {
-			return tz
-		}
-	}
-	if p, err := filepath.EvalSymlinks("/etc/localtime"); err == nil {
-		if _, tz, ok := strings.Cut(p, "zoneinfo/"); ok {
-			return tz
-		}
-	}
-	return ""
+	return sysinfo.ZoneName()
 }
 
 func parsePrefixes(s string) ([]netip.Prefix, error) {

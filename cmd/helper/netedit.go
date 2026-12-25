@@ -271,11 +271,11 @@ var (
 	netSearchRe  = regexp.MustCompile(`^(-|[A-Za-z0-9.,-]{1,300})$`)
 )
 
-func yesNo(s string) bool { return s == "yes" || s == "no" }
+func isYesNo(s string) bool { return s == "yes" || s == "no" }
 
 func init() {
 	argChecks[helperapi.CmdNetDNS] = func(a []string) bool {
 		return len(a) == 2 && netServersRe.MatchString(a[0]) && netSearchRe.MatchString(a[1])
 	}
-	argChecks[helperapi.CmdNetTailscale] = func(a []string) bool { return len(a) == 2 && yesNo(a[0]) && yesNo(a[1]) }
+	argChecks[helperapi.CmdNetTailscale] = func(a []string) bool { return len(a) == 2 && isYesNo(a[0]) && isYesNo(a[1]) }
 }

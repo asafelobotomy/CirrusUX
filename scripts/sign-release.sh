@@ -69,7 +69,11 @@ fp=$(ssh-keygen -lf "$tmp/release.pub" | cut -d' ' -f2)
 # pass-cli daemon's, then the desktop app's. The first that offers the key
 # is used; if none does, the first that exists is the one reported.
 proton_socks=("$HOME/.ssh/proton-pass-agent.sock" "$HOME/.ssh/proton-pass-ssh-agent.sock")
-offers_key() { SSH_AUTH_SOCK=$1 ssh-add -L 2>/dev/null | grep -qF "$key"; }
+offers_key() {
+	local listed
+	listed=$(SSH_AUTH_SOCK=$1 ssh-add -L 2>/dev/null) || return 1
+	grep -qF "$key" <<<"$listed"
+}
 if [ -z "${SSH_AUTH_SOCK:-}" ]; then
 	found=""
 	for sock in "${proton_socks[@]}"; do

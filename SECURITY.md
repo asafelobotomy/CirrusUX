@@ -48,6 +48,41 @@ These are design rules; a way around any of them is a security problem:
 - An app from CirrusStore runs only if root on the server trusts its
   source (below), and the root helper has checked its signature itself.
 
+## Parts you switch on
+
+Four parts give the panel more reach than the rest. Each is off until you
+turn it on, and each can be left out for good:
+
+- **Accounts** (`ACCESS=yes`, and the `CIRRUS_ACCOUNTS` sudoers rules).
+  Whoever can use the panel can then add and remove SSH keys for any
+  person's account, lock and unlock accounts, and create or remove
+  accounts, administrators included. Adding a key to an administrator's
+  account is a way to log in as that administrator, so treat panel access
+  as you would a login on the server. The helper refuses root and system
+  accounts, removes only accounts the panel made, and won't lock or
+  remove the last administrator who can log in. To let the panel read
+  accounts but not change them, delete `CIRRUS_ACCOUNTS` from the last
+  line of `/etc/sudoers.d/cirrusux`.
+- **Network changes** (`NETWORK_EDIT=yes`, and the `CIRRUS_NETWORK`
+  rules). The panel can set the server's DNS servers and whether it takes
+  DNS and subnet routes from Tailscale. Whoever sets DNS decides where
+  the server's lookups go. Every change undoes itself after two minutes
+  unless it is kept. Delete `CIRRUS_NETWORK` from that sudoers line to
+  keep the Network page read-only.
+- **Terminal** (`CIRRUS_TERMINAL=on` on the gateway). The gateway runs
+  OpenSSH's own `ssh` and `sftp`, and sshd does the signing in, as for
+  any other client. The gateway has a key of its own; an account that
+  accepts it (on the Accounts page) can be logged in to by anyone who can
+  use the panel, without a password, so accept it only for accounts you'd
+  give those people anyway. Everything typed passes through the gateway,
+  so a compromised gateway could read a session while it is open.
+- **Builds** (`BUILDS=yes`). Anyone who can push to a repository with
+  builds on, or start one, runs their own commands on the server, inside
+  a container with no root, no capabilities and a firewalled network
+  ([docs/BUILDS.md](docs/BUILDS.md)). The container is the only wall
+  between that code and the server, so give push access with that in
+  mind.
+
 ## CirrusStore's trust model
 
 CirrusStore's online catalogues (the official one, and any third-party

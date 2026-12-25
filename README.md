@@ -1,7 +1,8 @@
 # CirrusUX
 
-A self-hosting web panel: power state and wake, services, backups, security
-and an assistant. It runs on the server itself, or beside a server that
+A self-hosting web panel: power state and wake, services, backups, security,
+an app store, accounts and SSH keys, file transfer, network settings, a
+terminal in the browser, Git hosting with builds, and an assistant. It runs on the server itself, or beside a server that
 sleeps to save power, answering from the last report while it does.
 
 To install, on a Debian or Ubuntu server with Tailscale:
@@ -18,7 +19,7 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `docs/GIT.md` — Git hosting in the gateway
 - `docs/BUILDS.md` — building and testing those repositories on the server
 - `docs/ROADMAP.md` — the status of every phase and what comes next
-- `docs/history/` — the original design, how phases 4–6 were built, and the November 2026 audit
+- `docs/history/` — the original design, how phases 4–6 were built, the Git hosting design and plan, and the November 2026 audit
 - `CONTRIBUTING.md` — building, testing, house rules and the release steps
 - `web/` — the UI (Svelte 5); runs on sample data when no gateway answers
 - `cmd/gateway` — serves the UI, caches reports, wakes a sleeping server, runs the assistant, hosts Git
@@ -32,6 +33,8 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `internal/store` — CirrusStore's signed online catalogues: keys, sources, envelopes and their checks
 - `internal/idle` — the sleep manager's checks and decisions
 - `internal/githost` — Git repositories, smart HTTP and access tokens
+- `internal/build` — builds of those repositories: the pipeline file, and the locked-down container each step runs in
+- `internal/access` — the Accounts and File transfer pages: login accounts, SSH keys and sshd's settings, as read on the server
 - `deploy/host` — `cirrusux-setup`: re-runnable host modules (apps, backup, base, cirrusux, firewall, ftps, network, security, sleep, ssh, store) with a check mode
 - `deploy/profiles` — your own server's settings; only an example is tracked
 - `deploy/dev` — the demo snapshot for local runs

@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"fmt"
+	"time"
 
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/netinfo"
@@ -63,13 +64,43 @@ func init() {
 		},
 	}
 	actionSpecs["net_confirm"] = actionSpec{
-		label: func(map[string]string) string { return "Kept the network change" },
+		label: func(map[string]string) string { return netKept },
 		check: func(_ map[string]string, snap *snapshot.Snapshot) error { return pendingNet(snap, true) },
 	}
 	actionSpecs["net_revert"] = actionSpec{
-		label: func(map[string]string) string { return "Undid the network change" },
+		label: func(map[string]string) string { return netUndone },
 		check: func(_ map[string]string, snap *snapshot.Snapshot) error { return pendingNet(snap, true) },
 	}
+}
+
+const (
+	netKept   = "Kept the network change"
+	netUndone = "Undid the network change"
+)
+
+// noteNetReverted writes a Changelog line when the server undid a network
+// change by itself: the change was waiting to be kept in the last snapshot,
+// its two minutes are up, it's gone from this one, and nobody kept or
+// undid it. Without the line the Changelog would still show it as set.
+func (s *Server) noteNetReverted(snap *snapshot.Snapshot) {
+	prev := s.store.Snapshot()
+	if prev == nil || prev.NetEdit == nil || prev.NetEdit.Pending == nil || snap.NetEdit == nil || snap.NetEdit.Pending != nil {
+		return
+	}
+	p := prev.NetEdit.Pending
+	if snap.TakenAt.Before(p.Deadline) {
+		return
+	}
+	made := p.Deadline.Add(-helperapi.NetRevertSeconds * time.Second)
+	for _, e := range s.store.RecentAudit(auditKeep) {
+		if e.At.Before(made) {
+			break
+		}
+		if e.What == netKept || e.What == netUndone {
+			return
+		}
+	}
+	s.record(AuditEntry{Who: "server", What: "The network change (" + p.What + ") wasn't kept within two minutes, so the server undid it"})
 }
 
 func yesNo(b bool) string {

@@ -43,6 +43,9 @@ type Server struct {
 	registry *registry.Client
 	// storeClient fetches CirrusStore catalogues; tests replace it.
 	storeClient *http.Client
+	// previewClient fetches a source being checked before it is trusted
+	// (cirrusstore_client.go); tests replace it.
+	previewClient *http.Client
 	// git is Git hosting, nil when off (docs/GIT.md).
 	git       *githost.Host
 	gitTokens *gitTokenStore
@@ -95,6 +98,7 @@ func (s *Server) Close() {
 func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s := &Server{zone: time.UTC, protocol: snapshot.Protocol, cfg: cfg, store: store, power: power, web: web, queue: NewQueue(), registry: &registry.Client{}, storeClient: newStoreClient()}
 	s.ctx, s.stop = context.WithCancel(context.Background())
+	s.previewClient = newPreviewClient(cfg.StorePreviewPrivate)
 	s.newReleaseDefaults()
 	s.warnOpenHosts()
 	if cfg.TZ != nil {
@@ -264,6 +268,7 @@ func (s *Server) agentSnapshot(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("agent clock differs", "by", d.Round(time.Second))
 		snap.TakenAt = time.Now()
 	}
+	s.noteNetReverted(&snap)
 	if err := s.store.SaveSnapshot(snap); err != nil {
 		slog.Error("save snapshot", "err", err)
 		http.Error(w, "store failed", http.StatusInternalServerError)

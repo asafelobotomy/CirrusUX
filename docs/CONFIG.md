@@ -58,6 +58,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_POWER_CHECK_SECS` | `60` | How often the power check runs |
 | `CIRRUS_CHANGELOG` | — | Also append every action to this Markdown file |
 | `HTTPS_PROXY` | — (direct) | Check CirrusStore fetches catalogues through this proxy. Only when the owner presses it; verified files are cached in `CIRRUS_DATA_DIR/store/` |
+| `CIRRUS_STORE_PREVIEW_PRIVATE` | off | Add a source checks a catalogue someone typed in, so it won't fetch one from this machine or its own network. `1` allows it, for a source you host at home. Sources root trusted on the server aren't affected |
 | `ASSISTANT_PROVIDER` | — (off) | `xai`, `openai`, `anthropic`, `ollama` or `custom` |
 | `ASSISTANT_MODEL` | — | The model; the assistant is off without one |
 | `ASSISTANT_API_KEY` | — | Needed for hosted providers |

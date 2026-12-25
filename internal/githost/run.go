@@ -29,7 +29,7 @@ type Host struct {
 	// AllowPrivateImport lets Import reach loopback, private and
 	// link-local addresses (CIRRUS_GIT_IMPORT_PRIVATE).
 	AllowPrivateImport bool
-	// insideFn replaces insideNetwork in tests, whose servers are on loopback.
+	// insideFn replaces InsideNetwork in tests, whose servers are on loopback.
 	insideFn func(netip.Addr) bool
 
 	mu    sync.Mutex

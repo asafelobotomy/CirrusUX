@@ -225,7 +225,7 @@ func openAgentFile(dir, name string, limit int64) (*os.File, func(), error) {
 	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() || fi.Size() > limit {
 		f.Close()
 		done()
-		return nil, nil, fmt.Errorf("%s isn't a regular file of up to %d MB", name, limit>>20)
+		return nil, nil, fmt.Errorf("%s isn't a regular file of up to %d KB", name, limit>>10)
 	}
 	return f, func() { f.Close(); done() }, nil
 }

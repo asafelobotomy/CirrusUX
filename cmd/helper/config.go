@@ -225,13 +225,7 @@ func isWord(s string) bool {
 	return true
 }
 
-// loadConf reads one file. A missing file means no modules.
-func loadConf(p string) (conf, error) {
-	var c conf
-	err := loadInto(&c, p)
-	return c, err
-}
-
+// loadInto reads one file into c. A missing file changes nothing.
 func loadInto(c *conf, p string) error {
 	f, err := os.Open(p)
 	if os.IsNotExist(err) {

@@ -32,7 +32,7 @@ func TestPreviewSource(t *testing.T) {
 	// broken's envelope holds music-box: it's left out, as a check would.
 
 	s, h := newTestServer(t)
-	s.storeClient = ts.Client()
+	s.storeClient, s.previewClient = ts.Client(), ts.Client()
 	snap := awakeSnap()
 	snap.AppsHost = &helperapi.AppsInfo{Runtime: "podman", AppsDir: "/srv/cirrusux/apps", TZ: "UTC",
 		Sources: []store.Info{{Name: "taken", URL: "https://example.org/", Keys: []string{key.String()}}}}
@@ -91,4 +91,19 @@ func TestPreviewSource(t *testing.T) {
 			t.Errorf("%s %s %.10s: %d %s, want %d", c.name, c.url, c.key, code, body, c.code)
 		}
 	}
+}
+
+// A source on this machine or its network isn't fetched unless the
+// gateway is told to (CIRRUS_STORE_PREVIEW_PRIVATE).
+func TestPreviewRefusesInsideAddresses(t *testing.T) {
+	ts := httptest.NewTLSServer(http.NotFoundHandler())
+	defer ts.Close()
+	s, h := newTestServer(t)
+	key, _, _ := store.GenerateKey("friends", nil)
+	body, _ := json.Marshal(SourcePreviewRequest{Name: "friends", URL: ts.URL + "/friends", Key: base64.StdEncoding.EncodeToString(key.Pub)})
+	w := do(h, "POST", "/api/store/preview", string(body), actor)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "CIRRUS_STORE_PREVIEW_PRIVATE") {
+		t.Fatalf("a loopback source: %d %s", w.Code, w.Body.String())
+	}
+	_ = s
 }

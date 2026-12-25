@@ -1,10 +1,12 @@
 package gateway
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/snapshot"
 )
 
 func TestAccountCreateRemove(t *testing.T) {
@@ -72,5 +74,50 @@ func TestNetActions(t *testing.T) {
 		if _, _, err := (ActionReq{Action: a}).Validate(&snap); err != nil {
 			t.Errorf("%s: %v", a, err)
 		}
+	}
+}
+
+// A change the server undid by itself gets its own Changelog line; one
+// that was kept or undone by hand, or is still waiting, doesn't.
+func TestNetRevertedIsRecorded(t *testing.T) {
+	undone := func(s *Server) int {
+		n := 0
+		for _, e := range s.store.RecentAudit(50) {
+			if strings.Contains(e.What, "wasn't kept") {
+				n++
+			}
+		}
+		return n
+	}
+	with := func(p *helperapi.NetPending) snapshot.Snapshot {
+		snap := awakeSnap()
+		snap.NetEdit = &helperapi.NetStatus{Resolved: true, Pending: p}
+		return snap
+	}
+	late := &helperapi.NetPending{Kind: "dns", What: "DNS servers 192.0.2.53", Deadline: time.Now().Add(-time.Second)}
+
+	s, _ := newTestServer(t)
+	_ = s.store.SaveSnapshot(with(late))
+	next := with(nil)
+	s.noteNetReverted(&next)
+	if undone(s) != 1 {
+		t.Fatalf("an auto-reverted change wasn't recorded: %+v", s.store.RecentAudit(5))
+	}
+
+	s, _ = newTestServer(t)
+	_ = s.store.SaveSnapshot(with(late))
+	s.record(AuditEntry{Who: "alice", What: netKept})
+	s.noteNetReverted(&next)
+	if undone(s) != 0 {
+		t.Error("a kept change was recorded as undone")
+	}
+
+	s, _ = newTestServer(t)
+	_ = s.store.SaveSnapshot(with(&helperapi.NetPending{Kind: "dns", What: "DNS", Deadline: time.Now().Add(time.Minute)}))
+	s.noteNetReverted(&next)
+	still := with(late)
+	s.noteNetReverted(&still)
+	if undone(s) != 0 {
+		t.Error("recorded a change that was undone by hand or is still waiting")
 	}
 }

@@ -60,13 +60,3 @@ func readSource(name, p string) (store.Source, error) {
 	}
 	return s, nil
 }
-
-// findSource is the trusted source named name.
-func findSource(srcs []store.Source, name string) (store.Source, bool) {
-	for _, s := range srcs {
-		if s.Name == name {
-			return s, true
-		}
-	}
-	return store.Source{}, false
-}

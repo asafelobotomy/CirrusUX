@@ -253,22 +253,30 @@ func (s *Server) appFile(ctx context.Context, src store.Source, cache string, e 
 }
 
 func (s *Server) fetchSigned(ctx context.Context, url string, limit int64) (store.Signed, error) {
-	data, err := s.fetch(ctx, url, limit)
+	return fetchSignedWith(ctx, s.storeClient, url, limit)
+}
+
+func fetchSignedWith(ctx context.Context, c *http.Client, url string, limit int64) (store.Signed, error) {
+	data, err := fetchWith(ctx, c, url, limit)
 	if err != nil {
 		return store.Signed{}, err
 	}
-	sig, err := s.fetch(ctx, url+".sig", store.MaxSig)
+	sig, err := fetchWith(ctx, c, url+".sig", store.MaxSig)
 	return store.Signed{Data: data, Sig: string(sig)}, err
 }
 
 // fetch GETs one file, refusing redirects off https and anything larger
 // than limit. The client honours HTTPS_PROXY.
 func (s *Server) fetch(ctx context.Context, url string, limit int64) ([]byte, error) {
+	return fetchWith(ctx, s.storeClient, url, limit)
+}
+
+func fetchWith(ctx context.Context, c *http.Client, url string, limit int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.storeClient.Do(req)
+	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -291,19 +299,4 @@ func writeSignedFile(p string, f store.Signed) error {
 		return err
 	}
 	return writeFileAtomic(p+".sig", []byte(f.Sig))
-}
-
-// newStoreClient fetches catalogues: through HTTPS_PROXY if set, https
-// only, redirects included.
-func newStoreClient() *http.Client {
-	return &http.Client{
-		Timeout:   30 * time.Second,
-		Transport: &http.Transport{Proxy: http.ProxyFromEnvironment},
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if req.URL.Scheme != "https" || len(via) > 5 {
-				return errors.New("redirected off https, or too often")
-			}
-			return nil
-		},
-	}
 }

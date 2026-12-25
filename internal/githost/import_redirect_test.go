@@ -12,7 +12,7 @@ import (
 // The test servers are on loopback, so here loopback counts as outside and
 // 192.0.2.0/24 and 10.0.0.0/8 stand for the private network.
 func outsideLoopback(ip netip.Addr) bool {
-	return !ip.IsLoopback() && insideNetwork(ip)
+	return !ip.IsLoopback() && InsideNetwork(ip)
 }
 
 func TestFollowImportRefusesRedirectInside(t *testing.T) {

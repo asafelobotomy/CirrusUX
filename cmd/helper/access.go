@@ -237,6 +237,9 @@ func sshKeyAdd(ctx context.Context, name, encoded string) (helperapi.Result, err
 	if err != nil {
 		return helperapi.Result{}, err
 	}
+	if err := keysFileRefusal(sshdSettings(ctx)); err != nil {
+		return helperapi.Result{}, err
+	}
 	out, err := asUser(ctx, name, "add", encoded)
 	if err != nil {
 		return helperapi.Result{}, err
@@ -251,10 +254,7 @@ func sshKeyRemove(ctx context.Context, name, fp string) (helperapi.Result, error
 	if _, err := person(name); err != nil {
 		return helperapi.Result{}, err
 	}
-	st := access.SSH{}
-	if out, err := execx.Run(ctx, execx.Options{}, "sshd", "-T"); err == nil {
-		access.ApplySSHDConfig(&st, string(out))
-	}
+	st := sshdSettings(ctx)
 	out, err := asUser(ctx, name, "read", "-")
 	if err != nil {
 		return helperapi.Result{}, err

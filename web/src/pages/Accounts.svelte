@@ -93,7 +93,7 @@
           </Button>
         </div>
       </form>
-      <p class="faint note">It starts with no password and no key: add a key to it below, and nobody can log in until you do. Accounts made here can be removed here (their files are kept). Other accounts are removed on the server, with <code>deluser</code>.</p>
+      <p class="faint note">It starts with no password and no key: add a key to it below, and nobody can log in until you do. An administrator also needs a password before <code>sudo</code> works: set one on the server with <code>sudo passwd NAME</code>. Accounts made here can be removed here (their files are kept). Other accounts are removed on the server, with <code>deluser</code>.</p>
     </Card>
     {#if acc.errors?.length}<p class="faint note">Couldn't read: {acc.errors.join('; ')}</p>{/if}
   {/if}
