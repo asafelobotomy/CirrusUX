@@ -254,7 +254,7 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		s.postLocal(w, r, clean, spec)
 		return
 	}
-	c, code, err := s.enqueue(clean, spec, snap, userOf(r), via(r))
+	c, code, err := s.enqueue(clean, spec, snap, userOf(r), via(r.Context()))
 	if err != nil {
 		s.sayAsleep(w, clean.Action, snap)
 		http.Error(w, err.Error(), code)

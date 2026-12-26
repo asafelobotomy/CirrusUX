@@ -246,7 +246,7 @@ func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) {
 		undo = &ActionReq{Action: "files_delete", Args: map[string]string{"file": p}}
 	}
 	s.files.remember(t)
-	e := AuditEntry{Who: t.Who, What: "Uploaded " + p, Area: people.Files, Result: t.Error, UndoAction: undo}
+	e := AuditEntry{Who: t.Who, What: "Uploaded " + p + via(r.Context()), Area: people.Files, Result: t.Error, UndoAction: undo}
 	if undo != nil {
 		e.Undo = "Delete " + p
 	} else {

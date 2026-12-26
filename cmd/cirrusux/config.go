@@ -24,6 +24,8 @@ type server struct {
 	// Fingerprint is the certificate to accept, when it is one no
 	// authority vouches for.
 	Fingerprint string `json:"fingerprint,omitempty"`
+	// Git is where its clones come from, when that isn't URL.
+	Git string `json:"git,omitempty"`
 }
 
 type settings struct {

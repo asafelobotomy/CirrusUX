@@ -60,7 +60,7 @@ func (s *Server) takeReleaseFile(w http.ResponseWriter, r *http.Request, repo st
 		gitError(w, err)
 		return
 	}
-	s.recordRelease(who, "Added "+name+" to the release "+rel.Tag+" of "+repo, "git_release_file_delete",
+	s.recordRelease(who, "Added "+name+" to the release "+rel.Tag+" of "+repo+via(r.Context()), "git_release_file_delete",
 		gitArgs{"name": repo, "id": rel.ID, "tag": rel.Tag, "file": name})
 	writeJSONStatus(w, http.StatusCreated, f)
 }

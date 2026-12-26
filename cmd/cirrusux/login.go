@@ -60,9 +60,16 @@ func login(t *tool, args []string) error {
 		return err
 	}
 	old, had := set.Servers[addr.Host]
+	s.Git = old.Git
 	set.Servers[addr.Host], set.Use = s, addr.Host
 	if err := t.save(set); err != nil {
 		return err
+	}
+	if s.Fingerprint != "" {
+		// Clones made before check the server against this file.
+		if _, err := t.keepCertificate(newClient(s)); err != nil {
+			return err
+		}
 	}
 	if had && old.Key != s.Key {
 		// The key before has no more use. If it is gone already, good.
