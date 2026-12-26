@@ -1,109 +1,121 @@
 <script lang="ts">
+  import PageHead from '../lib/components/PageHead.svelte';
   import Card from '../lib/components/Card.svelte';
   import Badge from '../lib/components/Badge.svelte';
   import Button from '../lib/components/Button.svelte';
-  import { live } from '../lib/state/live.svelte';
+  import IconTile from '../lib/components/IconTile.svelte';
+  import { agentCan, live, needsAgent } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
   import { sendAction } from '../lib/state/actions';
   import { has, mode } from '../lib/api.svelte';
   import { security as sample } from '../lib/demo/data';
-  import { fmtAgo, fmtDayTime } from '../lib/time.svelte';
+  import { clock, fmtAgo, fmtDayTime } from '../lib/time.svelte';
   import { fmtNum } from '../lib/format';
-  import { Lock, ShieldCheck, Activity, RefreshCw } from '../lib/icons';
+  import { countWords, plural } from '../lib/git/people';
+  import { Check, CircleX, Lock, Play, ShieldCheck, TriangleAlert, UserLock } from '../lib/icons';
 
   const sec = $derived(live.security);
+  const missing = $derived(sec?.firewall.filter((f) => !f.ok) ?? []);
+  const infected = $derived(sec?.clamav?.infected ?? 0);
+  // The scan runs weekly at most; two weeks without one is worth a look.
+  const oldScan = $derived(!!sec?.clamav && clock.now - sec.clamav.at.getTime() > 14 * 86_400_000);
+  const issues = $derived((missing.length ? 1 : 0) + (infected ? 1 : 0) + (oldScan ? 1 : 0));
+  const title = $derived(
+    !sec ? 'Nothing reported yet'
+      : infected ? countWords(infected, 'infected file was found', 'infected files were found')
+        : issues ? countWords(issues, 'thing needs attention', 'things need attention') : 'Nothing needs attention',
+  );
+  const asleep = $derived(mode.live && power.state !== 'awake');
+
+  /** What a known chain is for; the check itself only knows whether its rule is there. */
+  function meaning(chain: string): string {
+    if (chain === 'DOCKER-USER') return 'Decides what may reach the ports that containers open.';
+    if (/^INPUT/i.test(chain)) return `Decides what may reach ${mode.server} itself.`;
+    if (/^OUTPUT|EGRESS/i.test(chain)) return `Decides what ${mode.server} may connect to.`;
+    return 'A rule that FIREWALL_CHECKS in host.env asks for.';
+  }
+
   let report = $state<string[] | null>(null);
   let running = $state(false);
+  let failed = $state('');
 
   async function runReport() {
+    failed = '';
     if (!mode.live) {
-      report = sample.egressTop.map((e) => `${Math.round(e.share * 100)}%  ${e.dest}`);
+      report = sample.egressTop.map((e) => `${String(Math.round(e.share * 100)).padStart(3)}%  ${e.dest}`);
       return;
     }
     running = true;
     const c = await sendAction({ action: 'egress_report' }, 'Egress report', true);
     running = false;
-    report = c?.state === 'done' ? (c.output ?? []) : [`Couldn't get the report: ${c?.error ?? `no answer from ${mode.server}`}`];
+    if (c?.state === 'done') report = c.output ?? [];
+    else failed = `Couldn't get the report: ${c?.error ?? `no answer from ${mode.server}`}`;
   }
 </script>
 
-<div class="stack">
+<div class="c-page">
+  <PageHead {title} lede={sec ? `Checked ${fmtAgo(power.lastSnapshot)}${asleep ? `, before ${mode.server} went to sleep` : ''}. These checks only read; none of them changes the server.` : `${mode.server} hasn't sent its security checks.`} />
+
   {#if sec}
-    <div class="grid">
+    <div class="c-grid" style="--min: 250px">
       <Card>
-        <div class="stat">
-          <span class="ic"><ShieldCheck size={20} /></span>
-          <div>
-            <h3>Virus scan</h3>
-            {#if sec.clamav}
-              <p class="muted">ClamAV, {fmtAgo(sec.clamav.at)} · {fmtNum(sec.clamav.files)} files</p>
-              <Badge tone={sec.clamav.infected ? 'bad' : 'ok'}>{sec.clamav.infected} infected</Badge>
-            {:else}
-              <p class="muted">No scan summary found.</p>
-            {/if}
-          </div>
+        <div class="c-row stat">
+          <IconTile tone={infected ? 'bad' : sec.clamav && !oldScan ? 'ok' : sec.clamav ? 'warn' : 'neutral'}><ShieldCheck /></IconTile>
+          <div class="c-item"><span>Virus scan</span><span>{sec.clamav ? `ClamAV · ${fmtAgo(sec.clamav.at)} · ${fmtNum(sec.clamav.files)} files` : 'No scan in the log. ClamAV may not be set up.'}</span></div>
+          {#if sec.clamav}<Badge tone={infected ? 'bad' : 'ok'}>{infected} infected</Badge>{/if}
         </div>
       </Card>
       {#if sec.firewall.length}
         <Card>
-          <div class="stat">
-            <span class="ic"><Lock size={20} /></span>
-            <div>
-              <h3>Firewall rules</h3>
-              <ul class="checks">
-                {#each sec.firewall as f (f.chain)}
-                  <li><code>{f.chain}</code><Badge tone={f.ok ? 'ok' : 'bad'}>{f.ok ? 'intact' : 'missing'}</Badge></li>
-                {/each}
-              </ul>
-            </div>
+          <div class="c-row stat">
+            <IconTile tone={missing.length ? 'bad' : 'ok'}><Lock /></IconTile>
+            <div class="c-item"><span>Firewall</span><span>{missing.length ? `${plural(missing.length, 'rule')} of ${sec.firewall.length} not found` : `${plural(sec.firewall.length, 'rule')} checked, all in place`}</span></div>
+            <Badge tone={missing.length ? 'bad' : 'ok'}>{missing.length ? 'Missing' : 'Intact'}</Badge>
           </div>
         </Card>
       {/if}
       {#if sec.banned !== null}
         <Card>
-          <div class="stat">
-            <span class="ic"><Activity size={20} /></span>
-            <div>
-              <h3>fail2ban</h3>
-              <Badge tone={sec.banned ? 'warn' : 'neutral'}>{sec.banned} banned now</Badge>
-            </div>
+          <div class="c-row stat">
+            <IconTile tone={sec.banned ? 'warn' : 'ok'}><UserLock /></IconTile>
+            <div class="c-item"><span>Blocked logins</span><span>fail2ban blocks addresses that keep guessing</span></div>
+            <Badge tone={sec.banned ? 'warn' : 'ok'}>{sec.banned} blocked</Badge>
           </div>
         </Card>
       {/if}
     </div>
+
+    {#if sec.firewall.length}
+      <Card title="Firewall rules" subtitle="Checked on the server with each report. Nothing here changes a rule." tone={missing.length ? 'bad' : undefined}>
+        <ul class="c-list">
+          {#each sec.firewall as f (f.chain)}
+            <li>
+              <div class="c-item"><code>{f.chain}</code><span>{meaning(f.chain)}</span></div>
+              <Badge tone={f.ok ? 'ok' : 'bad'}>{#snippet icon()}{#if f.ok}<Check size={12} />{:else}<CircleX size={12} />{/if}{/snippet}{f.ok ? 'Intact' : 'Missing'}</Badge>
+            </li>
+          {/each}
+        </ul>
+        {#if missing.length}<p class="c-note c-warn"><TriangleAlert />A missing rule usually means something reloaded the firewall. Put it back on {mode.server} the way it was set up there.</p>{/if}
+      </Card>
+    {/if}
   {:else}
-    <Card><p class="muted">No security data from {mode.server} yet.</p></Card>
+    <Card><p class="muted">No security checks from {mode.server} yet. They arrive with its next report.</p></Card>
   {/if}
 
   {#if has('egress')}
-  <Card title="Outbound traffic" subtitle={`Where ${mode.server} connects to, from the egress report. Runs on demand: it can take a while.`}>
-    {#snippet actions()}
-      <Button size="sm" disabled={running || (mode.live && power.state !== 'awake')} onclick={runReport}>
-        {#snippet icon()}<RefreshCw />{/snippet}{running ? 'Reading logs…' : report ? 'Run again' : 'Run report'}
-      </Button>
-    {/snippet}
-    {#if report}
-      <pre>{report.join('\n') || '(empty report)'}</pre>
-    {:else if mode.live && power.state !== 'awake'}
-      <p class="muted">{mode.server} is asleep. Wake it to run the report.</p>
-    {:else}
-      <p class="muted">Not run yet.</p>
-    {/if}
-  </Card>
+    <Card title="Where {mode.server} connects to" subtitle="The outbound report. It runs when you ask, and can take a minute.">
+      {#snippet actions()}
+        <Button size="sm" disabled={running || asleep || !agentCan('egress_report')} title={needsAgent('egress_report') ?? (asleep ? `${mode.server} has to be awake` : undefined)} onclick={runReport}>
+          {#snippet icon()}<Play />{/snippet}{running ? 'Reading the logs…' : report ? 'Run it again' : 'Run the report'}
+        </Button>
+      {/snippet}
+      {#if failed}<p class="c-bad c-small" role="alert">{failed}</p>{/if}
+      {#if report}<pre class="c-pre">{report.join('\n') || 'The report is empty.'}</pre>
+      {:else}<p class="muted c-small">{asleep ? `${mode.server} is asleep. Wake it to run the report.` : 'Not run yet.'}</p>{/if}
+    </Card>
   {/if}
 
-  <p class="faint note">Reads only: nothing here changes firewall rules. Last data {fmtDayTime(power.lastSnapshot)}.</p>
+  {#if power.lastSnapshot}<p class="c-note faint">The last report from {mode.server} came {fmtDayTime(power.lastSnapshot)}.</p>{/if}
 </div>
 
-<style>
-  .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
-  .stat { display: flex; gap: var(--space-3); align-items: flex-start; }
-  .stat h3 { font-size: 1rem; margin-bottom: 4px; }
-  .stat p { font-size: 0.86rem; margin-bottom: 8px; }
-  .ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); flex: none; }
-  pre { margin: 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font-size: 0.82rem; max-height: 420px; }
-  .note { font-size: 0.8rem; }
-  .checks { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .checks li { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-</style>
+<style>.stat { flex-wrap: nowrap; }</style>

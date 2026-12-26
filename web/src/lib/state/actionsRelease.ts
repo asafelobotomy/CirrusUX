@@ -50,6 +50,34 @@ export function confirmSelfUpgrade(w: Where, version: string): void {
   });
 }
 
+/** Upgrades the server, then the gateway once the server has begun: the gateway's own restart comes last. */
+export function confirmUpgradeBoth(version: string): void {
+  if (offline('self_upgrade')) return;
+  const label = `Started upgrading CirrusUX on ${mode.server} and ${mode.gateway} to ${version}`;
+  ask({
+    title: `Upgrade CirrusUX on both machines to ${version}?`,
+    body:
+      `Each machine downloads CirrusUX ${version} from GitHub, checks its signature and checksum, and applies it as cirrusux-setup would at a terminal. ` +
+      `Your settings and data stay as they are.${restarts('gateway')}`,
+    will: [`${mode.server} starts first`, `${mode.gateway} follows once ${mode.server} has begun; if ${mode.server} can't, ${mode.gateway} is left alone`],
+    command: `cirrusux-helper self-upgrade ${version}, on ${mode.server} and then ${mode.gateway}`,
+    undo: 'Go back on each machine from this page (cirrusux-setup rollback)',
+    confirmLabel: 'Upgrade both',
+    changelog: label,
+    run: async () => {
+      if (!mode.live) {
+        demoRun('server', 'upgrade', version);
+        return demoRun('gateway', 'upgrade', version);
+      }
+      const on = (w: Where) => `Started upgrading CirrusUX on ${nameOf(w)} to ${version}`;
+      const first = await sendAction({ action: 'self_upgrade', args: { version } }, on('server'), false, { where: mode.server });
+      if (first?.state === 'done') await sendAction({ action: 'gateway_upgrade', args: { version } }, on('gateway'), false, { where: mode.gateway });
+      refreshSoon();
+      void loadRelease();
+    },
+  });
+}
+
 /** Puts the release before back on one machine. Running it again undoes it. */
 export function confirmSelfRollback(w: Where): void {
   if (offline(w === 'server' ? 'self_rollback' : undefined)) return;
