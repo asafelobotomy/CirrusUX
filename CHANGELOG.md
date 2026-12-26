@@ -9,6 +9,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **A better terminal.** Up to four in tabs; nine color schemes, one of them
+  the panel's own theme; text size, cursor and scroll-back; find; copy and
+  paste with Ctrl+C and Ctrl+V; shortcuts you can change; saved commands;
+  links you can open; full screen; and a row with Esc, Tab, Ctrl and arrows
+  on phones. A paste that would run several lines at once asks first.
+- **Terminals that stay open.** Reloading, leaving the page or losing the
+  connection no longer ends a session or its output. It is there when you
+  come back, on another device too, until it has been idle for 30 minutes.
 - **A sandbox for Git.** Each git process reaches only the repository it is working on: no other repository, no key or token of the panel, no network unless it is importing or copying. A crafted file that took git over would stay in its own repository. Needs Linux 5.19 or newer; the Repositories page says when it is off (docs/GIT.md "What a hostile repository can reach").
 - **The file manager shows what is in files and folders.** Thumbnails for
   pictures and films, a viewer that shows pictures and plays video and music
@@ -159,6 +167,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- Reloading the Terminal page left its session running out of sight for 30
+  minutes. After four reloads no terminal could be opened.
+- Text pasted into the terminal could hide codes that make the shell run it
+  at once. They are taken out.
 - A download stopped in the browser went on reading on the server, and kept
   it awake for up to six hours.
 - An action always gets an entry in Activity. One the server never picked up,

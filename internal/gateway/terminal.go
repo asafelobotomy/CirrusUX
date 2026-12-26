@@ -24,9 +24,11 @@ import (
 // Every call needs the panel's sign-in and the X-Cirrus-Request header,
 // reads included, so a page on another site can't open or read a session
 // even though the sign-in travels with the browser. A session belongs to
-// the person who opened it, ends after terminalIdle with nothing typed and
-// no output reaching an open page (or after terminalMaxAge, whatever), and
-// opening and closing one go in the audit log.
+// the person who opened it and goes on without a page, so a reload or a lost
+// connection doesn't end it (terminal_buffer.go keeps its newest output). It
+// ends after terminalIdle with nothing typed and no output reaching an open
+// page (or after terminalMaxAge, whatever), and opening and closing one go in
+// the audit log.
 
 // TerminalConfig is the terminal's part of the gateway's config.
 type TerminalConfig struct {
@@ -70,10 +72,9 @@ type termSession struct {
 	started               time.Time
 	cmd                   *exec.Cmd
 	pty                   *os.File
-	out                   chan []byte
+	out                   *termBuffer
 	mu                    sync.Mutex
 	lastActive            time.Time
-	reading               bool
 	why                   string
 	done                  chan struct{}
 	closeOnce             sync.Once
@@ -131,7 +132,9 @@ func (s *Server) terminalArgv(kind, user string) []string {
 	dir := s.termDir()
 	opts := []string{"-F", "/dev/null", "-i", filepath.Join(dir, "id_ed25519"), "-o", "IdentitiesOnly=yes",
 		"-o", "UserKnownHostsFile=" + filepath.Join(dir, "known_hosts"), "-o", "StrictHostKeyChecking=ask",
-		"-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4"}
+		"-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4",
+		// Says the page shows every color; sshd passes it on if AcceptEnv lists it.
+		"-o", "SendEnv=COLORTERM"}
 	port := strconv.Itoa(s.cfg.Terminal.Port)
 	if kind == "sftp" {
 		return append(append([]string{"sftp"}, opts...), "-P", port, "--", user+"@"+s.cfg.Terminal.Host)
@@ -148,7 +151,7 @@ func (s *Server) startTerminal(owner, user, kind string, cols, rows int) (*termS
 	}
 	argv := s.terminalArgv(kind, user)
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = []string{"TERM=xterm-256color", "LANG=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + s.termDir()}
+	cmd.Env = []string{"TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + s.termDir()}
 	if err := os.MkdirAll(s.termDir(), 0o700); err != nil {
 		return nil, err
 	}
@@ -160,7 +163,7 @@ func (s *Server) startTerminal(owner, user, kind string, cols, rows int) (*termS
 	b := make([]byte, 16)
 	rand.Read(b)
 	sess := &termSession{id: hex.EncodeToString(b), owner: owner, user: user, kind: kind, started: time.Now(),
-		cmd: cmd, pty: pty, out: make(chan []byte, 256), done: make(chan struct{}), lastActive: time.Now()}
+		cmd: cmd, pty: pty, out: newTermBuffer(), done: make(chan struct{}), lastActive: time.Now()}
 	if t.sessions == nil {
 		t.sessions = map[string]*termSession{}
 		go s.reapTerminals()
@@ -177,18 +180,15 @@ func clamp(v, lo, hi, def int) int {
 	return max(lo, min(hi, v))
 }
 
-// pumpTerminal copies the session's output into its channel until the
-// program ends; a slow reader slows the program, nothing is dropped. It
-// alone closes the channel and records the end.
+// pumpTerminal copies the session's output into its buffer until the
+// program ends; an open page that reads slowly slows the program. It alone
+// closes the buffer and records the end.
 func (s *Server) pumpTerminal(sess *termSession) {
 	buf := make([]byte, 32<<10)
 	for {
 		n, err := sess.pty.Read(buf)
 		if n > 0 {
-			select {
-			case sess.out <- append([]byte(nil), buf[:n]...):
-			case <-sess.done:
-			}
+			sess.out.write(buf[:n], sess.done)
 		}
 		if err != nil {
 			break
@@ -196,7 +196,7 @@ func (s *Server) pumpTerminal(sess *termSession) {
 	}
 	s.stopTerminal(sess, "")
 	sess.cmd.Wait()
-	close(sess.out)
+	// Gone from the list first: a page that asks again then hears it ended.
 	s.terms.mu.Lock()
 	delete(s.terms.sessions, sess.id)
 	s.terms.mu.Unlock()
@@ -205,9 +205,11 @@ func (s *Server) pumpTerminal(sess *termSession) {
 	sess.mu.Unlock()
 	what := fmt.Sprintf("Closed %s to %s as %s after %s", kindName(sess.kind), s.serverName(), sess.user, time.Since(sess.started).Round(time.Second))
 	if why != "" {
+		sess.out.write([]byte("\r\n[closed: "+why+"]"), sess.done)
 		what += " (" + why + ")"
 	}
 	s.record(AuditEntry{Who: sess.owner, What: what})
+	sess.out.close()
 }
 
 // stopTerminal ends a session's program once, however it ends; the pump
@@ -254,17 +256,20 @@ func (s *Server) reapTerminals() {
 		case <-t.C:
 		}
 		s.terms.mu.Lock()
-		var idle []*termSession
+		ending := map[*termSession]string{}
 		for _, x := range s.terms.sessions {
 			x.mu.Lock()
-			if time.Since(x.lastActive) > terminalIdle || time.Since(x.started) > terminalMaxAge {
-				idle = append(idle, x)
+			switch {
+			case time.Since(x.started) > terminalMaxAge:
+				ending[x] = "open for 12 hours"
+			case time.Since(x.lastActive) > terminalIdle:
+				ending[x] = "idle for 30 minutes"
 			}
 			x.mu.Unlock()
 		}
 		s.terms.mu.Unlock()
-		for _, x := range idle {
-			s.stopTerminal(x, "idle")
+		for x, why := range ending {
+			s.stopTerminal(x, why)
 		}
 	}
 }
