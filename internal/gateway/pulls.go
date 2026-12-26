@@ -121,7 +121,7 @@ func (s *Server) pullOpenAs(w http.ResponseWriter, r *http.Request, name, who st
 		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: who, Area: people.Code, What: "Opened " + pullLabel(name, p) + ", to bring " + p.Head + " into " + p.Base})
+	s.record(AuditEntry{Who: who, Area: people.Code, What: "Opened " + pullLabel(name, p) + ", to bring " + p.Head + " into " + p.Base + via(r.Context())})
 	s.pullReply(w, r, name, p, http.StatusCreated)
 }
 
@@ -176,7 +176,7 @@ func (s *Server) pullChangeAs(w http.ResponseWriter, r *http.Request, name strin
 		return
 	}
 	if did != "" {
-		s.record(AuditEntry{Who: who, Area: people.Code, What: did})
+		s.record(AuditEntry{Who: who, Area: people.Code, What: did + via(ctx)})
 	}
 	s.pullReply(w, r, name, p, http.StatusOK)
 }

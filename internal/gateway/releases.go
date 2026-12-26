@@ -188,7 +188,7 @@ func (s *Server) newReleaseBy(ctx context.Context, repo, who, user string, a rel
 	if rel.Draft {
 		what = "Made a draft release of " + repo + " " + a.Tag
 	}
-	s.recordRelease(who, what, "git_release_delete", gitArgs{"name": repo, "id": made.ID, "tag": a.Tag})
+	s.recordRelease(who, what+via(ctx), "git_release_delete", gitArgs{"name": repo, "id": made.ID, "tag": a.Tag})
 	s.toGitHubIfAsked(repo, made)
 	return made, nil
 }
@@ -320,7 +320,7 @@ func (s *Server) editRelease(ctx context.Context, repo, id, who string, a releas
 	} else if made.Draft && !old.Draft {
 		what = "Took the release " + old.Tag + " of " + repo + " back to a draft"
 	}
-	s.recordRelease(who, what, "", nil)
+	s.recordRelease(who, what+via(ctx), "", nil)
 	s.toGitHubIfAsked(repo, made)
 	return made, nil
 }

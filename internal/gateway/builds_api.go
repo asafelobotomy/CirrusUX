@@ -200,15 +200,16 @@ func (s *Server) buildStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "saving the build failed", http.StatusInternalServerError)
 		return
 	}
-	s.queueBuild(run)
+	s.queueBuild(run, via(r.Context()))
 	writeJSONStatus(w, http.StatusAccepted, run.view())
 }
 
-// queueBuild tells the server to start a build.
-func (s *Server) queueBuild(run *BuildRun) {
+// queueBuild tells the server to start a build. note goes after what the
+// log says.
+func (s *Server) queueBuild(run *BuildRun, note string) {
 	s.queue.Add(&Command{
 		ActionReq: ActionReq{Action: "build_run", Args: map[string]string{"run": run.ID}},
-		Label:     buildLabel(run),
+		Label:     buildLabel(run) + note,
 		Who:       run.Who,
 	})
 }
@@ -232,7 +233,7 @@ func newBuildID() string {
 
 func (s *Server) buildCancel(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	who := userOf(r)
+	who, note := userOf(r), via(r.Context())
 	var queueCancel bool
 	b, err := s.builds.update(id, func(b *BuildRun) error {
 		switch {
@@ -263,9 +264,9 @@ func (s *Server) buildCancel(w http.ResponseWriter, r *http.Request) {
 	}
 	label := fmt.Sprintf("Cancelled the build of %s at %s", b.Repo, b.Commit[:8])
 	if queueCancel {
-		s.queue.Add(&Command{ActionReq: ActionReq{Action: "build_cancel", Args: map[string]string{"run": id}}, Label: label, Who: who})
+		s.queue.Add(&Command{ActionReq: ActionReq{Action: "build_cancel", Args: map[string]string{"run": id}}, Label: label + note, Who: who})
 	} else {
-		s.record(AuditEntry{Who: who, What: label})
+		s.record(AuditEntry{Who: who, What: label + note})
 	}
 	writeJSON(w, b.view())
 }
