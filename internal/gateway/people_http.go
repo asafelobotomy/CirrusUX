@@ -2,12 +2,10 @@ package gateway
 
 import (
 	"cmp"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -105,43 +103,6 @@ func (s *Server) peopleList(w http.ResponseWriter, r *http.Request) {
 		"people": list, "requests": reqs, "rules": s.people.Rules(), "roles": s.people.StartsWith(), "starts": people.Starts,
 		"tailnet": s.tailnetPeople(r.Context()), "local": s.local != nil, "shared": shared, "broken": broken, "auth": s.cfg.Auth,
 	})
-}
-
-// tailnetPeople are the logins with a device on the gateway's tailnet.
-func (s *Server) tailnetPeople(ctx context.Context) []people.Request {
-	out := []people.Request{}
-	if s.cfg.Auth != "tailscale" || s.tailscaleStatus == nil {
-		return out
-	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	b, err := s.tailscaleStatus(ctx)
-	if err != nil {
-		return out
-	}
-	return parseTailnet(b)
-}
-
-func tailscaleStatus(ctx context.Context) ([]byte, error) {
-	return exec.CommandContext(ctx, "tailscale", "status", "--json").Output()
-}
-
-func parseTailnet(b []byte) []people.Request {
-	out := []people.Request{}
-	var st struct {
-		User map[string]struct{ LoginName, DisplayName string }
-	}
-	if json.Unmarshal(b, &st) != nil {
-		return out
-	}
-	for _, u := range st.User {
-		// Tagged devices belong to nobody and have a made-up login.
-		if l := strings.ToLower(u.LoginName); l != "" && l != "tagged-devices" {
-			out = append(out, people.Request{Login: l, Name: u.DisplayName})
-		}
-	}
-	slices.SortFunc(out, func(a, b people.Request) int { return cmp.Compare(a.Login, b.Login) })
-	return out
 }
 
 // PersonEdit is what an owner sets about someone. A field left out stays
@@ -404,87 +365,4 @@ func (s *Server) personReset(w http.ResponseWriter, r *http.Request) {
 	s.recordPeople(userOf(r), what)
 	p, _ := s.people.Get(id)
 	writeJSON(w, viewPerson(p))
-}
-
-// SetRules changes the sign-in rules for everyone.
-func (s *Server) SetRules(who string, rules people.Rules) error {
-	if err := s.people.SetRules(rules); err != nil {
-		return err
-	}
-	s.recordPeople(who, "Changed the sign-in rules")
-	return nil
-}
-
-func (s *Server) rulesPut(w http.ResponseWriter, r *http.Request) {
-	rules := s.people.Rules()
-	if !readBody(w, r, &rules) {
-		return
-	}
-	if err := s.SetRules(userOf(r), rules); err != nil {
-		peopleError(w, err)
-		return
-	}
-	writeJSON(w, s.people.Rules())
-}
-
-func (s *Server) rolesPut(w http.ResponseWriter, r *http.Request) {
-	var m map[string]people.Perms
-	if !readBody(w, r, &m) {
-		return
-	}
-	if err := s.people.SetStarts(m); err != nil {
-		peopleError(w, err)
-		return
-	}
-	s.endTerminals()
-	s.recordPeople(userOf(r), "Changed what the roles start with")
-	writeJSON(w, s.people.StartsWith())
-}
-
-// sharedPut turns the shared local password off, or on again.
-func (s *Server) sharedPut(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		On bool `json:"on"`
-	}
-	if !readBody(w, r, &body) {
-		return
-	}
-	if s.local == nil || !s.local.sharedOn("") {
-		http.Error(w, "There is no shared password (sudo cirrusux-setup panel-passwd sets one)", http.StatusConflict)
-		return
-	}
-	tag, what := "", "Turned the shared password for the home network on"
-	if !body.On {
-		tag, what = s.local.sharedTag(), "Turned the shared password for the home network off"
-	}
-	if err := s.people.SetSharedOff(tag); err != nil {
-		peopleError(w, err)
-		return
-	}
-	s.endTerminals()
-	s.recordPeople(userOf(r), what)
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) requestDelete(w http.ResponseWriter, r *http.Request) {
-	if err := s.people.DropRequest(r.PathValue("login")); err != nil {
-		peopleError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// endTerminals closes the terminals of people who may no longer have one.
-func (s *Server) endTerminals() {
-	s.terms.mu.Lock()
-	var gone []*termSession
-	for _, t := range s.terms.sessions {
-		if a, ok := s.accessNow(t.owner); !ok || !a.At(people.Terminal, people.Allowed) {
-			gone = append(gone, t)
-		}
-	}
-	s.terms.mu.Unlock()
-	for _, t := range gone {
-		s.stopTerminal(t, "this account may no longer use the terminal")
-	}
 }

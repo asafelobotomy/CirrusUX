@@ -236,36 +236,6 @@ func (st *Store) SharedOff() string {
 	return st.d.SharedOff
 }
 
-func (st *Store) Requests() []Request {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	return slices.Clone(st.d.Requests)
-}
-
-// StartsWith is what a role gives before anyone changes a person's own.
-func (st *Store) StartsWith() map[string]Perms {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	out := map[string]Perms{}
-	for _, r := range Roles {
-		out[r] = st.starts(r)
-	}
-	return out
-}
-
-func (st *Store) starts(role string) Perms {
-	out := Perms{}
-	for a, l := range Starts[role] {
-		out[a] = l
-	}
-	if role != Owner {
-		for a, l := range st.d.Starts[role] {
-			out[a] = l
-		}
-	}
-	return out
-}
-
 // Access is what a person may do now; ok is false when they may not be
 // here at all.
 func (st *Store) Access(id string) (a Access, ok bool) {
@@ -365,59 +335,8 @@ func (st *Store) SetRules(r Rules) error {
 	return st.change(func(d *doc) error { d.Rules = r; return nil })
 }
 
-// SetStarts changes what roles start with, for everyone who has them.
-func (st *Store) SetStarts(m map[string]Perms) error {
-	return st.change(func(d *doc) error {
-		d.Starts = map[string]Perms{}
-		for role, p := range m {
-			if role == Owner {
-				continue
-			}
-			only := Perms{}
-			for a, l := range p {
-				if Starts[role][a] != l {
-					only[a] = l
-				}
-			}
-			if len(only) > 0 {
-				d.Starts[role] = only
-			}
-		}
-		return nil
-	})
-}
-
 func (st *Store) SetSharedOff(tag string) error {
 	return st.change(func(d *doc) error { d.SharedOff = tag; return nil })
-}
-
-// Ask notes that someone unknown opened the panel. It reports whether they
-// are new to the list.
-func (st *Store) Ask(login, name string) (added bool, err error) {
-	if !line(login, 200) || login == "" {
-		return false, errors.New("bad login")
-	}
-	if !line(name, 80) {
-		name = ""
-	}
-	err = st.change(func(d *doc) error {
-		if !d.Rules.AskNew || slices.ContainsFunc(d.Requests, func(r Request) bool { return r.Login == login }) {
-			return nil
-		}
-		if len(d.Requests) >= maxRequests {
-			return errors.New("too many people are asking already")
-		}
-		d.Requests, added = append(d.Requests, Request{Login: login, Name: name, At: st.Now().UTC()}), true
-		return nil
-	})
-	return added, err
-}
-
-func (st *Store) DropRequest(login string) error {
-	return st.change(func(d *doc) error {
-		d.Requests = slices.DeleteFunc(d.Requests, func(r Request) bool { return r.Login == login })
-		return nil
-	})
 }
 
 // UseCode spends a two-step or recovery code. The spent code is written
@@ -439,31 +358,3 @@ func (st *Store) Seen(id string) {
 }
 
 // ---- who made which repository ----
-
-func (st *Store) MadeRepo(id, name string) error {
-	return st.change(func(d *doc) error {
-		if d.Repos == nil {
-			d.Repos = map[string]string{}
-		}
-		d.Repos[name] = id
-		return nil
-	})
-}
-
-func (st *Store) RenamedRepo(from, to string) error {
-	return st.change(func(d *doc) error {
-		if by, ok := d.Repos[from]; ok {
-			delete(d.Repos, from)
-			d.Repos[to] = by
-		} else {
-			delete(d.Repos, to)
-		}
-		return nil
-	})
-}
-
-func (st *Store) RepoOf(name string) string {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	return st.d.Repos[name]
-}
