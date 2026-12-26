@@ -85,6 +85,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- The Accounts page can read, add and remove SSH keys on a real server, and
+  lock, unlock, create and remove accounts; the Network page can change DNS.
+  The agent's service hides home folders and makes `/etc` read-only, and that
+  also stopped the helper it calls. Those commands now run in a short service
+  of their own; the agent's own protection is unchanged.
 - Updates no longer says it couldn't reach GitHub when the gateway was only
   restarted during its check, as setup does on a new machine.
 - A release's own copy of the guides (`docs/`) was missing some that the panel

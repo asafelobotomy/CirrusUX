@@ -19,7 +19,9 @@ RuntimeDirectoryMode=0700
 # limits would break it; keep the protections that don't. The helper's
 # reads run inside this sandbox too, and the stay-awake scripts are the
 # owner's, so /proc/sys, the clock and namespaces are left alone; jobs that
-# change the server run in their own units (systemd-run), outside it.
+# change the server run in their own units (systemd-run), outside it. So do
+# the helper commands that need a home folder or /etc (SSH keys, accounts,
+# DNS: cmd/helper/outside.go); don't loosen the two lines below for those.
 ProtectSystem=full
 ProtectHome=yes
 PrivateTmp=yes
