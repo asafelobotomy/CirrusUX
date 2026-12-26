@@ -18,6 +18,7 @@
   import PullView from './PullView.svelte';
   import NewPull from './NewPull.svelte';
   import type { Pull } from './pulls';
+  import Todos from './Todos.svelte';
   import { getRepo, listBuilds, listPulls, type Repo } from './api';
   import type { BuildRun } from './builds';
   import { gitHref, type GitRoute, type GitTab } from './diff';
@@ -49,6 +50,7 @@
     { tab: 'files', label: 'Files' },
     { tab: 'commits', label: 'Commits' },
     { tab: 'pulls', label: openPulls ? `Pull requests ${openPulls}` : 'Pull requests' },
+    { tab: 'todo', label: 'To do' },
     ...(builds ? [{ tab: 'builds' as GitTab, label: 'Builds' }] : []),
     { tab: 'branches', label: 'Branches' },
     { tab: 'tags', label: 'Tags' },
@@ -118,6 +120,8 @@
       <NewPull repo={r} from={route.ref ?? ''} pulls={pulls ?? []} {runs} />
     {:else if route.tab === 'pull' && route.pull}
       {#key route.pull}<PullView repo={r} number={route.pull} view={route.view} {runs} mayChange={change} />{/key}
+    {:else if route.tab === 'todo'}
+      <Todos repo={r.name} mayChange={change} />
     {:else if route.tab === 'builds'}
       <Builds repo={r} />
     {:else if route.tab === 'branches' || route.tab === 'tags'}

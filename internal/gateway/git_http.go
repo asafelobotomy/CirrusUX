@@ -124,6 +124,10 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		s.gitReleases(w, r, caller, repo, what)
 		return
 	}
+	if repo, what, ok := buildAddress(rest); ok {
+		s.gitBuilds(w, r, caller, repo, what)
+		return
+	}
 	if repo, what, ok := pullAddress(rest); ok {
 		s.gitPulls(w, r, caller, repo, what)
 		return

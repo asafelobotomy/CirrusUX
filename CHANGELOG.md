@@ -9,6 +9,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **To-do list.** Each repository has a **To do** tab: lines of what is left, ticked when done. Kept beside the repository, so it is in every backup (docs/GIT.md "To-do list").
+- **Webhooks.** A repository can tell up to five addresses about pushes and builds that end, signed with a secret if you set one (docs/GIT.md "Webhooks").
+- **Start a build with a token.** `POST /git/<repo>/builds` with a read and write access token starts a build, and `GET /git/<repo>/builds/<id>` says how it went. Such a build gets no secrets (docs/BUILDS.md).
 - Generated secrets for apps: a definition can use `{{secret:name}}` for a
   password the server makes at install, such as the one between an app and
   its database. It stays the same through updates and changed settings, is

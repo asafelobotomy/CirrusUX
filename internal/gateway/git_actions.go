@@ -103,6 +103,7 @@ var gitActionSpecs = map[string]actionSpec{
 				s.mirror.rename(a["name"], a["to"])
 			}
 			if err == nil {
+				s.webhooks.rename(a["name"], a["to"])
 				s.gitTokens.renameRepo(a["name"], a["to"])
 			}
 			return gitUndo("git_rename", gitArgs{"name": a["to"], "to": a["name"]}), nil, err
@@ -133,6 +134,9 @@ var gitActionSpecs = map[string]actionSpec{
 			if err == nil && s.secrets != nil {
 				// Gone for good: so are its secrets.
 				s.secrets.drop(githost.TrashName(a["trash"]))
+			}
+			if err == nil && s.webhooks != nil && !s.git.Exists(githost.TrashName(a["trash"])) {
+				s.webhooks.drop(githost.TrashName(a["trash"]))
 			}
 			return nil, nil, err
 		},
