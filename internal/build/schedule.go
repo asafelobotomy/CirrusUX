@@ -98,3 +98,29 @@ func (p Pipeline) Due(prev, now time.Time) bool {
 	}
 	return false
 }
+
+// next is the first time w names after now.
+func (w when) next(now time.Time) time.Time {
+	t := w.last(now)
+	switch w.every {
+	case "hourly":
+		return t.Add(time.Hour)
+	case "daily":
+		return t.AddDate(0, 0, 1)
+	}
+	return t.AddDate(0, 0, 7)
+}
+
+// Next is the first of the pipeline's scheduled times after now, or false
+// if it lists none.
+func (p Pipeline) Next(now time.Time) (time.Time, bool) {
+	var first time.Time
+	for _, s := range p.Schedule {
+		if w, err := parseWhen(s); err == nil {
+			if t := w.next(now); first.IsZero() || t.Before(first) {
+				first = t
+			}
+		}
+	}
+	return first, !first.IsZero()
+}

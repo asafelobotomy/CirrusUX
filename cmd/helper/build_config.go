@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"cirrusux/internal/build"
+	"cirrusux/internal/helperapi"
 )
 
 // buildConf is the builds module's settings in helper.env. Builds use the
@@ -91,6 +92,13 @@ func (b buildConf) maxMinutes() int {
 		return defaultBuildMinutes
 	}
 	return b.MaxMinutes
+}
+
+// shown is the limits as the panel shows them.
+func (b buildConf) shown() *helperapi.BuildLimits {
+	l := b.limits()
+	return &helperapi.BuildLimits{MemoryMB: l.MemoryMB, CPUs: l.CPUs, Minutes: b.maxMinutes(), Parallel: b.maxParallel(),
+		CacheMB: b.cacheMB(), ArtifactsMB: int(b.artifactBytes() >> 20), Root: b.Root}
 }
 
 func init() {

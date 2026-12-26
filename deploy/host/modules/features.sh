@@ -8,14 +8,16 @@
 #                and the apps module on the server
 #     terminal   SSH and SFTP to the server in the browser
 #     accounts   login accounts, SSH keys and file transfer settings
+#     files      the file manager: browse, upload, move and delete files in the
+#                folders this server is set up with (docs/FILES.md)
 #     network    change DNS and Tailscale settings; each change undoes itself
 #                unless kept
 #
 # In a split setup git and terminal belong to the gateway's host.env, and
-# builds, accounts and network to the server's; the other machine's names
+# builds, accounts, files and network to the server's; the other machine's names
 # are ignored. Taking a name away switches it off again.
 
-FEATURE_NAMES="git builds terminal accounts network"
+FEATURE_NAMES="git builds terminal accounts files network"
 
 # feature_names_ok NAMES: whether each is one of FEATURE_NAMES.
 feature_names_ok() {
@@ -48,6 +50,7 @@ _ft_server() {
 		echo "# Written by cirrusux-setup (features module) from CIRRUS_FEATURES."
 		if _ft_on builds; then echo "BUILDS=yes"; fi
 		if _ft_on accounts; then echo "ACCESS=yes"; fi
+		if _ft_on files; then echo "FILES=yes"; fi
 		if _ft_on network; then echo "NETWORK_EDIT=yes"; fi
 	)
 	helper_module features <<<"$text"

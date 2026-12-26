@@ -133,7 +133,8 @@ var containerVerbs = map[string]string{"container_start": "start", "container_st
 var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_report", "storage_scan",
 	"archive_delete", "os_check", "os_upgrade", "logs", "app_install", "app_remove", "app_update",
 	"self_upgrade", "self_rollback", "build_run", "build_cancel", "ssh_key_add", "ssh_key_remove", "account_lock", "account_unlock",
-	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert"}
+	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
+	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put"}
 
 // Actions is every action this agent runs, sorted. It goes in each snapshot.
 func Actions() []string {
@@ -181,6 +182,10 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		return helper(helperapi.CmdStayAwake, c.Args["minutes"])
 	case "allow_sleep":
 		return helper(helperapi.CmdAllowSleep)
+	case "sleep_now":
+		return helper(helperapi.CmdSleepNow)
+	case "transfers":
+		return helper(helperapi.CmdTransfers)
 	case "backup_run":
 		a.nudgeAwake(ctx)
 		return helper(helperapi.CmdBackupRun)
@@ -210,6 +215,8 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		return a.accountAction(ctx, c, helper)
 	case "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert":
 		return a.netAction(ctx, c, helper)
+	case "files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put":
+		return a.fileAction(ctx, c, helper)
 	case "build_run":
 		return a.startBuild(ctx, c.Args["run"], helper)
 	case "build_cancel":

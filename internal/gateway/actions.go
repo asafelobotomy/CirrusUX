@@ -193,7 +193,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	// "signed" is never taken from the panel: postAction adds it from the
 	// verified cache.
 	for _, k := range []string{"minutes", "name", "app", "store", "options", "tag", "digest", "source", "lines", "confirm",
-		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "mode", "hours", "tags"} {
+		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "mode", "hours", "tags", "file", "match", "was"} {
 		if v, ok := q.Args[k]; ok {
 			if clean.Args == nil {
 				clean.Args = map[string]string{}
@@ -247,6 +247,7 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, s.cfg.ServerName+" isn't awake. Wake it first.", http.StatusConflict)
 		return
 	}
+	finishFileArgs(&clean, userOf(r))
 	c := &Command{ActionReq: clean, Label: s.label(spec, clean.Args), Who: userOf(r), ReadOnly: spec.readOnly}
 	if spec.undo != nil {
 		c.Undo = spec.undo(clean.Args)

@@ -22,7 +22,8 @@ Cmnd_Alias CIRRUS_READ = /usr/local/sbin/cirrusux-helper features, \
                          /usr/local/sbin/cirrusux-helper security-status, \
                          /usr/local/sbin/cirrusux-helper egress-report, \
                          /usr/local/sbin/cirrusux-helper access-status, \
-                         /usr/local/sbin/cirrusux-helper net-status
+                         /usr/local/sbin/cirrusux-helper net-status, \
+                         /usr/local/sbin/cirrusux-helper transfers
 
 # Phase 2: the actions you confirm in the panel. Leave this alias out to
 # keep the panel read-only.
@@ -31,6 +32,7 @@ Cmnd_Alias CIRRUS_ACT = /usr/local/sbin/cirrusux-helper stay-awake 30, \
                         /usr/local/sbin/cirrusux-helper stay-awake forever, \
                         /usr/local/sbin/cirrusux-helper allow-sleep, \
                         /usr/local/sbin/cirrusux-helper nudge-awake, \
+                        /usr/local/sbin/cirrusux-helper sleep-now, \
                         /usr/local/sbin/cirrusux-helper backup-run, \
                         /usr/local/sbin/cirrusux-helper app-job *, \
                         /usr/local/sbin/cirrusux-helper os-check, \
@@ -60,4 +62,12 @@ Cmnd_Alias CIRRUS_NETWORK = /usr/local/sbin/cirrusux-helper net-dns *, \
                             /usr/local/sbin/cirrusux-helper net-confirm, \
                             /usr/local/sbin/cirrusux-helper net-revert
 
-cirrusux ALL=(root) NOPASSWD: CIRRUS_READ, CIRRUS_ACT, CIRRUS_ACCOUNTS, CIRRUS_NETWORK
+# The file manager (FILES=read or FILES=yes in helper.env). The wildcard is
+# a job ID; the path comes in a request file, and the helper decides which
+# folders it may be in and what may happen there (docs/FILES.md). Leave
+# this alias out to rule the file manager out altogether.
+Cmnd_Alias CIRRUS_FILES = /usr/local/sbin/cirrusux-helper files-do *, \
+                          /usr/local/sbin/cirrusux-helper files-get *, \
+                          /usr/local/sbin/cirrusux-helper files-put *
+
+cirrusux ALL=(root) NOPASSWD: CIRRUS_READ, CIRRUS_ACT, CIRRUS_ACCOUNTS, CIRRUS_NETWORK, CIRRUS_FILES

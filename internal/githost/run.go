@@ -38,6 +38,8 @@ type Host struct {
 	mu    sync.Mutex
 	locks map[string]*sync.RWMutex
 	sizes map[string]sizeEntry
+	// history is each repository's commits, as last counted (history.go).
+	history map[string]historyEntry
 
 	backends chan struct{} // one slot per running http-backend
 }

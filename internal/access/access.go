@@ -38,10 +38,12 @@ type SSH struct {
 	AuthMethods    string `json:"authMethods,omitempty"` // e.g. "publickey,keyboard-interactive"
 	// SFTP is on when sshd has an sftp subsystem; Internal when it is
 	// sshd's own (internal-sftp).
-	SFTP         bool     `json:"sftp"`
-	SFTPInternal bool     `json:"sftpInternal,omitempty"`
-	AllowUsers   []string `json:"allowUsers,omitempty"`
-	AllowGroups  []string `json:"allowGroups,omitempty"`
+	SFTP         bool `json:"sftp"`
+	SFTPInternal bool `json:"sftpInternal,omitempty"`
+	// SFTPLogs: it writes each file it moves to the journal (-l INFO).
+	SFTPLogs    bool     `json:"sftpLogs,omitempty"`
+	AllowUsers  []string `json:"allowUsers,omitempty"`
+	AllowGroups []string `json:"allowGroups,omitempty"`
 	// TOTP is on when sshd's PAM stack asks for a one-time code.
 	TOTP bool `json:"totp"`
 	// KeysFile is sshd's AuthorizedKeysFile; keys are only read from the
@@ -329,7 +331,8 @@ func ApplySSHDConfig(s *SSH, out string) {
 		case "subsystem":
 			name, cmd, _ := strings.Cut(v, " ")
 			if name == "sftp" {
-				s.SFTP, s.SFTPInternal = true, strings.TrimSpace(cmd) == "internal-sftp"
+				f := strings.Fields(cmd)
+				s.SFTP, s.SFTPInternal, s.SFTPLogs = true, len(f) > 0 && f[0] == "internal-sftp", logsFiles(f)
 			}
 		case "allowusers":
 			s.AllowUsers = append(s.AllowUsers, strings.Fields(v)...)
@@ -339,6 +342,21 @@ func ApplySSHDConfig(s *SSH, out string) {
 			s.KeysFile = v
 		}
 	}
+}
+
+// logsFiles reports whether an sftp server's arguments ask for a log line
+// per file: -l INFO or anything more talkative.
+func logsFiles(args []string) bool {
+	for i, a := range args {
+		level, ok := strings.CutPrefix(a, "-l")
+		if ok && level == "" && i+1 < len(args) {
+			level = args[i+1]
+		}
+		if ok && slices.Contains([]string{"INFO", "VERBOSE", "DEBUG", "DEBUG1", "DEBUG2", "DEBUG3"}, strings.ToUpper(level)) {
+			return true
+		}
+	}
+	return false
 }
 
 // DefaultKeysFile is the AuthorizedKeysFile the panel reads and writes.

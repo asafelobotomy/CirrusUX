@@ -40,6 +40,8 @@ func (s *Server) buildRoutes(mux, api *http.ServeMux) {
 	api.HandleFunc("GET /api/git/repos/{name}/secrets", on(s.secretList))
 	api.HandleFunc("PUT /api/git/repos/{name}/secrets/{key}", on(s.secretPut))
 	api.HandleFunc("DELETE /api/git/repos/{name}/secrets/{key}", on(s.secretDelete))
+	api.HandleFunc("GET /api/git/builds", on(s.buildsAll))
+	api.HandleFunc("GET /api/git/pipelines", on(s.pipelinesAll))
 	api.HandleFunc("GET /api/git/builds/{id}", on(s.buildGet))
 	api.HandleFunc("GET /api/git/builds/{id}/log", on(s.buildLog))
 	api.HandleFunc("POST /api/git/builds/{id}/cancel", on(s.buildCancel))

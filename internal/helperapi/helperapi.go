@@ -85,6 +85,17 @@ const (
 	CmdBuildJob    = "build-job"
 	CmdBuildCancel = "build-cancel"
 	CmdBuildRun    = "build-run"
+	// CmdSleepNow suspends the server in a few seconds, unless a job runs.
+	CmdSleepNow = "sleep-now"
+	// CmdTransfers reads what SFTP and FTPS moved from the journal.
+	CmdTransfers = "transfers"
+	// The file manager (files module, docs/FILES.md). Each takes the job
+	// whose request the agent left in RequestsDir (files.Request): paths
+	// are free text, so they never go on a command line. files-do looks
+	// and changes; files-get prints a file, files-put reads one from stdin.
+	CmdFilesDo  = "files-do"
+	CmdFilesGet = "files-get"
+	CmdFilesPut = "files-put"
 )
 
 var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -100,6 +111,7 @@ var Commands = []string{
 	CmdSelfUpgrade, CmdSelfRollback, CmdBuildJob, CmdBuildCancel,
 	CmdAccessStatus, CmdSSHKeyAdd, CmdSSHKeyRemove, CmdAccountLock, CmdAccountUnlock, CmdAccountCreate, CmdAccountRemove,
 	CmdNetStatus, CmdNetDNS, CmdNetTailscale, CmdNetConfirm, CmdNetRevert,
+	CmdSleepNow, CmdTransfers, CmdFilesDo, CmdFilesGet, CmdFilesPut,
 }
 
 // GatewayCommands are the only ones the gateway's machine allows in a split
@@ -150,11 +162,25 @@ const (
 	ModAccess    = "access"       // login accounts, SSH keys, SFTP and FTPS
 	ModNetEdit   = "network-edit" // DNS servers and Tailscale preferences, with automatic rollback
 	ModBuilds    = "builds"       // runs repositories' build pipelines in containers
+	ModFiles     = "files"        // the file manager, over the folders the other modules name
 )
 
 // Features is what `features` prints.
 type Features struct {
 	Modules []string `json:"modules"`
+	// Builds is what one build may use (builds module).
+	Builds *BuildLimits `json:"builds,omitempty"`
+}
+
+// BuildLimits is what the server lets a build use, for the panel to show.
+type BuildLimits struct {
+	MemoryMB    int  `json:"memoryMB"`
+	CPUs        int  `json:"cpus"`
+	Minutes     int  `json:"minutes"`
+	Parallel    int  `json:"parallel"`
+	CacheMB     int  `json:"cacheMB"`
+	ArtifactsMB int  `json:"artifactsMB"`
+	Root        bool `json:"root"`
 }
 
 // AppsInfo is what an install will use on this server: the same facts the

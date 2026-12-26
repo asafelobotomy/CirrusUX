@@ -32,6 +32,9 @@ func (s *Server) gitRoutes(api *http.ServeMux) {
 	api.HandleFunc("GET /api/git/repos/{name}/commits", on(s.gitCommits))
 	api.HandleFunc("GET /api/git/repos/{name}/commit/{sha}", on(s.gitCommit))
 	api.HandleFunc("GET /api/git/repos/{name}/archive", on(s.gitArchive))
+	api.HandleFunc("GET /api/git/repos/{name}/last", on(s.gitLast))
+	api.HandleFunc("GET /api/git/activity", on(s.gitActivity))
+	api.HandleFunc("PUT /api/git/me", on(s.gitMePut))
 	api.HandleFunc("GET /api/git/trash", on(s.gitTrash))
 	api.HandleFunc("GET /api/git/tokens", on(s.gitTokenList))
 	api.HandleFunc("POST /api/git/tokens", on(s.gitTokenCreate))
@@ -79,6 +82,12 @@ func (s *Server) gitTree(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	t, err := s.git.Tree(r.Context(), r.PathValue("name"), q.Get("ref"), q.Get("path"))
 	gitReply(w, t, err)
+}
+
+func (s *Server) gitLast(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	m, err := s.git.LastChanges(r.Context(), r.PathValue("name"), q.Get("ref"), q.Get("path"))
+	gitReply(w, m, err)
 }
 
 // download writes a file the browser saves, never shows. Its headers go

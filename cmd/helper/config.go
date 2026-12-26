@@ -80,6 +80,8 @@ type conf struct {
 	// and locks accounts.
 	Access  bool
 	NetEdit bool
+	// Files: FILES=read or yes, the file manager over the folders above.
+	Files string
 	// Builds: on, and the limits for each step (build_config.go).
 	Build buildConf
 }
@@ -151,6 +153,13 @@ var keys = map[string]func(c *conf, v string) error{
 			return fmt.Errorf("yes or no")
 		}
 		c.NetEdit = v == "yes"
+		return nil
+	},
+	"FILES": func(c *conf, v string) error {
+		if v != "yes" && v != "read" && v != "no" {
+			return fmt.Errorf("yes, read or no")
+		}
+		c.Files = v
 		return nil
 	},
 	"ACCESS": func(c *conf, v string) error {
@@ -297,7 +306,11 @@ func (c conf) features() helperapi.Features {
 	add(len(c.places().Roots) > 0, helperapi.ModStorage)
 	add(c.Access, helperapi.ModAccess)
 	add(c.NetEdit, helperapi.ModNetEdit)
-	add(c.Build.On && c.ContainerRuntime != "", helperapi.ModBuilds)
+	add(c.filesOn(), helperapi.ModFiles)
+	if c.Build.On && c.ContainerRuntime != "" {
+		add(true, helperapi.ModBuilds)
+		f.Builds = c.Build.shown()
+	}
 	return f
 }
 

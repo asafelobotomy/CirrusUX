@@ -46,6 +46,8 @@ type Server struct {
 	previewClient *http.Client
 	// git is Git hosting, nil when off (docs/GIT.md).
 	git       *githost.Host
+	files     *fileStore
+	gitPeople *gitPeople
 	gitTokens *gitTokenStore
 	// builds are Git hosting's builds (builds.go), nil when it is off.
 	builds *buildStore
@@ -101,6 +103,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	s.previewClient = newPreviewClient(cfg.StorePreviewPrivate)
 	s.newReleaseDefaults()
+	s.files = openFiles(filepath.Join(cfg.DataDir, "file-transfers.json"))
 	s.warnOpenHosts()
 	if cfg.TZ != nil {
 		s.zone = cfg.TZ
@@ -120,6 +123,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 		} else {
 			h.AllowPrivateImport = cfg.GitImportPrivate
 			s.git, s.gitTokens = h, openGitTokens(filepath.Join(cfg.DataDir, "git-tokens.json"))
+			s.gitPeople = openGitPeople(filepath.Join(cfg.DataDir, "git-people.json"))
 			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
@@ -159,6 +163,7 @@ func (s *Server) Handler() http.Handler {
 	s.gitRoutes(api)
 	s.terminalRoutes(api)
 	s.buildRoutes(mux, api)
+	s.fileRoutes(mux, api)
 	// Everything that believes an identity header first checks the name it
 	// was asked for (hosts.go); /agent/ has its own token instead.
 	mux.Handle("/api/", s.hostGate(s.auth(api)))
