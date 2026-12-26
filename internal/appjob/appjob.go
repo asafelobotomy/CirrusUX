@@ -26,9 +26,11 @@ import (
 
 // Request is what the agent asks for: one file per job.
 type Request struct {
-	Job     string            `json:"job"`
-	Action  string            `json:"action"` // install, remove or update
-	App     string            `json:"app"`
+	Job    string `json:"job"`
+	Action string `json:"action"` // install, remove, update or configure
+	App    string `json:"app"`
+	// Options are the owner's choices: all of them for an install or a
+	// configure; for an update, only those a newer definition newly asks for.
 	Options catalogue.Options `json:"options"`
 	// Update only: the version to move to, always of the catalogue's own
 	// image. Rolling back is an update to the previous version.
@@ -61,11 +63,11 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Source != "" && r.Source != store.BuiltIn && !store.ValidName(r.Source) {
 		return r, fmt.Errorf("bad source %q", r.Source)
 	}
-	if r.Definition != nil && (r.Source == "" || r.Source == store.BuiltIn || r.Action == "remove") {
+	if r.Definition != nil && (r.Source == "" || r.Source == store.BuiltIn || r.Action == "remove" || r.Action == "configure") {
 		return r, errors.New("a signed definition comes with an install or update from a CirrusStore source")
 	}
 	switch r.Action {
-	case "install", "remove":
+	case "install", "remove", "configure":
 		if r.Tag != "" || r.Digest != "" {
 			return r, fmt.Errorf("%s takes no version", r.Action)
 		}
@@ -85,6 +87,9 @@ type Runtime interface {
 	Pull(ctx context.Context, ref string, progress func(string)) error
 	Up(ctx context.Context, p catalogue.Plan, appDir string) error
 	Down(ctx context.Context, appID, appDir string) error
+	// Stop stops the app and keeps everything it needs to start again, so
+	// its folders can be copied while nothing writes to them.
+	Stop(ctx context.Context, appID, appDir string) error
 	// RemoveImage deletes a downloaded image; it fails if a container
 	// still uses it.
 	RemoveImage(ctx context.Context, ref string) error
@@ -110,6 +115,8 @@ type Env struct {
 	Chown func(path string, uid, gid int) error
 	// Copy copies a folder with owners and modes; nil uses CopyTree.
 	Copy func(src, dst string) error
+	// Free is the space left for dir, in bytes; nil skips the check (tests).
+	Free func(dir string) (uint64, error)
 }
 
 // Check validates a request fully, without changing anything: the helper
@@ -147,28 +154,43 @@ func (e *Env) check(r Request) (catalogue.App, origin, error) {
 				}
 			}
 		}
-	case "remove", "update":
+	case "remove", "update", "configure":
 		if !installed {
 			return app, o, fmt.Errorf("%s isn't installed from CirrusStore", app.Name)
 		}
-		if !emptyOptions(r.Options) {
-			return app, o, fmt.Errorf("%s takes no options", r.Action)
-		}
-		if r.Action == "update" {
-			rec, err := e.record(app.ID)
-			if err != nil {
-				return app, o, err
+		if r.Action == "remove" {
+			if !emptyOptions(r.Options) {
+				return app, o, errors.New("remove takes no options")
 			}
-			if r.Definition != nil {
-				if app.Tag != r.Tag || app.Digest != r.Digest {
-					return app, o, fmt.Errorf("the definition pins %s, not %s", app.Tag, r.Tag)
-				}
-				if o.Source == rec.Source && o.Serial == rec.Serial {
-					return app, o, fmt.Errorf("%s already has that definition", app.Name)
-				}
-			} else if rec.Tag == r.Tag && (rec.Digest == "" || rec.Digest == r.Digest) {
+			break
+		}
+		rec, err := e.record(app.ID)
+		if err != nil {
+			return app, o, err
+		}
+		if r.Action == "configure" {
+			return app, o, e.checkConfigure(app, rec, r.Options)
+		}
+		if r.Definition != nil {
+			// The definition's own pin, or the installed one when that is
+			// what stays: a newer definition never moves an app backwards.
+			keeps := r.Tag == rec.Tag && (rec.Digest == "" || r.Digest == rec.Digest)
+			if (app.Tag != r.Tag || app.Digest != r.Digest) && !keeps {
+				return app, o, fmt.Errorf("the definition pins %s, not %s", app.Tag, r.Tag)
+			}
+			if o.Source == rec.Source && o.Serial == rec.Serial {
+				return app, o, fmt.Errorf("%s already has that definition", app.Name)
+			}
+		} else {
+			if !emptyOptions(r.Options) {
+				return app, o, errors.New("an update takes options only with a newer definition")
+			}
+			if rec.Tag == r.Tag && (rec.Digest == "" || rec.Digest == r.Digest) {
 				return app, o, fmt.Errorf("%s is already at %s", app.Name, r.Tag)
 			}
+		}
+		if _, _, err := e.updatePlans(app, rec, r.Tag, r.Digest, r.Options, true); err != nil {
+			return app, o, err
 		}
 	}
 	return app, o, nil
@@ -192,7 +214,9 @@ func (e *Env) Run(ctx context.Context, r Request) error {
 	case "remove":
 		return e.finish(&st, e.remove(ctx, &st, app))
 	case "update":
-		return e.finish(&st, e.update(ctx, &st, app, r.Tag, r.Digest, o))
+		return e.finish(&st, e.update(ctx, &st, app, r.Tag, r.Digest, o, r.Options))
+	case "configure":
+		return e.finish(&st, e.configure(ctx, &st, app, r.Options))
 	}
 	return e.finish(&st, e.install(ctx, &st, app, r.Options, o))
 }
@@ -275,7 +299,7 @@ func (e *Env) finish(st *Status, err error) error {
 	if err != nil {
 		st.State, st.Error = "failed", err.Error()
 	} else {
-		st.Step = st.Name + map[string]string{"install": " is installed", "update": " is updated", "remove": " is removed"}[st.Action]
+		st.Step = st.Name + map[string]string{"install": " is installed", "update": " is updated", "remove": " is removed", "configure": " has its new settings"}[st.Action]
 	}
 	if werr := e.writeStatus(st); werr != nil && err == nil {
 		err = werr
