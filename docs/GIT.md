@@ -406,7 +406,7 @@ and written to Activity:
    read and write access to *Contents* of only the repositories you copy
    is enough. It is typed once, kept on the gateway in a file only its
    user can read, never shown again, and sent only to `github.com`.
-2. **The repository's GitHub address**, under **Copy to GitHub** on its
+2. **The repository's GitHub address**, under **Copy elsewhere** on its
    Settings tab: `https://github.com/owner/repository`. The repository has
    to exist there already.
 3. **When to copy**, for the repository or for every repository that has
@@ -455,6 +455,22 @@ on repositories whose copying is on.
 This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),
 and it only happens for repositories you set it for.
+
+### Another Git server
+
+The address doesn't have to be on GitHub. Any Git server reached over HTTPS works: GitLab, Codeberg, a Forgejo or Gitea of your own, a second CirrusUX. Write it as `https://host/owner/repository`, with no name or password in it.
+
+- **A token for this repository.** Under the address, type a token for that server, and a sign-in name if the server wants one (most take any name with a token as the password; Bitbucket wants `x-token-auth`). The server's GitHub token is never sent to another host, so nothing is copied there until this token is set. A repository on GitHub can have its own token as well, which is then used in place of the shared one: handy for a token that can write to that one repository only.
+- **The token stays with its host.** It is sent only to the host of the address it was set for, and a redirect to another address isn't followed. Saving an address on another host deletes it.
+- **Addresses inside your own network** are refused unless `CIRRUS_GIT_IMPORT_PRIVATE=1` is set, as for importing.
+- **Releases** are published on GitHub only. On another server the tag is copied, and the release stays on CirrusUX.
+- The error codes that speak of GitHub (`CG-411` to `CG-415`, `CG-521` to `CG-530`) are the same for another server; the message names the host.
+
+### Bringing in by the clock
+
+**Hours between bring-ins** makes the gateway look at the other place every so many hours and bring in what it has and this server lacks, just as **Bring in** does when pressed: only forwards, nothing here overwritten or deleted. Set it to 0 to bring in only when you ask. Builds start for what comes in, as for a push. Activity gets a line when something came in, and one when it starts failing (not one every round); the repository's Settings show the last failure.
+
+With this and a copy rule, a repository can follow one that lives elsewhere, or be the place two machines both push to while GitHub keeps a copy.
 
 ## Search and blame
 

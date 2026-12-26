@@ -12,7 +12,7 @@
   import RefPicker from './RefPicker.svelte';
   import { archiveUrl, getBlob, getBuildSettings, getCommits, getLast, getMirror, getTree, type Blob, type Commit, type Repo, type Tree } from './api';
   import { pushMode, type BuildRun, type BuildSettings } from './builds';
-  import { ruleWords, type MirrorView } from './mirror';
+  import { place, ruleWords, type MirrorView } from './mirror';
   import { gitHref, pathTrail } from './diff';
   import { ApiError, has, mode } from '../api.svelte';
   import { fmtAgo, fmtDayTime } from '../time.svelte';
@@ -132,7 +132,7 @@
           <div><dt>Default branch</dt><dd><code>{repo.defaultBranch}</code></dd></div>
           {#if repo.protect}<div><dt>Protected</dt><dd>{#if repo.protect === 'default'}<code>{repo.defaultBranch}</code>{' '}{/if}{PROTECT[repo.protect]}</dd></div>{/if}
           {#if settings}<div><dt>Builds</dt><dd>{PUSH[pushMode(settings)]}</dd></div>{/if}
-          {#if mirror}<div><dt>Copy on GitHub</dt><dd>{#if mirror.repo?.url}<a href={mirror.repo.url} target="_blank" rel="noreferrer noopener">{ruleWords(mirror.repo.mode || mirror.default.mode, mirror.repo.hours || mirror.default.hours || 6)}</a>{:else}Not set up{/if}</dd></div>{/if}
+          {#if mirror}<div><dt>Copy on {mirror.repo?.url ? place(mirror.repo.url) : 'GitHub'}</dt><dd>{#if mirror.repo?.url}<a href={mirror.repo.url} target="_blank" rel="noreferrer noopener">{ruleWords(mirror.repo.mode || mirror.default.mode, mirror.repo.hours || mirror.default.hours || 6)}</a>{:else}Not set up{/if}</dd></div>{/if}
           <div><dt>Size</dt><dd>{fmtBytes(repo.size, false, true)}</dd></div>
         </dl>
       </div>

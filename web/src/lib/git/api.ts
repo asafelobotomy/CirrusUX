@@ -125,12 +125,15 @@ export const putSecret = (name: string, key: string, value: string): Promise<Sec
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteSecret = (name: string, key: string): Promise<SecretInfo[]> =>
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'DELETE' });
-// Copies to GitHub. The token goes straight to the gateway, like a secret.
+// Copies to GitHub or another Git server. A token goes straight to the gateway, like a secret.
 export const getMirror = (name: string): Promise<MirrorView> =>
   mode.live ? api(repoPath(name) + '/mirror') : Promise.resolve({ tokenSet: null, default: { mode: 'off' }, repo: { url: '', mode: '' } });
 export const putMirrorToken = (value: string): Promise<MirrorView> =>
   api('/api/git/mirror/token', { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteMirrorToken = (): Promise<MirrorView> => api('/api/git/mirror/token', { method: 'DELETE' });
+export const putOwnToken = (name: string, user: string, value: string): Promise<MirrorView> =>
+  api(repoPath(name) + '/mirror/token', { method: 'PUT', body: JSON.stringify({ user, value }) });
+export const deleteOwnToken = (name: string): Promise<MirrorView> => api(repoPath(name) + '/mirror/token', { method: 'DELETE' });
 export const pullFromGitHub = (name: string): Promise<{ done: string }> =>
   api(repoPath(name) + '/mirror/pull', { method: 'POST' });
 export const copyToGitHub = (name: string): Promise<{ done: string }> =>

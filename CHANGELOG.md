@@ -11,6 +11,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Copies to any Git server.** A repository's copy address can be on GitLab, Codeberg, Forgejo, Gitea or any other Git server reached over HTTPS, not only GitHub. Each repository can have its own token, which is sent to that host alone (docs/GIT.md "Another Git server").
+- **Bring in by the clock.** A repository can bring in what its copy elsewhere has every so many hours, only ever forwards, in place of pressing **Bring in**.
 - **Search across repositories.** The Repositories page has a search box that looks for words in the files of every repository's default branch, and in file names. Each match links to its file (docs/GIT.md "Search and blame").
 - **Blame.** A file's page has "Show blame", which puts beside each line who last changed it and when, linked to that commit.
 - Git hosting: a **health check**. The gateway reads every repository whole

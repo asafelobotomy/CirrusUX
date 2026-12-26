@@ -32,6 +32,9 @@ type Host struct {
 	// GitHubBase stands in for https://github.com/ in PushOut. Tests set it
 	// to a local folder; nothing in service does.
 	GitHubBase string
+	// Stand maps the start of other addresses to local folders, likewise
+	// for tests only.
+	Stand map[string]string
 	// insideFn replaces InsideNetwork in tests, whose servers are on loopback.
 	insideFn func(netip.Addr) bool
 

@@ -98,7 +98,7 @@
     </section>
     {#if mirror}
       <section>
-        <h3>Copy to GitHub</h3>
+        <h3>Copy elsewhere</h3>
         <p class="muted c-small c-wrap">{mirror.repo?.url ? `${mirror.repo.url}, ${ruleWords(mirror.repo.mode || mirror.default.mode, mirror.repo.hours || mirror.default.hours || 6)}.` : 'Not set up for this repository.'}</p>
         <a class="c-link" href={full}>{mirror.repo?.url ? 'Change it' : 'Set it up'}</a>
       </section>

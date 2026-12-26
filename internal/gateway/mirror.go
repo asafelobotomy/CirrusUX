@@ -18,9 +18,9 @@ import (
 	"cirrusux/internal/githost"
 )
 
-// Copies to GitHub (docs/GIT.md). A repository that names its GitHub
-// address is pushed there by the gateway, with a token kept here, when its
-// way of copying says so. Off until a person sets it, and that is
+// Copies to GitHub or another Git server (docs/GIT.md). A repository that
+// names its address there is pushed to it by the gateway, with a token
+// kept here, when its way of copying says so. Off until a person sets it, and that is
 // confirmed and logged like any change. Nothing on GitHub is overwritten
 // or deleted: a branch that moved on there is reported, not forced.
 
@@ -50,6 +50,17 @@ type MirrorRule struct {
 type MirrorRepo struct {
 	URL string `json:"url"`
 	MirrorRule
+	// Pull is how many hours pass between bring-ins from URL; 0 brings
+	// in only when a person asks (mirror_pull.go).
+	Pull int `json:"pull,omitempty"`
+}
+
+// ownSign is one repository's own way of signing in at its address, used
+// before the server's GitHub token (mirror_sign.go).
+type ownSign struct {
+	User  string    `json:"user,omitempty"`
+	Token string    `json:"token"`
+	Set   time.Time `json:"set"`
 }
 
 type mirrorState struct {
@@ -61,6 +72,10 @@ type mirrorState struct {
 	// went wrong.
 	Tried string `json:"tried,omitempty"`
 	Error string `json:"error,omitempty"`
+	// LastPull is the last bring-in by the clock, and PullError how it
+	// went wrong.
+	LastPull  *time.Time `json:"lastPull,omitempty"`
+	PullError string     `json:"pullError,omitempty"`
 }
 
 type mirrorFile struct {
@@ -68,6 +83,7 @@ type mirrorFile struct {
 	TokenSet *time.Time              `json:"tokenSet,omitempty"`
 	Default  MirrorRule              `json:"default"`
 	Repos    map[string]MirrorRepo   `json:"repos,omitempty"`
+	Own      map[string]ownSign      `json:"own,omitempty"`
 	State    map[string]*mirrorState `json:"state,omitempty"`
 }
 
@@ -123,6 +139,10 @@ func (st *mirrorStore) rename(from, to string) {
 		if s, ok := st.f.State[from]; ok {
 			delete(st.f.State, from)
 			st.f.State[to] = s
+		}
+		if o, ok := st.f.Own[from]; ok {
+			delete(st.f.Own, from)
+			st.f.Own[to] = o
 		}
 		_ = st.save()
 	}
@@ -185,6 +205,7 @@ func (s *Server) mirrorDue(ctx context.Context, now time.Time) {
 	names := slices.Sorted(maps.Keys(s.mirror.f.Repos))
 	s.mirror.mu.Unlock()
 	for _, repo := range names {
+		s.pullDue(ctx, repo, now)
 		s.mirrorRepo(ctx, repo, now, false)
 	}
 }
@@ -198,7 +219,7 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 	defer st.run.Unlock()
 	st.mu.Lock()
 	cfg, rule := st.rule(repo)
-	token := st.f.Token
+	user, token := st.sign(repo, cfg.URL)
 	state := mirrorState{}
 	if p := st.f.State[repo]; p != nil {
 		state = *p
@@ -207,9 +228,9 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 	st.mu.Unlock()
 	switch {
 	case cfg.URL == "":
-		return "", githost.Errf(githost.CodeCopyAddress, "%s has no GitHub address set", repo)
+		return "", githost.Errf(githost.CodeCopyAddress, "%s has no address to copy to", repo)
 	case token == "":
-		return "", githost.Errf(githost.CodeCopyNoToken, "No GitHub token is set")
+		return "", errNoSign(cfg.URL)
 	case !force && rule.Mode == MirrorOff:
 		return "", nil
 	case !force && rule.Mode == MirrorTimer && now.Sub(state.LastTry) < time.Duration(rule.Hours)*time.Hour:
@@ -217,6 +238,7 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
+	place := githost.Place(cfg.URL)
 	refs, err := s.git.Refs(ctx, repo)
 	if err != nil {
 		return "", err
@@ -234,13 +256,13 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 		if rule.Mode == MirrorTimer && !force {
 			s.mirrorSave(repo, func(m *mirrorState) { m.LastTry = now })
 		}
-		return "GitHub already has everything that can be copied", nil
+		return place + " already has everything that can be copied", nil
 	}
 	tried := triedKey(send, refs)
 	if !force && state.Error != "" && state.Tried == tried && now.Sub(state.LastTry) < mirrorRetry {
 		return "", nil // the same copy just failed; not yet again
 	}
-	err = s.git.PushOut(ctx, repo, cfg.URL, token, send)
+	err = s.git.PushOut(ctx, repo, cfg.URL, user, token, send)
 	s.mirrorSave(repo, func(m *mirrorState) {
 		m.LastTry, m.Tried, m.Error = now, tried, ""
 		if err != nil {
@@ -255,16 +277,16 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 		}
 		m.LastCopy = &now
 	})
-	const who = "Copies to GitHub"
+	who := "Copies to " + place
 	if err != nil {
 		e := gitCoded(err)
-		slog.Info("copy to GitHub failed", "repo", repo, "code", e.Code, "msg", e.Msg)
+		slog.Info("copy failed", "to", place, "repo", repo, "code", e.Code, "msg", e.Msg)
 		if state.Error != err.Error() || force { // said once, not every try
-			s.record(AuditEntry{Who: who, What: "Copy of " + repo + " to GitHub (failed)", Result: err.Error()})
+			s.record(AuditEntry{Who: who, What: "Copy of " + repo + " to " + place + " (failed)", Result: err.Error()})
 		}
 		return "", err
 	}
-	done := fmt.Sprintf("Copied %s of %s to GitHub", refCount(send), repo)
+	done := fmt.Sprintf("Copied %s of %s to %s", refCount(send), repo, place)
 	s.record(AuditEntry{Who: who, What: done})
 	return done, nil
 }

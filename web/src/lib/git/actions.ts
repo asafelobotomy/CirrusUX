@@ -3,8 +3,12 @@
 import { ask, toast, type Confirm } from '../state/ui.svelte';
 import { sendAction, type ActionReq } from '../state/actions';
 import { mode } from '../api.svelte';
+<<<<<<< HEAD
 import { ruleWords } from './mirror';
 import { mergeHow } from './pulls';
+=======
+import { place, pullWords, ruleWords } from './mirror';
+>>>>>>> bd49351 (Git hosting: copies to any Git server, and bring-in by the clock)
 
 type Args = Record<string, string>;
 type Copy = Pick<Confirm, 'title' | 'body' | 'confirmLabel' | 'changelog'> & { undo?: string; danger?: boolean; typed?: string };
@@ -153,12 +157,12 @@ const COPY: Record<string, (a: Args) => Copy> = {
     confirmLabel: 'Undo the merge', changelog: `Undid the merge of pull request ${a.number} of ${a.name}`,
   }),
   git_mirror: (a) => ({
-    title: a.url ? `Copy ${a.name} to GitHub?` : `Stop copying ${a.name} to GitHub?`,
+    title: a.url ? `Copy ${a.name} to ${place(a.url)}?` : `Stop copying ${a.name}?`,
     body: a.url
-      ? `The gateway pushes ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. It never overwrites or deletes anything on GitHub: a branch that has moved on there is reported instead.`
-      : 'Nothing more is sent. What GitHub has stays there.',
+      ? `The gateway pushes ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. It never overwrites or deletes anything there: a branch that has moved on there is reported instead.${pullWords(a.pull)}`
+      : 'Nothing more is sent or brought in. What the other place has stays there. This repository\'s own token, if it has one, is deleted.',
     confirmLabel: 'Save',
-    changelog: a.url ? `Copy ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}` : `Stopped copying ${a.name} to GitHub`,
+    changelog: a.url ? `Copy ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}` : `Stopped copying ${a.name} elsewhere`,
     undo: 'Put the old setting back',
   }),
   git_mirror_default: (a) => ({
