@@ -162,7 +162,7 @@
       {/if}
     </Card>
     <div class="c-stack">
-      <Card title="Assistant" subtitle={`What may be sent to the assistant's service when you ask it something. ${!mode.live || mode.assistant.enabled ? 'An owner can change it by running setup again.' : 'It is off.'}`}>
+      <Card title="Assistant" subtitle={`What may be sent to the assistant's service when you ask it something. ${!mode.live || mode.assistant.enabled ? 'Run setup again to change it.' : 'It is off.'}`}>
         <ul class="pol">
           {#each [{ on: summaries, text: 'Summaries, with addresses and paths masked' }, { on: summaries && (!mode.live || mode.assistant.logs), text: 'Log lines, but only the ones you select' }] as p (p.text)}
             <li class:off={!p.on}>{#if p.on}<Check size={15} />{:else}<X size={15} />{/if}{p.text}{p.on ? '' : ': not allowed'}</li>

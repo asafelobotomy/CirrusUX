@@ -26,9 +26,9 @@ export const dropRequest = (login: string): Promise<void> => (mode.live ? send('
 // ---- a person's own sign-in ----
 
 export interface MySignIn {
-  /** False for the shared password, which has nothing of its own. */
+  /** False for the home network password, which has nothing of its own. */
   account: boolean;
-  /** Signed in with the shared password, and there is no account yet to be the owner's. */
+  /** Signed in with the home network password, and there is no account yet to be the owner's. */
   canMake: boolean;
   password: boolean; twoStep: boolean; recoveryLeft: number; tailscale: string;
   /** The rules ask this person for a code. */

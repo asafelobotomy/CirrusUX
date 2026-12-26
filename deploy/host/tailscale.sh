@@ -116,7 +116,8 @@ ts_settings() {
 }
 
 # ts_publish turns on `tailscale serve` for a machine that is already set
-# up, and lets the login this machine joined with into the panel.
+# up, and lets the login this machine joined with into the panel when no login
+# does yet: the panel is for one person, so a second is never added.
 ts_publish() {
 	local env=$ROOT/etc/cirrusux/gateway.env login users
 	if [ ! -f "$CONFIG" ] || [ ! -f "$env" ]; then
@@ -134,9 +135,13 @@ ts_publish() {
 	users=$(_env_get "$env" CIRRUS_ALLOWED_USERS)
 	[[ $users != *"<"* ]] || users=""
 	# A machine that joined with a tag has no person's login to let in.
-	if [[ $login == *@* ]] && [[ ",${users// /,}," != *",$login,"* ]]; then
+	if [ -n "${users//[ ,]/}" ]; then
+		if [[ $login == *@* ]] && [[ ",${users// /,}," != *",$login,"* ]]; then
+			warn "this machine is on Tailscale as $login, but the panel is for one person and opens for ${users%%[ ,]*}. If you are $login, put that login in CIRRUS_ALLOWED_USERS in $env instead and restart cirrusux-gateway"
+		fi
+	elif [[ $login == *@* ]]; then
 		_env_change "$env" "let $login sign in to the panel (CIRRUS_ALLOWED_USERS in gateway.env)" \
-			"CIRRUS_ALLOWED_USERS=${users:+$users,}$login"
+			"CIRRUS_ALLOWED_USERS=$login"
 		if unit_active cirrusux-gateway.service; then
 			change "restart cirrusux-gateway (new sign-in)" "—" restart_unit cirrusux-gateway.service
 		fi

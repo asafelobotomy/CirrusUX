@@ -110,7 +110,7 @@
           <IconTile size={48}><Sparkles /></IconTile>
           {#if chats.off}
             <h2>{mode.assistant.name} is switched off</h2>
-            <p class="muted">A model is set up, but the panel's setting says nothing may be sent to it. An owner can change that by running setup again from Settings.</p>
+            <p class="muted">A model is set up, but the panel's setting says nothing may be sent to it. Run setup again from Settings to change that.</p>
           {:else}
             <h2>No model is set up yet</h2>
             <p class="muted">The chat needs a model to talk to: one running on your own hardware, such as Ollama, or a hosted service you have a key for.</p>

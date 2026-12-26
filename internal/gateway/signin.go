@@ -124,12 +124,16 @@ func (s *Server) signinPost(w http.ResponseWriter, r *http.Request) {
 	if shared {
 		s.local.passed(from, "")
 		setCookie(w, sessionCookie, s.local.open(localSession{Password: passwordTag(stored)}), int(sessionMax.Seconds()))
-		s.record(AuditEntry{Who: s.cfg.Local.User, Area: areaPeople, What: "Signed in on the local address from " + from.String() + " with the shared password"})
+		s.record(AuditEntry{Who: s.cfg.Local.User, Area: areaPeople, What: "Signed in on the local address from " + from.String() + " with the home network password"})
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 	if _, ok := s.people.Access(p.ID); !ok {
-		s.signinForm(w, r, http.StatusForbidden, "This account is switched off. An owner can switch it on again.", name)
+		offMsg := "This account is switched off. An owner can switch it on again."
+		if s.people.One {
+			offMsg = "This account doesn't open the panel, which is for its owner alone."
+		}
+		s.signinForm(w, r, http.StatusForbidden, offMsg, name)
 		return
 	}
 	s.startSteps(w, r, signStep{person: p.ID, tag: passwordTag(p.Password), trust: r.PostForm.Get("trust") == "1"})
@@ -222,6 +226,9 @@ func (s *Server) showStep(w http.ResponseWriter, r *http.Request, id string, st 
 		setCookie(w, sessionCookie, s.local.open(stay), age)
 		setCookie(w, stepCookie, "", -1)
 		s.record(AuditEntry{Who: p.ID, Area: areaPeople, What: "Signed in on the local address from " + remoteAddr(r).String()})
+		if st.made {
+			s.retireShared(p.ID)
+		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	case "setup":

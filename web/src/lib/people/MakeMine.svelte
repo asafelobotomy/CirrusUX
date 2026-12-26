@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The owner's own account, on a panel that has only the shared password.
+  // The owner's own account, on a panel that has only the home network password.
   // The gateway then leads through setting up codes, and signs in with it.
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
@@ -30,7 +30,7 @@
   }
 </script>
 
-<Card title="Make a sign-in of your own" subtitle="You're using the shared password, which has no codes. With an account of your own you can turn it off.">
+<Card title="Make a sign-in of your own" subtitle="You're using the home network password, which has no codes. It is switched off once you have signed in with your own account.">
   <form class="c-stack" onsubmit={make}>
     <div class="c-grid" style:--min="220px">
       <label class="c-field">Your name<input class="c-input" bind:value={name} maxlength="80" autocomplete="name" /></label>

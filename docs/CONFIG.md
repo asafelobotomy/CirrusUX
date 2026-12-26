@@ -47,7 +47,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_AUTH` | `tailscale` | `tailscale`: trust `Tailscale-User-Login` from `tailscale serve`. `header`: trust `CIRRUS_AUTH_HEADER` from a reverse proxy that signed the user in |
 | `CIRRUS_AUTH_HEADER` | `Remote-User` | The header a reverse proxy sets (header mode) |
 | `CIRRUS_TRUSTED_PROXIES` | `127.0.0.1,::1` | Addresses or prefixes the identity header is believed from |
-| `CIRRUS_ALLOWED_USERS` | — (required unless `CIRRUS_LOCAL_LISTEN` is set) | The owner's login through Tailscale or the proxy. The panel is for one person for now ([PEOPLE.md](PEOPLE.md)); several, separated by commas, each open it as the owner. A login taken out of here is shut out |
+| `CIRRUS_ALLOWED_USERS` | — (required unless `CIRRUS_LOCAL_LISTEN` is set) | The owner's login through Tailscale or the proxy. The panel is for one person ([PEOPLE.md](PEOPLE.md)), so of several only the first opens it. A login taken out of here is shut out |
 | `CIRRUS_LOCAL_LISTEN` | — (off) | The panel's local address, e.g. `:8443`: HTTPS straight from the local network with a password of its own, no Tailscale or proxy needed (INSTALL.md, "Without Tailscale"). Set the password with `sudo cirrusux-setup panel-passwd`. With it set, `CIRRUS_ALLOWED_USERS` may be empty |
 | `CIRRUS_LOCAL_ALLOW` | private networks | Addresses or prefixes that may open the local address at all: by default loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fe80::/10, fc00::/7. Others get 403 |
 | `CIRRUS_LOCAL_TLS_CERT`, `CIRRUS_LOCAL_TLS_KEY` | — (self-signed) | A certificate and key of your own (PEM) for the local address, read again when they change. Without them the gateway makes a self-signed one in `CIRRUS_DATA_DIR/local-tls/` and logs its fingerprint |
@@ -153,10 +153,10 @@ account's expiry date to 2 January 1970, which stops every login, keys
 included; unlocking only clears that date, never one set by hand. The last
 unlocked admin can't be locked, and an account's last key can't be removed
 while sshd has password logins off. Creating and deleting accounts, and
-setting passwords and one-time codes, stay on the server. The panel can
-create an account (`useradd`, with a home folder, no password and no key,
-marked "CirrusUX panel" in its comment) and remove one it made (`userdel`,
-home folder kept), never the last admin who can log in.
+setting passwords and one-time codes, stay on the server. The panel makes
+no accounts, as it is for one person ([PEOPLE.md](PEOPLE.md)). One it made
+before 0.15.0 (marked "CirrusUX panel" in its comment) can be removed
+(`userdel`, home folder kept), never the last admin who can log in.
 
 The agent's service can't see home folders or write to `/etc`, and neither
 can what it starts. So the helper runs these commands, and the ones that

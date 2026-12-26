@@ -62,9 +62,9 @@ The password git sent isn't an access token this server knows. It was mistyped, 
 
 ### CG-103: The token's owner may no longer sign in
 
-The token is real, but the person who made it is no longer in CIRRUS_ALLOWED_USERS.
+The token is real, but the person who made it is not the panel's owner any more. A token made while signed in with the home network password stops working when that password is switched off.
 
-**What to do:** Add the person back to CIRRUS_ALLOWED_USERS, or use a token made by someone who is on it.
+**What to do:** Sign in to the panel as its owner and make a new token on the Git page.
 
 ### CG-104: This token can only read
 

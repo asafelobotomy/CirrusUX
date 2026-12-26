@@ -235,7 +235,7 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.mayAct(accessOf(r), clean) {
-		http.Error(w, mayNot, http.StatusForbidden)
+		http.Error(w, s.refusal(clean.Action), http.StatusForbidden)
 		return
 	}
 	if err := s.checkSelf(clean, snap); err != nil {
@@ -257,7 +257,9 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 	finishFileArgs(&clean, userOf(r))
 	c := &Command{ActionReq: clean, Label: s.label(spec, clean.Args), Who: userOf(r), ReadOnly: spec.readOnly}
 	if spec.undo != nil {
-		c.Undo = spec.undo(clean.Args)
+		if u := spec.undo(clean.Args); u != nil && !s.manyOnlyAction(u.Action) {
+			c.Undo = u
+		}
 	}
 	if clean.Action == "app_install" {
 		if err := s.installApp(clean.Args); err != nil {

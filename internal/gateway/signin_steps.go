@@ -16,6 +16,7 @@ type signStep struct {
 	started time.Time
 	trust   bool
 	coded   bool
+	made    bool     // the owner has just made this account (people_own.go)
 	secret  string   // for the authenticator app being set up
 	codes   []string // recovery codes they are looking at
 }

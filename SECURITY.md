@@ -55,12 +55,11 @@ turn it on, and each can be left out for good:
 
 - **Accounts** (`ACCESS=yes`, and the `CIRRUS_ACCOUNTS` sudoers rules).
   Whoever can use the panel can then add and remove SSH keys for any
-  person's account, lock and unlock accounts, and create or remove
-  accounts, administrators included. Adding a key to an administrator's
+  person's account, lock and unlock accounts, and remove accounts the
+  panel made. It makes no new ones. Adding a key to an administrator's
   account is a way to log in as that administrator, so treat panel access
   as you would a login on the server. The helper refuses root and system
-  accounts, removes only accounts the panel made, and won't lock or
-  remove the last administrator who can log in. To let the panel read
+  accounts, and won't lock or remove the last administrator who can log in. To let the panel read
   accounts but not change them, delete `CIRRUS_ACCOUNTS` from the last
   line of `/etc/sudoers.d/cirrusux`.
 - **Network changes** (`NETWORK_EDIT=yes`, and the `CIRRUS_NETWORK`

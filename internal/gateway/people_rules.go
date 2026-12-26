@@ -53,12 +53,12 @@ func (s *Server) sharedPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.local == nil || !s.local.sharedOn("") {
-		http.Error(w, "There is no shared password (sudo cirrusux-setup panel-passwd sets one)", http.StatusConflict)
+		http.Error(w, "There is no home network password (sudo cirrusux-setup panel-passwd sets one)", http.StatusConflict)
 		return
 	}
-	tag, what := "", "Turned the shared password for the home network on"
+	tag, what := "", "Turned the home network password on"
 	if !body.On {
-		tag, what = s.local.sharedTag(), "Turned the shared password for the home network off"
+		tag, what = s.local.sharedTag(), "Turned the home network password off"
 	}
 	if err := s.people.SetSharedOff(tag); err != nil {
 		peopleError(w, err)
