@@ -75,6 +75,11 @@ export async function send(things: Thing[], to: string, move: boolean): Promise<
   return true;
 }
 
+async function arrived(path: string): Promise<boolean> {
+  await new Promise((r) => setTimeout(r, 800));
+  return api.listFolder(dirOf(path)).then((l) => l.entries.some((e) => e.name === baseOf(path)), () => false);
+}
+
 async function run(jobs: { from: string; to: string }[], to: string, move: boolean): Promise<void> {
   const rows = jobs.map((j) => {
     const s = $state<Sending>({ name: baseOf(j.from), to: j.to, size: 0, sent: 0, state: 'waiting', what: move ? 'move' : 'copy', stop: new AbortController() });
@@ -97,6 +102,8 @@ async function run(jobs: { from: string; to: string }[], to: string, move: boole
       if (!move) undo.push({ action: 'files_delete', args: { file: j.to } });
       else if (p.renamed) undo.push({ action: 'files_move', args: { file: j.to, to: j.from } });
     } catch (e) {
+      // Stopped a moment too late, it is there after all.
+      if (s.stop.signal.aborted && await arrived(j.to)) { s.state = 'done'; done++; continue; }
       s.state = 'failed';
       s.error = s.stop.signal.aborted ? 'Stopped' : (e as Error).message;
       wrong ||= s.error;
