@@ -173,7 +173,7 @@ export function startDemoStore(): void {
   store.installed = ['jellyfin', 'navidrome'].map((id) => {
     const a = store.catalogue.find((x) => x.id === id)!;
     const main = a.ports.find((p) => p.main) ?? a.ports[0];
-    return { id, name: a.name, tag: a.tag, digest: a.digest, runtime: 'podman', mainPort: main.host, https: main.https, installed: new Date(now().getTime() - 9 * 86400_000) };
+    return { id, name: a.name, tag: a.tag, digest: a.digest, runtime: 'podman', mainPort: main.host, https: main.https, installed: new Date(now().getTime() - 9 * 86400_000), options: {} };
   });
 }
 
@@ -257,7 +257,7 @@ export function demoJob(action: 'install' | 'remove' | 'update', app: CatalogueA
       j.detail = `backup in /srv/cirrusux/archive/${app.id}-before-${rec.previousTag}-…`;
     } else if (action === 'install') {
       const main = app.ports.find((p) => p.main) ?? app.ports[0];
-      store.installed.push({ id: app.id, name: app.name, tag: app.tag, runtime: 'podman', mainPort: main.host, https: main.https, installed: now(),
+      store.installed.push({ id: app.id, name: app.name, tag: app.tag, runtime: 'podman', mainPort: main.host, https: main.https, installed: now(), options: {},
         source: app.source === BUILT_IN ? undefined : app.source, serial: app.serial });
       j.step = `${app.name} is installed`;
     } else {

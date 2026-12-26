@@ -152,9 +152,9 @@ stable"; breaking it needs a new major version or a migration that runs by
 itself.
 
 The official CirrusStore catalogue lives in its own repository,
-`asafelobotomy/cirrusstore`, published with GitHub Pages. It is signed with
-`make store-site KEY=...` (or that repository's own signing script), which
-needs the offline key; only the maintainer runs it.
+`asafelobotomy/cirrusstore`, published with GitHub Pages. It is signed
+there with `scripts/sign.sh`, which needs the offline key; only the
+maintainer runs it.
 
 ## House rules
 
