@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
+	"strconv"
 	"time"
 
 	"cirrusux/internal/access"
@@ -46,7 +48,32 @@ func (s *Server) terminalInfo(w http.ResponseWriter, r *http.Request) {
 	} else {
 		info["publicKey"] = k
 	}
+	info["max"] = terminalSessions
+	info["sessions"] = s.ownTerminals(userOf(r))
 	writeJSON(w, info)
+}
+
+// openTerminal is a running session, as the page lists it.
+type openTerminal struct {
+	ID      string    `json:"id"`
+	User    string    `json:"user"`
+	Kind    string    `json:"kind"`
+	Started time.Time `json:"started"`
+	Open    bool      `json:"open"` // a page is showing it
+}
+
+// ownTerminals lists one person's running sessions, oldest first.
+func (s *Server) ownTerminals(who string) []openTerminal {
+	s.terms.mu.Lock()
+	defer s.terms.mu.Unlock()
+	list := []openTerminal{}
+	for _, x := range s.terms.sessions {
+		if x.owner == who {
+			list = append(list, openTerminal{x.id, x.user, x.kind, x.started, x.out.open()})
+		}
+	}
+	slices.SortFunc(list, func(a, b openTerminal) int { return a.Started.Compare(b.Started) })
+	return list
 }
 
 func (s *Server) terminalOpen(w http.ResponseWriter, r *http.Request) {
@@ -105,49 +132,44 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) *termSession {
 	return sess
 }
 
-// terminalOutput streams the session's output until it ends. One reader
-// at a time; a page that reloads takes over where the last one stopped.
+// terminalOutput streams the session's output until it ends, from a place
+// in it (?from=) and to one page at a time. A page names itself (?view=)
+// and takes over from another only when asked to (?take=1). Where the
+// stream starts, and how much there was then, go in two headers.
 func (s *Server) terminalOutput(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(w, r)
 	if sess == nil {
 		return
 	}
-	sess.mu.Lock()
-	if sess.reading {
-		sess.mu.Unlock()
-		http.Error(w, "this terminal is open in another tab", http.StatusConflict)
+	q := r.URL.Query()
+	from, _ := strconv.ParseInt(q.Get("from"), 10, 64)
+	rd, start, end := sess.out.attach(q.Get("view"), from, q.Get("take") == "1")
+	if rd == nil {
+		http.Error(w, "this terminal is open in another window", http.StatusConflict)
 		return
 	}
-	sess.reading = true
-	sess.mu.Unlock()
-	defer func() {
-		sess.mu.Lock()
-		sess.reading = false
-		sess.mu.Unlock()
-	}()
+	defer sess.out.detach(rd)
 	h := w.Header()
 	h.Set("Content-Type", "application/octet-stream")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no")
+	h.Set("X-Cirrus-From", strconv.FormatInt(start, 10))
+	h.Set("X-Cirrus-End", strconv.FormatInt(end, 10))
 	w.WriteHeader(http.StatusOK)
 	rc := http.NewResponseController(w)
 	rc.Flush()
 	for {
-		select {
-		case <-r.Context().Done():
+		b := sess.out.next(r.Context(), rd)
+		if b == nil {
 			return
-		case b, ok := <-sess.out:
-			if !ok {
-				return
-			}
-			if _, err := w.Write(b); err != nil {
-				return
-			}
-			rc.Flush()
-			// Output that reaches an open page keeps the session: a long
-			// build or a log being followed isn't idle.
-			sess.touch()
 		}
+		if _, err := w.Write(b); err != nil {
+			return
+		}
+		rc.Flush()
+		// Output that reaches an open page keeps the session: a long
+		// build or a log being followed isn't idle.
+		sess.touch()
 	}
 }
 
