@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -113,6 +114,14 @@ func (c *client) send(ctx context.Context, method, path string, body io.Reader, 
 	r, err := http.NewRequestWithContext(ctx, method, c.URL+"/cli"+path, body)
 	if err != nil {
 		return nil, err
+	}
+	if f, ok := body.(*os.File); ok {
+		// Its size, which a file upload to the server needs beforehand.
+		if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
+			if r.ContentLength = fi.Size(); r.ContentLength == 0 {
+				r.Body = http.NoBody
+			}
+		}
 	}
 	r.Header.Set("Authorization", "Bearer "+c.Key)
 	if kind != "" {

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -31,7 +32,11 @@ type rig struct {
 	t   *testing.T
 	dir string
 	// may is what the owner picks when the browser opens; "" is no.
-	may string
+	may       string
+	answering sync.Once
+	// more adds to what the server reports, and does to what it answers.
+	more func(*snapshot.Snapshot)
+	does func(id, action string, args map[string]string) (output string, known bool)
 }
 
 func newRig(t *testing.T) *rig {
@@ -56,25 +61,37 @@ func newRig(t *testing.T) *rig {
 func (r *rig) report() {
 	r.t.Helper()
 	now := time.Now()
-	r.agent("POST", "/agent/snapshot", snapshot.Snapshot{Host: "atlas", TakenAt: now, Power: snapshot.Power{Since: now.Add(-time.Hour)},
+	snap := snapshot.Snapshot{Host: "atlas", TakenAt: now, Power: snapshot.Power{Since: now.Add(-time.Hour)},
 		Containers: []snapshot.Container{{Name: "kavita", State: "running", Health: "healthy", Status: "Up \x1b[2J1 hour"}, {Name: "stuck", State: "exited", Health: "exited"}},
-		Disk:       &snapshot.Disk{TotalBytes: 4e12, FreeBytes: 1.5e12}})
-	go func() {
-		for r.t.Context().Err() == nil {
-			var c struct {
-				ID, Action string
-				Args       map[string]string
-			}
-			if !r.agent("GET", "/agent/commands", nil, &c) || c.ID == "" {
-				continue
-			}
-			if c.Args["name"] == "stuck" {
-				r.agent("POST", "/agent/results", map[string]any{"id": c.ID, "ok": false, "error": "it won't stop"})
-				continue
-			}
-			r.agent("POST", "/agent/results", map[string]any{"id": c.ID, "ok": true, "output": []string{c.Action + " \x1b[31mran"}})
+		Disk:       &snapshot.Disk{TotalBytes: 4e12, FreeBytes: 1.5e12}}
+	if r.more != nil {
+		r.more(&snap)
+	}
+	r.agent("POST", "/agent/snapshot", snap)
+	r.answering.Do(func() { go r.answer() })
+}
+
+func (r *rig) answer() {
+	for r.t.Context().Err() == nil {
+		var c struct {
+			ID, Action string
+			Args       map[string]string
 		}
-	}()
+		if !r.agent("GET", "/agent/commands", nil, &c) || c.ID == "" {
+			continue
+		}
+		if c.Args["name"] == "stuck" {
+			r.agent("POST", "/agent/results", map[string]any{"id": c.ID, "ok": false, "error": "it won't stop"})
+			continue
+		}
+		if r.does != nil {
+			if out, ok := r.does(c.ID, c.Action, c.Args); ok {
+				r.agent("POST", "/agent/results", map[string]any{"id": c.ID, "ok": true, "output": []string{out}})
+				continue
+			}
+		}
+		r.agent("POST", "/agent/results", map[string]any{"id": c.ID, "ok": true, "output": []string{c.Action + " \x1b[31mran"}})
+	}
 }
 
 func (r *rig) agent(method, path string, in any, out ...any) bool {

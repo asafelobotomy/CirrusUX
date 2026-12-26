@@ -34,7 +34,15 @@ type state struct {
 			Packages []struct{} `json:"packages"`
 			Reboot   bool       `json:"rebootRequired"`
 		} `json:"osUpdates"`
-		Errors []string `json:"errors"`
+		Errors  []string `json:"errors"`
+		Apps    []app    `json:"apps"`
+		Jobs    []job    `json:"jobs"`
+		Install *struct {
+			Current  string `json:"current"`
+			Previous string `json:"previous"`
+		} `json:"install"`
+		Network *netInfo `json:"network"`
+		NetEdit *netEdit `json:"netEdit"`
 	} `json:"snapshot"`
 }
 
@@ -217,8 +225,13 @@ func backup(t *tool, args []string) error {
 	return nil
 }
 
+// lookEvery is how long until waits between two looks. Tests shorten it.
+var lookEvery = 5 * time.Second
+
 const (
-	lookEvery  = 5 * time.Second
+	// lookTries is how often in a row the panel may be out of reach: an
+	// upgrade restarts it.
+	lookTries  = 24
 	wakeWait   = 5 * time.Minute
 	backupWait = 6 * time.Hour
 )
@@ -229,7 +242,8 @@ func (c *client) until(limit time.Duration, done func(state) (bool, error)) erro
 	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(lookEvery) {
 		v, err := c.state()
 		if err != nil {
-			if missed++; missed >= pollTries {
+			var e exitError
+			if missed++; missed >= lookTries || errors.As(err, &e) {
 				return err
 			}
 			continue
