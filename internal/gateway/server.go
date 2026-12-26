@@ -42,6 +42,8 @@ type Server struct {
 	modelHTTP *http.Client
 	// chats are the saved conversations (chat_store.go).
 	chats *chatStore
+	// reports are the bugs models reported (model_reports.go).
+	reports *reportStore
 	// mcp are the connected apps (mcp_store.go), mcpAsks those waiting to be
 	// let in, and running the commands they have going; mcpCmd replaces ssh
 	// in tests.
@@ -151,6 +153,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	}
 	s.models = openModels(filepath.Join(cfg.DataDir, "models.json"))
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
+	s.reports = openReports(reportsPath(cfg.DataDir))
 	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
 	s.cli = openCLI(filepath.Join(cfg.DataDir, "cli.json"))
 	if cfg.Git {
@@ -194,6 +197,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/wallpaper", s.getWallpaper)
 	api.HandleFunc("PUT /api/wallpaper", s.putWallpaper)
 	api.HandleFunc("POST /api/assistant", s.askAssistant)
+	api.HandleFunc("GET /api/model-reports", s.getModelReports)
 	api.HandleFunc("GET /api/catalogue", s.getCatalogue)
 	api.HandleFunc("GET /api/store", s.getStore)
 	api.HandleFunc("POST /api/store/refresh", s.refreshStore)

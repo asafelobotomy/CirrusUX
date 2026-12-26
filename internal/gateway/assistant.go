@@ -98,7 +98,7 @@ func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, conn.Name+" runs on "+s.serverName()+", which is asleep. Wake it first, or pick another model on the Models page", http.StatusConflict)
 		return
 	}
-	system := s.systemPrompt(false) + "\n\nNow: " + s.stamp(time.Now()) + ". Server state: " + view.State + "."
+	system := s.systemPrompt(false) + "\n- " + reportHint + "\n\nNow: " + s.stamp(time.Now()) + ". Server state: " + view.State + "."
 	if snap != nil {
 		system += " Last snapshot: " + s.stamp(snap.TakenAt) + "."
 	}
@@ -107,7 +107,7 @@ func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	// Streamed, though the panel shows it whole: a slow local model then
 	// isn't cut off for taking long, only for going quiet.
-	reply, err := client.Stream(ctx, system, body.Messages, s.assistantTools(a, snap, view), func(assistant.Event) {})
+	reply, err := client.Stream(ctx, system, body.Messages, append(s.assistantTools(a, snap, view), s.reportTool("ask", client.Model, conn)), func(assistant.Event) {})
 	if !conn.Local() {
 		s.store.AssistantUsage(settleDelta(reserved, reply, len(system)+prompt))
 	}

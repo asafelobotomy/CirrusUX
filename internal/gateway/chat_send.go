@@ -105,7 +105,7 @@ func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	system := s.systemPrompt(true) + "\n\nNow: " + s.stamp(time.Now()) + ". Server state: " + view.State + "."
+	system := s.systemPrompt(true) + "\n- " + reportHint + "\n\nNow: " + s.stamp(time.Now()) + ". Server state: " + view.State + "."
 	if snap != nil {
 		system += " Last snapshot: " + s.stamp(snap.TakenAt) + "."
 	}
@@ -113,7 +113,7 @@ func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request) {
 	out := startSSE(w)
 	out.send("start", map[string]any{"title": chat.Title, "model": chat.Model.Model, "local": conn.Local()})
 	began := time.Now()
-	reply, err := client.Stream(r.Context(), system, turns, s.assistantTools(a, snap, view), func(e assistant.Event) { out.send(e.Type, e) })
+	reply, err := client.Stream(r.Context(), system, turns, append(s.assistantTools(a, snap, view), s.reportTool("chat", client.Model, conn)), func(e assistant.Event) { out.send(e.Type, e) })
 	if !conn.Local() {
 		s.store.AssistantUsage(settleDelta(reserved, reply, len(system)+sent))
 	}

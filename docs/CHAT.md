@@ -71,6 +71,31 @@ drawn from) and can suggest an action, such as starting a backup. It can't
 do anything by itself: a suggestion is a button, and pressing it asks you
 to confirm like any other action in the panel.
 
+## Bugs a model finds
+
+When a tool fails or something looks broken, a model can log it with a tool
+called `report_bug`. This works the same for a model on your own hardware, a
+hosted one, the Ask panel and [connected apps](MCP.md). The answer then has a
+link, **Bug report in Logs**.
+
+Read the reports under **Logs → Model reports**. The gateway keeps the last
+200, so they open while the server sleeps too. Each is also a warning in the
+gateway's own log. Under systemd, on the machine the gateway runs on:
+
+```
+journalctl -u cirrusux-gateway | grep "bug reported by a model"
+```
+
+- A report says when, which model or app, what went wrong and what it was
+  about. It is the model's own account, and a model can be wrong or be
+  tricked by something it read. Check it before you act on it.
+- Passwords and keys that are recognised are masked, and a report is kept to
+  one line.
+- The same report again within a day is counted, not logged again. One model
+  or app can log 10 an hour, all of them together 30.
+- A model that can't use tools can't report anything. When a model doesn't
+  answer at all, the gateway logs that by itself.
+
 ## What a model is sent
 
 | | A model on your own network | A hosted service |
