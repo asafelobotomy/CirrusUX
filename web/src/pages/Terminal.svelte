@@ -27,7 +27,6 @@
   const tab = $derived(current());
   const colors = $derived(scheme().theme);
   const keys = $derived(keysOf(settings.terminal.keys));
-  const withKeys = (name: string, k: string) => (k ? `${name} (${k})` : name);
   const touch = matchMedia('(pointer: coarse)').matches;
 
   onMount(() => {
@@ -79,10 +78,10 @@
         <div class="bar">
           <Tabs onnew={() => select(0)} />
           <div class="tools">
-            <Button variant="ghost" size="sm" disabled={!tab} aria-label="Find" title={withKeys('Find', keys.find)} onclick={DO.find}>{#snippet icon()}<Search />{/snippet}</Button>
-            <Button variant="ghost" size="sm" aria-label="Saved commands" title={withKeys('Saved commands', keys.saved)} onclick={DO.saved}>{#snippet icon()}<Bookmark />{/snippet}</Button>
-            <Button variant="ghost" size="sm" aria-label="Terminal settings" title="Terminal settings" onclick={() => (view.look = true)}>{#snippet icon()}<Settings />{/snippet}</Button>
-            <Button variant="ghost" size="sm" aria-label={view.full ? 'Leave full screen' : 'Full screen'} title={withKeys(view.full ? 'Leave full screen' : 'Full screen', keys.full)} onclick={DO.full}>{#snippet icon()}{#if view.full}<Minimize />{:else}<Maximize />{/if}{/snippet}</Button>
+            <Button variant="ghost" size="sm" disabled={!tab} label="Find" title={keys.find} onclick={DO.find}>{#snippet icon()}<Search />{/snippet}</Button>
+            <Button variant="ghost" size="sm" label="Saved commands" title={keys.saved} onclick={DO.saved}>{#snippet icon()}<Bookmark />{/snippet}</Button>
+            <Button variant="ghost" size="sm" label="Terminal settings" onclick={() => (view.look = true)}>{#snippet icon()}<Settings />{/snippet}</Button>
+            <Button variant="ghost" size="sm" label={view.full ? 'Leave full screen' : 'Full screen'} title={keys.full} onclick={DO.full}>{#snippet icon()}{#if view.full}<Minimize />{:else}<Maximize />{/if}{/snippet}</Button>
             {#if tab}<Menu label="More" items={[
               { label: 'Clear', icon: Eraser, run: () => { DO.clear(); focus(); } },
               { label: 'Download output', icon: Download, run: () => { saveOutput(); focus(); } },

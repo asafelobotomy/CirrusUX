@@ -25,7 +25,7 @@
     {#each list as c, i (i)}
       <li>
         <button type="button" class="pick" disabled={!usable} onclick={() => onpick(c.text)}><strong>{c.name}</strong><span class="mono">{c.text}</span></button>
-        <Button variant="ghost" size="sm" aria-label="Remove {c.name}" title="Remove" onclick={() => settings.terminal.saved.splice(i, 1)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
+        <Button variant="ghost" size="sm" label="Remove" aria-label="Remove {c.name}" onclick={() => settings.terminal.saved.splice(i, 1)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
       </li>
     {/each}
   </ul>
