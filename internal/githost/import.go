@@ -70,7 +70,10 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 		params = append(params, "http.followRedirects", "false")
 	}
 	extra = append(extra, "GIT_CONFIG_PARAMETERS="+configParams(params...))
-	err = h.exec(ctx, h.Dir, nil, extra, "clone", "--bare", "-q", "--", u.String(), tmp)
+	if err := os.Mkdir(tmp, 0o700); err != nil {
+		return err
+	}
+	err = h.execBox(ctx, box{write: []string{tmp}}.reaching(u.String()), tmp, nil, nil, extra, "clone", "--bare", "-q", "--", u.String(), tmp)
 	if err != nil {
 		var e *Error
 		if errors.As(err, &e) && e.Code == CodeGit {

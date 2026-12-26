@@ -131,8 +131,8 @@ func (h *Host) addGitDir(ctx context.Context, tw *tar.Writer, name, sha string, 
 	}
 	defer os.RemoveAll(tmp)
 	git := func(args ...string) error {
-		_, err := h.run(ctx, tmp, 1<<20, args...)
-		return err
+		b := box{write: []string{tmp}, read: []string{h.path(name)}}
+		return h.execBox(ctx, b, tmp, nil, &limitWriter{n: 1 << 20}, nil, args...)
 	}
 	from := "file://" + h.path(name)
 	fetch := []string{"-c", "protocol.file.allow=always", "-c", "uploadpack.allowAnySHA1InWant=true", "fetch", "--quiet", "--no-write-fetch-head"}

@@ -1,11 +1,12 @@
 <script lang="ts">
   // What is in the open folder, as rows or as tiles.
-  import { fmtBytes } from '../format';
+  import { fmtBytes, fmtNum } from '../format';
   import { clock, fmtDay, fmtDayTime } from '../time.svelte';
   import { ArrowDown, ArrowUp, Lock } from '../icons';
-  import EntryIcon from './EntryIcon.svelte';
+  import Thumb from './Thumb.svelte';
+  import { mediaOf } from './media';
   import { join, rwx, sorted, toSub, type Entry, type Sort } from './files';
-  let { path, entries, picked = $bindable(), grid = false }: { path: string; entries: Entry[]; picked: string[]; grid?: boolean } = $props();
+  let { path, entries, picked = $bindable(), grid = false, counting, show }: { path: string; entries: Entry[]; picked: string[]; grid?: boolean; /** Folder sizes are on their way. */ counting: boolean; /** Shows or plays a file. */ show: (name: string) => void } = $props();
   let by = $state<Sort>('name');
   let down = $state(false);
   const rows = $derived(sorted(entries, by, down));
@@ -16,11 +17,19 @@
     return days < 7 && days > -1 ? fmtDayTime(d) : days < 300 ? fmtDay(d) : `${fmtDay(d)} ${d.getFullYear()}`;
   };
   const sort = (s: Sort) => { if (by === s) down = !down; else { by = s; down = s !== 'name'; } };
+  const much = (e: Entry) => (e.type !== 'folder' ? fmtBytes(e.size, true, true) : e.held ? (e.held.more ? 'over ' : '') + fmtBytes(e.size, true, true) : counting ? '…' : '–');
+  const held = (e: Entry) => (e.held ? `${fmtNum(e.held.files)} ${e.held.files === 1 ? 'file' : 'files'}${e.held.more ? ' counted so far' : ''}` : undefined);
   const href = (e: Entry) => '#/file-manager/' + toSub(join(path, e.name));
 </script>
 
 {#snippet name(e: Entry)}
-  {#if e.type === 'folder'}<a href={href(e)}>{e.name}</a>{:else}<label for="f-{e.name}">{e.name}</label>{/if}
+  {#if e.type === 'folder'}<a href={href(e)}>{e.name}</a>{:else if mediaOf(e)}<button class="open" onclick={() => show(e.name)}>{e.name}</button>{:else}<label for="f-{e.name}">{e.name}</label>{/if}
+{/snippet}
+{#snippet pic(e: Entry)}
+  <!-- The name below does the same, so this is only for a pointer. -->
+  {#if mediaOf(e)}<button class="pic" tabindex="-1" aria-hidden="true" onclick={() => show(e.name)}><Thumb entry={e} path={join(path, e.name)} size={30} /></button>
+  {:else if e.type === 'folder'}<a class="pic" tabindex="-1" aria-hidden="true" href={href(e)}><Thumb entry={e} path={join(path, e.name)} size={30} /></a>
+  {:else}<label class="pic" for="f-{e.name}"><Thumb entry={e} path={join(path, e.name)} size={30} /></label>{/if}
 {/snippet}
 {#snippet tick(e: Entry)}
   {#if e.locked}<span class="lock" title={e.locked}><Lock size={14} /><span class="sr-only">Locked. {e.locked}</span></span>
@@ -30,7 +39,7 @@
 {#if grid}
   <ul class="grid">
     {#each rows as e (e.name)}
-      <li class:on={picked.includes(e.name)}>{@render tick(e)}<EntryIcon entry={e} size={30} /><span class="nm">{@render name(e)}</span><small>{e.type === 'folder' ? 'Folder' : fmtBytes(e.size, true, true)}</small></li>
+      <li class:on={picked.includes(e.name)}>{@render tick(e)}{@render pic(e)}<span class="nm">{@render name(e)}</span><small title={held(e)}>{e.type === 'folder' && !e.held && !counting ? 'Folder' : much(e)}</small></li>
     {/each}
   </ul>
 {:else}
@@ -47,8 +56,8 @@
         {#each rows as e (e.name)}
           <tr class:on={picked.includes(e.name)}>
             <td class="t">{@render tick(e)}</td>
-            <th scope="row"><span class="n"><EntryIcon entry={e} />{@render name(e)}</span></th>
-            <td class="mono">{e.type === 'folder' ? '–' : fmtBytes(e.size, true, true)}</td>
+            <th scope="row"><span class="n"><Thumb entry={e} path={join(path, e.name)} small />{@render name(e)}</span></th>
+            <td class="mono" title={held(e)}>{much(e)}</td>
             <td class="nowrap">{when(e.modified)}</td>
             <td class="mono">{e.owner}</td>
             <td class="mono" title={e.mode}>{rwx(e.mode)}</td>
@@ -67,14 +76,16 @@
   thead button:hover { color: var(--text); }
   .n { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
   .n a, .nm a { color: var(--text); text-decoration: none; }
-  a:hover { text-decoration: underline; }
+  .open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; overflow-wrap: anywhere; cursor: pointer; }
+  .pic { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; }
+  .open:hover, a:hover { text-decoration: underline; }
   td.mono { font-size: 0.834rem; white-space: nowrap; }
   .nowrap { white-space: nowrap; }
   tr.on > * { background: var(--accent-soft); }
-  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-  .grid li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); text-align: center; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .grid li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); text-align: center; }
   .grid li.on { border-color: var(--accent); background: var(--accent-soft); }
-  .grid li > :is(input, .lock) { position: absolute; top: 9px; left: 9px; }
+  .grid li > :is(input, .lock) { position: absolute; z-index: 1; top: 9px; left: 9px; }
   .nm { font-size: 0.867rem; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   small { color: var(--text-muted); font-size: 0.8rem; }
 </style>

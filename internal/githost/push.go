@@ -41,7 +41,8 @@ func (h *Host) PushOut(ctx context.Context, name, url, user, token string, refs 
 		args = append(args, r+":"+r)
 	}
 	place := Place(url)
-	err = h.exec(ctx, h.path(name), &limitWriter{n: 64 << 10}, env, args...)
+	p := h.path(name)
+	err = h.execBox(ctx, box{write: []string{p}}.reaching(to), p, nil, &limitWriter{n: 64 << 10}, env, args...)
 	var e *Error
 	if !errors.As(err, &e) || e.Code != CodeGit {
 		return err

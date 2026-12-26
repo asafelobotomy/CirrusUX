@@ -120,7 +120,10 @@ func (h *Host) Create(ctx context.Context, name, description string) error {
 		return Errf(CodeRepoExists, "A repository called %s already exists", name)
 	}
 	p := h.path(name)
-	if _, err := h.run(ctx, h.Dir, 64<<10, "init", "--bare", "-q", "-b", "main", "--", p); err != nil {
+	if err := os.Mkdir(p, 0o700); err != nil {
+		return err
+	}
+	if _, err := h.run(ctx, p, 64<<10, "init", "--bare", "-q", "-b", "main"); err != nil {
 		_ = os.RemoveAll(p)
 		return err
 	}
