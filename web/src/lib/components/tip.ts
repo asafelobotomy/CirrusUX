@@ -1,6 +1,7 @@
 // Where a tip goes, and when it opens. Shared by Info (the ⓘ after a title)
-// and Button (why it can't be pressed). It opens on hover, focus and tap, so
-// a phone and a keyboard get it too, and can be pointed at without closing.
+// and Button (what its icon means, why it can't be pressed). It opens on hover,
+// focus and tap, so a phone and a keyboard get it too, and can be pointed at
+// without closing. Where a tap does something (`acts`), holding opens it.
 
 export interface Box { left: number; top: number; width: number; height: number }
 
@@ -14,7 +15,7 @@ export function placeTip(a: Box, tip: { width: number; height: number }, view: {
 }
 
 /** Opens `tip` (a manual popover) for `anchor`. Returns what takes it all off again. */
-export function attachTip(anchor: HTMLElement, tip: HTMLElement): () => void {
+export function attachTip(anchor: HTMLElement, tip: HTMLElement, acts = false): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isOpen = (): boolean => tip.matches(':popover-open');
   const show = (): void => {
@@ -44,7 +45,22 @@ export function attachTip(anchor: HTMLElement, tip: HTMLElement): () => void {
   on(tip, 'pointerleave', (e) => e.pointerType === 'mouse' && later(hide, 200));
   on(anchor, 'focus', () => anchor.matches(':focus-visible') && show());
   on(anchor, 'blur', hide);
-  on(anchor, 'click', show);
+  if (acts) {
+    let held = false;
+    on(anchor, 'pointerdown', (e) => {
+      held = false;
+      if (e.pointerType !== 'mouse') later(() => { held = true; show(); }, 450);
+    });
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) on(anchor, end, (e) => e.pointerType !== 'mouse' && !held && clearTimeout(timer));
+    // Capture, so letting go after reading the tip doesn't press the button.
+    anchor.addEventListener('click', (e) => {
+      if (held) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      } else hide();
+      held = false;
+    }, { capture: true, signal: off.signal });
+  } else on(anchor, 'click', show);
   document.addEventListener('pointerdown', (e) => {
     const t = e.target as Node;
     if (!anchor.contains(t) && !tip.contains(t)) hide();

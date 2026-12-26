@@ -26,6 +26,35 @@ to it when it is touched.
 
 A button that opens a confirm dialog or a form ends in "…".
 
+## Icons
+
+An icon takes the place of a button's words when everyone knows the icon and
+what it acts on is right beside it: in a table or list row, a card's toolbar,
+or a page's corner. Use `label`: it is the button's name for screen readers and
+the tip that shows on hover, with the keyboard, or by holding a finger on it.
+
+```svelte
+<Button size="sm" variant="ghost" label="Edit" aria-label="Edit {name}">{#snippet icon()}<Pencil />{/snippet}</Button>
+```
+
+| Icon | Means |
+| --- | --- |
+| `Pencil` | Edit, rename, replace |
+| `Trash2` (variant `danger`) | Delete, remove, forget; always asks first if it can't be undone |
+| `Download` | Download |
+| `Copy` | Copy |
+| `RefreshCw` | Refresh, check now; `busy` turns it |
+| `Undo2` | Undo |
+| `Play`, `Square` | Start or run, stop or cancel |
+| `X`, `Plus` | Close or take off a list, add |
+
+One icon means one thing. In a row, `aria-label` says which row it is for.
+
+**Keep the words on** a page's or form's main button, dialog buttons, anything
+that locks someone out or deletes for good from the archive, and any action
+without an icon everyone knows (Rebase, Revoke, Make default). When in doubt,
+keep the words.
+
 ## Tips
 
 What only some people need, some of the time, goes in a tip: the small ⓘ

@@ -33,5 +33,5 @@
     <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who)}{full && (entry.result || entry.job) ? ` · ${entry.result || 'no end seen yet'}` : ''}{full && entry.undo ? ` · to undo: ${entry.undo}` : ''}</span>
   </div>
   {#if full && mode.live && entry.full && entry.id}<FullCommand id={entry.id} />{/if}
-  {#if undoable(entry)}<Button size="sm" title={entry.undo ? `Undo: ${entry.undo}` : undefined} onclick={undo}>{#snippet icon()}<Undo2 />{/snippet}Undo{mode.live ? '…' : ''}</Button>{/if}
+  {#if undoable(entry)}<Button size="sm" variant="ghost" label={mode.live ? 'Undo…' : 'Undo'} title={entry.undo} onclick={undo}>{#snippet icon()}<Undo2 />{/snippet}</Button>{/if}
 </li>

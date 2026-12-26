@@ -115,8 +115,8 @@
             <IconTile tone={off ? 'warn' : 'neutral'}><Icons.Package /></IconTile>
             <div class="c-item"><span>{c.app}</span><span>{off ? 'Exited' : 'Running'} · image <code>{c.image}:{c.tag}</code> · container <code>{c.name}</code></span></div>
             <div class="c-end">
-              {#if can('server', 'all')}<Button size="sm" variant="ghost" onclick={() => go('logs', c.name)}>{#snippet icon()}<Icons.ScrollText />{/snippet}Logs</Button>{/if}
-              <Button size="sm" disabled={!awake || !agentCan(off ? 'container_start' : 'container_stop')} title={needsAgent(off ? 'container_start' : 'container_stop')} onclick={() => confirmContainer(c.id, off ? 'start' : 'stop')}>{off ? 'Start…' : 'Stop…'}</Button>
+              {#if can('server', 'all')}<Button size="sm" variant="ghost" label="Logs" aria-label="Logs of {c.app}" onclick={() => go('logs', c.name)}>{#snippet icon()}<Icons.ScrollText />{/snippet}</Button>{/if}
+              <Button size="sm" variant="ghost" label={off ? 'Start…' : 'Stop…'} aria-label="{off ? 'Start' : 'Stop'} {c.app}" disabled={!awake || !agentCan(off ? 'container_start' : 'container_stop')} title={needsAgent(off ? 'container_start' : 'container_stop')} onclick={() => confirmContainer(c.id, off ? 'start' : 'stop')}>{#snippet icon()}{#if off}<Icons.Play />{:else}<Icons.Square />{/if}{/snippet}</Button>
             </div>
           </li>
         {/each}

@@ -11,7 +11,7 @@
   import { fmtAgo } from '../time.svelte';
   import { mode } from '../api.svelte';
   import { plural } from './people';
-  import { Download, History } from '../icons';
+  import { Download, History, Pencil } from '../icons';
 
   let { repo, ref, blob, href, tip }: { repo: string; ref: string; blob: Blob; href: (path: string) => string; /** The commit ref is at when it is a branch this person may change: the file can then be edited. */ tip?: string } = $props();
   const lines = $derived(blob.text.replace(/\n$/, '').split('\n'));
@@ -72,8 +72,8 @@
     <div class="c-row">
       {#if md}<Segmented label="Show as" bind:value={as} options={[{ value: 'page', label: 'Page' }, { value: 'text', label: 'Text' }]} />{/if}
       {#if mode.live && text}<Button size="sm" disabled={asking} onclick={() => { as = 'text'; toggleBlame(); }}>{#snippet icon()}<History />{/snippet}{blame ? 'Hide blame' : 'Show blame'}</Button>{/if}
-      {#if mode.live && text && tip && !editing}<Button size="sm" onclick={edit}>Edit</Button>{/if}
-      {#if mode.live}<Button size="sm" onclick={() => (location.href = rawUrl(repo, ref, blob.path))}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
+      {#if mode.live && text && tip && !editing}<Button size="sm" variant="ghost" label="Edit" onclick={edit}>{#snippet icon()}<Pencil />{/snippet}</Button>{/if}
+      {#if mode.live}<Button size="sm" variant="ghost" label="Download" onclick={() => (location.href = rawUrl(repo, ref, blob.path))}>{#snippet icon()}<Download />{/snippet}</Button>{/if}
     </div>
   </div>
   {#if blameError}<p class="c-warn">{blameError}</p>{/if}

@@ -61,7 +61,7 @@
 <Card title="CirrusUX" {subtitle}>
   {#snippet actions()}
     {#if release.url && release.latest}<a class="c-link notes" href={release.url} target="_blank" rel="noreferrer"><ExternalLink size={14} />Release notes</a>{/if}
-    <Button size="sm" disabled={release.checking} onclick={checkRelease}>{#snippet icon()}<RefreshCw />{/snippet}{release.checking ? 'Checking…' : 'Check now'}</Button>
+    <Button size="sm" variant="ghost" label={release.checking ? 'Checking…' : 'Check now'} busy={release.checking} onclick={checkRelease}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
   {/snippet}
   {#if stale}
     <p class="c-note c-warn"><TriangleAlert /><span>This page is still {built}. The gateway runs {release.current}. <button class="c-link" onclick={() => location.reload()}>Reload</button></span></p>

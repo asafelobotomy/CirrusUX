@@ -60,7 +60,7 @@
   {#if has('apps')}
     <Card title="Apps" subtitle="{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Not checked yet.'} Checking doesn't wake the server.">
       {#snippet actions()}
-        <Button size="sm" disabled={checking || !store.installed.length} onclick={check}>{#snippet icon()}<RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check now'}</Button>
+        <Button size="sm" variant="ghost" label={checking ? 'Checking…' : 'Check now'} busy={checking} disabled={!store.installed.length} onclick={check}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
       {/snippet}
       {#if !store.installed.length}
         <p class="muted">No CirrusStore apps yet.</p>
@@ -100,7 +100,7 @@
   {#if has('os')}
     <Card title="Operating system" subtitle={store.os ? `Checked ${fmtAgo(store.os.checked)} (${fmtDayTime(store.os.checked)}).` : 'Not checked yet.'}>
       {#snippet actions()}
-        <Button size="sm" disabled={!canAct || !!osJob || !agentCan('os_check')} title={needsAgent('os_check')} onclick={checkOS}>{#snippet icon()}<RefreshCw />{/snippet}{osJob?.action === 'os-check' ? 'Checking…' : 'Check now'}</Button>
+        <Button size="sm" variant="ghost" label={osJob?.action === 'os-check' ? 'Checking…' : 'Check now'} busy={osJob?.action === 'os-check'} disabled={!canAct || !!osJob || !agentCan('os_check')} title={needsAgent('os_check')} onclick={checkOS}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
       {/snippet}
       {#if store.os}
         {#if store.os.rebootRequired}<p class="c-note c-warn"><TriangleAlert />Restart {mode.server} to finish the last upgrade.</p>{/if}

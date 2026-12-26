@@ -3,6 +3,7 @@
   // with a box to add one.
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
+  import { Trash2 } from '../icons';
   import CodeText from './CodeText.svelte';
   import Markdown from './Markdown.svelte';
   import { addNote, deleteNote } from './api';
@@ -55,7 +56,7 @@
       <article>
         <div class="c-between">
           <span class="muted c-small" title={fmtDayTime(new Date(n.at))}>{n.who || 'Someone'} · {fmtAgo(new Date(n.at))}</span>
-          {#if mayChange}<Button size="sm" variant="ghost" aria-label="Delete the note from {fmtDayTime(new Date(n.at))}" onclick={() => remove(n.id)}>Delete…</Button>{/if}
+          {#if mayChange}<Button size="sm" variant="danger" label="Delete…" aria-label="Delete the note from {fmtDayTime(new Date(n.at))}" onclick={() => remove(n.id)}>{#snippet icon()}<Trash2 />{/snippet}</Button>{/if}
         </div>
         <Markdown text={n.body} {href} />
       </article>

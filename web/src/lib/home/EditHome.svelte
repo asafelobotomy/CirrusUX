@@ -32,8 +32,8 @@
       {#each list as s, i (s.id)}
         <li>
           <div class="c-grow"><Toggle bind:checked={() => isOn(s.id), (v) => setOn(s.id, v)} label={s.label} hint={s.hint} /></div>
-          <Button size="sm" variant="ghost" aria-label="Move {s.label} up" disabled={i === 0} onclick={() => moveSection(s.id, -1)}>{#snippet icon()}<ArrowUp />{/snippet}</Button>
-          <Button size="sm" variant="ghost" aria-label="Move {s.label} down" disabled={i === list.length - 1} onclick={() => moveSection(s.id, 1)}>{#snippet icon()}<ArrowDown />{/snippet}</Button>
+          <Button size="sm" variant="ghost" label="Move up" aria-label="Move {s.label} up" disabled={i === 0} onclick={() => moveSection(s.id, -1)}>{#snippet icon()}<ArrowUp />{/snippet}</Button>
+          <Button size="sm" variant="ghost" label="Move down" aria-label="Move {s.label} down" disabled={i === list.length - 1} onclick={() => moveSection(s.id, 1)}>{#snippet icon()}<ArrowDown />{/snippet}</Button>
         </li>
       {/each}
     </ul>
@@ -42,7 +42,7 @@
     {#if boards.list.length}
       <ul class="c-list">
         {#each boards.list as b (b.id)}
-          <li><div class="c-item"><span>{b.name}</span></div><Button size="sm" variant="ghost" onclick={() => removeBoard(b.id)}>{#snippet icon()}<Trash2 />{/snippet}Remove</Button></li>
+          <li><div class="c-item"><span>{b.name}</span></div><Button size="sm" variant="danger" label="Remove" aria-label="Remove {b.name}" onclick={() => removeBoard(b.id)}>{#snippet icon()}<Trash2 />{/snippet}</Button></li>
         {/each}
       </ul>
     {/if}

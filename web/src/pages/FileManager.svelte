@@ -20,7 +20,7 @@
   import { has, mode } from '../lib/api.svelte';
   import { power } from '../lib/state/power.svelte';
   import { go, toast, ui } from '../lib/state/ui.svelte';
-  import { ArrowLeftRight, ChevronRight, Download, FolderPlus, History, Lock, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2, Upload } from '../lib/icons';
+  import { ChevronRight, Download, Move, FolderPlus, History, Lock, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2, Upload } from '../lib/icons';
 
   const on = $derived(has('files'));
   const awake = $derived(!mode.live || power.state === 'awake');
@@ -98,14 +98,14 @@
             <div class="c-end">
               <Button size="sm" variant="primary" disabled={!!why} title={why || undefined} onclick={() => input.click()}>{#snippet icon()}<Upload />{/snippet}Upload</Button>
               <Button size="sm" disabled={!!why || fm.busy} title={why || undefined} onclick={() => (newFolder = true)}>{#snippet icon()}<Plus />{/snippet}New folder</Button>
-              <Button size="sm" variant="ghost" aria-label="Refresh" title="Refresh" onclick={() => void reload()}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
+              <Button size="sm" variant="ghost" label="Refresh" onclick={() => void reload()}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
               {#if pick.length}
                 <span class="c-small picked"><b>{pick.length} picked</b>{pick.some((e) => e.type === 'folder') ? '' : ` · ${sum(pick)}`}</span>
-                {#if pick.length === 1 && pick[0].type === 'file'}<Button size="sm" onclick={() => download(pick[0])}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
+                {#if pick.length === 1 && pick[0].type === 'file'}<Button size="sm" variant="ghost" label="Download" onclick={() => download(pick[0])}>{#snippet icon()}<Download />{/snippet}</Button>{/if}
                 {#if !why}
-                  <Button size="sm" disabled={fm.busy} onclick={() => (moving = true)}>{#snippet icon()}<ArrowLeftRight />{/snippet}Move…</Button>
-                  {#if pick.length === 1}<Button size="sm" disabled={fm.busy} onclick={() => (renaming = true)}>{#snippet icon()}<Pencil />{/snippet}Rename…</Button>{/if}
-                  <Button size="sm" variant="danger" disabled={fm.busy} onclick={() => remove(pick)}>{#snippet icon()}<Trash2 />{/snippet}Delete…</Button>
+                  <Button size="sm" variant="ghost" label="Move…" disabled={fm.busy} onclick={() => (moving = true)}>{#snippet icon()}<Move />{/snippet}</Button>
+                  {#if pick.length === 1}<Button size="sm" variant="ghost" label="Rename…" disabled={fm.busy} onclick={() => (renaming = true)}>{#snippet icon()}<Pencil />{/snippet}</Button>{/if}
+                  <Button size="sm" variant="danger" label="Delete…" disabled={fm.busy} onclick={() => remove(pick)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
                 {/if}
               {/if}
             </div>
