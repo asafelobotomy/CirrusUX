@@ -91,7 +91,7 @@ export function confirmCreateAccount(name: string, role: 'user' | 'admin', o: Op
   ask({
     ...o,
     title: `Create ${name}?`,
-    body: `Makes ${what} on ${mode.server} with a home folder. It has no password and no key, so nobody can log in as ${name} until you add a key on this page.${role === 'admin' ? ' Administrators can run commands as root.' : ''}`,
+    body: `Makes ${what} on ${mode.server} with a home folder. It has no password and no key, so nobody can log in as ${name} until you add a key on this page. The exception: if a removed account had this name, its kept home folder is used again, and any SSH keys in it can log in at once.${role === 'admin' ? ' Administrators can run commands as root.' : ''}`,
     command: `useradd --create-home --shell /bin/bash${role === 'admin' ? ' --groups sudo' : ''} ${name}`,
     undo: `userdel ${name} (its home folder is kept)`,
     confirmLabel: 'Create account',
