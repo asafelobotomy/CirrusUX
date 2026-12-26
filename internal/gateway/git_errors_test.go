@@ -48,8 +48,8 @@ func TestGitShowsCodesOnConnecting(t *testing.T) {
 	}
 	srv := httptest.NewServer(h)
 	defer srv.Close()
-	read, _, _ := s.gitTokens.Create("owner@example.com", "reader", "read")
-	gone, _, _ := s.gitTokens.Create("gone@example.com", "old", "read")
+	read, _, _ := s.gitTokens.Create("owner@example.com", "reader", "read", "", 0)
+	gone, _, _ := s.gitTokens.Create("gone@example.com", "old", "read", "", 0)
 	address := func(token, path string) string {
 		u, _ := url.Parse(srv.URL + "/git/" + path)
 		u.User = url.UserPassword("git", token)
