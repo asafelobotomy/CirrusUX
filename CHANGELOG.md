@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-26
+
 ### Added
 
 - A first-launch setup in the panel: on a machine `cirrusux-setup init` has
@@ -41,7 +43,6 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Put to sleep now**, on a server that sleeps. It waits for a running job.
 - Search (Ctrl K) also finds actions, apps, repositories and past activity.
 - Activity can be filtered, searched and downloaded.
-
 - Git hosting: every failure has a code, such as `CG-301`, that stays the
   same between releases. It ends the message in the panel, in git's own
   output, in Activity and in the gateway's log. The panel links each
@@ -73,7 +74,6 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   People page lists them, so you can remove the ones that aren't yours.
   The shared password of the local address works until you switch it off.
 - Home page, theme and wallpaper are kept per login.
-
 - Git hosting: a refused push says in your terminal why and what to do,
   where git showed only its own short reason. A clone or push that fails
   after it has started says why too, instead of an HTTP status number.
