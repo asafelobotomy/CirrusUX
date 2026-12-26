@@ -36,7 +36,7 @@ const (
 	maxPullTitle  = 200
 	maxPullBody   = 64 << 10
 	maxPullEvents = 300
-	maxPullFile   = 1 << 20
+	maxPullFile   = 2 << 20
 )
 
 // PullEvent is one line of a pull request's history.
@@ -76,6 +76,10 @@ type Pull struct {
 	Method string `json:"method,omitempty"`
 	// Wait is set while a merge waits for builds (merge_wait.go).
 	Wait *PullWait `json:"wait,omitempty"`
+	// Notes are what people wrote on it (pulls_notes.go); NoteSeq is the
+	// number the last one got.
+	Notes   []PullNote `json:"notes,omitempty"`
+	NoteSeq int        `json:"noteSeq,omitempty"`
 
 	Events []PullEvent `json:"events,omitempty"`
 }
@@ -229,7 +233,7 @@ func (h *Host) Pulls(ctx context.Context, name string) ([]Pull, error) {
 	}
 	list, err := h.allPulls(name)
 	for i := range list {
-		list[i].Events = nil
+		list[i].Events, list[i].Notes = nil, nil
 	}
 	return list, err
 }

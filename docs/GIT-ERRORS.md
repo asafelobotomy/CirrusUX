@@ -550,6 +550,12 @@ Merge when builds pass builds what the merge would put on the branch, with the p
 
 **What to do:** Merge straight away instead, or add a pipeline that builds that branch (docs/BUILDS.md).
 
+### CG-720: No note with that number
+
+The pull request has no note with that number. It may have been deleted already.
+
+**What to do:** Reload the pull request's page.
+
 ## The server
 
 ### CG-901: Git hosting is off

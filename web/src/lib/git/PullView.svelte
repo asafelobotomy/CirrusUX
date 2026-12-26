@@ -10,6 +10,7 @@
   import Markdown from './Markdown.svelte';
   import MergeBox from './MergeBox.svelte';
   import PullBuilds from './PullBuilds.svelte';
+  import PullNotes from './PullNotes.svelte';
   import PullEdit from './PullEdit.svelte';
   import PullIcon from './PullIcon.svelte';
   import { changePull, getPull, type Repo } from './api';
@@ -135,6 +136,8 @@
         </div>
       </Card>
     {/if}
+
+    <PullNotes repo={repo.name} pull={p} {mayChange} onchanged={(v) => (p = v)} />
 
     <Card title="History">
       <ul class="c-list">

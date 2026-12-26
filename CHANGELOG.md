@@ -59,7 +59,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   to either branch starts it over. The page shows each pipeline's build
   with its test results and coverage. With Tests before the default branch
   on, it is the way to merge into the default branch from the panel.
-- Error codes CG-701 to CG-719 for pull requests (docs/GIT-ERRORS.md).
+- Notes on a pull request, in Markdown, kept after it is merged or closed.
+- A push says where its pull request is, or where to open one for a new
+  branch, and `git push -o pr` opens one (`-o pr.title=`, `-o pr.base=`).
+- Scripts can list, read, open, edit and close pull requests and add notes
+  with an access token, beside the clone address. Merging stays in the
+  panel.
+- Error codes CG-701 to CG-720 for pull requests (docs/GIT-ERRORS.md).
 
 ### Changed
 

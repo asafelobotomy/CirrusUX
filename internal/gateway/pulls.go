@@ -23,6 +23,10 @@ func (s *Server) pullRoutes(api routes, on func(http.HandlerFunc) http.HandlerFu
 	api.HandleFunc("POST /api/git/repos/{name}/pulls", on(s.pullOpen))
 	api.HandleFunc("GET /api/git/repos/{name}/pulls/{number}", on(s.pullGet))
 	api.HandleFunc("PUT /api/git/repos/{name}/pulls/{number}", on(s.pullChange))
+	api.HandleFunc("POST /api/git/repos/{name}/pulls/{number}/notes", on(func(w http.ResponseWriter, r *http.Request) {
+		s.noteAdd(w, r, r.PathValue("name"), pullNumber(r), userOf(r))
+	}))
+	api.HandleFunc("DELETE /api/git/repos/{name}/pulls/{number}/notes/{id}", on(s.noteDelete))
 }
 
 func (s *Server) gitCompare(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +36,10 @@ func (s *Server) gitCompare(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) pullList(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
+	s.pullListOf(w, r, r.PathValue("name"))
+}
+
+func (s *Server) pullListOf(w http.ResponseWriter, r *http.Request, name string) {
 	s.syncPulls(r.Context(), name, "")
 	list, err := s.git.Pulls(r.Context(), name)
 	if list == nil {
@@ -62,9 +69,12 @@ func pullNumber(r *http.Request) int {
 }
 
 func (s *Server) pullGet(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
+	s.pullGetOf(w, r, r.PathValue("name"), pullNumber(r))
+}
+
+func (s *Server) pullGetOf(w http.ResponseWriter, r *http.Request, name string, n int) {
 	s.syncPulls(r.Context(), name, "")
-	p, err := s.git.Pull(r.Context(), name, pullNumber(r))
+	p, err := s.git.Pull(r.Context(), name, n)
 	if err != nil {
 		gitError(w, err)
 		return
@@ -97,12 +107,15 @@ func pullLabel(repo string, p githost.Pull) string {
 }
 
 func (s *Server) pullOpen(w http.ResponseWriter, r *http.Request) {
+	s.pullOpenAs(w, r, r.PathValue("name"), userOf(r))
+}
+
+func (s *Server) pullOpenAs(w http.ResponseWriter, r *http.Request, name, who string) {
 	var req struct{ Title, Body, Base, Head string }
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req); err != nil {
 		gitError(w, errBadBody())
 		return
 	}
-	name, who := r.PathValue("name"), userOf(r)
 	p, err := s.git.OpenPull(r.Context(), name, githost.PullInput{Title: req.Title, Body: req.Body, Base: req.Base, Head: req.Head, Who: who})
 	if err != nil {
 		gitError(w, err)
@@ -114,6 +127,10 @@ func (s *Server) pullOpen(w http.ResponseWriter, r *http.Request) {
 
 // pullChange edits a pull request, or closes or reopens it (state).
 func (s *Server) pullChange(w http.ResponseWriter, r *http.Request) {
+	s.pullChangeAs(w, r, r.PathValue("name"), pullNumber(r), userOf(r))
+}
+
+func (s *Server) pullChangeAs(w http.ResponseWriter, r *http.Request, name string, n int, who string) {
 	var req struct {
 		Title, Body, Base *string
 		State             string
@@ -122,7 +139,6 @@ func (s *Server) pullChange(w http.ResponseWriter, r *http.Request) {
 		gitError(w, errBadBody())
 		return
 	}
-	name, n, who := r.PathValue("name"), pullNumber(r), userOf(r)
 	ctx := r.Context()
 	s.syncPulls(ctx, name, "")
 	var p githost.Pull

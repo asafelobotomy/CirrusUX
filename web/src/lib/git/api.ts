@@ -88,6 +88,10 @@ export const openPull = (name: string, p: { title: string; body: string; base: s
 export const changePull = (name: string, n: number, change: { title?: string; body?: string; base?: string; state?: 'open' | 'closed' }): Promise<PullDetail> =>
   api(`${repoPath(name)}/pulls/${n}`, { method: 'PUT', body: JSON.stringify(change) });
 
+export const addNote = (name: string, n: number, body: string): Promise<PullDetail> =>
+  api(`${repoPath(name)}/pulls/${n}/notes`, { method: 'POST', body: JSON.stringify({ body }) });
+export const deleteNote = (name: string, n: number, id: number): Promise<PullDetail> => api(`${repoPath(name)}/pulls/${n}/notes/${id}`, { method: 'DELETE' });
+
 // Builds (docs/BUILDS.md). Starting and cancelling are confirmed first;
 // demo mode shows sample builds and starts nothing.
 export const listAllBuilds = (): Promise<BuildRun[]> => (mode.live ? api('/api/git/builds') : demoBuilds.listAllBuilds());

@@ -191,3 +191,39 @@ func TestPullsFollowARename(t *testing.T) {
 		t.Errorf("damaged record: %v", err)
 	}
 }
+
+func TestPullNotes(t *testing.T) {
+	h, _ := pullRepo(t)
+	openWork(t, h)
+	if _, err := h.AddNote(ctx, "notes", 1, "sam", "  \n"); codeOf(err) != CodePullText {
+		t.Errorf("empty note: %v", err)
+	}
+	if _, err := h.AddNote(ctx, "notes", 1, "sam", strings.Repeat("x", maxPullNote+1)); codeOf(err) != CodePullText {
+		t.Errorf("long note: %v", err)
+	}
+	if _, err := h.AddNote(ctx, "notes", 2, "sam", "x"); codeOf(err) != CodeNoPull {
+		t.Errorf("no such pull request: %v", err)
+	}
+	h.AddNote(ctx, "notes", 1, "sam", "First\r\nline two")
+	p, err := h.AddNote(ctx, "notes", 1, "sam", "Second")
+	if err != nil || len(p.Notes) != 2 || p.Notes[0].Body != "First\nline two" || p.Notes[0].ID != 1 || p.Notes[1].ID != 2 || p.Notes[1].Who != "sam" {
+		t.Fatalf("notes: %+v %v", p.Notes, err)
+	}
+	if _, err := h.DeleteNote(ctx, "notes", 1, 7); codeOf(err) != CodeNoNote {
+		t.Errorf("no such note: %v", err)
+	}
+	// A number isn't given twice, and the list leaves notes out.
+	h.DeleteNote(ctx, "notes", 1, 2)
+	p, _ = h.AddNote(ctx, "notes", 1, "sam", "Third")
+	if len(p.Notes) != 2 || p.Notes[1].ID != 3 {
+		t.Errorf("after a delete: %+v", p.Notes)
+	}
+	if list, _ := h.Pulls(ctx, "notes"); len(list) != 1 || list[0].Notes != nil {
+		t.Errorf("list: %+v", list)
+	}
+	// A closed one still takes notes.
+	h.ClosePull(ctx, "notes", 1, "sam")
+	if p, err := h.AddNote(ctx, "notes", 1, "sam", "Why it was closed"); err != nil || len(p.Notes) != 3 {
+		t.Errorf("note on a closed one: %v", err)
+	}
+}

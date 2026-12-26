@@ -108,6 +108,10 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		s.gitReleases(w, r, caller, repo, what)
 		return
 	}
+	if repo, what, ok := pullAddress(rest); ok {
+		s.gitPulls(w, r, caller, repo, what)
+		return
+	}
 	repo, push, ok := gitService(rest, r.URL.Query(), r.Method)
 	if !ok {
 		s.gitRefuse(w, r, "", githost.Errf(githost.CodeAddress, "This isn't an address git can clone from or push to"))
@@ -192,6 +196,11 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	var report pushReport
 	send := passOn
 	if receiving {
+		if head.OK && (head.Can("side-band-64k") || head.Can("side-band")) {
+			report.more = func(refused map[string]githost.Code) []string {
+				return s.pushPullLines(context.WithoutCancel(ctx), r, repo, caller.Label, head, refused)
+			}
+		}
 		send = func(w http.ResponseWriter, out *bufio.Reader) { report.copy(w, out, s.refusalNote(r)) }
 	}
 	code := relayCGI(w, pr, send)

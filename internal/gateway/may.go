@@ -105,6 +105,7 @@ var routeNeeds = map[string]need{
 	"GET /api/git/repos/{name}/archive": seeCode, "GET /api/git/repos/{name}/last": seeCode, "GET /api/git/activity": seeCode,
 	"GET /api/git/repos/{name}/compare": seeCode, "GET /api/git/repos/{name}/pulls": seeCode, "GET /api/git/repos/{name}/pulls/{number}": seeCode,
 	"POST /api/git/repos/{name}/pulls": ownRepo, "PUT /api/git/repos/{name}/pulls/{number}": ownRepo,
+	"POST /api/git/repos/{name}/pulls/{number}/notes": ownRepo, "DELETE /api/git/repos/{name}/pulls/{number}/notes/{id}": ownRepo,
 	"GET /api/git/trash":                 seeCode,
 	"GET /api/git/repos/{name}/releases": seeCode, "GET /api/git/repos/{name}/releases/{id}/files/{file}": seeCode,
 	"GET /api/git/repos/{name}/release-notes": ownRepo, "POST /api/git/repos/{name}/releases": ownRepo, "PUT /api/git/repos/{name}/releases/{id}": ownRepo,

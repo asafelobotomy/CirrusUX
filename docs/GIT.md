@@ -315,8 +315,54 @@ folder (`cirrus-pulls/`), so they follow it through a rename, a delete, a
 restore and the backup. They are not copied to GitHub; the merged branch
 is, by the rule the repository has.
 
-Not there yet: notes on a pull request, and opening one with a token or
-from `git push`.
+### Notes
+
+**Notes** on a pull request's page are for what you tried, what is left
+and why it waits. They take Markdown, stay with the pull request after it
+is merged or closed, and can be deleted one at a time. A pull request has
+up to 100 notes of up to 8 KB each.
+
+### From a push
+
+A push tells you where things are, in the lines git prints:
+
+- A push that makes a branch gives the address that opens a pull request
+  for it.
+- A push to a branch that has an open pull request gives its address.
+- `git push -o pr` opens one for each branch it pushes, into the default
+  branch, titled with the newest commit's subject. `-o pr.title="..."`
+  sets the title and `-o pr.base=next` the branch it goes into.
+
+```sh
+git push -o pr origin fix/login
+# remote: Opened pull request #4 for fix/login (Fix the login page):
+# remote:   https://homeserver.example.ts.net/#/git/notes/pull/4
+```
+
+A pull request that can't be opened (nothing to merge, one is open
+already) says why, and the push itself still stands.
+
+### Pull requests from a script
+
+Pull requests are served beside the clone address, with the same sign-in:
+an access token that can read can list and read them, and one that can
+write can open, edit, close and reopen them and add notes. Merging isn't
+offered there: a merge is confirmed in the panel.
+
+```sh
+at=https://homeserver.example.ts.net/git/notes/pulls
+curl -f -u "x:$TOKEN" $at                    # all of them, as JSON; one with $at/4
+curl -f -u "x:$TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title": "Fix the login page", "head": "fix/login", "body": "Why."}' $at
+curl -f -u "x:$TOKEN" -H 'Content-Type: application/json' -X PUT -d '{"state": "closed"}' $at/4
+curl -f -u "x:$TOKEN" -H 'Content-Type: application/json' -d '{"body": "Checked on the server."}' $at/4/notes
+```
+
+Opening takes `title` and `head`, and if you like `base` and `body`.
+Changing takes `title`, `body` or `base`, or `state` as `closed` or
+`open`. One pull request's JSON has its commits and changes, and whether
+it can be merged.
+
 Reviews and approvals by other people wait until the panel has more than
 one person.
 

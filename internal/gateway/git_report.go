@@ -30,6 +30,9 @@ const maxReport = 1 << 20
 // pushReport is what the answer said was refused, by full ref name.
 type pushReport struct {
 	refused map[string]githost.Code
+	// more is asked, once git has answered, for lines to show the person
+	// who pushed. Only set for a client that reads such lines.
+	more func(refused map[string]githost.Code) []string
 }
 
 // list is each code once, in order.
@@ -63,6 +66,11 @@ func (p *pushReport) copy(w http.ResponseWriter, r *bufio.Reader, note func([]gi
 			p.refused = refusals(report.Bytes(), text.String())
 			if codes := p.list(); len(codes) > 0 {
 				for _, line := range note(codes) {
+					_, _ = io.WriteString(w, pktLine(string(bandText)+line+"\n"))
+				}
+			}
+			if p.more != nil {
+				for _, line := range p.more(p.refused) {
 					_, _ = io.WriteString(w, pktLine(string(bandText)+line+"\n"))
 				}
 			}

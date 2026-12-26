@@ -7,7 +7,7 @@ import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../sr
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
-import { MAX_TITLE, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
+import { MAX_NOTE, MAX_TITLE, noteProblem, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
@@ -279,4 +279,10 @@ test('a pull request reads the builds of a commit', () => {
   assert.equal(buildsWarning('passed', 'work') + buildsWarning('none', 'work'), '');
   assert.equal(mergeHow('squash'), 'as one squashed commit');
   assert.equal(mergeHow('else'), '');
+});
+
+test('a note has a size', () => {
+  assert.equal(noteProblem('Checked on the server.'), '');
+  assert.equal(noteProblem('x'.repeat(MAX_NOTE)), '');
+  assert.match(noteProblem('é'.repeat(MAX_NOTE / 2 + 1)), /8 KB/);
 });

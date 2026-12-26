@@ -23,8 +23,13 @@ export interface Pull {
   method?: MergeMethod;
   /** Set while a merge waits for the builds of what it would land as. */
   wait?: PullWait;
+  notes?: PullNote[];
   events?: PullEvent[];
 }
+export interface PullNote { id: number; at: string; who?: string; body: string }
+export const MAX_NOTE = 8 * 1024;
+/** Why a note can't be added as it stands, or ''. */
+export const noteProblem = (body: string): string => (new TextEncoder().encode(body.trim()).length > MAX_NOTE ? 'A note can be up to 8 KB of text.' : '');
 /** A merge that waits: sha is the commit that lands once its builds pass. */
 export interface PullWait { method: MergeMethod; who?: string; sha: string; baseSha: string; headSha: string; since: string }
 export type MergeMethod = 'merge' | 'squash' | 'forward';
