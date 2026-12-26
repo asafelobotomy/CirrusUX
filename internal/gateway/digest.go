@@ -147,6 +147,7 @@ func (s *Server) RunDigest(ctx context.Context) {
 
 func (s *Server) makeDigest(ctx context.Context, now time.Time) Digest {
 	d := buildDigest(s.zone, now, s.store.Snapshot(), s.store.RecentAudit(100))
+	d.Lines = append(d.Lines, s.storeDigestLines(now)...)
 	if client, conn := s.defaultClient(); s.cfg.DigestAssistant && client != nil && s.assistantLevel() != "off" && (conn.Local() || s.store.AssistantUsage(0) < s.cfg.AssistantDailyTokens) {
 		gctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		reply, err := client.Ask(gctx, s.systemPrompt(false), []assistant.Turn{{Role: "user", Text: "Write this morning's digest for " + s.serverName() + " in two or three sentences: anything that needs attention first, then what's fine. Use only these facts:\n- " + strings.Join(d.Lines, "\n- ")}}, nil)

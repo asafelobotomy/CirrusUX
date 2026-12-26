@@ -55,6 +55,19 @@ export interface StoreSource {
   detail?: string;
   checked?: string;
   apps: number;
+  /** When its cached catalogue stops being valid. */
+  expires?: string;
+  /** The address it came from, when not its own. */
+  via?: string;
+}
+
+/** Days before a catalogue's signature ends from which the panel warns. */
+export const EXPIRY_WARNING_DAYS = 30;
+
+/** Whole days until a source's catalogue expires; null when unknown. */
+export function daysLeft(s: Pick<StoreSource, 'expires'>, now: Date): number | null {
+  if (!s.expires) return null;
+  return Math.floor((new Date(s.expires).getTime() - now.getTime()) / 86_400_000);
 }
 
 /** The owner's choices on an app's page (catalogue.Options). */

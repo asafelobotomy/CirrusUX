@@ -9,9 +9,13 @@
   import { can, mode } from '../api.svelte';
   import { plural } from '../git/people';
   import { Info, ShieldCheck, Store, Users } from '../icons';
-  import { sourceLabel, type StoreSource } from '../catalogue';
+  import { EXPIRY_WARNING_DAYS, daysLeft, sourceLabel, type StoreSource } from '../catalogue';
   import { store } from '../state/store.svelte';
-  import { fmtAgo } from '../time.svelte';
+  import { fmtAgo, now } from '../time.svelte';
+
+  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const host = (url: string) => { try { return new URL(url).host; } catch { return url; } };
+  const soon = (s: StoreSource) => { const d = daysLeft(s, now()); return s.status === 'ok' && d !== null && d < EXPIRY_WARNING_DAYS ? d : null; };
 
   const tone = (s: StoreSource) => (s.status === 'ok' ? 'ok' : s.status === 'not-checked' ? 'neutral' : s.status === 'expired' ? 'warn' : 'bad');
   const label: Record<StoreSource['status'], string> = {
@@ -35,6 +39,14 @@
           <div class="c-item">
             <span>{sourceLabel(s.name)}</span>
             <span>{s.official ? 'Official' : 'Added by root on the server'}{s.status === 'ok' ? ` · ${plural(s.apps, 'app')}` : ''}{s.checked ? ` · checked ${fmtAgo(new Date(s.checked))}` : ''}</span>
+            {#if s.status === 'ok' && s.expires}
+              {#if soon(s) !== null}
+                <span class="c-warn">Signed until {day(s.expires)}, {plural(Math.max(soon(s) ?? 0, 0), 'day')} from now. Check for new apps to get a fresh copy.</span>
+              {:else}
+                <span>Signed until {day(s.expires)}</span>
+              {/if}
+            {/if}
+            {#if s.status === 'ok' && s.via}<span>Read from its second address, {host(s.via)}</span>{/if}
             {#if s.detail || s.error}<span class="c-bad">{s.detail || s.error}</span>{/if}
             <details><summary>Address and key</summary>{#if s.url}<code>{s.url}</code>{/if}{#each s.fingerprints as f}<code>{f}</code>{/each}</details>
           </div>

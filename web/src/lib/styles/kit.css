@@ -35,6 +35,8 @@
 .c-item { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .c-item > :first-child { font-weight: 600; overflow-wrap: anywhere; }
 .c-item > :not(:first-child) { color: var(--text-muted); font-size: 0.867rem; line-height: 1.45; overflow-wrap: anywhere; }
+.c-item > .c-warn:not(:first-child) { color: var(--warn); }
+.c-item > .c-bad:not(:first-child) { color: var(--bad); }
 .c-end { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 
 /* Facts: a label on the left, its value on the right. */

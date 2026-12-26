@@ -62,6 +62,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_POWER_CHECK_SECS` | `60` | How often the power check runs |
 | `CIRRUS_CHANGELOG` | — | Also append every action to this Markdown file |
 | `HTTPS_PROXY` | — (direct) | **Check for new apps** in CirrusStore fetches catalogues through this proxy. Only when the owner presses it; verified files are cached in `CIRRUS_DATA_DIR/store/` |
+| `CIRRUS_STORE_MIRRORS` | — | More `https` addresses for the official CirrusStore catalogue, split with spaces. They are tried in order when its own address gives no usable catalogue, before the built-in second address (the `gh-pages` branch of the catalogue's repository). Every file is checked against the official key wherever it came from |
 | `CIRRUS_STORE_PREVIEW_PRIVATE` | off | Add a source checks a catalogue someone typed in, so it won't fetch one from this machine or its own network. `1` allows it, for a source you host at home. Sources root trusted on the server aren't affected |
 | `ASSISTANT_PROVIDER` | — | `xai`, `openai`, `anthropic`, `ollama` or `custom`. These five lines set one model for the chat and the assistant from this file. Models are easier added in the panel, on **Settings → Models** ([CHAT.md](CHAT.md)); one set here is shown there and changed here |
 | `ASSISTANT_MODEL` | — | The model; nothing is set from this file without one |
