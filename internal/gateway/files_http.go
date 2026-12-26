@@ -200,7 +200,11 @@ func (s *Server) fileDownload(w http.ResponseWriter, r *http.Request) {
 			t.Failed, t.Error = true, "It stopped before all of it arrived"
 		}
 		s.files.remember(t)
-		s.record(AuditEntry{Who: t.Who, What: "Downloaded " + p, Area: people.Files, Result: t.Error})
+		what := "Downloaded " + p
+		if t.Failed {
+			what += " (failed)"
+		}
+		s.record(AuditEntry{Who: t.Who, What: what, Area: people.Files, Result: t.Error})
 		if err != nil {
 			panic(http.ErrAbortHandler) // so the browser knows the file is cut short
 		}

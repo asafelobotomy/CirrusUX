@@ -16,6 +16,7 @@ const LOOKS: [RegExp, Component, Look['tone']][] = [
   [/\b(build|pipeline)/i, I.Hammer, 'accent'],
   [/\b(repositor|push|branch|tag|commit|git)/i, I.GitBranch, 'accent'],
   [/\b(sftp|terminal)\b/i, I.SquareTerminal, 'info'],
+  [/^refused\b/i, I.Lock, 'warn'],
   [/\b(ssh key|account|token|password|signed)/i, I.KeyRound, 'warn'],
   [/\b(dns|tailscale|network)/i, I.Network, 'info'],
   [/\b(moved|renamed|deleted|folder|file|permission|archive)/i, I.Folder, 'warn'],
@@ -23,7 +24,8 @@ const LOOKS: [RegExp, Component, Look['tone']][] = [
   [/\b(install|remov|start|stopp|restart)/i, I.Package, 'accent'],
 ];
 
-export function iconFor(what: string): Look {
+export function iconFor(what: string, result = ''): Look {
+  if (/^(failed: |finished, .*infected)/.test(result)) return { icon: I.TriangleAlert, tone: 'bad' };
   const hit = LOOKS.find(([re]) => re.test(what));
   return hit ? { icon: hit[1], tone: hit[2] } : { icon: I.History, tone: 'neutral' };
 }

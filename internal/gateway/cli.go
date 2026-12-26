@@ -78,6 +78,9 @@ func (s *Server) cliAuth(api *http.ServeMux) http.Handler {
 		k, ok := s.cli.check(strings.TrimSpace(secret))
 		a, still := s.accessNow(k.Owner)
 		if !ok || !still || !a.Owner() {
+			if secret != "" {
+				s.refused("Refused a command line key that has ended or isn't known" + sender(r))
+			}
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			problem(w, http.StatusUnauthorized, "signin", "This key isn't accepted: it ended, or was removed in the panel. Sign in again")
 			return

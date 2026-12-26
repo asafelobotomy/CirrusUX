@@ -32,6 +32,12 @@ func (e *Env) Restore(ctx context.Context, job, app, backup string, unpack Unpac
 
 // CheckRestore says why an app can't be restored, before a job starts.
 func (e *Env) CheckRestore(app string) (Record, catalogue.Plan, error) {
+	return e.restorePlan(app, false)
+}
+
+// restorePlan is what the restored app runs with, with create its secrets
+// too.
+func (e *Env) restorePlan(app string, create bool) (Record, catalogue.Plan, error) {
 	if !e.installed(app) {
 		return Record{}, catalogue.Plan{}, fmt.Errorf("%s isn't installed: install it first, then restore its files", app)
 	}
@@ -43,12 +49,12 @@ func (e *Env) CheckRestore(app string) (Record, catalogue.Plan, error) {
 	if err != nil {
 		return rec, catalogue.Plan{}, err
 	}
-	plan, err := catalogue.Resolve(e.running(rec, def), rec.Options, e.Host)
+	plan, err := e.plan(e.running(rec, def), rec.Options, create)
 	return rec, plan, err
 }
 
 func (e *Env) restore(ctx context.Context, st *Status, backup string, unpack Unpack) error {
-	rec, plan, err := e.CheckRestore(st.App)
+	rec, plan, err := e.restorePlan(st.App, true)
 	if err != nil {
 		return err
 	}

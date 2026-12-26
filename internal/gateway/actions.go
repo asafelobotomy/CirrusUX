@@ -113,6 +113,7 @@ var actionSpecs = map[string]actionSpec{
 		label: func(a map[string]string) string { return "Started changing " + appName(a["app"]) + "'s settings" },
 		check: checkConfigure,
 	},
+	"app_own": ownSpec,
 	"app_remove": {
 		label: func(a map[string]string) string {
 			return "Started removing " + appName(a["app"]) + " (its folder is archived)"
@@ -204,7 +205,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	clean := ActionReq{Action: q.Action}
 	// "signed" is never taken from the panel: postAction adds it from the
 	// verified cache.
-	for _, k := range []string{"minutes", "name", "app", "store", "options", "tag", "digest", "source", "lines", "confirm",
+	for _, k := range []string{"minutes", "name", "app", "definition", "store", "options", "tag", "digest", "source", "lines", "confirm",
 		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "secrets", "max_file", "blocked", "copy", "links", "region", "bucket", "port", "keep"} {
 		if v, ok := q.Args[k]; ok {
 			if clean.Args == nil {
@@ -239,7 +240,7 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		ActionReq
 		Secret string `json:"secret"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&body); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 24<<10)).Decode(&body); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
@@ -270,13 +271,22 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		s.postLocal(w, r, clean, spec)
 		return
 	}
-	c, code, err := s.enqueue(clean, spec, snap, userOf(r), via(r.Context()))
+	c, code, err := s.enqueue(clean, spec, snap, userOf(r), via(r.Context())+suggested(r))
 	if err != nil {
 		s.sayAsleep(w, clean.Action, snap)
 		http.Error(w, err.Error(), code)
 		return
 	}
 	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})
+}
+
+// suggested goes in the log for what a model proposed and the person
+// confirmed.
+func suggested(r *http.Request) string {
+	if r.URL.Query().Get("suggested") == "1" {
+		return " (suggested by the assistant)"
+	}
+	return ""
 }
 
 // enqueue hands a checked action to the agent, or says why it can't be
@@ -287,6 +297,9 @@ func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapsh
 	}
 	if v := s.power.View(time.Now(), snap); v.State != "awake" {
 		return nil, http.StatusConflict, errors.New(s.serverName() + " isn't awake. Wake it first.")
+	}
+	if clean.Action == "app_own" {
+		return s.enqueueOwn(clean, spec, snap, who, note)
 	}
 	finishFileArgs(&clean, who)
 	c := &Command{ActionReq: clean, Label: s.label(spec, clean.Args) + note, Who: who, ReadOnly: spec.readOnly}
@@ -351,6 +364,10 @@ func (s *Server) agentCommands(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
+// maxResult is more than an agent sends: it cuts output to 200 KB, which
+// JSON can make up to six times longer.
+const maxResult = 2 << 20
+
 func (s *Server) agentResults(w http.ResponseWriter, r *http.Request) {
 	var res struct {
 		ID     string   `json:"id"`
@@ -358,7 +375,7 @@ func (s *Server) agentResults(w http.ResponseWriter, r *http.Request) {
 		Output []string `json:"output"`
 		Error  string   `json:"error"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&res); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxResult)).Decode(&res); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}

@@ -278,6 +278,13 @@ func (st *mcpStore) check(secret string) (MCPApp, bool) {
 	return MCPApp{}, false
 }
 
+// knows reports a token that is an app's, if perhaps past its time: apps
+// find out that way that they have to renew it.
+func (st *mcpStore) knows(secret string) bool {
+	h := hashToken(secret)
+	return slices.ContainsFunc(st.read().Apps, func(a MCPApp) bool { return sameHash(h, a.Access) })
+}
+
 const mcpPerMinute = 120
 
 // allowed counts a request, and reports whether the app may make it now.

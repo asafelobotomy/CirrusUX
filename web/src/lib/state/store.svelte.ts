@@ -3,7 +3,7 @@
 // (sync.svelte.ts); in demo mode they're simulated.
 import { demoStoreCatalogue } from '../demo/cirrusstore';
 import { api, mode } from '../api.svelte';
-import { BUILT_IN, type AppOptions, type CatalogueApp, type StoreSource } from '../catalogue';
+import { BUILT_IN, OWN, type AppOptions, type CatalogueApp, type StoreSource } from '../catalogue';
 import { now } from '../time.svelte';
 import { toast } from './ui.svelte';
 
@@ -24,6 +24,8 @@ export interface InstalledApp {
   serial?: number;
   /** The image its own definition names (newer agents report it). */
   image?: string;
+  /** The containers it runs beside its main one, by name. */
+  services?: string[];
   /** The choices it runs with (newer agents report them). */
   options?: AppOptions;
 }
@@ -48,6 +50,8 @@ export interface AppsHost {
   mediaRoots: string[];
   bind?: string;
   tz: string;
+  /** Root allows images of the owner's own (APPS_OWN=yes). */
+  ownApps?: boolean;
 }
 
 export const store = $state({
@@ -169,7 +173,7 @@ export function startDemoStore(): void {
     ],
   };
   store.catalogue = demoStoreCatalogue();
-  store.host = { runtime: 'podman', appsDir: '/srv/cirrusux/apps', mediaRoots: ['/srv/media'], tz: 'Europe/London' };
+  store.host = { runtime: 'podman', appsDir: '/srv/cirrusux/apps', mediaRoots: ['/srv/media'], tz: 'Europe/London', ownApps: true };
   store.installed = ['jellyfin', 'navidrome'].map((id) => {
     const a = store.catalogue.find((x) => x.id === id)!;
     const main = a.ports.find((p) => p.main) ?? a.ports[0];
@@ -222,6 +226,13 @@ export function demoConfigure(app: CatalogueApp, options: AppOptions): void {
   rec.options = options;
   rec.mainPort = options.ports?.[main.name] ?? main.host;
   store.jobs.unshift({ id: Math.random().toString(16).slice(2, 10), action: 'configure', app: app.id, name: app.name, state: 'done', step: `${app.name} has its new settings`, started: now(), finished: now() });
+}
+
+/** Demo mode: an app of the owner's own is listed, then installed like others. */
+export function demoOwn(app: CatalogueApp, change: boolean): void {
+  const mine = { ...app, source: OWN, serial: (app.serial ?? 0) + 1 };
+  store.catalogue = [...store.catalogue.filter((a) => a.id !== app.id), mine];
+  demoJob(change ? 'update' : 'install', mine, app.tag);
 }
 
 export function demoJob(action: 'install' | 'remove' | 'update', app: CatalogueApp, tag?: string): void {

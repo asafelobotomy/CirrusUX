@@ -81,8 +81,10 @@ func (s *Server) previewApp(w http.ResponseWriter, r *http.Request) {
 		App     string            `json:"app"`
 		Store   string            `json:"store,omitempty"`
 		Options catalogue.Options `json:"options"`
+		// Definition is an app of the owner's own, not in any catalogue.
+		Definition json.RawMessage `json:"definition,omitempty"`
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 24<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
@@ -90,6 +92,14 @@ func (s *Server) previewApp(w http.ResponseWriter, r *http.Request) {
 	}
 	found, ok := s.findStoreApp(body.Store, body.App)
 	app := found.App
+	if len(body.Definition) > 0 {
+		var err error
+		if app, err = catalogue.Parse(body.Definition); err != nil {
+			writeJSON(w, map[string]any{"error": err.Error()})
+			return
+		}
+		found, ok = StoreApp{App: app}, true
+	}
 	if !ok {
 		http.Error(w, "no such app", http.StatusNotFound)
 		return
@@ -119,9 +129,10 @@ func (s *Server) previewApp(w http.ResponseWriter, r *http.Request) {
 	}
 	// Ports another container already publishes: the job would refuse them.
 	var clash []string
+	installed := slices.ContainsFunc(snap.Apps, func(x snapshot.App) bool { return x.ID == app.ID })
 	for _, pm := range p.Ports {
 		for _, c := range snap.Containers {
-			if slices.Contains(c.Ports, pm.Host) {
+			if slices.Contains(c.Ports, pm.Host) && (c.Name != app.ID || !installed) {
 				clash = append(clash, fmt.Sprintf("port %d is already used by %s", pm.Host, c.Name))
 			}
 		}

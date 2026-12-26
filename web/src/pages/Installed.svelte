@@ -10,8 +10,8 @@
   import JobList from '../lib/store/JobList.svelte';
   import * as Icons from '../lib/icons';
   import { can, has } from '../lib/api.svelte';
-  import { tilesFor, type AppTile } from '../lib/apps';
-  import { sourceLabel } from '../lib/catalogue';
+  import { ownerOf, tilesFor, type AppTile } from '../lib/apps';
+  import { OWN, sourceLabel } from '../lib/catalogue';
   import { fmtBytes } from '../lib/format';
   import { countWords } from '../lib/git/people';
   import { appState, appUrl, openApp } from '../lib/installed/open';
@@ -37,10 +37,11 @@
   const awake = $derived(power.state === 'awake');
   const tiles = $derived(tilesFor(live.containers, store.installed, store.catalogue));
   const box = (id: string) => live.containers.find((c) => c.name === id);
-  const others = $derived(live.containers.filter((c) => !tiles.some((t) => t.id === c.name)));
+  const others = $derived(live.containers.filter((c) => !tiles.some((t) => t.id === c.name) && !ownerOf(c.name, store.installed)));
   const up = $derived(tiles.filter((t) => ['ok', 'warn'].includes(appState(t.id).tone)).length);
   const down = $derived(tiles.filter((t) => appState(t.id).tone === 'bad'));
   const memMb = $derived(live.containers.reduce((n, c) => n + c.memMb, 0));
+  const memOf = (id: string) => live.containers.filter((c) => c.name === id || ownerOf(c.name, store.installed)?.id === id).reduce((n, c) => n + c.memMb, 0);
   const waiting = $derived(pendingUpdates());
   const jobs = $derived(store.jobs.some((j) => j.state === 'running' && ['install', 'remove', 'update', 'configure'].includes(j.action)));
   const title = $derived(
@@ -78,7 +79,7 @@
     {#if has('apps')}<Card><div class="c-stat"><h2 class="c-eyebrow">Updates</h2><strong>{!store.updates.checked ? 'Not checked' : waiting.length ? `${waiting.length} waiting` : 'Up to date'}</strong><span>{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Checked only when you ask.'}</span></div></Card>{/if}
   </div>
 
-  <Card title="Apps" info="Each app runs in its own container{store.host ? ` under ${store.host.runtime === 'podman' ? 'Podman' : 'Docker'}` : ''}.">
+  <Card title="Apps" info="Each app runs in containers of its own{store.host ? ` under ${store.host.runtime === 'podman' ? 'Podman' : 'Docker'}` : ''}.">
     {#snippet actions()}{#if store.installed.length && (can('apps', 'all') || can('server', 'all'))}<Button size="sm" disabled={checking} onclick={check}>{#snippet icon()}<Icons.RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check for updates'}</Button>{/if}{/snippet}
     {#if tiles.length}
       <div class="c-scroll"><table class="c-table" style:--min-table="680px">
@@ -92,11 +93,11 @@
             {@const u = waiting.find((x) => x.app === t.id)}
             {@const items = menu(t)}
             <tr>
-              <th scope="row"><span class="n"><IconTile color={t.color} size={32}><Icon /></IconTile><span class="c-item"><span>{t.name}</span>{#if rec?.source}<span>from {sourceLabel(rec.source)}</span>{/if}</span></span></th>
+              <th scope="row"><span class="n"><IconTile color={t.color} size={32}><Icon /></IconTile><span class="c-item"><span>{t.name}</span>{#if rec?.source}<span>{rec.source === OWN ? 'your own' : `from ${sourceLabel(rec.source)}`}</span>{/if}{#if rec?.services?.length}<span>{rec.services.length + 1} containers</span>{/if}</span></span></th>
               <td><span class="st" title={c?.upSince && awake ? `Up for ${fmtDuration(clock.now - c.upSince.getTime())}` : undefined}><StatusDot tone={s.tone} />{runningJob(t.id) ? 'Working' : awake && c?.health === 'healthy' ? 'Healthy' : s.word}</span></td>
               <td><code>{rec?.tag ?? c?.tag ?? '–'}</code>{#if u}<small><a href="#/updates">{u.latest === rec?.tag ? 'new definition' : `${u.latest} is out`}</a></small>{:else if c?.tag === 'latest'}<small class="c-warn">not pinned</small>{/if}</td>
               <td><code>:{t.port}</code></td>
-              {#if memMb}<td>{c?.memMb ? fmtBytes(c.memMb * 1e6) : '–'}</td>{/if}
+              {#if memMb}<td>{memOf(t.id) ? fmtBytes(memOf(t.id) * 1e6) : '–'}</td>{/if}
               <td class="r"><span class="b"><a class="open" href={appUrl(t)} target="_blank" rel="noopener noreferrer" aria-label="Open {t.name}" onclick={(e) => openApp(e, t.name)}><Icons.ArrowUpRight size={15} />Open</a>{#if items.length}<Menu {items} label="More for {t.name}" />{/if}</span></td>
             </tr>
           {/each}

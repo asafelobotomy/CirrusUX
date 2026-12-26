@@ -64,7 +64,7 @@
   {/each}
   {#if groups.length > days}<div><Button onclick={() => (days += 30)}>Show earlier</Button></div>{/if}
 
-  <p class="c-note"><Lock />{all.length >= MAX ? `The newest ${MAX} are shown. ` : ''}Entries can't be edited or removed. An undo is a new entry.</p>
+  <p class="c-note"><Lock />{all.length >= MAX ? `The newest ${MAX} are shown; older ones are in the audit files in the gateway's data folder. ` : ''}Entries can't be edited or removed. An undo is a new entry.</p>
 </div>
 
 <style>

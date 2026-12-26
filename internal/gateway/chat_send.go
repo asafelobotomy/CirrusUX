@@ -114,6 +114,7 @@ func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request) {
 	out.send("start", map[string]any{"title": chat.Title, "model": chat.Model.Model, "local": conn.Local()})
 	began := time.Now()
 	reply, err := client.Stream(r.Context(), system, turns, append(s.assistantTools(a, snap, view), s.reportTool("chat", client.Model, conn)), func(e assistant.Event) { out.send(e.Type, e) })
+	s.noteModelUse("chat", client.Model, conn, began, reply, err)
 	if !conn.Local() {
 		s.store.AssistantUsage(settleDelta(reserved, reply, len(system)+sent))
 	}

@@ -18,6 +18,7 @@ func (s *Server) agentOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if subtle.ConstantTimeCompare([]byte(tok), []byte(s.cfg.AgentToken)) != 1 {
+			s.refused("Refused a wrong agent token from " + remoteAddr(r).String())
 			http.Error(w, "bad token", http.StatusUnauthorized)
 			return
 		}
@@ -44,6 +45,7 @@ func (s *Server) agentSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	s.alertsFrom(&snap)
 	s.usage.add(&snap)
+	s.noteEnds(&snap)
 	s.dispatchBuilds()
 	w.WriteHeader(http.StatusNoContent)
 }

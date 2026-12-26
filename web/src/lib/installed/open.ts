@@ -15,6 +15,8 @@ export function appState(id: string): { tone: Tone; word: string } {
   if (power.state === 'asleep') return { tone: 'sleep', word: 'Asleep' };
   const c = live.containers.find((x) => x.name === id);
   if (!c || c.health === 'exited') return { tone: 'bad', word: 'Stopped' };
+  const part = live.containers.find((x) => x.name.startsWith(`${id}.`) && ['exited', 'unhealthy'].includes(x.health));
+  if (part) return { tone: 'bad', word: part.health === 'exited' ? 'Partly stopped' : 'Partly not answering' };
   if (c.health === 'unhealthy') return { tone: 'bad', word: 'Not answering' };
   if (c.health === 'paused') return { tone: 'info', word: 'Paused' };
   return c.health === 'starting' ? { tone: 'warn', word: 'Starting' } : { tone: 'ok', word: 'Running' };

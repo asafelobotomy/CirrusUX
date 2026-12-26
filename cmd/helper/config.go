@@ -72,6 +72,9 @@ type conf struct {
 	// StoreNoOfficial: STORE_OFFICIAL=no, the official CirrusStore source
 	// isn't trusted (third-party ones are in store.d).
 	StoreNoOfficial bool
+	// OwnApps: APPS_OWN=yes, the owner may run images of their own, which
+	// no catalogue signed.
+	OwnApps bool
 	// StorageRoots are extra folders the Storage page measures, besides
 	// the apps, media, backup and archive folders.
 	StorageRoots []string
@@ -139,6 +142,13 @@ var keys = map[string]func(c *conf, v string) error{
 			return fmt.Errorf("an IP address")
 		}
 		c.AppsBind = v
+		return nil
+	},
+	"APPS_OWN": func(c *conf, v string) error {
+		if v != "yes" && v != "no" {
+			return fmt.Errorf("yes or no")
+		}
+		c.OwnApps = v == "yes"
 		return nil
 	},
 	"STORE_OFFICIAL": func(c *conf, v string) error {

@@ -210,7 +210,7 @@ func main() {
 		need(helperapi.ModBuilds)
 		out, err = buildCommand(ctx, c, sub, os.Args[2])
 	case helperapi.CmdJournal:
-		out, err = command(ctx, "journalctl", "-u", os.Args[2], "-n", "300", "-o", "short-iso", "--no-pager")
+		out, err = command(ctx, "journalctl", "-u", os.Args[2], "-n", "1000", "-o", "short-iso", "--no-pager")
 	case helperapi.CmdAccessStatus, helperapi.CmdSSHKeyAdd, helperapi.CmdSSHKeyRemove, helperapi.CmdAccountLock, helperapi.CmdAccountUnlock,
 		helperapi.CmdAccountCreate, helperapi.CmdAccountRemove:
 		need(helperapi.ModAccess)

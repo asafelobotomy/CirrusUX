@@ -15,7 +15,9 @@ Nothing is fetched until the owner presses **Check for new apps**. The
 gateway then fetches each source's index and changed apps, checks every
 signature, and caches them. When an app is installed, the root helper on
 the server checks the signature again against keys only root can change,
-so neither the panel nor the gateway can slip in an app or a source.
+so neither the panel nor the gateway can slip in an app or a source. The
+one exception is [your own images](#your-own-images), off until root turns
+them on.
 
 A signed catalogue is valid until a date its publisher set. The **App
 sources** card shows it ("Signed until 18 May 2027"), warns from 30 days
@@ -246,6 +248,79 @@ as "Allow new accounts" can be open for the first visit and closed after.
 
 Every container restarts unless stopped, and carries the labels
 `io.cirrusux.app` and `io.cirrusux.version`.
+
+## Several containers
+
+An app that needs a database or a worker of its own lists them in
+`services`. [examples/immich.json](examples/immich.json) is a whole one.
+
+```json
+"services": [
+  {
+    "name": "db",
+    "image": "docker.io/library/postgres", "tag": "19.1", "digest": "sha256:…",
+    "volumes": [{ "name": "db", "path": "/var/lib/postgresql/pgdata", "kind": "data" }],
+    "env": [
+      { "name": "PGDATA", "value": "/var/lib/postgresql/pgdata" },
+      { "name": "POSTGRES_PASSWORD", "value": "{{secret:db}}" }
+    ]
+  }
+]
+```
+
+| Field | What it is |
+|---|---|
+| `name` | A lower-case word, unique in the app and not its `id`. The other containers reach it under this name, as in `db:5432`. Its container is called `<id>.<name>` |
+| `image`, `tag`, `digest` | As for the app's own image: an exact version and its digest |
+| `command` | Arguments in place of the image's own, one per entry, without `$` |
+| `volumes` | Folders inside the app's own folder: `config`, `cache` or `data`. A volume's name is unique in the whole app |
+| `env` | Fixed values, with the same placeholders. The same `{{secret:db}}` is the same value in every container of the app |
+| `runAsUser` | As above |
+| `shmMB` | The size of `/dev/shm`, up to 4096: PostgreSQL may need more than the usual 64 |
+
+- The app's containers share a network nobody else is on. Services publish
+  no port, and get no device and no media folder; only the main container
+  does.
+- They start before the main container, but nothing waits until they are
+  ready: it must try again by itself, as most apps do.
+- They are one app: installed, updated, stopped for a backup, rolled back
+  and removed together. An update always comes as a newer definition with
+  every version in it, never as a newer tag of the main image alone.
+- At most 8, and `minVersion` must be `0.16.0` or later. The built-in
+  catalogue has none; such apps come from a CirrusStore source, or are your
+  own.
+
+## Your own images
+
+The panel can also run an image no catalogue has. Nobody has checked or
+signed such an app, so it is off until root allows it on the server:
+
+```sh
+sudo nano /etc/cirrusux/host.env    # APPS_OWN=yes
+sudo cirrusux-setup apply apps
+```
+
+CirrusStore then has a **Your own image** button. Give the image, its exact
+version, its port, the folders to keep and its settings, or paste a whole
+definition written as this page describes, such as
+[examples/immich.json](examples/immich.json). The gateway asks the image's
+registry for the digest of that version, and you see the exact file before
+you confirm.
+
+- It has the same limits as every app: its own folder, the media folders
+  you name, no privileges, no host network. The root helper checks the
+  definition again, and takes it only while `APPS_OWN=yes`.
+- With `APPS_OWN=yes`, someone who gets into your panel can run any image
+  within those limits. Without it they can only install signed apps.
+- Settings you type are part of the definition and show in the panel. For a
+  password only the app needs, use `{{secret:name}}`.
+- **Edit** on the app's page changes it: it is backed up, restarted, and
+  goes back by itself if it doesn't start. **Check for updates** looks for
+  newer versions of a single image; an app with several containers is
+  updated by editing the versions and digests in its definition.
+- Its id can't be one of the built-in apps'.
+- Turned off again, the ones installed keep running, and can be updated to
+  a newer version and removed, but not edited.
 
 ## Adding an app
 

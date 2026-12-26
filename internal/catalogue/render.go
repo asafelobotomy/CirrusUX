@@ -66,6 +66,7 @@ type Plan struct {
 	GroupAdd []int
 	User     string
 	Labels   [][2]string
+	Services []Box // the containers beside the main one
 	// Secrets: a variable holds a generated secret, so the files this plan
 	// is written to are for root only.
 	Secrets bool
@@ -200,6 +201,7 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 	}
 
 	p.Secrets = len(a.SecretNames()) > 0
+	p.Services = resolveServices(a, h, vars)
 	if a.RunAsUser {
 		p.User = fmt.Sprintf("%d:%d", h.UID, h.GID)
 	}
@@ -213,125 +215,3 @@ func labelOr(label, name string) string {
 	}
 	return name
 }
-
-// q quotes a YAML scalar. A JSON string is a valid YAML double-quoted one.
-func q(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
-}
-
-// Compose renders the plan as a Docker compose file.
-func (p Plan) Compose() string {
-	var b strings.Builder
-	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
-	w("# Written by CirrusUX (app store): %s %s. Change it through the panel;", oneLine(p.App.Name), p.App.Tag)
-	w("# edits here are replaced on the next update.")
-	w("services:")
-	w("  %s:", p.Name)
-	w("    image: %s", q(p.App.ImageRef()))
-	w("    container_name: %s", q(p.Name))
-	w("    restart: unless-stopped")
-	if p.User != "" {
-		w("    user: %s", q(p.User))
-	}
-	if len(p.Env) > 0 {
-		w("    environment:")
-		for _, e := range p.Env {
-			w("      %s: %s", e[0], q(e[1]))
-		}
-	}
-	w("    ports:")
-	for _, pm := range p.Ports {
-		w("      - %s", q(pm.publish()))
-	}
-	if len(p.Mounts) > 0 {
-		w("    volumes:")
-		for _, m := range p.Mounts {
-			w("      - %s", q(m.Host+":"+m.Container+ro(m.ReadOnly)))
-		}
-	}
-	if len(p.Devices) > 0 {
-		w("    devices:")
-		for _, d := range p.Devices {
-			w("      - %s", q(d+":"+d))
-		}
-	}
-	if len(p.GroupAdd) > 0 {
-		w("    group_add:")
-		for _, g := range p.GroupAdd {
-			w("      - %s", q(strconv.Itoa(g)))
-		}
-	}
-	w("    labels:")
-	for _, l := range p.Labels {
-		w("      %s: %s", l[0], q(l[1]))
-	}
-	return b.String()
-}
-
-// QuadletName is the unit file the Quadlet goes in, under
-// /etc/containers/systemd/; systemd turns it into <name>.service.
-func (p Plan) QuadletName() string { return "cirrusux-" + p.Name + ".container" }
-
-// Quadlet renders the plan as a Podman Quadlet unit.
-func (p Plan) Quadlet() string {
-	var b strings.Builder
-	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
-	w("# Written by CirrusUX (app store): %s %s. Change it through the panel;", oneLine(p.App.Name), p.App.Tag)
-	w("# edits here are replaced on the next update.")
-	w("[Unit]")
-	w("Description=%s (CirrusUX app store)", unitValue(p.App.Name))
-	w("Wants=network-online.target")
-	w("After=network-online.target")
-	w("")
-	w("[Container]")
-	w("ContainerName=%s", p.Name)
-	w("Image=%s", p.App.ImageRef())
-	if p.User != "" {
-		w("User=%s", p.User)
-	}
-	for _, e := range p.Env {
-		w("Environment=%s", unitQuote(e[0]+"="+e[1]))
-	}
-	for _, pm := range p.Ports {
-		w("PublishPort=%s", pm.publish())
-	}
-	for _, m := range p.Mounts {
-		w("Volume=%s", unitQuote(m.Host+":"+m.Container+ro(m.ReadOnly)))
-	}
-	for _, d := range p.Devices {
-		w("AddDevice=%s", unitQuote(d))
-	}
-	for _, g := range p.GroupAdd {
-		w("GroupAdd=%d", g)
-	}
-	for _, l := range p.Labels {
-		w("Label=%s", unitQuote(l[0]+"="+l[1]))
-	}
-	w("")
-	w("[Service]")
-	w("Restart=always")
-	w("")
-	w("[Install]")
-	w("WantedBy=multi-user.target")
-	return b.String()
-}
-
-func ro(readOnly bool) string {
-	if readOnly {
-		return ":ro"
-	}
-	return ""
-}
-
-// unitQuote quotes a systemd value when it holds spaces, quotes or
-// backslashes; % is doubled, as systemd would expand it.
-func unitQuote(s string) string {
-	s = strings.ReplaceAll(oneLine(s), "%", "%%")
-	if !strings.ContainsAny(s, " \t\"'\\") {
-		return s
-	}
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
-}
-
-func unitValue(s string) string { return strings.ReplaceAll(oneLine(s), "%", "%%") }

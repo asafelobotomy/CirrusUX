@@ -50,6 +50,8 @@ type App struct {
 	// instead of the image's default.
 	RunAsUser bool   `json:"runAsUser,omitempty"`
 	Check     *Check `json:"check,omitempty"`
+	// Services run beside the main container (services.go).
+	Services []Service `json:"services,omitempty"`
 	// MinMemoryMB is shown before installing; not enforced.
 	MinMemoryMB int `json:"minMemoryMB,omitempty"`
 	// MinVersion is the oldest CirrusUX that can install this ("X.Y.Z").
@@ -159,6 +161,11 @@ func LoadFS(fsys fs.FS, dir string) ([]App, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", n, err)
 		}
+		if len(a.Services) > 0 {
+			// A record of a built-in app keeps no definition, so its update
+			// couldn't tell which containers ran before.
+			return nil, fmt.Errorf("%s: an app with services belongs in a CirrusStore source", n)
+		}
 		if path.Base(n) != a.ID+".json" {
 			return nil, fmt.Errorf("%s: file must be named %s.json", n, a.ID)
 		}
@@ -247,6 +254,10 @@ func (a App) Validate() error {
 			return bad("volume %s: writable only applies to media", v.Name)
 		}
 		vols[v.Name], paths[v.Path] = true, true
+	}
+
+	if err := a.checkServices(vols); err != nil {
+		return bad("%v", err)
 	}
 
 	for _, d := range a.Devices {

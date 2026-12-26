@@ -203,9 +203,15 @@ func appTroubles(snap *snapshot.Snapshot, a *alertState) []trouble {
 	}
 	// Under Podman a stopped app's container is gone, but its record stays.
 	for _, x := range snap.Apps {
-		if slices.Contains(a.Up, x.ID) && !slices.ContainsFunc(snap.Containers, func(c snapshot.Container) bool { return c.Name == x.ID }) {
-			add(x.ID, "has stopped")
-			up = append(up, x.ID)
+		names := []string{x.ID}
+		for _, s := range x.Services {
+			names = append(names, x.ID+"."+s)
+		}
+		for _, n := range names {
+			if slices.Contains(a.Up, n) && !slices.ContainsFunc(snap.Containers, func(c snapshot.Container) bool { return c.Name == n }) {
+				add(n, "has stopped")
+				up = append(up, n)
+			}
 		}
 	}
 	a.Up = up

@@ -101,7 +101,7 @@ func TestActionRoundTrip(t *testing.T) {
 		t.Errorf("command = %+v", got)
 	}
 	audit := s.store.RecentAudit(5)
-	if len(audit) != 1 || audit[0].What != "Kept atlas awake for 30 min" || audit[0].UndoAction == nil || audit[0].Who != "owner@example.com" {
+	if len(audit) != 2 || audit[1].What != "Refused a wrong agent token from 192.0.2.1" || audit[0].What != "Kept atlas awake for 30 min" || audit[0].UndoAction == nil || audit[0].Who != "owner@example.com" {
 		t.Errorf("audit = %+v", audit)
 	}
 }

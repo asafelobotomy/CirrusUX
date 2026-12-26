@@ -18,7 +18,7 @@
   import { sendAction } from '../lib/state/actions';
   import { askAssistant } from '../lib/state/assistant.svelte';
   import { go, toast, ui } from '../lib/state/ui.svelte';
-  import { reportLine, type ModelReport } from '../lib/modelReports';
+  import { reportLine, useLine, type ModelReport, type ModelUse } from '../lib/modelReports';
   import { fmtTime } from '../lib/time.svelte';
   import { Play, RefreshCw, Sparkles, Square } from '../lib/icons';
 
@@ -28,15 +28,21 @@
     ...store.installed.filter((a) => a.runtime === 'podman' && !live.containers.some((c) => c.name === `cirrusux-${a.id}`))
       .map((a) => ({ value: `unit:cirrusux-${a.id}.service`, label: live.containers.some((c) => c.app === a.name) ? `${a.name} (service)` : a.name, kind: 'Service' })),
   ]);
-  const REPORTS = 'reports';
-  const own = $derived<Source[]>([...[
+  // What the gateway keeps itself, so it opens while the server sleeps.
+  const REPORTS = 'reports', USE = 'model-use', GATEWAY = 'gateway';
+  const kept: Record<string, () => Promise<string[]>> = {
+    [REPORTS]: async () => (await api<ModelReport[]>('/api/model-reports')).slice(-count).map(reportLine),
+    [USE]: async () => (await api<ModelUse[]>('/api/model-use')).slice(-count).map(useLine),
+    [GATEWAY]: () => api<string[]>(`/api/gateway-log?lines=${count}`),
+  };
+  const own = $derived<Source[]>([{ value: GATEWAY, label: 'Gateway', kind: 'Service' }, ...[
     ['cirrusux-agent', 'Agent', true],
     ['cirrusux-dockerfilter', 'Container filter', true],
     ['cirrusux-backup', 'Backup', has('backup')],
     ['cirrusux-av-scan', 'Virus scan', has('av')],
     ['cirrusux-idle', 'Sleep and wake', has('sleep')],
   ].filter((u) => u[2]).map(([u, label]) => ({ value: `unit:${u}.service`, label: String(label), kind: 'Service' })),
-    { value: REPORTS, label: 'Model reports', kind: 'Reports' }]);
+    { value: REPORTS, label: 'Model reports', kind: 'Reports' }, { value: USE, label: 'Model use', kind: 'History' }]);
   const groups = $derived([{ name: 'Apps', list: apps }, { name: 'CirrusUX', list: own }].filter((g) => g.list.length));
   const sources = $derived([...apps, ...own]);
 
@@ -60,8 +66,8 @@
   const mayExplain = $derived(!mode.live || (mode.assistant.enabled && mode.assistant.logs));
   const awake = $derived(!mode.live || power.state === 'awake');
 
-  /** The gateway keeps the reports; the rest is read from the server itself. */
-  const readable = $derived(awake || source === REPORTS);
+  /** Everything but what the gateway keeps is read from the server itself. */
+  const readable = $derived(awake || source in kept);
 
   // Another size means asking again.
   $effect(() => {
@@ -77,14 +83,14 @@
     loading = true;
     if (!mode.live) {
       lines = demoLines(source);
-    } else if (source === REPORTS) {
+    } else if (source in kept) {
       try {
-        const list = (await api<ModelReport[]>('/api/model-reports')).slice(-count).map(reportLine);
+        const list = await kept[source]();
         if (asked !== source) return;
         lines = list;
       } catch (e) {
         if (asked !== source) return;
-        toast(`Couldn't read the reports: ${(e as Error).message}`, 'warn');
+        toast(`Couldn't read the log: ${(e as Error).message}`, 'warn');
       }
     } else {
       const c = await sendAction({ action: 'logs', args: { source, lines: String(count) } }, 'Logs', true);
@@ -151,6 +157,12 @@
     if (src === REPORTS) {
       return [reportLine({ at: '2026-11-01T20:36:10Z', last: '2026-11-01T20:36:10Z', via: 'chat', from: 'qwen3:8b (Ollama)', about: 'containers', summary: 'Jellyfin is listed as healthy but has no ports', details: 'Asked for the containers twice and got an empty port list both times.', times: 1 })];
     }
+    if (src === USE) {
+      return [useLine({ at: '2026-11-01T20:36:02Z', via: 'chat', model: 'qwen3:8b', conn: 'Ollama', local: true, tokensIn: 2310, tokensOut: 184, ms: 6200, tools: ['containers'] })];
+    }
+    if (src === GATEWAY) {
+      return ['2026/11/01 08:00:01 INFO gateway listening version=0.15.0 addr=127.0.0.1:8064', '2026/11/01 20:36:10 WARN bug reported by a model via=chat from="qwen3:8b (Ollama)" summary="Jellyfin is listed as healthy but has no ports"'];
+    }
     if (src.startsWith('unit:cirrusux-backup')) {
       return ['2026-11-01T03:30:53+0000 homeserver systemd[1]: Starting cirrusux-backup.service - CirrusUX system backup...', '2026-11-01T03:31:33+0000 homeserver cirrusux-backup[812]: OK 2.0G homeserver-system-2026-11-01_033053.tar.zst.age', '2026-11-01T03:31:33+0000 homeserver systemd[1]: Finished cirrusux-backup.service - CirrusUX system backup.'];
     }
@@ -190,7 +202,7 @@
           </div>
         </div>
         {#if !lines.length}
-          <p class="muted">{loading ? 'Reading the lines…' : fetched ? (source === REPORTS ? 'No bugs reported.' : 'It has written nothing lately.') : 'Press Refresh to read its latest lines.'}</p>
+          <p class="muted">{loading ? 'Reading the lines…' : fetched ? (source === REPORTS ? 'No bugs reported.' : source === USE ? 'No model used yet.' : 'It has written nothing lately.') : 'Press Refresh to read its latest lines.'}</p>
         {:else}
           <ol class="log" aria-label="Log lines">
             {#each lines as l, i}<li class={tone(l)} class:on={picked.has(i)}><button onclick={() => toggle(i)} aria-pressed={picked.has(i)}>{l}</button></li>{/each}
