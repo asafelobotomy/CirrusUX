@@ -538,20 +538,7 @@ With this and a copy rule, a repository can follow one that lives elsewhere, or 
 
 ## Notices
 
-The Repositories page has a **Notices** card. It lists what went wrong while nobody was looking:
-
-- a build that failed (one you cancelled isn't listed),
-- a copy elsewhere, or a timed bring-in, that stopped working (said once, not at every try),
-- a health check that found damage.
-
-Each links to the page that shows more. The last 100 are kept.
-
-**Posting them to an address.** Nothing leaves the server until you type an address in the card. With one set, each notice is also posted there as it happens: its title, a line of what went wrong and the repository's name, never code or a token.
-
-- **ntfy** sends plain text with a title, as [ntfy](https://ntfy.sh) takes it: use `https://ntfy.sh/a-long-name-you-make-up`, or a topic on an ntfy of your own, and subscribe to it on your phone. Anyone who knows a topic on ntfy.sh can read it, so make the name long.
-- **JSON** posts `{"id", "time", "kind", "repo", "title", "text", "link"}` to any address that takes it. `kind` is `build`, `copy`, `pull` or `health`.
-
-The address is kept in the gateway's data folder and only its host is shown again. **Send a test** posts one notice to it. When a post fails, the card says so (`CG-532`) and the notice is still listed.
+A build that fails, a copy or timed bring-in that stops working, and damage a health check finds are listed on the **Notices** page, with the server's own problems, and can be sent to your phone: docs/NOTICES.md.
 
 ## Search and blame
 

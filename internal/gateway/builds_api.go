@@ -25,7 +25,6 @@ import (
 
 func (s *Server) buildRoutes(mux *http.ServeMux, api routes) {
 	s.mirrorRoutes(api)
-	s.noticeRoutes(api)
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil || s.builds == nil {

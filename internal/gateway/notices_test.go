@@ -26,18 +26,18 @@ func TestNotices(t *testing.T) {
 	posted := func() []string { mu.Lock(); defer mu.Unlock(); return append([]string{}, got...) }
 
 	for _, bad := range []string{`{"url":"ftp://x/y","format":"ntfy"}`, `{"url":"https://me:pw@x/y","format":"ntfy"}`, `{"url":"https://x/y","format":"mail"}`} {
-		if w := do(p.h, "PUT", "/api/git/notices/address", bad, actor); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "CG-531") {
+		if w := do(p.h, "PUT", "/api/notices/address", bad, actor); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "CG-531") {
 			t.Errorf("%s: %d %s", bad, w.Code, w.Body)
 		}
 	}
-	if w := do(p.h, "POST", "/api/git/notices/test", "", actor); w.Code != http.StatusBadRequest {
+	if w := do(p.h, "POST", "/api/notices/test", "", actor); w.Code != http.StatusBadRequest {
 		t.Errorf("a test with no address: %d", w.Code)
 	}
-	w := do(p.h, "PUT", "/api/git/notices/address", `{"url":"`+there.URL+`/secret-topic","format":"ntfy"}`, actor)
+	w := do(p.h, "PUT", "/api/notices/address", `{"url":"`+there.URL+`/secret-topic","format":"ntfy"}`, actor)
 	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "secret-topic") || !strings.Contains(w.Body.String(), `"host":"127.0.0.1`) {
 		t.Fatalf("address: %d %s", w.Code, w.Body)
 	}
-	if w := do(p.h, "POST", "/api/git/notices/test", "", actor); w.Code != http.StatusOK || len(posted()) != 1 || !strings.HasPrefix(posted()[0], "A test from CirrusUX|") {
+	if w := do(p.h, "POST", "/api/notices/test", "", actor); w.Code != http.StatusOK || len(posted()) != 1 || !strings.HasPrefix(posted()[0], "A test from CirrusUX|") {
 		t.Fatalf("test: %d %s %v", w.Code, w.Body, posted())
 	}
 
@@ -61,12 +61,12 @@ func TestNotices(t *testing.T) {
 		t.Errorf("posted %q", posted()[1])
 	}
 	var v NoticesView
-	getJSON(t, p.h, "/api/git/notices", &v)
+	getJSON(t, p.h, "/api/notices", &v)
 	if len(v.List) != 1 || v.Unread != 1 || v.List[0].Kind != NoticeBuild || v.List[0].Link != "#/git/notes/build/"+id || v.SendError != "" {
 		t.Fatalf("%+v", v)
 	}
-	do(p.h, "POST", "/api/git/notices/read", "", actor)
-	getJSON(t, p.h, "/api/git/notices", &v)
+	do(p.h, "POST", "/api/notices/read", "", actor)
+	getJSON(t, p.h, "/api/notices", &v)
 	if v.Unread != 0 || len(v.List) != 1 {
 		t.Errorf("after reading: %+v", v)
 	}
@@ -74,11 +74,11 @@ func TestNotices(t *testing.T) {
 	// An address that stops answering is said on the page, and the notice is kept.
 	there.Close()
 	p.s.notice(NoticeHealth, "notes", "The health check of notes found damage", "missing blob", repoLink("notes", "settings"))
-	waitFor(t, "the error", func() bool { getJSON(t, p.h, "/api/git/notices", &v); return v.SendError != "" })
+	waitFor(t, "the error", func() bool { getJSON(t, p.h, "/api/notices", &v); return v.SendError != "" })
 	if len(v.List) != 2 || !strings.Contains(v.SendError, "CG-532") {
 		t.Errorf("%+v", v)
 	}
-	if w := do(p.h, "DELETE", "/api/git/notices/address", "", actor); w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"host"`) {
+	if w := do(p.h, "DELETE", "/api/notices/address", "", actor); w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"host"`) {
 		t.Errorf("delete: %d %s", w.Code, w.Body)
 	}
 }

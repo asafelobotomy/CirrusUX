@@ -42,6 +42,8 @@ func (s *Server) agentSnapshot(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "store failed", http.StatusInternalServerError)
 		return
 	}
+	s.alertsFrom(&snap)
+	s.usage.add(&snap)
 	s.dispatchBuilds()
 	w.WriteHeader(http.StatusNoContent)
 }

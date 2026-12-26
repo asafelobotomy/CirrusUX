@@ -111,6 +111,7 @@ func (q *Queue) Next(ctx context.Context) *Command {
 			if c.State == "pending" {
 				c.State, c.sent = "sent", time.Now()
 				cc := *c
+				c.secret = "" // the agent has it now
 				q.mu.Unlock()
 				return &cc
 			}
@@ -155,6 +156,7 @@ func (q *Queue) expire(now time.Time) {
 	for _, c := range q.cmds {
 		switch {
 		case c.State == "pending" && now.Sub(c.Created) > pendingMax:
+			c.secret = ""
 			c.State, c.Error = "failed", "the server didn't pick it up (asleep, or the agent isn't running)"
 		case c.State == "sent" && !c.local && now.Sub(c.sent) > sentMax:
 			c.State, c.Error = "failed", "the server took it but didn't report back"

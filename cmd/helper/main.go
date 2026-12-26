@@ -144,6 +144,9 @@ func main() {
 	case helperapi.CmdSecurityStatus:
 		need(helperapi.ModSecurity)
 		out = securityStatus(ctx, c)
+	case helperapi.CmdDiskHealth:
+		need(helperapi.ModDisks)
+		out, err = diskHealth(ctx)
 	case helperapi.CmdStayAwake:
 		need(helperapi.ModStayAwake)
 		out, err = holdAwake(ctx, c, os.Args[2])
@@ -159,6 +162,12 @@ func main() {
 	case helperapi.CmdBackupRun:
 		need(helperapi.ModBackup)
 		out, err = run(ctx, "systemctl", "start", "--no-block", c.BackupUnit)
+	case helperapi.CmdCopyStatus, helperapi.CmdCopySet, helperapi.CmdCopyOff, helperapi.CmdCopyNow, helperapi.CmdCopyRun:
+		need(helperapi.ModCopy)
+		out, err = copyCommand(ctx, c, sub, os.Args[2:])
+	case helperapi.CmdBackupOpen, helperapi.CmdBackupOpenRun:
+		need(helperapi.ModRestore)
+		out, err = openCommand(ctx, c, sub, os.Args[2])
 	case helperapi.CmdAppsInfo:
 		need(helperapi.ModApps)
 		out, err = appsInfo(c)

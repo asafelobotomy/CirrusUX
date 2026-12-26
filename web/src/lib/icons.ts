@@ -117,3 +117,5 @@ export { default as CornerDownLeft } from '@lucide/svelte/icons/corner-down-left
 export { default as GitPullRequest } from '@lucide/svelte/icons/git-pull-request';
 export { default as GitPullRequestClosed } from '@lucide/svelte/icons/git-pull-request-closed';
 export { default as GitMerge } from '@lucide/svelte/icons/git-merge';
+export { default as Bell } from '@lucide/svelte/icons/bell';
+export { default as Gauge } from '@lucide/svelte/icons/gauge';

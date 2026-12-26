@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,14 +19,20 @@ import (
 	"cirrusux/internal/people"
 )
 
-// Notices (docs/GIT.md): what went wrong while nobody was looking. A
-// build that failed, a copy or timed bring-in that stopped working, a
-// health check that found damage. They are listed in the panel, and
+// Notices (docs/NOTICES.md): what went wrong while nobody was looking.
+// The server's own problems (alerts.go), a build that failed, a copy or
+// timed bring-in that stopped working. They are listed in the panel, and
 // posted to one address when the owner sets it: an ntfy topic, or any
 // address that takes JSON. Nothing leaves the server until then.
 
 // The kinds of notice.
 const (
+	NoticeServer   = "server"   // it stopped reporting
+	NoticeBackup   = "backup"   // a backup failed, or didn't run
+	NoticeApp      = "app"      // an app stopped or isn't answering
+	NoticeDisk     = "disk"     // a disk is almost full, or failing
+	NoticeSecurity = "security" // an infected file, a missing firewall rule
+
 	NoticeBuild  = "build"
 	NoticeCopy   = "copy"
 	NoticePull   = "pull"
@@ -37,6 +44,9 @@ const (
 	NoticeNtfy = "ntfy"
 	NoticeJSON = "json"
 )
+
+// noticeKinds are the kinds the owner can turn off, in the panel's order.
+var noticeKinds = []string{NoticeServer, NoticeBackup, NoticeApp, NoticeDisk, NoticeSecurity, NoticeBuild, NoticeCopy, NoticePull, NoticeHealth}
 
 // Notice is one thing to tell the owner.
 type Notice struct {
@@ -60,6 +70,10 @@ type noticeFile struct {
 	BuildsSeen time.Time `json:"buildsSeen"`
 	// SendError is how the last post to URL went wrong.
 	SendError string `json:"sendError,omitempty"`
+	// Off are the kinds the owner doesn't want: not listed, not posted.
+	Off []string `json:"off,omitempty"`
+	// Alerts is what is wrong with the server and was told (alerts.go).
+	Alerts alertState `json:"alerts"`
 }
 
 type noticeStore struct {
@@ -100,12 +114,15 @@ type NoticesView struct {
 	Host      string   `json:"host,omitempty"`
 	Format    string   `json:"format,omitempty"`
 	SendError string   `json:"sendError,omitempty"`
+	// Kinds are those that can be turned off, and Off those that are.
+	Kinds []string `json:"kinds"`
+	Off   []string `json:"off"`
 }
 
 func (st *noticeStore) view() NoticesView {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	v := NoticesView{List: append([]Notice{}, st.f.List...), Format: st.f.Format, SendError: st.f.SendError}
+	v := NoticesView{List: append([]Notice{}, st.f.List...), Format: st.f.Format, SendError: st.f.SendError, Kinds: noticeKinds, Off: append([]string{}, st.f.Off...)}
 	for _, n := range v.List {
 		if !n.Read {
 			v.Unread++
@@ -124,6 +141,10 @@ func (s *Server) notice(kind, repo, title, text, link string) {
 		return
 	}
 	st.mu.Lock()
+	if slices.Contains(st.f.Off, kind) {
+		st.mu.Unlock()
+		return
+	}
 	st.f.Next++
 	n := Notice{ID: st.f.Next, Time: time.Now().UTC(), Kind: kind, Repo: repo, Title: title, Text: cut(text, 600), Link: link}
 	if kind != noticeTest {
@@ -255,17 +276,8 @@ func repoLink(repo, tab string) string { return "#/git/" + url.PathEscape(repo) 
 // ---- the panel ----
 
 func (s *Server) noticeRoutes(api routes) {
-	on := func(h http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			if s.git == nil || s.notices == nil {
-				gitError(w, errGitOff())
-				return
-			}
-			h(w, r)
-		}
-	}
-	api.HandleFunc("GET /api/git/notices", on(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.notices.view()) }))
-	api.HandleFunc("POST /api/git/notices/read", on(func(w http.ResponseWriter, _ *http.Request) {
+	api.HandleFunc("GET /api/notices", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.notices.view()) })
+	api.HandleFunc("POST /api/notices/read", func(w http.ResponseWriter, _ *http.Request) {
 		st := s.notices
 		st.mu.Lock()
 		for i := range st.f.List {
@@ -274,9 +286,9 @@ func (s *Server) noticeRoutes(api routes) {
 		st.save()
 		st.mu.Unlock()
 		writeJSON(w, st.view())
-	}))
-	api.HandleFunc("PUT /api/git/notices/address", on(s.noticeAddressPut))
-	api.HandleFunc("DELETE /api/git/notices/address", on(func(w http.ResponseWriter, r *http.Request) {
+	})
+	api.HandleFunc("PUT /api/notices/address", s.noticeAddressPut)
+	api.HandleFunc("DELETE /api/notices/address", func(w http.ResponseWriter, r *http.Request) {
 		st := s.notices
 		st.mu.Lock()
 		had := st.f.URL != ""
@@ -284,11 +296,12 @@ func (s *Server) noticeRoutes(api routes) {
 		st.save()
 		st.mu.Unlock()
 		if had {
-			s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Stopped posting notices off the server"})
+			s.record(AuditEntry{Who: userOf(r), Area: people.Server, What: "Stopped posting notices off the server"})
 		}
 		writeJSON(w, st.view())
-	}))
-	api.HandleFunc("POST /api/git/notices/test", on(func(w http.ResponseWriter, r *http.Request) {
+	})
+	api.HandleFunc("PUT /api/notices/kinds", s.noticeKindsPut)
+	api.HandleFunc("POST /api/notices/test", func(w http.ResponseWriter, r *http.Request) {
 		st := s.notices
 		st.mu.Lock()
 		addr, format := st.f.URL, st.f.Format
@@ -303,7 +316,7 @@ func (s *Server) noticeRoutes(api routes) {
 			return
 		}
 		writeJSON(w, st.view())
-	}))
+	})
 }
 
 // checkNoticeURL takes an http or https address with a host and no name
@@ -339,6 +352,41 @@ func (s *Server) noticeAddressPut(w http.ResponseWriter, r *http.Request) {
 	st.save()
 	st.mu.Unlock()
 	u, _ := url.Parse(addr)
-	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Set notices to be posted to " + u.Host})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Server, What: "Set notices to be posted to " + u.Host})
+	writeJSON(w, st.view())
+}
+
+// noticeKindsPut turns kinds of notice off; those left out are on.
+func (s *Server) noticeKindsPut(w http.ResponseWriter, r *http.Request) {
+	var body struct{ Off []string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+		gitError(w, errBadBody())
+		return
+	}
+	off := []string{}
+	for _, k := range noticeKinds { // in one order, each once
+		if slices.Contains(body.Off, k) {
+			off = append(off, k)
+		}
+	}
+	for _, k := range body.Off {
+		if !slices.Contains(noticeKinds, k) {
+			http.Error(w, "no such kind of notice", http.StatusBadRequest)
+			return
+		}
+	}
+	st := s.notices
+	st.mu.Lock()
+	changed := !slices.Equal(st.f.Off, off)
+	st.f.Off = off
+	st.save()
+	st.mu.Unlock()
+	if changed {
+		what := "Turned every kind of notice on"
+		if len(off) > 0 {
+			what = "Turned off notices of: " + strings.Join(off, ", ")
+		}
+		s.record(AuditEntry{Who: userOf(r), Area: people.Server, What: what})
+	}
 	writeJSON(w, st.view())
 }

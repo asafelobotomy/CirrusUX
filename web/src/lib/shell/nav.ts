@@ -49,6 +49,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Server',
     items: [
+      { route: 'resources', label: 'Resources', icon: I.Gauge, available: () => can('server', 'look') },
       { route: 'security', label: 'Security', icon: I.ShieldCheck, available: () => (has('security') || has('av') || has('egress')) && can('server', 'look') },
       { route: 'people', label: 'People', icon: I.Users, available: isOwner },
       { route: 'accounts', label: 'Accounts', icon: I.UserLock, available: () => has('access') && can('server', 'look') },
@@ -61,6 +62,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Panel',
     items: [
+      { route: 'notices', label: 'Notices', icon: I.Bell, available: isOwner },
       { route: 'activity', label: 'Activity', icon: I.History },
       { route: 'settings', label: 'Settings', icon: I.Settings },
     ],

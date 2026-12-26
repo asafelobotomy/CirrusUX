@@ -22,6 +22,10 @@ type Host struct {
 	// BindAddress publishes ports on one address only (a LAN or tailnet
 	// address, or 127.0.0.1); empty publishes on all of them.
 	BindAddress string
+	// Secrets are this app's generated secrets, by name, for
+	// {{secret:name}}. Only the root helper has them; without one, its
+	// place shows masked.
+	Secrets map[string]string
 }
 
 // Options are the owner's choices on the app's page. Every key must name a
@@ -62,6 +66,9 @@ type Plan struct {
 	GroupAdd []int
 	User     string
 	Labels   [][2]string
+	// Secrets: a variable holds a generated secret, so the files this plan
+	// is written to are for root only.
+	Secrets bool
 }
 
 type PortMap struct {
@@ -168,8 +175,7 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 			p.Env = append(p.Env, [2]string{e.Name, v})
 			continue
 		}
-		v := placeRe.ReplaceAllStringFunc(e.Value, func(m string) string { return vars[placeRe.FindStringSubmatch(m)[1]] })
-		p.Env = append(p.Env, [2]string{e.Name, v})
+		p.Env = append(p.Env, [2]string{e.Name, fill(e.Value, vars, h.Secrets)})
 	}
 
 	for k := range o.Devices {
@@ -193,6 +199,7 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 		}
 	}
 
+	p.Secrets = len(a.SecretNames()) > 0
 	if a.RunAsUser {
 		p.User = fmt.Sprintf("%d:%d", h.UID, h.GID)
 	}

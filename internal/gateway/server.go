@@ -76,9 +76,13 @@ type Server struct {
 	// buildSettings are each repository's build choices (builds_auto.go).
 	buildSettings *buildSettingsStore
 	mirror        *mirrorStore // copies to GitHub (mirror.go)
-	notices       *noticeStore // what went wrong (notices.go)
-	webhooks      *webhookStore
-	gitHooks      string // the folder of the push rules' hook; empty when it couldn't be written
+	// notices are what went wrong (notices.go), and downSince when the
+	// server was first seen not reporting (alerts.go, RunAlerts' own).
+	notices            *noticeStore
+	started, downSince time.Time
+	usage              *usageHistory // usage_history.go
+	gitHooks           string        // the folder of the push rules' hook; empty when it couldn't be written
+	webhooks           *webhookStore // webhooks.go
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore
 	// ctx lives as long as the server; Close cancels it, and with it any
@@ -159,6 +163,8 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
 	s.reports = openReports(reportsPath(cfg.DataDir))
 	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
+	s.usage = openUsage(filepath.Join(cfg.DataDir, "usage.jsonl"))
+	s.notices, s.started = openNotices(filepath.Join(cfg.DataDir, "notices.json")), time.Now()
 	s.cli = openCLI(filepath.Join(cfg.DataDir, "cli.json"))
 	if cfg.Git {
 		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
@@ -179,7 +185,6 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
-			s.notices = openNotices(filepath.Join(cfg.DataDir, "git-notices.json"))
 			s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
 		}
 	}
@@ -208,6 +213,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/actions", s.listActions)
 	api.HandleFunc("POST /api/actions/check", s.checkAction)
 	api.HandleFunc("GET /api/digest", s.getDigest)
+	api.HandleFunc("GET /api/usage", s.getUsage)
 	api.HandleFunc("GET /api/wallpaper", s.getWallpaper)
 	api.HandleFunc("PUT /api/wallpaper", s.putWallpaper)
 	api.HandleFunc("POST /api/assistant", s.askAssistant)
@@ -226,6 +232,7 @@ func (s *Server) Handler() http.Handler {
 	s.setupRoutes(api)
 	s.gitRoutes(api)
 	s.terminalRoutes(api)
+	s.noticeRoutes(api)
 	s.buildRoutes(mux, api)
 	s.fileRoutes(mux, api)
 	s.peopleRoutes(api)
@@ -274,8 +281,14 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	snap := viewFor(accessOf(r), s.store.Snapshot())
+	a := accessOf(r)
+	snap := viewFor(a, s.store.Snapshot())
+	unread := 0
+	if a.Owner() {
+		unread = s.notices.view().Unread
+	}
 	writeJSON(w, map[string]any{
+		"unread":   unread,
 		"now":      time.Now(),
 		"power":    s.power.View(time.Now(), snap),
 		"snapshot": snap,
