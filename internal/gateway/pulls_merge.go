@@ -27,17 +27,19 @@ func checkPullAction(a gitArgs, _ *snapshot.Snapshot) error {
 	return nil
 }
 
+func checkMergeAction(a gitArgs, snap *snapshot.Snapshot) error {
+	if mergeLabels[a["method"]] == "" {
+		return githost.Errf(githost.CodeMergeMethod, "%q isn't a way to merge", a["method"])
+	}
+	return checkPullAction(a, snap)
+}
+
 func init() {
 	actionSpecs["git_pull_merge"] = actionSpec{
 		label: func(a gitArgs) string {
 			return "Merged pull request " + a["number"] + " of " + a["name"] + " " + mergeLabels[a["method"]]
 		},
-		check: func(a gitArgs, snap *snapshot.Snapshot) error {
-			if mergeLabels[a["method"]] == "" {
-				return githost.Errf(githost.CodeMergeMethod, "%q isn't a way to merge", a["method"])
-			}
-			return checkPullAction(a, snap)
-		},
+		check: checkMergeAction,
 		local: mergePull,
 	}
 	actionSpecs["git_pull_unmerge"] = actionSpec{
@@ -50,18 +52,14 @@ func init() {
 func mergePull(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 	repo, who := a["name"], a["by"]
 	n, _ := strconv.Atoi(a["number"])
-	in := githost.MergeInput{Method: a["method"], Who: who}
-	// The commit is made in the name the person gave on their Git profile.
-	me := s.gitPeople.get(who)
-	if in.Name = me.Name; in.Name == "" {
-		in.Name = who
-	}
-	if len(me.Emails) > 0 {
-		in.Email = me.Emails[0]
-	}
 	s.syncPulls(ctx, repo, "")
+	if open, err := s.git.Pull(ctx, repo, n); err == nil && open.State == githost.PullOpen {
+		if why := s.mergeNeedsBuilds(ctx, repo, open, a["method"]); why != "" {
+			return nil, nil, githost.Errf(githost.CodeMergeBuilds, "%s only takes commits that passed their builds: %s. Use Merge when builds pass", open.Base, why)
+		}
+	}
 	before := s.pushRefs(ctx, repo)
-	p, err := s.git.MergePull(ctx, repo, n, in)
+	p, err := s.git.MergePull(ctx, repo, n, s.mergeAs(who, a["method"]))
 	if err != nil {
 		return nil, nil, err
 	}

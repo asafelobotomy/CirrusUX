@@ -146,53 +146,52 @@ func (h *Host) MergePull(ctx context.Context, name string, n int, in MergeInput)
 	if p.State != PullOpen {
 		return p, errPullState(p, "merge it")
 	}
-	tips, err := h.branchTips(ctx, name)
+	base, head, merged, err := h.mergeResult(ctx, name, p, in)
 	if err != nil {
 		return p, err
 	}
-	base, head := tips[p.Base], tips[p.Head]
+	// Only if the target is still where the merge started from.
+	if _, err := h.run(ctx, h.path(name), 4096, "update-ref", "-m", "pull request "+itoa(p.Number), "refs/heads/"+p.Base, merged, base); err != nil {
+		return p, Errf(CodeMergeMoved, "%s moved while pull request %d was being merged", p.Base, p.Number)
+	}
+	return h.landed(ctx, name, p, base, head, merged, in.Method, in.Who, "Merged into "+p.Base+" "+mergeWords[in.Method])
+}
+
+// mergeResult is the commit a merge of p would land as, made but on no
+// branch yet, with the two branch tips it was made from.
+func (h *Host) mergeResult(ctx context.Context, name string, p Pull, in MergeInput) (base, head, merged string, err error) {
+	tips, err := h.branchTips(ctx, name)
+	if err != nil {
+		return "", "", "", err
+	}
+	base, head = tips[p.Base], tips[p.Head]
 	for b, sha := range map[string]string{p.Base: base, p.Head: head} {
 		if sha == "" {
-			return p, Errf(CodePullNoBranch, "There's no branch called %s in %s", b, name)
+			return base, head, "", Errf(CodePullNoBranch, "There's no branch called %s in %s", b, name)
 		}
 	}
 	dir := h.path(name)
 	if h.isAncestor(ctx, dir, head, base) {
-		return p, Errf(CodePullNothing, "%s already holds everything %s has", p.Base, p.Head)
+		return base, head, "", Errf(CodePullNothing, "%s already holds everything %s has", p.Base, p.Head)
 	}
 	forward := h.isAncestor(ctx, dir, base, head)
-	var merged string
 	switch {
 	case in.Method == MergeForward && !forward:
-		return p, Errf(CodeMergeForward, "%s has commits that %s lacks, so it can't simply be moved forward", p.Base, p.Head)
+		return base, head, "", Errf(CodeMergeForward, "%s has commits that %s lacks, so it can't simply be moved forward", p.Base, p.Head)
 	case in.Method == MergeForward:
-		merged = head
+		return base, head, head, nil
 	case !h.mergesTrees:
-		return p, Errf(CodeMergeOldGit, "git on the gateway is too old to merge here: it needs 2.38 or newer")
-	default:
-		tree, clashes, err := h.mergeTree(ctx, name, base, head)
-		if err != nil {
-			return p, err
-		}
-		if tree == "" || len(clashes) > 0 {
-			return p, errClash(p, clashes)
-		}
-		if merged, err = h.commitMerge(ctx, name, p, in, tree, base, head); err != nil {
-			return p, err
-		}
+		return base, head, "", Errf(CodeMergeOldGit, "git on the gateway is too old to merge here: it needs 2.38 or newer")
 	}
-	// Only if the target is still where the merge started from.
-	if _, err := h.run(ctx, dir, 4096, "update-ref", "-m", "pull request "+itoa(p.Number), "refs/heads/"+p.Base, merged, base); err != nil {
-		return p, Errf(CodeMergeMoved, "%s moved while pull request %d was being merged", p.Base, p.Number)
+	tree, clashes, err := h.mergeTree(ctx, name, base, head)
+	if err != nil {
+		return base, head, "", err
 	}
-	now := h.now().UTC()
-	p.BaseSHA, p.HeadSHA, p.MergedSHA, p.Method = base, head, merged, in.Method
-	p.end(now, PullMerged)
-	p.add(now, in.Who, "merged", "Merged into "+p.Base+" "+mergeWords[in.Method])
-	if err := h.keepPull(ctx, name, p); err != nil {
-		return p, err
+	if tree == "" || len(clashes) > 0 {
+		return base, head, "", errClash(p, clashes)
 	}
-	return p, h.writePull(name, p)
+	merged, err = h.commitMerge(ctx, name, p, in, tree, base, head)
+	return base, head, merged, err
 }
 
 var mergeWords = map[string]string{MergeCommit: "with a merge commit", MergeSquash: "as one squashed commit", MergeForward: "by moving it forward"}

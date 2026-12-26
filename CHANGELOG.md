@@ -53,7 +53,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   merge starts what a push starts, and Activity can undo it while it is
   still the branch's newest commit and hasn't been copied to GitHub. It
   needs git 2.38 or newer on the gateway's machine.
-- Error codes CG-701 to CG-717 for pull requests (docs/GIT-ERRORS.md).
+- **Merge when builds pass** on a pull request: the commit the merge would
+  put on the branch is built first, and the branch moves to exactly that
+  commit once every build passes. A failed build ends the wait, and a push
+  to either branch starts it over. The page shows each pipeline's build
+  with its test results and coverage. With Tests before the default branch
+  on, it is the way to merge into the default branch from the panel.
+- Error codes CG-701 to CG-719 for pull requests (docs/GIT-ERRORS.md).
 
 ### Changed
 

@@ -62,6 +62,8 @@ func (h *Host) SyncPulls(ctx context.Context, name, who string) ([]PullChange, e
 			if err := h.keepPull(ctx, name, p); err != nil {
 				return changes, err
 			}
+		} else if ref := pullKeep + strconv.Itoa(p.Number) + "/merge"; h.hasRef(ctx, name, ref) {
+			_, _ = h.run(ctx, h.path(name), 4096, "update-ref", "-d", ref) // a merge that was waiting
 		}
 		if err := h.writePull(name, p); err != nil {
 			return changes, err

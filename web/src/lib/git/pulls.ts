@@ -21,8 +21,12 @@ export interface Pull {
   mergedSha?: string;
   /** How it was merged from the panel; absent when the merge arrived by a push. */
   method?: MergeMethod;
+  /** Set while a merge waits for the builds of what it would land as. */
+  wait?: PullWait;
   events?: PullEvent[];
 }
+/** A merge that waits: sha is the commit that lands once its builds pass. */
+export interface PullWait { method: MergeMethod; who?: string; sha: string; baseSha: string; headSha: string; since: string }
 export type MergeMethod = 'merge' | 'squash' | 'forward';
 /** Whether an open pull request can be merged: clean, or the files that clash (none: no shared history). */
 export interface MergeCheck { clean: boolean; forward: boolean; clashes: string[]; oldGit?: boolean }
@@ -37,7 +41,8 @@ export interface Comparison {
   files: FileDiff[];
   truncated: boolean;
 }
-export interface PullDetail extends Pull { changes: Comparison; merge?: MergeCheck }
+/** canWait: builds are on, so a merge can wait for them. mustWait: its target only takes commits that passed. */
+export interface PullDetail extends Pull { changes: Comparison; merge?: MergeCheck; canWait?: boolean; mustWait?: boolean }
 
 export const STATE_WORD: Record<PullState, string> = { open: 'Open', merged: 'Merged', closed: 'Closed' };
 export const STATE_TONE = { open: 'ok', merged: 'accent', closed: 'neutral' } as const;
@@ -107,3 +112,29 @@ export function mergeBlock(c: MergeCheck, base: string, head: string): string {
 /** The commands that settle a clash on a computer. */
 export const settleCommands = (p: Pick<Pull, 'base' | 'head'>, remote: string): string =>
   [`git fetch ${remote}`, `git checkout ${p.head}`, `git merge ${remote}/${p.base}`, '# fix the files git names, then:', 'git commit', `git push ${remote} ${p.head}`].join('\n');
+
+/** A build as far as a pull request cares. */
+interface RunLike { commit: string; state: string; file?: string; tag?: boolean }
+
+/** The newest build of a commit under each pipeline. runs are newest first; a tag's builds don't count. */
+export function pipelineRuns<T extends RunLike>(runs: T[], sha: string): T[] {
+  const seen = new Set<string>();
+  return runs.filter((r) => r.commit === sha && !r.tag && !seen.has(r.file ?? '') && !!seen.add(r.file ?? ''));
+}
+
+/** How a commit's builds stand, taken together. */
+export function buildsStand(runs: RunLike[]): 'none' | 'running' | 'failed' | 'passed' {
+  if (!runs.length) return 'none';
+  if (runs.some((r) => r.state === 'failed' || r.state === 'cancelled')) return 'failed';
+  return runs.some((r) => r.state !== 'passed') ? 'running' : 'passed';
+}
+
+const HOW: Record<MergeMethod, string> = { merge: 'with a merge commit', squash: 'as one squashed commit', forward: 'by moving the branch forward' };
+export const mergeHow = (m: string): string => HOW[m as MergeMethod] ?? '';
+
+/** What to say above the merge buttons about the newest commit's builds, or ''. */
+export function buildsWarning(stand: ReturnType<typeof buildsStand>, head: string): string {
+  if (stand === 'failed') return `The builds of ${head}'s newest commit didn't pass.`;
+  if (stand === 'running') return `The builds of ${head}'s newest commit haven't finished.`;
+  return '';
+}

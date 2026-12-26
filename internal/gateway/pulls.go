@@ -47,6 +47,10 @@ type pullView struct {
 	Changes githost.Comparison `json:"changes"`
 	// Merge says whether an open one can be merged, and how.
 	Merge *githost.MergeCheck `json:"merge,omitempty"`
+	// CanWait: it can be set to merge once its builds pass. MustWait: its
+	// target only takes commits that passed, so a new commit has to.
+	CanWait  bool `json:"canWait,omitempty"`
+	MustWait bool `json:"mustWait,omitempty"`
 }
 
 func pullNumber(r *http.Request) int {
@@ -82,6 +86,8 @@ func (s *Server) pullReply(w http.ResponseWriter, r *http.Request, name string, 
 			return
 		}
 		v.Merge = &m
+		v.CanWait = s.builds != nil
+		v.MustWait = s.mergeNeedsBuilds(r.Context(), name, p, githost.MergeCommit) != ""
 	}
 	writeJSONStatus(w, status, v)
 }
@@ -163,6 +169,12 @@ func (s *Server) pullChange(w http.ResponseWriter, r *http.Request) {
 // branches and writes down the ones that ended: merged by a push, or
 // closed because a branch went. who is whoever's push set it off.
 func (s *Server) syncPulls(ctx context.Context, repo, who string) {
+	s.syncPullsOnly(ctx, repo, who)
+	s.pullWaits(ctx, repo)
+}
+
+// syncPullsOnly is syncPulls without moving waiting merges on.
+func (s *Server) syncPullsOnly(ctx context.Context, repo, who string) {
 	changes, err := s.git.SyncPulls(ctx, repo, who)
 	if err != nil {
 		if e := gitCoded(err); e.Kind != githost.Busy && e.Kind != githost.NotFound && e.Kind != githost.Invalid {

@@ -108,6 +108,8 @@ const (
 	CodeMergeWho     Code = "CG-715"
 	CodeMergeMethod  Code = "CG-716"
 	CodeMergeUndo    Code = "CG-717"
+	CodeMergeBuilds  Code = "CG-718"
+	CodeMergeNoBuild Code = "CG-719"
 
 	CodeOff        Code = "CG-901"
 	CodeServerBusy Code = "CG-902"

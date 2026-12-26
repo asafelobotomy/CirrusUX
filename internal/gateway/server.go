@@ -54,7 +54,11 @@ type Server struct {
 	git       *githost.Host
 	files     *fileStore
 	gitPeople *gitPeople
-	gitTokens *gitTokenStore
+	// pullWaitMu is held while waiting merges are moved on, and
+	// pullWaiting names the repositories that have one (pulls_wait.go).
+	pullWaitMu  sync.Mutex
+	pullWaiting sync.Map
+	gitTokens   *gitTokenStore
 	// builds are Git hosting's builds (builds.go), nil when it is off.
 	builds *buildStore
 	// buildSettings are each repository's build choices (builds_auto.go).

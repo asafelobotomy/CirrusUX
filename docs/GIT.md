@@ -274,6 +274,40 @@ yourself then.
 Merging on the server needs git 2.38 or newer on the gateway's machine.
 With an older git only **Move forward** is offered.
 
+### Merge when builds pass
+
+The page lists the builds of the branch's newest commit, one for each
+pipeline, with what their tests and coverage said. Those are builds of
+the branch as it is, not of the merge. **Merge when builds pass…** tests
+the merge itself:
+
+1. The commit the merge would put on the other branch is made straight
+   away, in the way you picked, and kept on no branch.
+2. It is built as a push to that branch would be, by the pipelines that
+   build that branch. Like any build a push starts, it gets no secrets.
+3. When every build passes, the branch moves to exactly that commit, and
+   Activity says so, with an **Undo** as for any merge. Nothing is built
+   a second time: what was tested is what landed.
+4. When a build fails or is cancelled, the wait ends and nothing moves.
+   Fix the branch and ask again.
+
+A push to either branch while it waits makes that commit out of date, so
+it is made and built again by itself; if the branches now clash, the wait
+ends. **Stop waiting…** ends it by hand, and so does closing the pull
+request or merging it another way. The page keeps itself up to date while
+it waits. Moving a branch forward to a commit whose builds already passed
+lands at once.
+
+It needs builds on this server and a pipeline that builds the branch the
+pull request goes into (`CG-719` otherwise).
+
+With [Tests before the default branch](BUILDS.md#only-tested-commits-on-the-default-branch)
+on, a pull request into the default branch can't be merged with plain
+**Merge…** (`CG-718`), since that would put an unbuilt commit there: the
+page offers only **Merge when builds pass…**. Without that setting, plain
+**Merge…** stays, with a warning when the newest commit's builds failed
+or haven't finished.
+
 A pull request outlives its branch: the server keeps its commits (under
 `refs/cirrus/pr/`, which clones never see), so a merged or closed one can
 still be read in full. The records are files in the repository's own
@@ -281,8 +315,8 @@ folder (`cirrus-pulls/`), so they follow it through a rename, a delete, a
 restore and the backup. They are not copied to GitHub; the merged branch
 is, by the rule the repository has.
 
-Not there yet: waiting for builds before a merge, notes on a pull
-request, and opening one with a token or from `git push`.
+Not there yet: notes on a pull request, and opening one with a token or
+from `git push`.
 Reviews and approvals by other people wait until the panel has more than
 one person.
 
@@ -386,6 +420,7 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Description, default branch, protected branches | Set the old one again |
 | Copy to GitHub: a repository's address and rule, the server's rule | Set the old one again. What was already copied stays on GitHub |
 | Merge a pull request | Put the branch back and reopen the pull request, while the merge is its newest commit and hasn't been copied to GitHub |
+| Set a pull request to merge when builds pass | Stop waiting. Once it has merged, as for a merge |
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
 | Make a tag | Delete it |
 | Make a release, or add a file to one | Delete it. The tag stays |

@@ -538,6 +538,18 @@ Undoing puts the target branch back where it was, which is only safe while the m
 
 **What to do:** Make a commit that reverts it instead: on your computer, git revert the merge and push.
 
+### CG-718: The merge has to wait for builds
+
+The repository's default branch only takes commits whose builds passed, and what this merge would put there hasn't been built, is still building, or failed.
+
+**What to do:** Use Merge when builds pass on the pull request's page: the merged result is built first and lands by itself once it passes. To merge without that, change Tests before the default branch on the repository's Settings tab.
+
+### CG-719: Nothing would build the merged result
+
+Merge when builds pass builds what the merge would put on the branch, with the pipelines that build that branch. Builds are off on this server, or no pipeline in the branch builds the one it goes into, so there is nothing to wait for.
+
+**What to do:** Merge straight away instead, or add a pipeline that builds that branch (docs/BUILDS.md).
+
 ## The server
 
 ### CG-901: Git hosting is off

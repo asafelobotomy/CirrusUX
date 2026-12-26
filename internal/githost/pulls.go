@@ -74,6 +74,8 @@ type Pull struct {
 	// Method is how it was merged, when that was done from the panel:
 	// merge, squash or forward. Empty for a merge that arrived by a push.
 	Method string `json:"method,omitempty"`
+	// Wait is set while a merge waits for builds (merge_wait.go).
+	Wait *PullWait `json:"wait,omitempty"`
 
 	Events []PullEvent `json:"events,omitempty"`
 }
@@ -90,6 +92,7 @@ func (p *Pull) add(at time.Time, who, kind, text string) {
 func (p *Pull) end(at time.Time, state string) {
 	p.State = state
 	p.Closed = &at
+	p.Wait = nil
 }
 
 func (h *Host) pullFile(name string, n int) string {
@@ -209,6 +212,12 @@ func (h *Host) branchTips(ctx context.Context, name string) (map[string]string, 
 func (h *Host) keepPull(ctx context.Context, name string, p Pull) error {
 	script := "update " + pullKeep + strconv.Itoa(p.Number) + "/head " + p.HeadSHA + "\n" +
 		"update " + pullKeep + strconv.Itoa(p.Number) + "/base " + p.BaseSHA + "\n"
+	// The commit a waiting merge would land as is kept only while it waits.
+	if p.Wait != nil {
+		script += "update " + pullKeep + strconv.Itoa(p.Number) + "/merge " + p.Wait.SHA + "\n"
+	} else if h.hasRef(ctx, name, pullKeep+strconv.Itoa(p.Number)+"/merge") {
+		script += "delete " + pullKeep + strconv.Itoa(p.Number) + "/merge\n"
+	}
 	return h.execIn(ctx, h.path(name), strings.NewReader(script), &limitWriter{n: 4096}, nil, "update-ref", "--stdin")
 }
 

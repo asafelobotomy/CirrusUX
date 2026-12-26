@@ -76,6 +76,13 @@ func (s *Server) refusesUnbuilt(ctx context.Context, repo string, head githost.P
 // them if the commit has one. Builds of tags don't count: they are
 // releases of what is already here.
 func (s *Server) notPassed(ctx context.Context, repo, sha string) string {
+	why, _ := s.buildsStand(ctx, repo, sha)
+	return why
+}
+
+// buildsStand is notPassed, and whether waiting could still change the
+// answer: a build of the commit is waiting or running.
+func (s *Server) buildsStand(ctx context.Context, repo, sha string) (why string, waiting bool) {
 	seen := map[string]bool{}
 	for _, b := range s.builds.list(repo) { // newest first
 		if b.Commit != sha || b.Tag || seen[b.File] {
@@ -84,22 +91,22 @@ func (s *Server) notPassed(ctx context.Context, repo, sha string) string {
 		seen[b.File] = true
 		switch {
 		case !build.Finished(b.State):
-			return "the build of this one hasn't finished"
+			return "the build of this one hasn't finished", true
 		case b.State != build.Passed:
-			return "the build of this one " + map[string]string{build.Failed: "failed", build.Cancelled: "was cancelled"}[b.State]
+			return "the build of this one " + map[string]string{build.Failed: "failed", build.Cancelled: "was cancelled"}[b.State], false
 		}
 	}
 	if len(seen) == 0 {
-		return "push this one to another branch first, and build it there"
+		return "push this one to another branch first, and build it there", false
 	}
 	if !seen[""] {
 		_, err := s.git.Blob(ctx, repo, sha, build.File)
 		var gerr *githost.Error
 		if !errors.As(err, &gerr) || gerr.Kind != githost.NotFound {
-			return build.File + " hasn't built this one"
+			return build.File + " hasn't built this one", false
 		}
 	}
-	return ""
+	return "", false
 }
 
 // refusePush answers a push the gateway refuses, in git's own words for a

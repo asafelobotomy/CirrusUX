@@ -4,6 +4,7 @@ import { ask, toast, type Confirm } from '../state/ui.svelte';
 import { sendAction, type ActionReq } from '../state/actions';
 import { mode } from '../api.svelte';
 import { ruleWords } from './mirror';
+import { mergeHow } from './pulls';
 
 type Args = Record<string, string>;
 type Copy = Pick<Confirm, 'title' | 'body' | 'confirmLabel' | 'changelog'> & { undo?: string; danger?: boolean; typed?: string };
@@ -124,6 +125,20 @@ const COPY: Record<string, (a: Args) => Copy> = {
       undo: 'Put the branch back, while nothing has been pushed on top or copied to GitHub',
     };
   },
+  git_pull_wait: (a) => {
+    const how = mergeHow(a.method);
+    return {
+      title: `Merge pull request #${a.number} once its builds pass?`,
+      body: `What the merge would put on the branch is made now and built first. If every build passes, the branch moves to exactly that commit, ${how}, without asking again. If one fails, nothing moves. A push to either branch in the meantime starts the builds over.`,
+      confirmLabel: 'Merge when builds pass', changelog: `Set pull request ${a.number} of ${a.name} to merge ${how} once its builds pass`,
+      undo: 'Stop waiting. Once it has merged, undo the merge instead',
+    };
+  },
+  git_pull_unwait: (a) => ({
+    title: `Stop pull request #${a.number} waiting to merge?`,
+    body: 'It stays open and nothing is merged. Builds that are already running carry on.',
+    confirmLabel: 'Stop waiting', changelog: `Stopped pull request ${a.number} of ${a.name} waiting to merge`,
+  }),
   git_pull_unmerge: (a) => ({
     title: `Undo the merge of pull request #${a.number}?`,
     body: 'The branch it went into goes back to where it was, and the pull request is open again. This works only while the merge is still the newest commit there and has not been copied to GitHub.',

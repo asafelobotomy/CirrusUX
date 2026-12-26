@@ -7,7 +7,7 @@ import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../sr
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
-import { MAX_TITLE, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
+import { MAX_TITLE, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
@@ -263,4 +263,20 @@ test('tag names', () => {
   assert.equal(nextTag(['v1.9.0', 'v1.10.2', 'nightly', 'v2.0.0-rc.1']), 'v1.10.3');
   assert.equal(nextTag(['1.4', '1.3']), '1.5');
   assert.equal(nextTag(['nightly']), '');
+});
+
+test('a pull request reads the builds of a commit', () => {
+  const run = (commit: string, state: string, file?: string, tag?: boolean) => ({ commit, state, file, tag });
+  const runs = [run('a', 'running'), run('b', 'passed'), run('a', 'failed'), run('a', 'passed', 'nightly'), run('a', 'failed', 'nightly'), run('a', 'failed', undefined, true)];
+  // The newest under each pipeline; a tag's builds don't count.
+  assert.deepEqual(pipelineRuns(runs, 'a'), [runs[0], runs[3]]);
+  assert.equal(buildsStand(pipelineRuns(runs, 'a')), 'running');
+  assert.equal(buildsStand(pipelineRuns(runs, 'b')), 'passed');
+  assert.equal(buildsStand(pipelineRuns(runs, 'c')), 'none');
+  assert.equal(buildsStand([run('a', 'passed'), run('a', 'cancelled', 'x')]), 'failed');
+  assert.match(buildsWarning('failed', 'work'), /didn't pass/);
+  assert.match(buildsWarning('running', 'work'), /haven't finished/);
+  assert.equal(buildsWarning('passed', 'work') + buildsWarning('none', 'work'), '');
+  assert.equal(mergeHow('squash'), 'as one squashed commit');
+  assert.equal(mergeHow('else'), '');
 });

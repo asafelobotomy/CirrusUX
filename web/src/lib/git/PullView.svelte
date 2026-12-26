@@ -5,17 +5,17 @@
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
-  import BuildBadge from './BuildBadge.svelte';
   import CommitRows from './CommitRows.svelte';
   import FileDiffs from './FileDiffs.svelte';
   import Markdown from './Markdown.svelte';
   import MergeBox from './MergeBox.svelte';
+  import PullBuilds from './PullBuilds.svelte';
   import PullEdit from './PullEdit.svelte';
   import PullIcon from './PullIcon.svelte';
   import { changePull, getPull, type Repo } from './api';
-  import type { BuildRun } from './builds';
+  import { isOver, type BuildRun } from './builds';
   import { gitHref, type GitRoute } from './diff';
-  import { standing, STATE_TONE, STATE_WORD, type PullDetail } from './pulls';
+  import { pipelineRuns, standing, STATE_TONE, STATE_WORD, type PullDetail } from './pulls';
   import { confirmGit } from './actions';
   import { gitData, reload } from './state.svelte';
   import { mode } from '../api.svelte';
@@ -33,7 +33,15 @@
   });
 
   const here = (v?: GitRoute['view']) => gitHref({ repo: repo.name, tab: 'pull', pull: number, view: v });
-  const headRuns = $derived(p ? runs.filter((b) => b.commit === p!.headSha) : []);
+  const headRuns = $derived(p ? pipelineRuns(runs, p.headSha) : []);
+  // While it waits to merge or a build of it runs, the page keeps itself
+  // up to date: the merge lands without anyone pressing anything.
+  const busy = $derived(!!p && p.state === 'open' && (!!p.wait || headRuns.some((b) => !isOver(b.state))));
+  $effect(() => {
+    if (!busy || !mode.live) return;
+    const t = setInterval(reload, 5000);
+    return () => clearInterval(t);
+  });
   const hasBranch = $derived(!!p && repo.branches.some((b) => b.name === p!.head));
 
   function setState(state: 'open' | 'closed') {
@@ -110,15 +118,11 @@
         <div class="c-stack">
           <p>{standing(p.changes, p.base, p.head)}</p>
           {#if headRuns.length}
-            <ul class="c-list">
-              {#each headRuns.slice(0, 5) as b (b.id)}
-                <li><div class="c-item"><a href={gitHref({ repo: repo.name, tab: 'build', build: b.id })}>{b.subject || 'Build'}</a><span>Build of the newest commit · {fmtAgo(new Date(b.created))}</span></div><BuildBadge state={b.state} /></li>
-              {/each}
-            </ul>
+            <PullBuilds repo={repo.name} runs={headRuns} of="the newest commit" />
           {:else}
             <p class="muted c-small">No build has run on its newest commit, <code>{p.headSha.slice(0, 8)}</code>.</p>
           {/if}
-          <MergeBox repo={repo.name} pull={p} {mayChange} onmerged={reload} />
+          <MergeBox repo={repo.name} pull={p} {runs} {mayChange} onmerged={reload} />
         </div>
       </Card>
     {/if}
@@ -151,6 +155,5 @@
   h2 .num { font-weight: 500; }
   .top { align-items: flex-start; }
   .meta { margin-top: 10px; }
-  .c-list a { color: inherit; text-decoration: none; } .c-list a:hover { text-decoration: underline; }
   button.c-link { background: none; border: 0; padding: 0; cursor: pointer; }
 </style>
