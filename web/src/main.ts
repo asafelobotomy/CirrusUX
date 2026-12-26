@@ -8,6 +8,7 @@ import { detectGateway } from './lib/api.svelte';
 import { startLive } from './lib/sync.svelte';
 import { startDemoStore } from './lib/state/store.svelte';
 import { loadSetup } from './lib/setup/wizard.svelte';
+import './lib/setup/screen.svelte';
 
 // With a gateway the panel shows the server's real state; on a static host
 // it runs the design prototype on sample data. A gateway that can't answer

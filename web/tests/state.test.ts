@@ -93,9 +93,17 @@ test('old widget names are renamed in place', () => {
   const item = (type: string) => ({ id: type, type, w: 1, h: 1 });
   const boards = [{ id: 'b', name: 'B', layouts: { desktop: [item('grok'), item('power')], tablet: [item('grok')], phone: [] } }];
   const out = migrateBoards(boards as never);
-  assert.equal(out, boards as never);
+  assert.equal(out[0], boards[0] as never);
   assert.deepEqual(out[0].layouts.desktop.map((i) => i.type), ['assistant', 'power']);
   assert.equal(out[0].layouts.tablet[0].type, 'assistant');
+});
+
+test('the old Home board goes only if nobody changed it', () => {
+  const items = (...l: string[]) => l.map((s) => ({ id: s, type: s.split(' ')[0], w: Number(s.split(' ')[1][0]), h: Number(s.split('x')[1]) }));
+  const phone = items('power 4x4', 'apps 4x3', 'timeline 4x2', 'backups 4x2', 'security 4x2', 'containers 4x5', 'storage 4x3', 'temps 4x2', 'grok 4x2', 'changelog 4x3');
+  const home = (p: unknown[]) => [{ id: 'home', name: 'Home', layouts: { phone: p } }] as never;
+  assert.equal(migrateBoards(home(phone)).length, 0);
+  assert.equal(migrateBoards(home(phone.slice(1))).length, 1);
 });
 
 test('sizes read the way the panel shows them', () => {

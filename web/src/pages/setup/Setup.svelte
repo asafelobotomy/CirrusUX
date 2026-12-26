@@ -15,11 +15,12 @@
   import { mode } from '../../lib/api.svelte';
   import { power } from '../../lib/state/power.svelte';
   import { Check, ChevronRight } from '../../lib/icons';
-  import { applySetup, goStep, keepDraft, leaveSetup, problem, review, stepAfter, stepNow, wizard } from '../../lib/setup/wizard.svelte';
+  import { applySetup, goStep, inner, keepDraft, leaveSetup, problem, review, stepAfter, stepNow, wizard } from '../../lib/setup/wizard.svelte';
   import { STEPS, type StepId } from '../../lib/setup/types';
 
   const SCREENS: Record<StepId | 'done', Component> = { welcome: Welcome, preferences: Preferences, people: People, server: ServerStep, pages: Pages, review: Review, done: Done };
   const step = $derived(stepNow());
+  const screen = $derived(`${step}/${inner()}`);
   const Screen = $derived(SCREENS[step]);
   const at = $derived(step === 'done' ? STEPS.length : STEPS.findIndex((s) => s.id === step));
   const middle = $derived(at > 0 && at < STEPS.length - 1);
@@ -32,11 +33,11 @@
   let main: HTMLElement | undefined = $state();
   let shown = '';
   $effect(() => {
-    if (shown && shown !== step) {
+    if (shown && shown !== screen) {
       window.scrollTo(0, 0);
       main?.querySelector('h1')?.focus({ preventScroll: true });
     }
-    shown = step;
+    shown = screen;
   });
 
   function forward() {
@@ -68,7 +69,7 @@
 
   <main id="main" bind:this={main}>
     {#key step}<div class="screen"><Screen /></div>{/key}
-    {#if step !== 'done'}
+    {#if step !== 'done' && !inner()}
       <span class="push"></span>
       {#if wizard.error}<p class="err" role="alert">{wizard.error}</p>{/if}
       <footer>

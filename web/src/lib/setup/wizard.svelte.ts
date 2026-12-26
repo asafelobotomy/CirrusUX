@@ -8,7 +8,9 @@ import { store } from '../state/store.svelte';
 import { go, toast, ui } from '../state/ui.svelte';
 import { now } from '../time.svelte';
 import { demoSetup, playRun } from './demo';
-import { noPeople, peopleChanged, readPeople, withoutPasswords, type PeopleDraft } from './people';
+import { noPeople, peopleChanged, peopleLines, readPeople, withoutPasswords, type PeopleDraft } from './people';
+import { addPerson, putPerson, putRoles, putRules } from '../people/api';
+import { draftEdit } from '../people/people';
 import { current, fromDraft, hostChanges, listed, nameError, nextRun, pageLines, panelChanges, scheduleError, scheduleText, serverLines, toDraft, wallClock, type Line } from './plan';
 import { STEPS, type Answers, type Schedule, type SetupRun, type SetupStep, type SetupView, type Signin, type StepId } from './types';
 
@@ -25,6 +27,9 @@ export const wizard = $state({
 
 export const inSetup = (): boolean => ui.route === 'setup' && !!wizard.view;
 
+/** A page inside a step, such as adding a person: '' on the step itself. */
+export const inner = (): string => ui.sub.split('/')[1] ?? '';
+
 /** The step in the address; past the end of a run, the last screen. */
 export function stepNow(): StepId | 'done' {
   const run = wizard.view?.run;
@@ -33,7 +38,7 @@ export function stepNow(): StepId | 'done' {
   return STEPS.some((s) => s.id === id) ? (id as StepId) : 'welcome';
 }
 
-export const goStep = (id: StepId): void => go('setup', id);
+export const goStep = (id: StepId, page = ''): void => go('setup', page ? `${id}/${page}` : id);
 export const stepAfter = (id: StepId, by = 1): StepId => STEPS[Math.min(STEPS.length - 1, Math.max(0, STEPS.findIndex((s) => s.id === id) + by))].id;
 
 function start(v: SetupView): void {
@@ -141,17 +146,6 @@ export const nextBackup = (s: Schedule): string => nextRun(s, wallClock(mode.liv
 export const chosenApps = (): CatalogueApp[] =>
   wizard.a.apps.map((k) => store.catalogue.find((x) => appKey(x) === k)).filter((x): x is CatalogueApp => !!x && !store.installed.some((i) => i.id === x.id));
 
-function peopleLines(d: PeopleDraft): Line[] {
-  const out: Line[] = [];
-  if (d.add.length) out.push({ text: `Make ${d.add.length === 1 ? 'an account' : 'accounts'} for ${listed(d.add.map((p) => `${p.name || p.id}, ${p.role === 'admin' || p.role === 'owner' ? 'an' : 'a'} ${(p.role ?? 'member').replace(/^./, (c) => c.toUpperCase())}`))}`, change: true });
-  const edits = Object.keys(d.edit);
-  if (edits.length) out.push({ text: `Change what ${listed(edits)} may do`, change: true });
-  if (d.rules) out.push({ text: 'Change the sign-in rules', change: true });
-  if (d.starts) out.push({ text: 'Change what the roles start with', change: true });
-  if (!out.length) out.push({ text: 'Nobody is added, and the sign-in rules stay as they are', change: false });
-  return out;
-}
-
 export interface Group { step: StepId; title: string; lines: Line[] }
 
 export function review(): Group[] {
@@ -159,7 +153,7 @@ export function review(): Group[] {
   const assistant = { off: 'Assistant off', summaries: 'Assistant on, with summaries only', logs: 'Assistant on, and it may read log lines you select' }[a.assistant];
   return [
     { step: 'preferences', title: 'Preferences', lines: [{ text: 'Your theme, text size and clock are saved already', change: false }, { text: assistant, change: 'assistant' in panel }] },
-    { step: 'people', title: 'People', lines: peopleLines(wizard.people) },
+    { step: 'people', title: 'People', lines: peopleLines(wizard.people, listed) },
     { step: 'server', title: 'Server', lines: serverLines(a, v, when) },
     { step: 'pages', title: 'Pages and apps', lines: pageLines(a, v, chosenApps()) },
   ];
@@ -182,6 +176,7 @@ export async function applySetup(): Promise<void> {
   clearTimeout(saveTimer);
   if (!mode.live) {
     const steps: SetupStep[] = review().flatMap((g) => g.lines.filter((l) => l.change).map((l) => ({ kind: l.text.startsWith('Install ') ? 'app' : 'server', label: l.text, state: 'waiting' }) as SetupStep));
+    await demoPeople($state.snapshot(wizard.people) as PeopleDraft);
     playRun(steps, (r) => (wizard.view!.run = r));
     begun();
     return;
@@ -191,7 +186,7 @@ export async function applySetup(): Promise<void> {
     const run = await api<SetupRun>('/api/setup/apply', {
       method: 'POST',
       body: JSON.stringify({
-        panel: panelChanges(a, v), host: hostChanges(a, v), people,
+        panel: panelChanges(a, v), host: hostChanges(a, v), people: { ...people, add: people.add.map(draftEdit) },
         apps: apps.map((x) => ({ app: x.id, store: x.source || 'built-in', name: x.name, options: JSON.stringify(cleanOptions(x, defaultOptions(x, v.server?.mediaRoots?.[0]))) })),
       }),
     });
@@ -202,6 +197,13 @@ export async function applySetup(): Promise<void> {
     wizard.error = (e as Error).message;
   }
   wizard.applying = false;
+}
+
+async function demoPeople(d: PeopleDraft): Promise<void> {
+  for (const p of d.add) await addPerson(draftEdit(p));
+  for (const [id, e] of Object.entries(d.edit)) await putPerson(id, e);
+  if (d.rules) await putRules(d.rules);
+  if (d.starts) await putRoles(d.starts);
 }
 
 /** The answers are the gateway's now: a later setup starts afresh. */

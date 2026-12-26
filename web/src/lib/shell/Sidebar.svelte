@@ -31,7 +31,7 @@
       <ul>{#each g.items as n (n.route)}{@render link(n)}{/each}</ul>
     </div>
   {/each}
-  <p class="who"><KeyRound size={15} /><span>{mode.live ? `Signed in as ${mode.user || 'you'}${mode.local ? ', with the panel password' : ''}` : 'Sample data, no server'}</span></p>
+  <a class="who" href="#/my-sign-in" title="Your own sign-in"><KeyRound size={15} /><span>{mode.live ? `Signed in as ${mode.name || mode.user || 'you'}` : 'Sample data, no server'}</span></a>
 </nav>
 
 <style>
@@ -58,6 +58,7 @@
   .nav.sub { min-height: 32px; padding-left: 30px; font-size: 0.9rem; }
   .count { margin-left: auto; padding: 1px 7px; border-radius: 999px; font-size: 0.767rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); }
   .who { display: flex; align-items: center; gap: 10px; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 0.834rem; color: var(--text-muted); }
+  .who:hover { color: var(--text); text-decoration: none; }
   .who span { overflow-wrap: anywhere; }
   .who :global(svg) { flex: none; }
 
