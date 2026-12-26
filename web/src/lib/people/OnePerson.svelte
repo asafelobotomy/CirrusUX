@@ -12,7 +12,7 @@
   import { leftOver, type PeopleInfo, type Person, type Rules } from './people';
   import { ask, toast } from '../state/ui.svelte';
   import { mode, signOut } from '../api.svelte';
-  import { Info, LogOut } from '../icons';
+  import { Info, LogOut, Trash2 } from '../icons';
 
   let info = $state<PeopleInfo | null>(null);
   let error = $state('');
@@ -90,7 +90,7 @@
   {/if}
   {#if old.length}
     <Card tone="warn" title="Unused accounts" subtitle="From an older version. They can't sign in." info="Older versions let in every login in CIRRUS_ALLOWED_USERS. If one of these is yours, put its login first there and restart the gateway.">
-      <ul class="c-list">{#each old as p (p.id)}<li class="c-between">{@render about(p)}<Button size="sm" variant="danger" onclick={() => remove(p)}>Remove…</Button></li>{/each}</ul>
+      <ul class="c-list">{#each old as p (p.id)}<li class="c-between">{@render about(p)}<Button size="sm" variant="danger" label="Remove…" aria-label="Remove {p.name || p.id}" onclick={() => remove(p)}>{#snippet icon()}<Trash2 />{/snippet}</Button></li>{/each}</ul>
     </Card>
   {/if}
 

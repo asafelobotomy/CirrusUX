@@ -2,6 +2,7 @@
   // A repository's to-do list: lines of what is left, ticked when done.
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
+  import { Trash2, Pencil } from '../icons';
   import { addTodo, deleteTodo, listTodos, setTodo, type Todo } from './api';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
@@ -84,8 +85,8 @@
           <span class="c-wrap words"><Linked text={t.text} {repo} {rules} /></span>
           <time class="muted c-small" datetime={t.closed ?? t.created}>{t.done ? 'done ' : ''}{fmtAgo(new Date(t.closed ?? t.created))}</time>
           {#if mayChange}
-            {#if !t.done}<Button size="sm" onclick={() => { editing = t.id; words = t.text; }}>Edit</Button>{/if}
-            <Button size="sm" onclick={() => remove(t)}>Delete…</Button>
+            {#if !t.done}<Button size="sm" variant="ghost" label="Edit" aria-label="Edit “{t.text}”" onclick={() => { editing = t.id; words = t.text; }}>{#snippet icon()}<Pencil />{/snippet}</Button>{/if}
+            <Button size="sm" variant="danger" label="Delete…" aria-label="Delete “{t.text}”" onclick={() => remove(t)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
           {/if}
         {/if}
       </li>

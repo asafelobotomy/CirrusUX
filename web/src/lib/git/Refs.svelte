@@ -12,7 +12,7 @@
   import { reload } from './state.svelte';
   import { fmtAgo } from '../time.svelte';
   import NewTagDialog from './NewTagDialog.svelte';
-  import { GitBranch, Plus, Tag } from '../icons';
+  import { GitBranch, Plus, Tag, Trash2 } from '../icons';
 
   let { repo, kind, mayChange, pulls = [] }: { repo: Repo; kind: 'branches' | 'tags'; mayChange: boolean; pulls?: Pull[] } = $props();
   let making = $state(false);
@@ -60,7 +60,7 @@
             {:else if mayChange}<Button size="sm" variant="ghost" onclick={() => (location.hash = gitHref({ repo: repo.name, tab: 'pull-new', ref: r.name }))}>Pull request</Button>{/if}
           {/if}
           {#if mayChange && kind === 'branches'}<Button size="sm" variant="ghost" aria-label="Rebase {r.name} onto {repo.defaultBranch}" onclick={() => confirmGit({ action: 'git_rebase', args: { name: repo.name, branch: r.name, ref: repo.defaultBranch } }, reload)}>Rebase…</Button>{/if}
-          {#if mayChange}<Button size="sm" variant="ghost" aria-label="Delete {r.name}" onclick={() => del(r.name)}>Delete…</Button>{/if}
+          {#if mayChange}<Button size="sm" variant="danger" label="Delete…" aria-label="Delete {r.name}" onclick={() => del(r.name)}>{#snippet icon()}<Trash2 />{/snippet}</Button>{/if}
         {/if}
       </li>
     {:else}

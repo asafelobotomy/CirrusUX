@@ -125,6 +125,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Changed
 
+- Familiar buttons such as edit, delete, download, refresh and undo are now
+  icons. Hover, focus or hold one to see its name. Main actions, dialogs and
+  risky or unusual actions keep their words.
 - Apps from CirrusStore are paused while a backup reads their files, so
   databases are copied whole. They don't answer meanwhile, usually for a few
   minutes. `BACKUP_PAUSE_APPS=no` leaves them running. On a server you

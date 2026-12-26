@@ -21,7 +21,7 @@
   import { store, type ArchiveEntry } from '../lib/state/store.svelte';
   import { confirmArchiveDelete, measureStorage } from '../lib/state/actions';
   import { fmtAgo, fmtDay, fmtDayTime } from '../lib/time.svelte';
-  import { Folder, Info, RefreshCw } from '../lib/icons';
+  import { Folder, Info, RefreshCw, Trash2 } from '../lib/icons';
   import { appName } from '../lib/apps';
   import { fmtBytes } from '../lib/format';
   const size = (b: number) => fmtBytes(b, true);
@@ -90,7 +90,7 @@
             <tr>
               <th scope="row"><span class="c-item"><span>{what(e)}</span><code>{e.name}</code></span></th>
               <td><Badge>{kindLabel[e.kind]}</Badge></td><td class="mono nw">{size(e.bytes)}</td><td class="nw">{fmtDay(e.modified)}</td>
-              <td class="r"><Button size="sm" variant="danger" disabled={!canAct || busy || !agentCan('archive_delete')} title={needsAgent('archive_delete')} aria-label="Delete {what(e)}…" onclick={() => (reviewing = e)}>Delete…</Button></td>
+              <td class="r"><Button size="sm" variant="danger" label="Delete…" disabled={!canAct || busy || !agentCan('archive_delete')} title={needsAgent('archive_delete')} aria-label="Delete {what(e)}…" onclick={() => (reviewing = e)}>{#snippet icon()}<Trash2 />{/snippet}</Button></td>
             </tr>
           {/each}</tbody>
         </table></div>

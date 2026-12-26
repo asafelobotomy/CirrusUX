@@ -17,7 +17,7 @@
   <form onsubmit={(e) => { e.preventDefault(); submit(q); }}>
     <Sparkles size={16} />
     <input bind:value={q} placeholder="Ask {mode.assistant.name} about {mode.server}…" aria-label="Ask {mode.assistant.name}" />
-    <button type="submit" aria-label="Send"><Send size={16} /></button>
+    <button type="submit" aria-label="Send" title="Send"><Send size={16} /></button>
   </form>
   <div class="chips">
     {#each starters as s}<button type="button" onclick={() => submit(s)}>{s}</button>{/each}

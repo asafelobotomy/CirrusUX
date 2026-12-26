@@ -10,7 +10,7 @@
   import { ask, toast } from '../state/ui.svelte';
   import { fmtBytes } from '../format';
   import { fmtAgo, fmtDayTime } from '../time.svelte';
-  import { Download, Plus, Upload } from '../icons';
+  import { Download, Pencil, Plus, Trash2, Upload } from '../icons';
   import { getMirror, type Repo } from './api';
   import { confirmGit } from './actions';
   import { gitHref } from './diff';
@@ -95,9 +95,10 @@
             · <span title={fmtDayTime(new Date(r.published ?? r.created))}>{r.published ? 'released' : 'made'} {fmtAgo(new Date(r.published ?? r.created))}</span> by {r.who}{#if r.build}{' · '}<a href={gitHref({ repo: repo.name, tab: 'build', build: r.build })}>its build</a>{/if}{#if r.github?.url}{' · '}<a href={r.github.url} target="_blank" rel="noreferrer noopener">on GitHub</a>{/if}</p>
         </div>
         {#if mayChange}<div class="c-end">
-          <Button size="sm" variant={r.draft ? 'primary' : 'secondary'} onclick={() => edit(r)}>{r.draft ? 'Look over and publish…' : 'Change…'}</Button>
+          {#if r.draft}<Button size="sm" variant="primary" onclick={() => edit(r)}>Look over and publish…</Button>
+          {:else}<Button size="sm" variant="ghost" label="Edit…" aria-label="Edit the release {r.tag}" onclick={() => edit(r)}>{#snippet icon()}<Pencil />{/snippet}</Button>{/if}
           {#if github && !r.draft && (!r.github?.url || r.github.error)}<Button size="sm" disabled={publishing === r.id} onclick={() => toGitHub(r)}>{publishing === r.id ? 'Publishing…' : r.github?.error ? 'Try GitHub again…' : 'Publish on GitHub…'}</Button>{/if}
-          <Button size="sm" variant="ghost" aria-label="Delete the release {r.tag}" onclick={() => del(r)}>Delete…</Button>
+          <Button size="sm" variant="danger" label="Delete…" aria-label="Delete the release {r.tag}" onclick={() => del(r)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
         </div>{/if}
       </div>
       {#if r.tagGone}<p class="c-warn c-small">Its tag was deleted. The files are kept.</p>{:else if r.tagMoved}<p class="c-warn c-small">Its tag has moved to another commit since the release.</p>{/if}
@@ -108,8 +109,8 @@
           {#each r.files as f (f.id)}
             <li><div class="c-item"><span>{f.name}</span><span>{fmtBytes(f.size, false, true)} · SHA-256 <code title={f.sha256}>{f.sha256.slice(0, 16)}…</code></span></div>
               <div class="c-end">
-                {#if mode.live}<Button size="sm" aria-label="Download {f.name}" onclick={() => (location.href = releaseFileUrl(repo.name, r.id, f.name))}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
-                {#if mayChange}<Button size="sm" variant="ghost" aria-label="Delete {f.name}" onclick={() => delFile(r, f.name)}>Delete…</Button>{/if}
+                {#if mode.live}<Button size="sm" variant="ghost" label="Download" aria-label="Download {f.name}" onclick={() => (location.href = releaseFileUrl(repo.name, r.id, f.name))}>{#snippet icon()}<Download />{/snippet}</Button>{/if}
+                {#if mayChange}<Button size="sm" variant="danger" label="Delete…" aria-label="Delete {f.name}" onclick={() => delFile(r, f.name)}>{#snippet icon()}<Trash2 />{/snippet}</Button>{/if}
               </div></li>
           {/each}
         </ul>

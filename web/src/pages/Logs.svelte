@@ -197,7 +197,7 @@
           <h2 class="what">{current?.label ?? 'Nothing to show'}{#if current}<Badge>{current.kind}</Badge>{/if}</h2>
           <div class="c-row">
             <Segmented label="Lines" bind:value={count} options={[{ value: 100, label: '100' }, { value: 200, label: '200' }, { value: 500, label: '500' }]} />
-            <Button disabled={loading || !source} onclick={load}>{#snippet icon()}<RefreshCw />{/snippet}Refresh</Button>
+            <Button variant="ghost" label="Refresh" busy={loading} disabled={!source} onclick={load}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
             <Button disabled={!source} aria-pressed={!!followUntil} onclick={follow}>{#snippet icon()}{#if followUntil}<Square />{:else}<Play />{/if}{/snippet}{followUntil ? 'Stop' : 'Follow'}</Button>
           </div>
         </div>

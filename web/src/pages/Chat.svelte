@@ -88,7 +88,7 @@
 
   <section class="talk" aria-label="Chat">
     <header>
-      {#if narrow}<Button variant="ghost" size="sm" aria-label="Your chats" onclick={() => (listOpen = true)}>{#snippet icon()}<List />{/snippet}</Button>{/if}
+      {#if narrow}<Button variant="ghost" size="sm" label="Your chats" onclick={() => (listOpen = true)}>{#snippet icon()}<List />{/snippet}</Button>{/if}
       <h1 class="c-trim">{chats.current?.title || 'New chat'}</h1>
       {#if chats.models.length}
         <label class="pick">

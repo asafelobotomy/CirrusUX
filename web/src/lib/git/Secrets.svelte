@@ -5,7 +5,7 @@
   import Button from '../components/Button.svelte';
   import IconTile from '../components/IconTile.svelte';
   import { fmtDay } from '../time.svelte';
-  import { KeyRound, Plus } from '../icons';
+  import { KeyRound, Pencil, Plus, Trash2 } from '../icons';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
   import { deleteSecret, listSecrets, putSecret, type Repo } from './api';
@@ -68,7 +68,7 @@
     <ul class="c-list">
       {#each list as s (s.name)}
         <li><IconTile tone="neutral"><KeyRound /></IconTile><div class="c-item"><code>{s.name}</code><span>Set {fmtDay(new Date(s.updated))}</span></div>
-          <div class="c-end"><Button size="sm" onclick={() => open(s.name)}>Replace…</Button><Button size="sm" variant="danger" onclick={() => remove(s.name)}>Delete…</Button></div></li>
+          <div class="c-end"><Button size="sm" variant="ghost" label="Replace…" aria-label="Replace {s.name}" onclick={() => open(s.name)}>{#snippet icon()}<Pencil />{/snippet}</Button><Button size="sm" variant="danger" label="Delete…" aria-label="Delete {s.name}" onclick={() => remove(s.name)}>{#snippet icon()}<Trash2 />{/snippet}</Button></div></li>
       {/each}
     </ul>
   {:else if !adding}<p class="muted">No secrets yet.</p>{/if}

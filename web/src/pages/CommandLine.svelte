@@ -12,7 +12,7 @@
   import { ask } from '../lib/state/ui.svelte';
   import { isOwner, mode } from '../lib/api.svelte';
   import { fmtAgo, fmtDay } from '../lib/time.svelte';
-  import { KeyRound, Lock } from '../lib/icons';
+  import { KeyRound, Lock, Trash2 } from '../lib/icons';
 
   let making = $state(false);
   $effect(() => {
@@ -81,7 +81,7 @@
                     <option value="look">View only</option><option value="full">Full access</option>
                   </select></td>
                   <td>{k.lastUsed ? fmtAgo(new Date(k.lastUsed)) : 'Never'}</td>
-                  <td class="r"><Button size="sm" variant="danger" aria-label="Remove {k.name}" onclick={() => remove(k)}>Remove…</Button></td>
+                  <td class="r"><Button size="sm" variant="danger" label="Remove…" aria-label="Remove {k.name}" onclick={() => remove(k)}>{#snippet icon()}<Trash2 />{/snippet}</Button></td>
                 </tr>
               {/each}
             </tbody>

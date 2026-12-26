@@ -3,6 +3,7 @@
   // when a build of it ends (docs/GIT.md "Webhooks").
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
+  import { Trash2 } from '../icons';
   import { addWebhook, deleteWebhook, listWebhooks, testWebhook, type Webhook } from './api';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
@@ -63,7 +64,7 @@
             </span>
           </div>
           <Button size="sm" disabled={busy === h.id} onclick={() => test(h)}>Send a test</Button>
-          <Button size="sm" onclick={() => remove(h)}>Remove…</Button>
+          <Button size="sm" variant="danger" label="Remove…" aria-label="Remove {h.host}" onclick={() => remove(h)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
         </li>
       {/each}
     </ul>
