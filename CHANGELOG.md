@@ -18,6 +18,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   keyboard focus. A button that can't be pressed says why the same way.
 - docs/WORDING.md has the rules for text in the panel.
 
+### Fixed
+
+- Git access tokens made while signed in with the home network password are
+  deleted when that password is switched off. They used to work again once a
+  new password was set, without showing in the owner's list, which now has
+  every token.
+
 ## [0.15.0] - 2026-12-26
 
 ### Added

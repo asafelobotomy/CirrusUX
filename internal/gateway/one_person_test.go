@@ -92,6 +92,14 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 	if code, got := b.api("POST", "/api/mcp/apps", `{"name":"Desk","may":"look","days":30}`); code != http.StatusCreated {
 		t.Fatal(code, got)
 	}
+	// So does a Git token.
+	if s.gitTokens == nil {
+		s.gitTokens = openGitTokens(filepath.Join(s.cfg.DataDir, "git-tokens.json"))
+	}
+	token, _, err := s.gitTokens.Create("local", "laptop", "read-write", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
 	page := b.want(b.do("GET", "/signin/next", "", nil).Body.String(), "Set up sign-in codes")
 	secret := strings.ReplaceAll(secretRe.FindStringSubmatch(page)[1], " ", "")
 	b.post("/signin/next", "code", codeNow(t, secret, 0))
@@ -113,6 +121,9 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 	}
 	if n := len(s.mcp.read().Apps); n != 0 {
 		t.Errorf("%d apps still connected", n)
+	}
+	if _, ok := s.gitTokens.Check(token); ok {
+		t.Error("the home network password's Git token is still there")
 	}
 	// The home network password went off with that first sign-in.
 	b = newBrowser(t, h)
@@ -192,5 +203,51 @@ func TestNoNewServerAccounts(t *testing.T) {
 	s.record(AuditEntry{Who: "x", What: "Removed the account dave", Undo: "Undo", UndoAction: &ActionReq{Action: "account_create", Args: map[string]string{"user": "dave", "role": "user"}}})
 	if w := do(h, "GET", "/api/changelog", "", actor); strings.Contains(w.Body.String(), "account_create") {
 		t.Error("the log offers to make an account again")
+	}
+}
+
+// Tokens of the home network password show in the owner's list while they
+// work, and go when it is switched off, also by an earlier version.
+func TestSharedTokens(t *testing.T) {
+	cfg := testConfig()
+	cfg.ManyPeople, cfg.Git, cfg.AllowedUsers, cfg.DataDir = false, true, []string{"owner@example.com"}, t.TempDir()
+	cfg.GitDir = filepath.Join(cfg.DataDir, "git")
+	cfg.Local = LocalConfig{Listen: ":8443", User: "local", Allow: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}}
+	if err := SetLocalPassword(cfg.DataDir, testPassword); err != nil {
+		t.Fatal(err)
+	}
+	s, h := newTestServerWith(t, cfg)
+	if s.gitTokens == nil {
+		t.Fatal("no Git hosting")
+	}
+	add := func(who string) (secret, id string) {
+		secret, tok, err := s.gitTokens.Create(who, "of "+who, "read", "", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return secret, tok.ID
+	}
+	mine, _ := add("owner@example.com")
+	_, id := add("local")
+	if w := do(h, "GET", "/api/git/tokens", "", actor); !strings.Contains(w.Body.String(), "of local") || !strings.Contains(w.Body.String(), "of owner") {
+		t.Error(w.Body)
+	}
+	if w := do(h, "DELETE", "/api/git/tokens/"+id, "", actor); w.Code != http.StatusNoContent {
+		t.Error("the owner can't revoke it:", w.Code, w.Body)
+	}
+	add("local")
+	if w := do(h, "PUT", "/api/people/shared", `{"on":false}`, actor); w.Code != http.StatusNoContent {
+		t.Fatal(w.Code, w.Body)
+	}
+	if n := len(s.gitTokens.List("local")); n != 0 {
+		t.Errorf("%d tokens left after switching off", n)
+	}
+	add("local") // as an earlier version left them
+	s, _ = newTestServerWith(t, cfg)
+	if n := len(s.gitTokens.List("local")); n != 0 {
+		t.Errorf("%d tokens left after a restart", n)
+	}
+	if _, ok := s.gitTokens.Check(mine); !ok {
+		t.Error("the owner's own token went too")
 	}
 }

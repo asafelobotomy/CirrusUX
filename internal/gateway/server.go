@@ -164,6 +164,9 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
 		}
 	}
+	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {
+		s.dropShared() // it was switched off by a version that kept them, or with Git hosting off
+	}
 	return s
 }
 

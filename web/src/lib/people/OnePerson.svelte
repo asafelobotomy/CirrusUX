@@ -68,7 +68,7 @@
   }
   function setShared(on: boolean): void {
     if (on) return void run(() => putShared(true), 'The home network password works again');
-    ask({ title: 'Turn off the home network password?', body: 'Devices signed in with it are signed out. Check first that you can sign in another way.', will: [`Locked out? Run sudo cirrusux-setup panel-passwd on ${mode.gateway} for a new one`], command: 'Home network password', confirmLabel: 'Turn off', undo: 'Turn it on again here', undoNote: 'Turn it on again here.', changelog: 'Turned off the home network password', run: () => void run(() => putShared(false), 'The home network password is off') });
+    ask({ title: 'Turn off the home network password?', body: 'Devices signed in with it are signed out. Check first that you can sign in another way.', will: [`Locked out? Run sudo cirrusux-setup panel-passwd on ${mode.gateway} for a new one`, 'Git access tokens and connected apps made with it are deleted'], command: 'Home network password', confirmLabel: 'Turn off', undo: 'Turn it on again here', undoNote: 'Turn it on again here. Deleted tokens and apps must be made again.', changelog: 'Turned off the home network password', run: () => void run(() => putShared(false), 'The home network password is off') });
   }
 </script>
 
