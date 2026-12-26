@@ -114,7 +114,11 @@ func (s *Server) signinPost(w http.ResponseWriter, r *http.Request) {
 	}
 	if !good {
 		slog.Warn("wrong password on the local address", "from", from.String())
-		s.signinForm(w, r, http.StatusUnauthorized, "That name and password don't go together.", name)
+		msg := "That name and password don't go together."
+		if shared {
+			msg = "That password isn't right."
+		}
+		s.signinForm(w, r, http.StatusUnauthorized, msg, name)
 		return
 	}
 	if shared {
