@@ -110,17 +110,21 @@ func (r Rules) place(p string) (Place, bool) {
 	return best, best.Path != ""
 }
 
+// isSystem reports whether a path is in a folder that is never opened.
+func isSystem(p string, pl Place) bool {
+	return slices.ContainsFunc(ownDirs, func(d string) bool { return inside(p, d) }) ||
+		slices.ContainsFunc(systemDirs, func(d string) bool { return inside(p, d) && (!inside(pl.Path, d) || pl.Path == d) })
+}
+
+func (r Rules) system(p string) bool {
+	pl, ok := r.place(p)
+	return !ok || isSystem(p, pl)
+}
+
 // closed says why a path can't even be opened, or "".
 func (r Rules) closed(p string, pl Place) string {
-	for _, d := range ownDirs {
-		if inside(p, d) {
-			return whySystem
-		}
-	}
-	for _, d := range systemDirs {
-		if inside(p, d) && (!inside(pl.Path, d) || pl.Path == d) {
-			return whySystem
-		}
+	if isSystem(p, pl) {
+		return whySystem
 	}
 	rel, _ := filepath.Rel(pl.Path, p)
 	for _, part := range strings.Split(rel, "/") {

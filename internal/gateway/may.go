@@ -103,8 +103,10 @@ var routeNeeds = map[string]need{
 	"POST /api/release/check": allServer,
 
 	"GET /api/files/transfers": seeFiles, // cut down
-	"GET /api/files/download": func(_ *Server, a people.Access, r *http.Request) bool {
-		return a.MayRead(r.URL.Query().Get("path"))
+	"GET /api/files/download":  readsFile,
+	"GET /api/files/view":      readsFile, "GET /api/files/thumb": readsFile,
+	"GET /api/files/sizes": func(_ *Server, a people.Access, r *http.Request) bool {
+		return a.MayList(r.URL.Query().Get("path"))
 	},
 	"PUT /api/files/upload": func(_ *Server, a people.Access, r *http.Request) bool {
 		return a.MayChange(r.URL.Query().Get("path"))
@@ -211,6 +213,10 @@ func act(n need) actionNeed {
 
 func changesRepo(s *Server, a people.Access, args map[string]string) bool {
 	return s.mayWrite(a, args["name"])
+}
+
+func readsFile(_ *Server, a people.Access, r *http.Request) bool {
+	return a.MayRead(r.URL.Query().Get("path"))
 }
 
 func changesFile(_ *Server, a people.Access, args map[string]string) bool {

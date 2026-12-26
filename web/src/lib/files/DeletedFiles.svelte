@@ -19,7 +19,7 @@
       <tbody>{#each rows as d (d.id)}
         <tr>
           <th scope="row"><span class="n"><EntryIcon entry={{ name: baseOf(d.path), type: d.type === 'folder' ? 'folder' : 'file' }} /><span class="c-item"><span>{baseOf(d.path)}</span><code>{dirOf(d.path)}</code></span></span></th>
-          <td class="mono">{fmtBytes(d.size, true, true)}</td><td>{fmtDayTime(new Date(d.at))}{d.by ? ` by ${d.by}` : ''}</td>
+          <td class="mono">{d.type === 'folder' && !d.counted ? '–' : (d.more ? 'over ' : '') + fmtBytes(d.size, true, true)}</td><td>{fmtDayTime(new Date(d.at))}{d.by ? ` by ${d.by}` : ''}</td>
           <td class="r"><span class="b"><Button size="sm" disabled={!may(d)} onclick={() => restore(d)}>Restore</Button><Button size="sm" variant="danger" disabled={!may(d)} onclick={() => purge(d)}>Delete for good…</Button></span></td>
         </tr>
       {/each}</tbody>

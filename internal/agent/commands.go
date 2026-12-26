@@ -57,9 +57,17 @@ func (a *Agent) commandLoop(ctx context.Context) {
 		if cmd == nil {
 			continue // the gateway's poll window ended with no work
 		}
-		slog.Info("running action", "action", cmd.Action, "args", cmd.Args)
+		quiet := quietActions[cmd.Action]
+		level := slog.LevelInfo
+		if quiet {
+			level = slog.LevelDebug
+		}
+		slog.Log(ctx, level, "running action", "action", cmd.Action, "args", cmd.Args)
 		res := a.run(ctx, *cmd)
 		a.report(ctx, res)
+		if quiet {
+			continue // nothing on the server changed
+		}
 		select {
 		case a.pushNow <- struct{}{}:
 		default:
@@ -148,7 +156,7 @@ var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_r
 	"archive_delete", "os_check", "os_upgrade", "logs", "app_install", "app_remove", "app_update", "app_configure",
 	"self_upgrade", "self_rollback", "build_run", "build_cancel", "ssh_key_add", "ssh_key_remove", "account_lock", "account_unlock",
 	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
-	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put",
+	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_part", "files_thumb", "files_sizes",
 	"setup_apply", "tailscale_signin", "av_run", "backup_copy_set", "backup_copy_off", "backup_copy_now", "backup_check", "app_restore"}
 
 // Actions is every action this agent runs, sorted. It goes in each snapshot.
@@ -241,7 +249,7 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		return a.accountAction(ctx, c, helper)
 	case "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert":
 		return a.netAction(ctx, c, helper)
-	case "files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put":
+	case "files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_part", "files_thumb", "files_sizes":
 		return a.fileAction(ctx, c, helper)
 	case "build_run":
 		return a.startBuild(ctx, c.Args["run"], helper)

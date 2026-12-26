@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"path"
 	"slices"
@@ -42,6 +43,7 @@ type moving struct {
 	// agent's body, once it calls.
 	upload   io.Reader
 	size     int64
+	args     map[string]string // more for the agent, such as which part
 	download chan incoming
 	taken    bool
 	result   chan string // the agent's last word: "" or what went wrong
@@ -50,7 +52,9 @@ type moving struct {
 type incoming struct {
 	body io.Reader
 	size int64
-	done chan struct{} // closed when the browser has all of it
+	// whole is the whole file's size, if this is a part of one.
+	whole int64
+	done  chan struct{} // closed when the browser has all of it
 }
 
 type fileStore struct {
@@ -58,6 +62,7 @@ type fileStore struct {
 	mu   sync.Mutex
 	now  map[string]*moving
 	past []PanelTransfer
+	seen map[string]time.Time // what was looked at lately (files_view.go)
 }
 
 const (
@@ -68,7 +73,7 @@ const (
 )
 
 func openFiles(p string) *fileStore {
-	f := &fileStore{path: p, now: map[string]*moving{}}
+	f := &fileStore{path: p, now: map[string]*moving{}, seen: map[string]time.Time{}}
 	_ = readFileJSON(p, &f.past)
 	return f
 }
@@ -89,6 +94,9 @@ func (s *Server) fileRoutes(mux *http.ServeMux, api routes) {
 	api.HandleFunc("GET /api/files/transfers", s.fileTransfers)
 	api.HandleFunc("GET /api/files/download", s.fileDownload)
 	api.HandleFunc("PUT /api/files/upload", s.fileUpload)
+	api.HandleFunc("GET /api/files/view", s.fileView)
+	api.HandleFunc("GET /api/files/thumb", s.fileThumb)
+	api.HandleFunc("GET /api/files/sizes", s.fileSizes)
 	mux.HandleFunc("GET /agent/files/{id}", s.agentOnly(s.agentFileGet))
 	mux.HandleFunc("POST /agent/files/{id}", s.agentOnly(s.agentFilePost))
 	mux.HandleFunc("POST /agent/files/{id}/done", s.agentOnly(s.agentFileDone))
@@ -130,7 +138,9 @@ func (s *Server) startTransfer(w http.ResponseWriter, r *http.Request, action st
 		return refuse(http.StatusConflict, s.serverName()+" isn't awake. Wake it first.")
 	}
 	m.result, m.download = make(chan string, 1), make(chan incoming)
-	c := &Command{ActionReq: ActionReq{Action: action, Args: map[string]string{"file": p, "size": strconv.FormatInt(m.size, 10), "by": userOf(r)}},
+	args := map[string]string{"file": p, "size": strconv.FormatInt(m.size, 10), "by": userOf(r)}
+	maps.Copy(args, m.args)
+	c := &Command{ActionReq: ActionReq{Action: action, Args: args},
 		Label: action, Who: userOf(r), ReadOnly: true}
 	// Known before the agent can hear of it.
 	s.files.mu.Lock()
@@ -165,27 +175,37 @@ func (f *fileStore) take(id string, upload bool) *moving {
 	return m
 }
 
+// arrival waits for the agent to bring what was asked for. It returns
+// nothing at all if the browser went away.
+func (s *Server) arrival(r *http.Request, m *moving) (in incoming, code int, msg string) {
+	select {
+	case <-r.Context().Done():
+	case msg := <-m.result:
+		return in, http.StatusConflict, sentence(cmp.Or(msg, "the server sent nothing"))
+	case <-time.After(agentWait):
+		return in, http.StatusGatewayTimeout, s.serverName() + " didn't answer"
+	case in = <-m.download:
+	}
+	return in, 0, ""
+}
+
 func (s *Server) fileDownload(w http.ResponseWriter, r *http.Request) {
-	id, p, ok := s.startTransfer(w, r, "files_get", &moving{})
+	m := &moving{}
+	id, p, ok := s.startTransfer(w, r, "files_get", m)
 	if !ok {
 		return
 	}
 	defer s.files.drop(id)
-	m := s.files.get(id)
 	t := PanelTransfer{At: time.Now(), Who: userOf(r), Path: p, Via: "Panel"}
 	fail := func(code int, msg string) {
 		t.Failed, t.Error = true, msg
 		s.files.remember(t)
 		http.Error(w, msg, code)
 	}
-	select {
-	case <-r.Context().Done():
-		return
-	case msg := <-m.result:
-		fail(http.StatusConflict, sentence(cmp.Or(msg, "the server sent nothing")))
-	case <-time.After(agentWait):
-		fail(http.StatusGatewayTimeout, s.serverName()+" didn't answer")
-	case in := <-m.download:
+	switch in, code, msg := s.arrival(r, m); {
+	case code != 0:
+		fail(code, msg)
+	case in.body != nil:
 		defer close(in.done)
 		w.Header().Set("Content-Length", strconv.FormatInt(in.size, 10))
 		w.Header().Set("Cache-Control", "no-store")
@@ -292,6 +312,7 @@ func (s *Server) agentFilePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := incoming{body: r.Body, size: r.ContentLength, done: make(chan struct{})}
+	in.whole, _ = strconv.ParseInt(r.Header.Get(files.WholeHeader), 10, 64)
 	ctx, cancel := context.WithTimeout(r.Context(), agentWait)
 	defer cancel()
 	select {
