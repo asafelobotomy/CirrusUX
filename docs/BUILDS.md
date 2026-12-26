@@ -719,6 +719,12 @@ Every step's container runs with settings the pipeline can't change:
 | Limits | `BUILD_MEMORY_MB`, `BUILD_CPUS`, 1024 processes, and the pipeline's timeout |
 | Never | Privileged mode (unless the step asks and the server names its repository), the host's network, the Docker or Podman socket, devices, other folders |
 
+With Podman on Debian, those settings also stop a step's processes from
+signalling each other: `kill` fails with `Permission denied`, so run a
+server a test needs as a [service](#databases-and-other-services). Podman
+also wants some images' full names on a step, such as
+`docker.io/library/postgres:18`.
+
 So a step can download packages and run tests. Installing system packages
 takes a [root step](#steps-that-install-packages), and building container
 images or anything else that needs the machine takes a
