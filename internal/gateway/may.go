@@ -64,14 +64,19 @@ var (
 
 // routeNeeds is keyed by the pattern a route is registered with.
 var routeNeeds = map[string]need{
-	"GET /api/me":             anyone,
-	"GET /api/state":          anyone, // cut down to what they may see
-	"GET /api/ui":             anyone, // their own
-	"PUT /api/ui":             anyone,
-	"GET /api/wallpaper":      anyone,
-	"PUT /api/wallpaper":      anyone,
-	"POST /api/wake":          anyone,
-	"POST /api/assistant":     anyone, // told only what they may see
+	"GET /api/me":         anyone,
+	"GET /api/state":      anyone, // cut down to what they may see
+	"GET /api/ui":         anyone, // their own
+	"PUT /api/ui":         anyone,
+	"GET /api/wallpaper":  anyone,
+	"PUT /api/wallpaper":  anyone,
+	"POST /api/wake":      anyone,
+	"POST /api/assistant": anyone, // told only what they may see
+	// Conversations are each person's own; the models are an owner's to set up.
+	"GET /api/chat": anyone, "POST /api/chat": anyone, "DELETE /api/chat": anyone, "GET /api/chat/{id}": anyone,
+	"PATCH /api/chat/{id}": anyone, "DELETE /api/chat/{id}": anyone, "POST /api/chat/{id}/messages": anyone,
+	"GET /api/models": owners, "POST /api/models": owners, "PUT /api/models/default": owners, "PUT /api/models/{id}": owners,
+	"DELETE /api/models/{id}": owners, "POST /api/models/probe": owners, "POST /api/models/test": owners, "POST /api/models/{id}/pull": owners,
 	"GET /api/changelog":      anyone, // cut down
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own

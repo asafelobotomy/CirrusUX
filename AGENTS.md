@@ -14,7 +14,7 @@ Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agen
 
 ## Layout
 - `cmd/`: `gateway`, `agent`, `helper` (root via sudo), `dockerfilter`, `idle`, `cirrusstore`. `internal/`: the Go packages (`gateway`, `agent`, `helperapi`, `catalogue` with `apps/*.json`, `store`, `assistant`, `idle`, `githost` (Git hosting, docs/GIT.md; every failure has a code in `codes.go` and `codes.json`, and `UPDATE_DOCS=1 go test ./internal/githost -run TestCodesDoc` rewrites docs/GIT-ERRORS.md), `build` (builds, docs/BUILDS.md), ...).
-- `web/`: Svelte UI (`src`, `tests`, `icons`; `web/embed.go` embeds `dist`). `deploy/`: `server`, `gateway`, `host` (`cirrusux-setup` and tests), `dev` (demo snapshot), `profiles` (git-ignored except `example`). `docs/`: INSTALL, CONFIG, PEOPLE, FILES, APPS, GIT, GIT-ERRORS, ROADMAP (the status table), `history/` (superseded design).
+- `web/`: Svelte UI (`src`, `tests`, `icons`; `web/embed.go` embeds `dist`). `deploy/`: `server`, `gateway`, `host` (`cirrusux-setup` and tests), `dev` (demo snapshot), `profiles` (git-ignored except `example`). `docs/`: INSTALL, CONFIG, PEOPLE, FILES, CHAT, APPS, GIT, GIT-ERRORS, ROADMAP (the status table), `history/` (superseded design).
 
 ## Conventions
 - Go uses only the standard library: no new Go modules. New npm packages need a good reason and an exact pinned version.

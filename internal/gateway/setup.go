@@ -114,7 +114,7 @@ func (s *Server) setupView() SetupView {
 	v := SetupView{State: st.State, Draft: st.Draft, Run: st.Run, Reopen: hostsetup.ReopenCommand,
 		Pages: pagesView{On: []string{}, Can: []string{}, Closed: []string{}},
 		Panel: panelView{Name: s.serverName(), UpdateCheck: s.updateCheck(), Assistant: s.assistantLevel(),
-			AssistantReady: s.cfg.AssistantEnabled(), AssistantName: s.cfg.Assistant.Name},
+			AssistantReady: s.hasModel(), AssistantName: s.assistantName()},
 		Signin: s.signinView(),
 	}
 	v.Server, v.Gateway = s.hostStatus()

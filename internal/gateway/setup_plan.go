@@ -44,8 +44,8 @@ func (s *Server) planSetup(p setupPlan, snap *snapshot.Snapshot) ([]setupStep, e
 	if err := p.Panel.check(); err != nil {
 		return nil, err
 	}
-	if p.Panel.Assistant != "" && p.Panel.Assistant != "off" && !s.cfg.AssistantEnabled() {
-		return nil, errors.New("the assistant has no provider yet: that is set in gateway.env (docs/CONFIG.md)")
+	if p.Panel.Assistant != "" && p.Panel.Assistant != "off" && !s.hasModel() {
+		return nil, errors.New("the assistant has no model yet: add one on the Models page first (docs/CHAT.md)")
 	}
 	if p.Panel != (PanelSettings{}) {
 		steps = append(steps, setupStep{Kind: stepPanel, Label: "The panel's own settings", Panel: &p.Panel})

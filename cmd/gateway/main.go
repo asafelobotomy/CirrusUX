@@ -136,7 +136,7 @@ func main() {
 			_ = local.Shutdown(sctx)
 		}
 	}()
-	slog.Info("gateway listening", "version", version.String(), "addr", cfg.Listen, "socket", cfg.Socket, "dev", cfg.Dev, "setup", cfg.Setup, "server", cfg.ServerName, "assistant", cfg.AssistantEnabled())
+	slog.Info("gateway listening", "version", version.String(), "addr", cfg.Listen, "socket", cfg.Socket, "dev", cfg.Dev, "setup", cfg.Setup, "server", cfg.ServerName, "modelInEnv", cfg.AssistantEnabled())
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		slog.Error("serve", "err", err)
 		os.Exit(1)

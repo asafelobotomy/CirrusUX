@@ -63,12 +63,12 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_CHANGELOG` | — | Also append every action to this Markdown file |
 | `HTTPS_PROXY` | — (direct) | Check CirrusStore fetches catalogues through this proxy. Only when the owner presses it; verified files are cached in `CIRRUS_DATA_DIR/store/` |
 | `CIRRUS_STORE_PREVIEW_PRIVATE` | off | Add a source checks a catalogue someone typed in, so it won't fetch one from this machine or its own network. `1` allows it, for a source you host at home. Sources root trusted on the server aren't affected |
-| `ASSISTANT_PROVIDER` | — (off) | `xai`, `openai`, `anthropic`, `ollama` or `custom` |
-| `ASSISTANT_MODEL` | — | The model; the assistant is off without one |
+| `ASSISTANT_PROVIDER` | — | `xai`, `openai`, `anthropic`, `ollama` or `custom`. These five lines set one model for the chat and the assistant from this file. Models are easier added in the panel, on **Settings → Models** ([CHAT.md](CHAT.md)); one set here is shown there and changed here |
+| `ASSISTANT_MODEL` | — | The model; nothing is set from this file without one |
 | `ASSISTANT_API_KEY` | — | Needed for hosted providers |
 | `ASSISTANT_BASE_URL` | the provider's | Any OpenAI-compatible chat API (`custom` needs it) |
 | `ASSISTANT_NAME` | Grok for xai, Claude for anthropic, else Assistant | Name shown in the UI |
-| `CIRRUS_ASSISTANT_DAILY_TOKENS` | `200000` | Daily token budget |
+| `CIRRUS_ASSISTANT_DAILY_TOKENS` | `200000` | Daily token budget for hosted models. A model on your own network doesn't count against it |
 | `CIRRUS_DIGEST_ASSISTANT` | off | `1` lets the 08:00 digest ask the assistant for a summary |
 | `CIRRUS_UPDATE_CHECK` | `daily` | `daily`: the gateway asks GitHub once a day which CirrusUX release is the latest. `off`: only when you press Check on the Updates page. A choice made in the panel's setup goes before this (docs/SETUP.md) |
 | `CIRRUS_GIT` | off | `1` turns on Git hosting (docs/GIT.md). Needs git 2.30 or newer on the gateway |
