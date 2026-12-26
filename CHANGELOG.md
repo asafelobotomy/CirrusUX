@@ -56,6 +56,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- `cirrusux-setup check` counts every change. It could end with "Nothing to
+  change" after listing one, and on a new machine that publishes the panel
+  the list shown before the question stopped early.
 - In a tailnet without HTTPS certificates, setup waited for ever at
   `tailscale serve` and hid the link that switches them on. It shows the
   link, stops waiting after a while, and says so if the panel isn't

@@ -73,6 +73,8 @@ is_program() { case "$1" in /usr/local/bin/* | /usr/local/sbin/*) return 0 ;; *)
 prev_copy() { echo "$PREV_DIR/$(basename "$1")"; }
 
 # put_file DEST MODE OWNER:GROUP < content — install content if it differs.
+# Give it the content with `<<<"$text"` or a file, never `… | put_file`: the
+# end of a pipe is a subshell, where the change isn't counted.
 put_file() {
 	local dest=$1 mode=$2 owner=$3 tmp
 	tmp=$(mktemp)
@@ -352,8 +354,9 @@ _env_set() {
 	rm -f "$tmp"
 }
 
-# _env_get FILE KEY: KEY's value, or nothing.
-_env_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1; }
+# _env_get FILE KEY: KEY's value, or nothing (also when there's no FILE yet,
+# as in a check on a new machine).
+_env_get() { [ ! -f "$1" ] || sed -n "s/^$2=//p" "$1" | tail -1; }
 
 # _env_change FILE WHAT KEY=VALUE...: one logged change, backed up first.
 _env_change() {

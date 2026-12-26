@@ -38,17 +38,19 @@ module_features() {
 # The server's side: a file of its own for the helper. The agent asks the
 # helper what's on before each report, so nothing needs a restart.
 _ft_server() {
+	local text
 	if _ft_on builds; then
 		[ -f "$ROOT/etc/cirrusux/helper.d/apps.env" ] || [ "$MODE" = check ] ||
 			warn "builds need a container runtime: add apps to HOST_MODULES, before features"
 		need_packages nftables
 	fi
-	{
+	text=$(
 		echo "# Written by cirrusux-setup (features module) from CIRRUS_FEATURES."
 		if _ft_on builds; then echo "BUILDS=yes"; fi
 		if _ft_on accounts; then echo "ACCESS=yes"; fi
 		if _ft_on network; then echo "NETWORK_EDIT=yes"; fi
-	} | helper_module features
+	)
+	helper_module features <<<"$text"
 }
 
 # The gateway's side: settings in gateway.env. What was switched on here is
