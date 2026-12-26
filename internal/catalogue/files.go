@@ -1,0 +1,218 @@
+package catalogue
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// The files a plan is written to: one compose file for Docker, or Quadlet
+// units for Podman.
+
+// q quotes a YAML scalar. A JSON string is a valid YAML double-quoted one.
+func q(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+// Compose renders the plan as a Docker compose file. Compose gives the
+// containers a network of their own, where each answers to its key here.
+func (p Plan) Compose() string {
+	var b strings.Builder
+	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
+	w("# Written by CirrusUX (app store): %s %s. Change it through the panel;", oneLine(p.App.Name), p.App.Tag)
+	w("# edits here are replaced on the next update.")
+	w("services:")
+	for _, x := range p.Boxes() {
+		w("  %s:", x.Alias)
+		w("    image: %s", q(x.Image))
+		w("    container_name: %s", q(x.Name))
+		w("    restart: unless-stopped")
+		if x.Name == p.Name && len(p.Services) > 0 {
+			w("    depends_on:")
+			for _, s := range p.Services {
+				w("      - %s", s.Alias)
+			}
+		}
+		if len(x.Command) > 0 {
+			w("    command:")
+			for _, c := range x.Command {
+				w("      - %s", q(c))
+			}
+		}
+		if x.User != "" {
+			w("    user: %s", q(x.User))
+		}
+		if x.ShmMB > 0 {
+			w("    shm_size: %dm", x.ShmMB)
+		}
+		if len(x.Env) > 0 {
+			w("    environment:")
+			for _, e := range x.Env {
+				w("      %s: %s", e[0], q(strings.ReplaceAll(e[1], "$", "$$"))) // compose fills in a single $
+			}
+		}
+		if len(x.Ports) > 0 {
+			w("    ports:")
+			for _, pm := range x.Ports {
+				w("      - %s", q(pm.publish()))
+			}
+		}
+		if len(x.Mounts) > 0 {
+			w("    volumes:")
+			for _, m := range x.Mounts {
+				w("      - %s", q(m.Host+":"+m.Container+ro(m.ReadOnly)))
+			}
+		}
+		if len(x.Devices) > 0 {
+			w("    devices:")
+			for _, d := range x.Devices {
+				w("      - %s", q(d+":"+d))
+			}
+		}
+		if len(x.GroupAdd) > 0 {
+			w("    group_add:")
+			for _, g := range x.GroupAdd {
+				w("      - %s", q(strconv.Itoa(g)))
+			}
+		}
+		w("    labels:")
+		for _, l := range x.Labels {
+			w("      %s: %s", l[0], q(l[1]))
+		}
+	}
+	return b.String()
+}
+
+// UnitFile is one Quadlet file, for /etc/containers/systemd.
+type UnitFile struct{ Name, Text string }
+
+// QuadletName is the main container's unit file; systemd turns it into
+// <name>.service.
+func (p Plan) QuadletName() string { return "cirrusux-" + p.Name + ".container" }
+
+// NetworkName is the network an app with services has to itself. Its unit
+// file has a dot more, so its service can't be another app's.
+func (p Plan) NetworkName() string { return "cirrusux-" + p.Name }
+
+// Units are the plan's Quadlet files, the main container's last. Starting
+// or stopping that one starts or stops the services with it.
+func (p Plan) Units() []UnitFile {
+	var out []UnitFile
+	head := func() string {
+		return fmt.Sprintf("# Written by CirrusUX (app store): %s %s. Change it through the panel;\n# edits here are replaced on the next update.\n", oneLine(p.App.Name), p.App.Tag)
+	}
+	if len(p.Services) > 0 {
+		out = append(out, UnitFile{p.NetworkName() + ".net.network", head() + "[Network]\nNetworkName=" + p.NetworkName() + "\n"})
+	}
+	for _, x := range p.Boxes() {
+		out = append(out, UnitFile{"cirrusux-" + x.Name + ".container", head() + p.unit(x)})
+	}
+	return out
+}
+
+// Quadlet is every unit's text in one, for showing.
+func (p Plan) Quadlet() string {
+	units := p.Units()
+	if len(units) == 1 {
+		return units[0].Text
+	}
+	var b strings.Builder
+	for i, u := range units {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		fmt.Fprintf(&b, "# ---- %s ----\n%s", u.Name, u.Text)
+	}
+	return b.String()
+}
+
+func (p Plan) unit(x Box) string {
+	var b strings.Builder
+	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
+	main := x.Name == p.Name
+	w("[Unit]")
+	if main {
+		w("Description=%s (CirrusUX app store)", unitValue(p.App.Name))
+	} else {
+		w("Description=%s: %s (CirrusUX app store)", unitValue(p.App.Name), x.Alias)
+		// Stopped and restarted together with the app itself.
+		w("PartOf=cirrusux-%s.service", p.Name)
+	}
+	w("Wants=network-online.target")
+	w("After=network-online.target")
+	if main {
+		for _, s := range p.Services {
+			w("Wants=cirrusux-%s.service", s.Name)
+			w("After=cirrusux-%s.service", s.Name)
+		}
+	}
+	w("")
+	w("[Container]")
+	w("ContainerName=%s", x.Name)
+	w("Image=%s", x.Image)
+	if len(p.Services) > 0 {
+		w("Network=%s.net.network", p.NetworkName())
+		w("PodmanArgs=--network-alias=%s", x.Alias)
+	}
+	if len(x.Command) > 0 {
+		var args []string
+		for _, c := range x.Command {
+			args = append(args, unitQuote(c))
+		}
+		w("Exec=%s", strings.Join(args, " "))
+	}
+	if x.User != "" {
+		w("User=%s", x.User)
+	}
+	if x.ShmMB > 0 {
+		w("PodmanArgs=--shm-size=%dm", x.ShmMB)
+	}
+	for _, e := range x.Env {
+		w("Environment=%s", unitQuote(e[0]+"="+e[1]))
+	}
+	for _, pm := range x.Ports {
+		w("PublishPort=%s", pm.publish())
+	}
+	for _, m := range x.Mounts {
+		w("Volume=%s", unitQuote(m.Host+":"+m.Container+ro(m.ReadOnly)))
+	}
+	for _, d := range x.Devices {
+		w("AddDevice=%s", unitQuote(d))
+	}
+	for _, g := range x.GroupAdd {
+		w("GroupAdd=%d", g)
+	}
+	for _, l := range x.Labels {
+		w("Label=%s", unitQuote(l[0]+"="+l[1]))
+	}
+	w("")
+	w("[Service]")
+	w("Restart=always")
+	if main {
+		w("")
+		w("[Install]")
+		w("WantedBy=multi-user.target")
+	}
+	return b.String()
+}
+
+func ro(readOnly bool) string {
+	if readOnly {
+		return ":ro"
+	}
+	return ""
+}
+
+// unitQuote quotes a systemd value when it holds spaces, quotes or
+// backslashes; % is doubled, as systemd would expand it.
+func unitQuote(s string) string {
+	s = strings.ReplaceAll(oneLine(s), "%", "%%")
+	if !strings.ContainsAny(s, " \t\"'\\") {
+		return s
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}
+
+func unitValue(s string) string { return strings.ReplaceAll(oneLine(s), "%", "%%") }

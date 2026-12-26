@@ -66,6 +66,9 @@ func TestProtocolMismatchRefusesActionsNotReads(t *testing.T) {
 func TestQueuedActionsAreAgentActions(t *testing.T) {
 	listed := agent.Actions()
 	for name, spec := range actionSpecs {
+		if name == "app_own" {
+			name = "app_install" // what it becomes on the way (own.go)
+		}
 		if spec.local == nil && !slices.Contains(listed, name) {
 			t.Errorf("the gateway can queue %q but the agent doesn't list it", name)
 		}

@@ -72,7 +72,7 @@ func (d Docker) Up(ctx context.Context, p catalogue.Plan, appDir string) error {
 	if err := writePlan(file, p.Compose(), planMode(p)); err != nil {
 		return err
 	}
-	return d.Exec(ctx, nil, "docker", "compose", "-p", p.Name, "-f", file, "up", "-d")
+	return d.Exec(ctx, nil, "docker", "compose", "-p", p.Name, "-f", file, "up", "-d", "--remove-orphans")
 }
 
 func (d Docker) RemoveImage(ctx context.Context, ref string) error {
@@ -93,73 +93,6 @@ func (d Docker) Stop(ctx context.Context, appID, appDir string) error {
 		return nil // never got that far
 	}
 	return d.Exec(ctx, nil, "docker", "compose", "-p", appID, "-f", file, "stop")
-}
-
-// Podman runs apps as Quadlet units: systemd starts them at boot and
-// restarts them, and `systemctl` stops them.
-type Podman struct {
-	Exec Exec
-	// UnitDir is /etc/containers/systemd, or ~/.config/containers/systemd
-	// for rootless Podman.
-	UnitDir string
-	// User runs rootless: user units, `systemctl --user`.
-	User bool
-}
-
-func (p Podman) systemctl(ctx context.Context, args ...string) error {
-	if p.User {
-		args = append([]string{"--user"}, args...)
-	}
-	return p.Exec(ctx, nil, "systemctl", args...)
-}
-
-func (Podman) Name() string { return "podman" }
-
-func (p Podman) Pull(ctx context.Context, ref string, progress func(string)) error {
-	return p.Exec(ctx, progress, "podman", "pull", ref)
-}
-
-func (p Podman) unit(id string) string  { return filepath.Join(p.UnitDir, "cirrusux-"+id+".container") }
-func (Podman) service(id string) string { return "cirrusux-" + id + ".service" }
-
-func (p Podman) Up(ctx context.Context, plan catalogue.Plan, appDir string) error {
-	if err := os.MkdirAll(p.UnitDir, 0o755); err != nil {
-		return err
-	}
-	if err := writePlan(p.unit(plan.Name), plan.Quadlet(), planMode(plan)); err != nil {
-		return err
-	}
-	// A copy beside the app's data, for the owner and the backups.
-	_ = writePlan(filepath.Join(appDir, plan.QuadletName()), plan.Quadlet(), planMode(plan))
-	if err := p.systemctl(ctx, "daemon-reload"); err != nil {
-		return err
-	}
-	// restart: starts it if stopped, and moves a running app to the new unit.
-	return p.systemctl(ctx, "restart", p.service(plan.Name))
-}
-
-func (p Podman) RemoveImage(ctx context.Context, ref string) error {
-	return p.Exec(ctx, nil, "podman", "image", "rm", ref)
-}
-
-func (p Podman) Down(ctx context.Context, appID, _ string) error {
-	if _, err := os.Stat(p.unit(appID)); err != nil {
-		return nil
-	}
-	if err := p.systemctl(ctx, "stop", p.service(appID)); err != nil {
-		return err
-	}
-	if err := os.Remove(p.unit(appID)); err != nil {
-		return err
-	}
-	return p.systemctl(ctx, "daemon-reload")
-}
-
-func (p Podman) Stop(ctx context.Context, appID, _ string) error {
-	if _, err := os.Stat(p.unit(appID)); err != nil {
-		return nil
-	}
-	return p.systemctl(ctx, "stop", p.service(appID))
 }
 
 // writePlan writes a compose file or a unit with exactly mode, also over a

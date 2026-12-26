@@ -47,7 +47,7 @@ var cliNeeds = func() map[string]int {
 		"PUT /api/ui", "PUT /api/wallpaper", "POST /api/wake", "POST /api/assistant", "GET /api/chat", "POST /api/chat", "DELETE /api/chat",
 		"GET /api/chat/{id}", "PATCH /api/chat/{id}", "DELETE /api/chat/{id}", "POST /api/chat/{id}/messages", "POST /api/models",
 		"PUT /api/models/default", "PUT /api/models/{id}", "DELETE /api/models/{id}", "POST /api/models/probe", "POST /api/models/test",
-		"POST /api/models/{id}/pull", "POST /api/store/refresh", "POST /api/store/preview", "POST /api/apps/preview", "POST /api/updates/check",
+		"POST /api/models/{id}/pull", "POST /api/store/refresh", "POST /api/store/preview", "POST /api/apps/preview", "POST /api/apps/pin", "POST /api/updates/check",
 		"POST /api/release/check", "GET /api/changelog/{id}", "GET /api/model-reports", "GET /api/files/transfers", "GET /api/files/download", "PUT /api/files/upload", "GET /api/terminal",
 		"POST /api/terminal", "GET /api/terminal/{id}/output", "POST /api/terminal/{id}/input", "POST /api/terminal/{id}/resize",
 		"DELETE /api/terminal/{id}", "GET /api/git/repos/{name}/tree", "GET /api/git/repos/{name}/blob", "GET /api/git/repos/{name}/commit/{sha}",
@@ -71,7 +71,7 @@ var cliNeeds = func() map[string]int {
 var cliQuiet = map[string]bool{
 	"POST /api/cli/git": true, // git asks every time; what it does is logged
 	"POST /api/actions": true, "POST /api/actions/check": true, "POST /api/wake": true,
-	"POST /api/models/probe": true, "POST /api/models/test": true, "POST /api/store/preview": true, "POST /api/apps/preview": true,
+	"POST /api/models/probe": true, "POST /api/models/test": true, "POST /api/store/preview": true, "POST /api/apps/preview": true, "POST /api/apps/pin": true,
 	"POST /api/chat": true, "PATCH /api/chat/{id}": true, "POST /api/chat/{id}/messages": true, "POST /api/assistant": true,
 	"POST /api/terminal/{id}/input": true, "POST /api/terminal/{id}/resize": true, "PUT /api/ui": true,
 }

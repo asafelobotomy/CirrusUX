@@ -1,0 +1,52 @@
+{
+  "id": "immich",
+  "name": "Immich",
+  "description": "Photo and video library with phone backup, search and shared albums.",
+  "website": "https://immich.app/",
+  "icon": "Image",
+  "color": "#4250af",
+  "group": "Files",
+  "notes": "Runs four containers and needs about 6 GB of memory. Make your account right after installing: the first one becomes the admin.",
+  "minVersion": "0.16.0",
+  "image": "ghcr.io/immich-app/immich-server",
+  "tag": "v4.0.1",
+  "digest": "sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907",
+  "ports": [{ "name": "web", "container": 2283, "host": 2283, "main": true }],
+  "volumes": [{ "name": "photos", "path": "/data", "kind": "media", "writable": true, "label": "Photos folder" }],
+  "env": [
+    { "name": "TZ", "value": "{{tz}}" },
+    { "name": "DB_PASSWORD", "value": "{{secret:db}}" }
+  ],
+  "check": { "port": "web", "path": "/api/server/ping" },
+  "minMemoryMB": 6144,
+  "services": [
+    {
+      "name": "database",
+      "image": "ghcr.io/immich-app/postgres",
+      "tag": "19-vectorchord1.5.0",
+      "digest": "sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3",
+      "shmMB": 128,
+      "volumes": [{ "name": "database", "path": "/var/lib/postgresql/pgdata", "kind": "data" }],
+      "env": [
+        { "name": "PGDATA", "value": "/var/lib/postgresql/pgdata" },
+        { "name": "POSTGRES_USER", "value": "postgres" },
+        { "name": "POSTGRES_PASSWORD", "value": "{{secret:db}}" },
+        { "name": "POSTGRES_DB", "value": "immich" },
+        { "name": "POSTGRES_INITDB_ARGS", "value": "--data-checksums" }
+      ]
+    },
+    {
+      "name": "redis",
+      "image": "docker.io/valkey/valkey",
+      "tag": "9.2.2",
+      "digest": "sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d"
+    },
+    {
+      "name": "immich-machine-learning",
+      "image": "ghcr.io/immich-app/immich-machine-learning",
+      "tag": "v4.0.1",
+      "digest": "sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5",
+      "volumes": [{ "name": "models", "path": "/cache", "kind": "cache" }]
+    }
+  ]
+}

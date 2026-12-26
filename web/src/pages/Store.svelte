@@ -8,14 +8,15 @@
   import Segmented from '../lib/components/Segmented.svelte';
   import JobList from '../lib/store/JobList.svelte';
   import AppPage from '../lib/store/AppPage.svelte';
+  import OwnApp from '../lib/store/OwnApp.svelte';
   import Sources from '../lib/store/Sources.svelte';
   import * as Icons from '../lib/icons';
   import { can, mode } from '../lib/api.svelte';
   import { clock, fmtAgo } from '../lib/time.svelte';
-  import { appKey, BUILT_IN, needsMessage, sourceLabel } from '../lib/catalogue';
+  import { appKey, BUILT_IN, OWN, needsMessage, sourceLabel } from '../lib/catalogue';
   import { isInstalled, loadCatalogue, store } from '../lib/state/store.svelte';
   import { appSub, checkStore, loadSources } from '../lib/state/cirrusstore.svelte';
-  import { ui } from '../lib/state/ui.svelte';
+  import { go, ui } from '../lib/state/ui.svelte';
 
   let q = $state('');
   let group = $state('All');
@@ -37,12 +38,14 @@
   const icon = (name: string) => Icons[name as keyof typeof Icons] ?? Icons.Package;
 </script>
 
-{#if ui.sub}
+{#if ui.sub === 'new' || ui.sub.startsWith('new/')}
+  {#key ui.sub}<OwnApp />{/key}
+{:else if ui.sub}
   <AppPage />
 {:else}
   <div class="c-page">
     <PageHead title="CirrusStore" lede="Apps to install on {mode.server}." info="Every app is pinned to an exact version and checked before it runs.">
-      {#snippet actions()}{#if can('apps', 'all')}<Button disabled={checking} title={store.sources.fetched ? `Checked ${fmtAgo(store.sources.fetched)}` : 'Not checked yet'} onclick={check}>{#snippet icon()}<Icons.RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check for new apps'}</Button>{/if}{/snippet}
+      {#snippet actions()}{#if can('apps', 'all') && store.host?.ownApps}<Button onclick={() => go('apps', 'new')}>{#snippet icon()}<Icons.Plus />{/snippet}Your own image</Button>{/if}{#if can('apps', 'all')}<Button disabled={checking} title={store.sources.fetched ? `Checked ${fmtAgo(store.sources.fetched)}` : 'Not checked yet'} onclick={check}>{#snippet icon()}<Icons.RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check for new apps'}</Button>{/if}{/snippet}
     </PageHead>
 
     {#if recentJobs.length}<Card title="Installs and removals"><JobList /></Card>{/if}
@@ -64,7 +67,7 @@
               {#if a.needsVersion}<Badge tone="warn">Needs {a.needsVersion}</Badge>{:else if a.unavailable}<Badge tone="warn">Not available</Badge>{:else if isInstalled(a.id)}<Badge tone="ok">{#snippet icon()}<Icons.Check size={12} />{/snippet}Installed</Badge>{/if}
             </span>
             <span class="d">{a.needsVersion ? needsMessage(a.needsVersion) : (a.unavailable ?? a.description)}</span>
-            <span class="meta">{a.group} · <code>{a.tag}</code>{#if a.source && a.source !== BUILT_IN}{' · '}from {sourceLabel(a.source)}{/if}</span>
+            <span class="meta">{a.group} · <code>{a.tag}</code>{#if a.source && a.source !== BUILT_IN}{' · '}{a.source === OWN ? 'your own' : `from ${sourceLabel(a.source)}`}{/if}</span>
           </a>
         </li>
       {/each}

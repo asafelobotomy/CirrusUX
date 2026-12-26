@@ -107,7 +107,17 @@ func (s *Server) storeCatalogue() []StoreApp {
 		at[a.ID] = len(out)
 		out = append(out, StoreApp{App: a, Source: store.BuiltIn})
 	}
-	srcs, _ := trustedSources(s.store.Snapshot())
+	snap := s.store.Snapshot()
+	if snap != nil {
+		// The installed apps of the owner's own keep their ids.
+		for _, x := range snap.Apps {
+			if _, taken := at[x.ID]; x.Own != nil && !taken {
+				at[x.ID] = len(out)
+				out = append(out, StoreApp{App: *x.Own, Source: store.Own, Serial: x.Serial})
+			}
+		}
+	}
+	srcs, _ := trustedSources(snap)
 	now := time.Now()
 	for _, src := range srcs {
 		for _, a := range s.cachedApps(src, now) {
@@ -141,6 +151,8 @@ func sourceLabel(name string) string {
 		return "CirrusUX's built-in catalogue"
 	case store.Official:
 		return "CirrusStore"
+	case store.Own:
+		return "this server"
 	}
 	return "the source " + name
 }

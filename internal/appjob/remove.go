@@ -19,11 +19,7 @@ func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
 	// Its images go: they hold no data of the owner's, and a reinstall
 	// downloads them again. Its folder is what's kept.
 	e.step(st, "Removing its images", "")
-	for _, d := range []string{rec.Digest, rec.PreviousDigest} {
-		if d != "" {
-			e.dropImage(ctx, app, d)
-		}
-	}
+	e.dropImages(ctx, append(images(e.running(rec, app)), e.previousImages(rec)...), nil)
 	e.step(st, "Archiving its folder", "")
 	dest := filepath.Join(e.ArchiveDir, app.ID+"-"+e.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(e.ArchiveDir, 0o750); err != nil {

@@ -92,7 +92,7 @@ var routeNeeds = map[string]need{
 	"GET /api/model-reports":  allServer, // as the logs
 	"GET /api/catalogue":      seeApps,
 	"GET /api/store":          seeApps,
-	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps,
+	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps, "POST /api/apps/pin": allApps,
 	"GET /api/updates":        anyOf(seeApps, seeServer),
 	"POST /api/updates/check": anyOf(allApps, allServer),
 	"GET /api/notices":        owners, "POST /api/notices/read": owners, "POST /api/notices/test": owners,
@@ -216,7 +216,7 @@ func changesFile(_ *Server, a people.Access, args map[string]string) bool {
 var actionNeeds = map[string]actionNeed{
 	"stay_awake": act(anyOf(runApps, allServer)), "allow_sleep": act(anyOf(runApps, allServer)), "sleep_now": act(allServer),
 	"container_start": act(runApps), "container_stop": act(runApps), "container_restart": act(runApps),
-	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps),
+	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps), "app_own": act(allApps),
 	"backup_run": allFiles, "backup_check": allFiles, "backup_copy_now": allFiles, "backup_copy_set": act(allServer), "backup_copy_off": act(allServer),
 	"app_restore": act(allApps), "av_run": act(allServer), "storage_scan": allFiles, "archive_delete": allFiles,
 	"os_check": act(allServer), "os_upgrade": act(allServer),

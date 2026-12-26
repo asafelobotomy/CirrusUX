@@ -106,6 +106,8 @@ type Env struct {
 	Catalogue  []catalogue.App
 	// Sources are the CirrusStore sources root trusts, for signed apps.
 	Sources []store.Source
+	// OwnApps: root allows apps the owner described themselves (APPS_OWN).
+	OwnApps bool
 	Now     func() time.Time
 	// PortFree reports whether nothing listens on the host port yet.
 	PortFree func(port int, proto string) bool
@@ -186,6 +188,10 @@ func (e *Env) check(r Request) (catalogue.App, origin, error) {
 			if !emptyOptions(r.Options) {
 				return app, o, errors.New("an update takes options only with a newer definition")
 			}
+			if len(app.Services) > 0 && (r.Tag != rec.PreviousTag || r.Digest != rec.PreviousDigest) {
+				// Its containers are made for each other: one can't move alone.
+				return app, o, fmt.Errorf("%s has several containers: it updates with a newer definition", app.Name)
+			}
 			if rec.Tag == r.Tag && (rec.Digest == "" || rec.Digest == r.Digest) {
 				return app, o, fmt.Errorf("%s is already at %s", app.Name, r.Tag)
 			}
@@ -249,23 +255,12 @@ func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o cata
 	appDir := filepath.Join(e.Host.AppsDir, app.ID)
 
 	e.step(st, "Creating the app's folders", "")
-	for _, m := range p.Mounts {
-		if !strings.HasPrefix(m.Host, appDir+"/") {
-			continue // the owner's media folders: never created or changed
-		}
-		if err := os.MkdirAll(m.Host, 0o750); err != nil {
-			return err
-		}
-		if e.Chown != nil {
-			if err := e.Chown(m.Host, e.Host.UID, e.Host.GID); err != nil {
-				return err
-			}
-		}
+	if err := e.ownFolders(p, appDir); err != nil {
+		return err
 	}
 
-	e.step(st, "Downloading "+app.Image+":"+app.Tag, "")
-	if err := e.Runtime.Pull(ctx, app.ImageRef(), func(line string) { e.step(st, st.Step, line) }); err != nil {
-		return fmt.Errorf("download: %w", err)
+	if err := e.download(ctx, st, app); err != nil {
+		return err
 	}
 
 	e.step(st, "Starting "+app.Name, "")

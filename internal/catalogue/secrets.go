@@ -50,7 +50,11 @@ func checkPlaceholders(value string) (bad string, ok bool) {
 // SecretNames are the secrets the definition's variables use, sorted.
 func (a App) SecretNames() []string {
 	seen := map[string]bool{}
-	for _, e := range a.Env {
+	env := slices.Clone(a.Env)
+	for _, s := range a.Services {
+		env = append(env, s.Env...)
+	}
+	for _, e := range env {
 		for _, m := range placeRe.FindAllStringSubmatch(e.Value, -1) {
 			if m[1] == "secret" {
 				seen[m[2]] = true

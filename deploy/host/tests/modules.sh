@@ -230,12 +230,15 @@ $H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 0 ] || { cat $T/out; fail "ap
 printf 'APPS_MEDIA_ROOTS="/srv/My Media"\n' > $CONFIG
 $H/cirrusux-setup check apps > /dev/null 2>&1 && fail "a path with a space accepted"
 # Values the helper would refuse must be refused here, or the panel loses every module.
-for bad in 'APPS_DIR=/srv/apps/' 'APPS_DIR=/srv//apps' 'APPS_DIR=/srv/../apps' 'APPS_BIND=1.2.3' 'APPS_BIND=300.1.1.1'; do
+for bad in 'APPS_DIR=/srv/apps/' 'APPS_DIR=/srv//apps' 'APPS_DIR=/srv/../apps' 'APPS_BIND=1.2.3' 'APPS_BIND=300.1.1.1' 'APPS_OWN=true'; do
 	printf '%s\n' "$bad" > $CONFIG
 	$H/cirrusux-setup check apps > /dev/null 2>&1 && fail "$bad accepted"
 done
 printf 'APPS_BIND=192.0.2.10\n' > $CONFIG
 $H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 1 ] && { cat $T/out; fail "a good APPS_BIND refused"; }
+grep -q APPS_OWN $ROOT/etc/cirrusux/helper.d/apps.env && fail "APPS_OWN written though it's off: an older helper doesn't know it"
+printf 'APPS_MEDIA_ROOTS="/srv/media /mnt/disk"\nAPPS_OWN=yes\n' > $CONFIG
+$H/cirrusux-setup apply apps > $T/out 2>&1 && grep -qx "APPS_OWN=yes" $ROOT/etc/cirrusux/helper.d/apps.env || { cat $T/out; fail "APPS_OWN not passed to the helper"; }
 echo "apps: Podman with its socket, the filter pointed at it, folders, user and panel hookup; re-check clean"
 
 # APPS_MEDIA_UID/GID: a fresh user gets the media's IDs and a media group;
