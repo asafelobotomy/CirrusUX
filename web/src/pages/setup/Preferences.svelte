@@ -48,7 +48,7 @@
     <Row title="Clock" hint="Times are shown in {mode.tz}.">
       <Segmented label="Clock" bind:value={settings.clock} options={[{ value: '24', label: '24 hour' }, { value: '12', label: '12 hour' }]} />
     </Row>
-    <Row title={panel.assistantName || 'Assistant'} hint={panel.assistantReady ? 'Answers questions about the server in plain words. It uses an outside service. This one waits for the last step.' : 'Answers questions about the server in plain words. It uses an outside service, and needs its key in gateway.env first (docs/CONFIG.md).'} last>
+    <Row title={panel.assistantName || 'Assistant'} hint={panel.assistantReady ? 'Answers questions about the server in plain words, with the model that is set up. This one waits for the last step.' : 'Answers questions about the server in plain words. It needs a model first: add one in Settings, under Models, once setup is done.'} last>
       <div class="radios" role="radiogroup" aria-label="Assistant">
         {#each LEVELS as l (l.id)}
           <label class:off={l.id !== 'off' && !panel.assistantReady}>

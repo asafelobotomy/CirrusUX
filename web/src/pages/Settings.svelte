@@ -9,7 +9,7 @@
   import { activeTheme, allThemes, effectiveAccent, GRADIENTS, settings } from '../lib/state/settings.svelte';
   import { boards, resetBoards } from '../lib/state/layout.svelte';
   import { ask, go, toast, ui } from '../lib/state/ui.svelte';
-  import { api, mode } from '../lib/api.svelte';
+  import { api, isOwner, mode } from '../lib/api.svelte';
   import { live } from '../lib/state/live.svelte';
   import { openSetup, wizard } from '../lib/setup/wizard.svelte';
 
@@ -17,7 +17,7 @@
   // What matters is the protocol the gateway and agent speak (the banner at the top
   // says so); a different version number alone is only worth a note.
   const mismatch = $derived(mode.live && !live.agentTooOld && !live.gatewayTooOld && ((mode.version && !mode.version.startsWith(uiVersion)) || (live.agentVersion && !live.agentVersion.startsWith(uiVersion))));
-  import { Check, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, TriangleAlert, Upload, WandSparkles, X } from '../lib/icons';
+  import { Check, Cpu, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, TriangleAlert, Upload, WandSparkles, X } from '../lib/icons';
 
   const SWATCHES = ['#7c9cff', '#4fe0c4', '#3ecf8e', '#f0a868', '#ff7a90', '#c084fc', '#f5d04a', '#5ec8f2'];
   const summaries = $derived(!mode.live || mode.assistant.enabled);
@@ -168,7 +168,8 @@
             <li class:off={!p.on}>{#if p.on}<Check size={15} />{:else}<X size={15} />{/if}{p.text}{p.on ? '' : ': not allowed'}</li>
           {/each}
         </ul>
-        <p class="c-note"><Lock /><span>Never sent: secrets, <code>.env</code> files and the contents of your files.</span></p>
+        <p class="c-note"><Lock /><span>Never sent: secrets, <code>.env</code> files and the contents of your files. In the chat, what you type yourself is sent as written, but for passwords and keys.</span></p>
+        {#if isOwner()}<div><Button onclick={() => go('models')}>{#snippet icon()}<Cpu />{/snippet}Set up models</Button></div>{/if}
       </Card>
       <Card title="Your sign-in" subtitle="Your password, two-step codes and the devices you're signed in on.">
         <div><Button onclick={() => go('my-sign-in')}>{#snippet icon()}<KeyRound />{/snippet}Open your sign-in</Button></div>

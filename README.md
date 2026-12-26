@@ -19,6 +19,7 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `docs/APPS.md` — writing and publishing apps for CirrusStore
 - `docs/PEOPLE.md` — your account for the panel and how you sign in
 - `docs/FILES.md` — the file manager and what it may touch
+- `docs/CHAT.md` — the chat, and setting up a model of your own or a hosted one
 - `docs/GIT.md` — Git hosting in the gateway
 - `docs/BUILDS.md` — building and testing those repositories on the server
 - `docs/ROADMAP.md` — the status of every phase and what comes next

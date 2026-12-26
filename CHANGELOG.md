@@ -30,6 +30,32 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   without a pipeline gets one to start from.
 - Git hosting: **Tests before the default branch**, off by default: the
   default branch only takes commits whose builds passed (`CG-220`).
+- **Chat**: a page for talking to a language model about this server or
+  anything else. Answers appear as they are written, with tables and code
+  laid out; conversations are saved on the gateway for each person; an
+  answer can be stopped or asked for again, a message edited, and the model
+  changed part-way. See docs/CHAT.md.
+- **Settings → Models**: the owner sets up the models the chat can use,
+  in the panel. It finds Ollama, LM Studio and llama.cpp on the gateway and
+  the server, takes another computer's address, downloads a model through
+  Ollama, and has Anthropic, OpenAI, xAI, Google Gemini and OpenRouter
+  ready for a key. A key is kept in a file only the gateway can read and is
+  never shown again.
+
+### Changed
+
+- A model on your own network is sent what the chat reads from the server
+  as it is, but for passwords and keys, and doesn't count against the daily
+  token budget. A hosted service still gets it masked.
+- The assistant waits for a slow model: up to five minutes for the first
+  word, where it used to give up on a model that took over a minute.
+- The model settings in `gateway.env` keep working, and now show on the
+  Models page.
+
+### Fixed
+
+- The assistant no longer sends a temperature with each question, which
+  Anthropic's newer models refuse.
 
 ## [0.14.0] - 2026-12-26
 

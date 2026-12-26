@@ -18,7 +18,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"cirrusux/internal/assistant"
 	"cirrusux/internal/githost"
 	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/people"
@@ -33,12 +32,17 @@ func init() {
 }
 
 type Server struct {
-	cfg       Config
-	store     *Store
-	power     *Power
-	assistant *assistant.Client
-	web       fs.FS
-	queue     *Queue
+	cfg   Config
+	store *Store
+	power *Power
+	// models are the chat's model connections (models.go); modelHTTP
+	// replaces the client that reaches them in tests.
+	models    *modelStore
+	modelHTTP *http.Client
+	// chats are the saved conversations (chat_store.go).
+	chats *chatStore
+	web   fs.FS
+	queue *Queue
 	// registry answers update checks; tests replace it.
 	registry *registry.Client
 	// storeClient fetches CirrusStore catalogues; tests replace it.
@@ -132,10 +136,8 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	if !cfg.Dev {
 		s.tailscaleStatus = tailscaleStatus
 	}
-	if cfg.AssistantEnabled() {
-		a := cfg.Assistant
-		s.assistant = &assistant.Client{Base: a.Base, Model: a.Model, Key: a.Key}
-	}
+	s.models = openModels(filepath.Join(cfg.DataDir, "models.json"))
+	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
 	if cfg.Git {
 		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
 		if err != nil {
@@ -181,6 +183,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/updates/check", s.checkUpdates)
 	api.HandleFunc("GET /api/release", s.getRelease)
 	api.HandleFunc("POST /api/release/check", s.postReleaseCheck)
+	s.modelRoutes(api)
+	s.chatRoutes(api)
 	s.setupRoutes(api)
 	s.gitRoutes(api)
 	s.terminalRoutes(api)
@@ -219,7 +223,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"user": a.ID, "name": a.Name, "role": a.Role, "may": levelsOf(a), "folders": a.Folders, "cannot": s.refusedTo(a), "dev": c.Dev, "version": version.String(),
 		"server": s.serverName(), "serverHost": c.ServerHost, "gateway": c.GatewayName,
 		"setup": c.Setup, "tz": c.TZName, "wake": s.power.CanWake(), "wakeVia": c.Wake,
-		"assistant": map[string]any{"enabled": s.assistantLevel() != "off", "name": c.Assistant.Name, "logs": s.assistantLevel() == "logs"},
+		"assistant": map[string]any{"enabled": s.assistantLevel() != "off", "name": s.assistantName(), "logs": s.assistantLevel() == "logs"},
 		"git":       s.git != nil,
 		"terminal":  c.Terminal.On,
 		// Signed in with the local address's password: the panel offers to sign out.
