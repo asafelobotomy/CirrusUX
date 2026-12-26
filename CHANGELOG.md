@@ -15,6 +15,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   Model reports**, which opens while the server sleeps too. Secrets are
   masked, repeats are counted instead of logged again, and there is a limit
   an hour (docs/CHAT.md, docs/MCP.md).
+- More passwords are masked in what models and logs are given: options such
+  as `--password x`, logins in addresses (`https://name:password@host`),
+  `curl -u name:password` and `mysql -ppassword`.
 
 ### Changed
 

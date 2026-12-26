@@ -15,6 +15,14 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+`), "Bearer [secret]"},
 	// key=value / key: value pairs whose key looks secret
 	{regexp.MustCompile(`(?i)\b([A-Z0-9_]*(?:PASS(?:WORD)?|SECRET|TOKEN|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY|COOKIE|SESSION)[A-Z0-9_]*)\s*[:=]\s*("[^"]*"|'[^']*'|\S+)`), "$1=[secret]"},
+	// The same as an option of a command: --password x, --db-token x
+	{regexp.MustCompile(`(?i)(^|\s)(--?[a-z0-9-]*(?:password|passwd|passphrase|secret|token|api-?key))\s+("[^"]*"|'[^']*'|[^\s"'-]\S*)`), "$1$2 [secret]"},
+	// a login in an address: https://name:password@host
+	{regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://[^\s/:@]*):[^\s/@]+@`), "$1:[secret]@"},
+	// curl -u name:password, and the password stuck to -p that the MySQL
+	// tools and sshpass take. Elsewhere -u and -p mean other things.
+	{regexp.MustCompile(`(\bcurl\b[^|;\n]*?\s(?:-u|--user)[\s=]*["']?[^\s:"']+):("[^"]*"|[^\s"']+)`), "$1:[secret]"},
+	{regexp.MustCompile(`(\b(?:mysql|mariadb|sshpass)[a-z-]*\b[^|;\n]*?\s-p)("[^"]*"|'[^']*'|[^\s"']+)`), "$1[secret]"},
 	{regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`), "[private key]"},
 	{regexp.MustCompile(`\bAGE-SECRET-KEY-[A-Z0-9]+`), "[secret]"},
 	{regexp.MustCompile(`\btskey-[A-Za-z0-9-]+`), "[secret]"},
