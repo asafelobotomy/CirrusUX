@@ -3,12 +3,8 @@
 import { ask, toast, type Confirm } from '../state/ui.svelte';
 import { sendAction, type ActionReq } from '../state/actions';
 import { mode } from '../api.svelte';
-<<<<<<< HEAD
-import { ruleWords } from './mirror';
-import { mergeHow } from './pulls';
-=======
 import { place, pullWords, ruleWords } from './mirror';
->>>>>>> bd49351 (Git hosting: copies to any Git server, and bring-in by the clock)
+import { mergeHow } from './pulls';
 
 type Args = Record<string, string>;
 type Copy = Pick<Confirm, 'title' | 'body' | 'confirmLabel' | 'changelog'> & { undo?: string; danger?: boolean; typed?: string };

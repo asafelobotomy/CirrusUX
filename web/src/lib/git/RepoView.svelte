@@ -22,6 +22,7 @@
   import type { BuildRun } from './builds';
   import { gitHref, type GitRoute, type GitTab } from './diff';
   import { gitData } from './state.svelte';
+  import { codeHref } from './codes';
   import { has, mode } from '../api.svelte';
   import { useCrumbs } from '../shell/crumbs.svelte';
   import { fmtAgo } from '../time.svelte';
@@ -95,7 +96,11 @@
       {/each}
     </nav>
 
-    {#if r.empty && (active === 'files' || active === 'commits')}
+    {#if r.unreadable && active !== 'settings'}
+      <Card title="Git can't read this repository" subtitle="Its files on the disk are damaged or missing, so nothing can be shown or cloned.">
+        <p><a class="c-link" href={gitHref({ repo: r.name, tab: 'settings' })}>Settings</a> lists what the health check found. <a class="c-link" href={codeHref('CG-315')}>CG-315</a> says how to get the repository back.</p>
+      </Card>
+    {:else if r.empty && (active === 'files' || active === 'commits')}
       <Card title="Nothing here yet" subtitle="Push an existing project to it from your computer.">
         <CodeLine wrap label="Copy the commands" text={`cd my-project\ngit remote add ${mode.server} ${r.cloneUrl}\ngit push ${mode.server} main`} />
         <p class="muted c-small">Or start fresh:</p>

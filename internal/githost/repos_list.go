@@ -2,6 +2,7 @@ package githost
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -142,23 +143,41 @@ func (h *Host) Info(ctx context.Context, name string) (Repo, error) {
 	}
 	s, err := h.summary(ctx, name)
 	if err != nil {
-		return Repo{}, err
+		return h.unreadable(ctx, name, s, err)
 	}
 	r := Repo{Summary: s, Branches: []Branch{}, Tags: []Tag{}, Protect: h.protect(ctx, h.path(name)), ProtectTags: h.protectTags(ctx, h.path(name))}
 	out, err := h.run(ctx, h.path(name), refsLimit, "for-each-ref", "--sort=-committerdate",
 		"--format=%(refname:short)%00%(objectname)%00%(committerdate:unix)%00%(subject)", "refs/heads")
 	if err != nil {
-		return r, err
+		return h.unreadable(ctx, name, s, err)
 	}
 	for _, f := range records(out, 4) {
 		t, _ := unixTime(f[2])
 		r.Branches = append(r.Branches, Branch{Name: f[0], Commit: f[1], Time: t, Subject: f[3]})
 	}
 	if r.Tags, err = h.tags(ctx, name); err != nil {
-		return r, err
+		return h.unreadable(ctx, name, s, err)
 	}
-	r.Others, err = h.otherRefs(ctx, name)
-	return r, err
+	if r.Others, err = h.otherRefs(ctx, name); err != nil {
+		return h.unreadable(ctx, name, s, err)
+	}
+	return r, nil
+}
+
+// unreadable is what Info answers for a repository git failed on: its
+// name and what its health check said, marked Unreadable, so its page
+// still opens and its Settings can show the damage. Anything but git
+// failing (a timeout, say) stays an error.
+func (h *Host) unreadable(ctx context.Context, name string, s Summary, err error) (Repo, error) {
+	var e *Error
+	if ctx.Err() != nil || !errors.As(err, &e) || e.Kind != Failed {
+		return Repo{}, err
+	}
+	s.Name, s.Unreadable = name, true
+	if s.Health == nil {
+		s.Health = h.ReadHealth(name)
+	}
+	return Repo{Summary: s, Branches: []Branch{}, Tags: []Tag{}}, nil
 }
 
 // tags is a repository's tags, newest first.

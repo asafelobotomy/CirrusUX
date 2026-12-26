@@ -6,12 +6,8 @@ import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, 
 import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../src/lib/git/results.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
-<<<<<<< HEAD
-import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
-import { MAX_NOTE, MAX_TITLE, noteProblem, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
-=======
 import { place, ruleArgs, ruleWords, validHours, validRemoteURL } from '../src/lib/git/mirror.ts';
->>>>>>> bd49351 (Git hosting: copies to any Git server, and bring-in by the clock)
+import { MAX_NOTE, MAX_TITLE, noteProblem, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
