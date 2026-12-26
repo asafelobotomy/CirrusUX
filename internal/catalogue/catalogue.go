@@ -92,7 +92,7 @@ type Device struct {
 }
 
 // Env is one environment variable: a fixed Value, which may use {{tz}},
-// {{uid}} and {{gid}}, or a choice from Choices.
+// {{uid}}, {{gid}} and {{secret:name}} (secrets.go), or a choice from Choices.
 type Env struct {
 	Name    string   `json:"name"`
 	Value   string   `json:"value,omitempty"`
@@ -122,7 +122,6 @@ var (
 	digestRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	envRe    = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 	colorRe  = regexp.MustCompile(`^#[0-9a-f]{6}$`)
-	placeRe  = regexp.MustCompile(`\{\{([a-z]+)\}\}`)
 )
 
 // Devices an app may ask for: the folders /dev/dri and /dev/snd and what
@@ -276,12 +275,13 @@ func (a App) Validate() error {
 		case strings.ContainsAny(e.Value, "\n\r\x00"):
 			return bad("env %s: one line only", e.Name)
 		}
-		for _, m := range placeRe.FindAllStringSubmatch(e.Value, -1) {
-			if !slices.Contains([]string{"tz", "uid", "gid"}, m[1]) {
-				return bad("env %s: unknown placeholder {{%s}}", e.Name, m[1])
-			}
+		if p, ok := checkPlaceholders(e.Value); !ok {
+			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}} or {{secret:name}}", e.Name, p)
 		}
 		names[e.Name] = true
+	}
+	if !a.secretsNeedVersion() {
+		return bad("it uses a generated secret: set minVersion to %s or later", SecretsSince)
 	}
 
 	if c := a.Check; c != nil && (!ports[c.Port] || !checkPathRe.MatchString(c.Path)) {

@@ -101,6 +101,7 @@ type Env struct {
 	Host       catalogue.Host // AppsDir, TZ, apps user, groups, media roots
 	ArchiveDir string         // removed apps' folders go here
 	RecordsDir string         // installed apps
+	SecretsDir string         // apps' generated secrets (root only)
 	StatusDir  string         // job status files (readable by the agent)
 	Catalogue  []catalogue.App
 	// Sources are the CirrusStore sources root trusts, for signed apps.
@@ -138,7 +139,7 @@ func (e *Env) check(r Request) (catalogue.App, origin, error) {
 		if installed {
 			return app, o, fmt.Errorf("%s is already installed", app.Name)
 		}
-		p, err := catalogue.Resolve(app, r.Options, e.Host)
+		p, err := e.plan(app, r.Options, false)
 		if err != nil {
 			return app, o, err
 		}
@@ -241,7 +242,7 @@ func (e *Env) Queue(r Request) error {
 }
 
 func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o catalogue.Options, from origin) error {
-	p, err := catalogue.Resolve(app, o, e.Host)
+	p, err := e.plan(app, o, true)
 	if err != nil {
 		return err
 	}

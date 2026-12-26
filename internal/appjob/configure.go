@@ -16,17 +16,17 @@ import (
 // new choices, the previous ones come back by themselves.
 
 // configurePlans are what runs now and what the new choices would run.
-func (e *Env) configurePlans(app catalogue.App, rec Record, o catalogue.Options) (oldPlan, newPlan catalogue.Plan, err error) {
+func (e *Env) configurePlans(app catalogue.App, rec Record, o catalogue.Options, create bool) (oldPlan, newPlan catalogue.Plan, err error) {
 	current := e.running(rec, app)
-	if oldPlan, err = catalogue.Resolve(current, rec.Options, e.Host); err != nil {
+	if oldPlan, err = e.plan(current, rec.Options, create); err != nil {
 		return oldPlan, newPlan, err
 	}
-	newPlan, err = catalogue.Resolve(current, o, e.Host)
+	newPlan, err = e.plan(current, o, create)
 	return oldPlan, newPlan, err
 }
 
 func (e *Env) checkConfigure(app catalogue.App, rec Record, o catalogue.Options) error {
-	oldPlan, newPlan, err := e.configurePlans(app, rec, o)
+	oldPlan, newPlan, err := e.configurePlans(app, rec, o, false)
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o ca
 	if err != nil {
 		return err
 	}
-	oldPlan, newPlan, err := e.configurePlans(app, rec, o)
+	oldPlan, newPlan, err := e.configurePlans(app, rec, o, true)
 	if err != nil {
 		return err
 	}

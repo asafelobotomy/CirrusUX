@@ -77,11 +77,12 @@ func withOptions(base, more catalogue.Options) catalogue.Options {
 // probe, what the new plan newly needs from the server is checked too.
 func (e *Env) updatePlans(app catalogue.App, rec Record, tag, digest string, more catalogue.Options, probe bool) (oldPlan, newPlan catalogue.Plan, err error) {
 	old, next := e.running(rec, app), app.WithPin(tag, digest)
-	if oldPlan, err = catalogue.Resolve(old, rec.Options, e.Host); err != nil {
+	// A check (probe) makes no secrets; the job itself does.
+	if oldPlan, err = e.plan(old, rec.Options, !probe); err != nil {
 		return oldPlan, newPlan, err
 	}
 	opts := withOptions(fitOptions(next, rec.Options), more)
-	if newPlan, err = catalogue.Resolve(next, opts, e.Host); err != nil {
+	if newPlan, err = e.plan(next, opts, !probe); err != nil {
 		return oldPlan, newPlan, err
 	}
 	if probe {

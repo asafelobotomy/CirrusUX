@@ -69,7 +69,7 @@ func (d Docker) Up(ctx context.Context, p catalogue.Plan, appDir string) error {
 	if err := os.MkdirAll(appDir, 0o750); err != nil {
 		return err
 	}
-	if err := os.WriteFile(file, []byte(p.Compose()), 0o644); err != nil {
+	if err := writePlan(file, p.Compose(), planMode(p)); err != nil {
 		return err
 	}
 	return d.Exec(ctx, nil, "docker", "compose", "-p", p.Name, "-f", file, "up", "-d")
@@ -126,11 +126,11 @@ func (p Podman) Up(ctx context.Context, plan catalogue.Plan, appDir string) erro
 	if err := os.MkdirAll(p.UnitDir, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(p.unit(plan.Name), []byte(plan.Quadlet()), 0o644); err != nil {
+	if err := writePlan(p.unit(plan.Name), plan.Quadlet(), planMode(plan)); err != nil {
 		return err
 	}
 	// A copy beside the app's data, for the owner and the backups.
-	_ = os.WriteFile(filepath.Join(appDir, plan.QuadletName()), []byte(plan.Quadlet()), 0o644)
+	_ = writePlan(filepath.Join(appDir, plan.QuadletName()), plan.Quadlet(), planMode(plan))
 	if err := p.systemctl(ctx, "daemon-reload"); err != nil {
 		return err
 	}
@@ -160,6 +160,15 @@ func (p Podman) Stop(ctx context.Context, appID, _ string) error {
 		return nil
 	}
 	return p.systemctl(ctx, "stop", p.service(appID))
+}
+
+// writePlan writes a compose file or a unit with exactly mode, also over a
+// file that was there with another one.
+func writePlan(path, content string, mode os.FileMode) error {
+	if err := os.WriteFile(path, []byte(content), mode); err != nil {
+		return err
+	}
+	return os.Chmod(path, mode)
 }
 
 // CopyTree copies a folder, keeping owners, modes and times (cp -a).

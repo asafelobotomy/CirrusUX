@@ -9,6 +9,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Generated secrets for apps: a definition can use `{{secret:name}}` for a
+  password the server makes at install, such as the one between an app and
+  its database. It stays the same through updates and changed settings, is
+  kept where only root reads it, and never reaches the panel. Such a
+  definition needs `minVersion` 0.16.0. Guide: docs/APPS.md.
 - **Settings** on an installed app's page: change its ports, folders and
   choices (such as "Allow new accounts"). The app restarts with them on the
   same version and data, and goes back by itself if it doesn't start.
