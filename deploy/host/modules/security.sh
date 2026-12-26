@@ -76,6 +76,8 @@ Wants=network-online.target
 Type=oneshot
 LogsDirectory=cirrusux
 ExecStartPre=-/usr/bin/freshclam --quiet
+# The log is started afresh past 5 MB, and the one before it kept.
+ExecStartPre=-/usr/bin/find /var/log/cirrusux -maxdepth 1 -name av-scan.log -size +5M -exec /bin/mv -f {} /var/log/cirrusux/av-scan.log.old \;
 ExecStart=/usr/bin/clamscan --recursive --infected --cross-fs=no --log=/var/log/cirrusux/av-scan.log ${SEC_AV_PATHS:-/home /srv /usr/local /tmp /var/tmp}
 # 1 means something was found: reported in the log and the panel, not a failure.
 SuccessExitStatus=1

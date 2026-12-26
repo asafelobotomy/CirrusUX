@@ -72,6 +72,17 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   as `--password x`, logins in addresses (`https://name:password@host`),
   `curl -u name:password` and `mysql -ppassword`.
 
+- **Refused sign-ins are in Activity**: wrong passwords and two-step codes,
+  logins and tokens that aren't let in. Repeats are counted, so guessing
+  can't fill the list. So are signing out, and the first visit in a day from
+  an address through Tailscale or a proxy.
+- **Logs → Gateway** shows the gateway's own log, also while the server
+  sleeps. Secrets in it are masked. It is kept in `gateway.log` in the
+  gateway's data folder, 2 MB at most.
+- **Logs → Model use** lists when the panel asked a model something, with
+  tokens, time and errors (docs/CHAT.md).
+- An action the assistant suggested says so in Activity.
+
 ### Security
 
 - App definitions are checked more strictly. Text must be one plain line,
@@ -102,6 +113,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - docs/WORDING.md has the rules for text in the panel.
 - Activity shows how things ended: why an action failed, and a connected
   app's command with its exit code, or that it was stopped or never started.
+- Activity also says how what was started ended: installs, updates and
+  removals of apps, system updates, backups and virus scans.
+- Activity shows the newest 1000 changes instead of 200.
 
 ### Fixed
 
@@ -123,6 +137,15 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - The Installed page shows how much memory each app uses. The column was
   always empty on a real server.
 - An installed app's page shows the ports and folders it really uses.
+- The Logs page dropped the newest lines of an app that writes a lot; now the
+  oldest go. A long answer no longer holds up the server's other actions for
+  a minute, and services show up to 500 lines instead of 300.
+- A download that stopped part-way says so in Activity.
+- After a power cut in the middle of a write, the next change in Activity is
+  no longer lost.
+- The log of sleeping and waking is cut to its newest 1 MB past 2 MB, and the
+  virus scan's is started afresh past 5 MB. The second needs setup run again.
+- The morning digest counts every action of the day, not at most 100.
 - Git access tokens made while signed in with the home network password are
   deleted when that password is switched off. They used to work again once a
   new password was set, without showing in the owner's list, which now has

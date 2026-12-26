@@ -1,6 +1,7 @@
 package idle
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -113,6 +114,25 @@ func (c *Checker) writeTime(name string, t time.Time) {
 	_ = c.write(name, strconv.FormatInt(t.Unix(), 10))
 }
 
+// The log keeps its newest logKeep bytes, months of them, once it passes
+// logMax.
+const (
+	logMax  = 2 << 20
+	logKeep = 1 << 20
+)
+
+func trimLog(path string) {
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) <= logKeep {
+		return
+	}
+	b = b[len(b)-logKeep:]
+	if i := bytes.IndexByte(b, '\n'); i >= 0 {
+		b = b[i+1:]
+	}
+	_ = fsutil.WriteFile(path, b, 0o644)
+}
+
 // logLine appends "2026-11-02T12:00:00+00:00 MSG": RFC 3339, so the agent
 // reads the time without guessing the zone.
 func (c *Checker) logLine(t time.Time, msg string) {
@@ -120,8 +140,12 @@ func (c *Checker) logLine(t time.Time, msg string) {
 	if err != nil {
 		return
 	}
-	defer f.Close()
 	fmt.Fprintf(f, "%s %s\n", t.In(time.Local).Format(time.RFC3339), msg)
+	st, err := f.Stat()
+	_ = f.Close()
+	if err == nil && st.Size() > logMax {
+		trimLog(c.Log)
+	}
 }
 
 func (c *Checker) say(s string) {

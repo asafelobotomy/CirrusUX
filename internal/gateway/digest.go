@@ -119,7 +119,11 @@ func buildDigest(zone *time.Location, now time.Time, snap *snapshot.Snapshot, au
 			n++
 		}
 	}
-	add("Panel actions in the last 24 h: %d.", n)
+	more := ""
+	if n == auditKeep {
+		more = " or more"
+	}
+	add("Panel actions in the last 24 h: %d%s.", n, more)
 	if len(snap.Errors) > 0 {
 		add("The agent couldn't collect %d section(s): %s.", len(snap.Errors), strings.Join(snap.Errors, "; "))
 	}
@@ -146,11 +150,13 @@ func (s *Server) RunDigest(ctx context.Context) {
 }
 
 func (s *Server) makeDigest(ctx context.Context, now time.Time) Digest {
-	d := buildDigest(s.zone, now, s.store.Snapshot(), s.store.RecentAudit(100))
+	d := buildDigest(s.zone, now, s.store.Snapshot(), s.store.RecentAudit(auditKeep))
 	if client, conn := s.defaultClient(); s.cfg.DigestAssistant && client != nil && s.assistantLevel() != "off" && (conn.Local() || s.store.AssistantUsage(0) < s.cfg.AssistantDailyTokens) {
+		began := time.Now()
 		gctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		reply, err := client.Ask(gctx, s.systemPrompt(false), []assistant.Turn{{Role: "user", Text: "Write this morning's digest for " + s.serverName() + " in two or three sentences: anything that needs attention first, then what's fine. Use only these facts:\n- " + strings.Join(d.Lines, "\n- ")}}, nil)
 		cancel()
+		s.noteModelUse("digest", client.Model, conn, began, reply, err)
 		if !conn.Local() {
 			s.store.AssistantUsage(reply.TokensIn + reply.TokensOut)
 		}
@@ -170,7 +176,7 @@ func (s *Server) getDigest(w http.ResponseWriter, r *http.Request) {
 	d := s.store.Digest()
 	if d.Day == "" {
 		// Before the first morning run: the facts now, without the assistant.
-		d = buildDigest(s.zone, time.Now(), s.store.Snapshot(), s.store.RecentAudit(100))
+		d = buildDigest(s.zone, time.Now(), s.store.Snapshot(), s.store.RecentAudit(auditKeep))
 	}
 	writeJSON(w, d)
 }

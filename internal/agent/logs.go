@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
@@ -48,7 +49,7 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 		if len(l.Lines) > n {
 			l.Lines = l.Lines[len(l.Lines)-n:]
 		}
-		return l.Lines, nil
+		return cutLines(l.Lines, logBytes), nil
 	}
 	return nil, fmt.Errorf("unknown log source %q", source)
 }
@@ -69,36 +70,81 @@ func (c *Collector) containerLogs(ctx context.Context, name string, n int) ([]st
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("logs: %s", resp.Status)
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 200<<10))
-	if err != nil {
+	// Not all of it fits in an answer: the oldest lines go.
+	out := tail{max: logBytes}
+	if err := demux(&out, resp.Body); err != nil {
 		return nil, err
 	}
-	return splitLogLines(demux(b)), nil
+	return out.lines(), nil
 }
 
-// demux undoes Docker's log framing (an 8-byte header per chunk: stream,
-// three zeros, big-endian length). A container with a TTY sends plain text.
-func demux(b []byte) []byte {
-	if len(b) < 8 || b[0] > 2 || b[1] != 0 || b[2] != 0 || b[3] != 0 {
-		return b
+// logBytes is how much of a log an answer holds.
+const logBytes = 200 << 10
+
+// tail keeps the end of what is written to it.
+type tail struct {
+	b   []byte
+	max int
+	cut bool // something was dropped from the start
+}
+
+func (t *tail) Write(p []byte) (int, error) {
+	n := len(p)
+	if len(p) > t.max {
+		p, t.cut = p[len(p)-t.max:], true
 	}
-	var out bytes.Buffer
-	for len(b) >= 8 {
-		size := int(binary.BigEndian.Uint32(b[4:8]))
-		b = b[8:]
-		if size > len(b) {
-			size = len(b)
+	t.b = append(t.b, p...)
+	if over := len(t.b) - t.max; over > 0 {
+		t.b, t.cut = append(t.b[:0], t.b[over:]...), true
+	}
+	return n, nil
+}
+
+// lines are the whole lines it kept.
+func (t *tail) lines() []string {
+	b := t.b
+	if t.cut {
+		if i := bytes.IndexByte(b, '\n'); i >= 0 && i < len(b)-1 {
+			b = b[i+1:]
 		}
-		out.Write(b[:size])
-		b = b[size:]
 	}
-	return out.Bytes()
-}
-
-func splitLogLines(b []byte) []string {
 	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
 	if len(lines) == 1 && lines[0] == "" {
 		return []string{}
 	}
 	return lines
+}
+
+// cutLines drops the oldest lines beyond max bytes.
+func cutLines(lines []string, max int) []string {
+	size := 0
+	for i := len(lines) - 1; i >= 0; i-- {
+		if size += len(lines[i]) + 1; size > max {
+			return lines[i+1:]
+		}
+	}
+	return lines
+}
+
+// demux undoes Docker's log framing (an 8-byte header per chunk: stream,
+// three zeros, big-endian length). A container with a TTY sends plain text.
+func demux(w io.Writer, r io.Reader) error {
+	in := bufio.NewReader(r)
+	if h, err := in.Peek(8); err != nil || h[0] > 2 || h[1] != 0 || h[2] != 0 || h[3] != 0 {
+		_, err := io.Copy(w, in)
+		return err
+	}
+	h := make([]byte, 8)
+	for {
+		if _, err := io.ReadFull(in, h); err == io.EOF || err == io.ErrUnexpectedEOF {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if _, err := io.CopyN(w, in, int64(binary.BigEndian.Uint32(h[4:]))); err == io.EOF {
+			return nil // it stopped part-way: what came is shown
+		} else if err != nil {
+			return err
+		}
+	}
 }

@@ -35,6 +35,9 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		h := `Bearer resource_metadata="` + s.mcpBase(r) + "/.well-known/oauth-protected-resource" + mcpPath + `", scope="` + mcpScopeLook + " " + mcpScopeFull + `"`
 		if shown {
+			if !s.mcp.knows(strings.TrimSpace(secret)) {
+				s.refused("Refused a connected app's token that isn't known" + sender(r))
+			}
 			h += `, error="invalid_token", error_description="Sign in again, or make a new key"`
 		}
 		w.Header().Set("WWW-Authenticate", h)

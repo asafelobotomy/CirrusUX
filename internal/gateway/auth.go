@@ -92,6 +92,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			}
 		}
 		s.people.Seen(a.ID)
+		s.noteArrival(r, a)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, a)))
 	})
 }
@@ -122,6 +123,9 @@ func (s *Server) whoAsks(r *http.Request) (a people.Access, login string, ok boo
 // the owners want to hear about it, opening the panel's page is asking.
 func (s *Server) turnAway(w http.ResponseWriter, r *http.Request, login string) {
 	page := r.Method == http.MethodGet && r.URL.Path == "/"
+	if login != "" {
+		s.refused("Refused " + reportLine(login, 100) + ": that login may not open the panel")
+	}
 	known := slices.ContainsFunc(s.people.People(), func(p people.Person) bool { return p.Tailscale == login })
 	if login == "" || known || !page || s.people.One || !s.people.Rules().AskNew {
 		http.Error(w, "not allowed", http.StatusForbidden)

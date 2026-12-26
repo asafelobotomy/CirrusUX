@@ -72,4 +72,8 @@ place, which makes that one the owner.
 Passwords are PBKDF2-SHA256 hashes, and recovery codes and invite links are
 kept as hashes too. The secret behind an authenticator code has to be kept
 as it is, so treat a backup of that folder as secret. Every change to
-the account and the rules is in Activity.
+the account and the rules is in Activity. So are refused sign-ins, wrong
+two-step codes and refused tokens: each kind once, with its repeats counted
+when the hour is over. A name that isn't an account's is never written
+there, in case it was a password. Through Tailscale or a proxy, the first
+visit from an address in a day is there too.

@@ -92,11 +92,20 @@ export function ask(c: Confirm): void {
   confirmState.current = c;
 }
 
+/** What a model proposed says so in Activity: true while such an action is sent. */
+let proposed = false;
+export const suggestedQuery = (): string => (proposed ? '?suggested=1' : '');
+
 export function runConfirmed(): void {
   const c = confirmState.current;
   if (!c) return;
   confirmState.current = null;
-  c.run();
+  proposed = c.source === 'assistant';
+  try {
+    c.run();
+  } finally {
+    proposed = false;
+  }
   // Live, the gateway writes the changelog and the action reports back.
   if (mode.live) return;
   live.changelog.unshift({ at: now(), who: c.source === 'assistant' ? 'you (proposed by the assistant)' : 'you', what: c.changelog, undo: c.undo });

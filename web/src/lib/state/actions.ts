@@ -4,7 +4,7 @@
 // mode it's simulated.
 import { live } from './live.svelte';
 import { allowSleep, power, sleep, stayAwake, wake } from './power.svelte';
-import { ask, toast, type Confirm } from './ui.svelte';
+import { ask, suggestedQuery, toast, type Confirm } from './ui.svelte';
 import { now } from '../time.svelte';
 import { api, mode } from '../api.svelte';
 import { loadChangelog, refreshSoon } from '../sync.svelte';
@@ -24,7 +24,7 @@ export * from './actionsNetwork';
 
 async function liveWake(): Promise<void> {
   try {
-    await api('/api/wake', { method: 'POST' });
+    await api(`/api/wake${suggestedQuery()}`, { method: 'POST' });
     toast('Wake sent. Saved in Activity.', 'ok');
     void loadChangelog();
   } catch (e) {

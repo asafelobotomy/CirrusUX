@@ -1,5 +1,5 @@
 // Sending an action to the server through the gateway and waiting for it.
-import { toast } from './ui.svelte';
+import { suggestedQuery, toast } from './ui.svelte';
 import { api, mode, sleeps } from '../api.svelte';
 import { loadChangelog, refreshSoon } from '../sync.svelte';
 import { agentCan, needsAgent, notAllowed, UPDATE_HINT } from './live.svelte';
@@ -43,7 +43,7 @@ export async function sendAction(req: ActionReq, label: string, quiet = false, o
     return null;
   }
   try {
-    const { id } = await api<{ id: string }>('/api/actions', { method: 'POST', body: JSON.stringify(req) });
+    const { id } = await api<{ id: string }>(`/api/actions${suggestedQuery()}`, { method: 'POST', body: JSON.stringify(req) });
     if (!quiet) toast(`${label}: sent to ${opts.where ?? mode.server}…`, 'info');
     const r = await pollCommand(() => api<Command>(`/api/actions/${id}`), { waitMs: opts.waitMs ?? 5 * 60_000 });
     void loadChangelog();

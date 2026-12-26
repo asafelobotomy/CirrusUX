@@ -107,7 +107,9 @@ func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	// Streamed, though the panel shows it whole: a slow local model then
 	// isn't cut off for taking long, only for going quiet.
+	began := time.Now()
 	reply, err := client.Stream(ctx, system, body.Messages, append(s.assistantTools(a, snap, view), s.reportTool("ask", client.Model, conn)), func(assistant.Event) {})
+	s.noteModelUse("ask", client.Model, conn, began, reply, err)
 	if !conn.Local() {
 		s.store.AssistantUsage(settleDelta(reserved, reply, len(system)+prompt))
 	}

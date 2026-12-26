@@ -270,13 +270,22 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		s.postLocal(w, r, clean, spec)
 		return
 	}
-	c, code, err := s.enqueue(clean, spec, snap, userOf(r), via(r.Context()))
+	c, code, err := s.enqueue(clean, spec, snap, userOf(r), via(r.Context())+suggested(r))
 	if err != nil {
 		s.sayAsleep(w, clean.Action, snap)
 		http.Error(w, err.Error(), code)
 		return
 	}
 	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})
+}
+
+// suggested goes in the log for what a model proposed and the person
+// confirmed.
+func suggested(r *http.Request) string {
+	if r.URL.Query().Get("suggested") == "1" {
+		return " (suggested by the assistant)"
+	}
+	return ""
 }
 
 // enqueue hands a checked action to the agent, or says why it can't be
@@ -351,6 +360,10 @@ func (s *Server) agentCommands(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
+// maxResult is more than an agent sends: it cuts output to 200 KB, which
+// JSON can make up to six times longer.
+const maxResult = 2 << 20
+
 func (s *Server) agentResults(w http.ResponseWriter, r *http.Request) {
 	var res struct {
 		ID     string   `json:"id"`
@@ -358,7 +371,7 @@ func (s *Server) agentResults(w http.ResponseWriter, r *http.Request) {
 		Output []string `json:"output"`
 		Error  string   `json:"error"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&res); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxResult)).Decode(&res); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}

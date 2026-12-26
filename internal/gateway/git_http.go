@@ -75,6 +75,7 @@ func (s *Server) gitCaller(r *http.Request) (gitCaller, error) {
 		}
 		tok, ok := s.gitTokens.Check(secret)
 		if !ok {
+			s.refused("Refused a Git access token that has ended or isn't known" + sender(r))
 			return gitCaller{}, githost.Errf(githost.CodeBadToken, "This access token isn't accepted")
 		}
 		a, ok := s.accessNow(tok.Owner)

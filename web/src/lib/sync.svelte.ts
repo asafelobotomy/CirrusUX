@@ -157,7 +157,7 @@ export async function refresh(): Promise<void> {
 
 /** The newest changes, as the panel's log has them. */
 export async function fetchChanges(limit = 100): Promise<typeof live.changelog> {
-  const entries = await api<{ at: string; who: string; what: string; id?: string; full?: boolean; result?: string; undo?: string; undoAction?: { action: string; args?: Record<string, string> } }[]>(`/api/changelog?limit=${limit}`);
+  const entries = await api<{ at: string; who: string; what: string; id?: string; full?: boolean; job?: string; result?: string; undo?: string; undoAction?: { action: string; args?: Record<string, string> } }[]>(`/api/changelog?limit=${limit}`);
   return entries.map((e) => ({ ...e, at: new Date(e.at) }));
 }
 

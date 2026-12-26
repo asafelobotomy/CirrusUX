@@ -45,6 +45,12 @@ type Server struct {
 	chats *chatStore
 	// reports are the bugs models reported (model_reports.go).
 	reports *reportStore
+	// modelUse is each question to a model (model_use.go), and OwnLog the
+	// gateway's log as the panel shows it (own_log.go); main sets it.
+	modelUse *modelUseStore
+	OwnLog   *OwnLog
+	refusals refusedCounts // refused.go
+	arrivals *arrivals     // nil: not noted
 	// mcp are the connected apps (mcp_store.go), mcpAsks those waiting to be
 	// let in, and running the commands they have going; mcpCmd replaces ssh
 	// in tests.
@@ -133,6 +139,7 @@ func (s *Server) baseContext() context.Context {
 
 // Close stops work the server started on its own. Call it on shutdown.
 func (s *Server) Close() {
+	s.countRefused(time.Now().Add(refusedFor))
 	if s.stop != nil {
 		s.stop()
 	}
@@ -161,7 +168,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	}
 	s.models = openModels(filepath.Join(cfg.DataDir, "models.json"))
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
-	s.reports = openReports(reportsPath(cfg.DataDir))
+	s.reports, s.modelUse = openReports(reportsPath(cfg.DataDir)), openModelUse(cfg.DataDir)
 	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
 	s.usage = openUsage(filepath.Join(cfg.DataDir, "usage.jsonl"))
 	s.notices, s.started = openNotices(filepath.Join(cfg.DataDir, "notices.json")), time.Now()
@@ -208,6 +215,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("PUT /api/ui", s.putUI)
 	api.HandleFunc("GET /api/changelog", s.changelog)
 	api.HandleFunc("GET /api/changelog/{id}", s.getFullCommand)
+	api.HandleFunc("GET /api/gateway-log", s.getOwnLog)
+	api.HandleFunc("GET /api/model-use", s.getModelUse)
 	api.HandleFunc("POST /api/actions", s.postAction)
 	api.HandleFunc("GET /api/actions/{id}", s.getAction)
 	api.HandleFunc("GET /api/actions", s.listActions)
@@ -297,7 +306,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) wake(w http.ResponseWriter, r *http.Request) {
-	if code, err := s.wakeServer(userOf(r), via(r.Context())); err != nil {
+	if code, err := s.wakeServer(userOf(r), via(r.Context())+suggested(r)); err != nil {
 		http.Error(w, err.Error(), code)
 		return
 	}

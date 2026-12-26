@@ -40,8 +40,10 @@ type UIDoc struct {
 type AuditEntry struct {
 	// ID is there when something more belongs to the entry: how it ended
 	// (EndAudit), or the full command (Full, mcp_log.go).
-	ID   string    `json:"id,omitempty"`
-	Full bool      `json:"full,omitempty"`
+	ID   string `json:"id,omitempty"`
+	Full bool   `json:"full,omitempty"`
+	// Job is the action, when it only started something (job_ends.go).
+	Job  string    `json:"job,omitempty"`
 	At   time.Time `json:"at"`
 	Who  string    `json:"who"`
 	What string    `json:"what"`
@@ -58,7 +60,7 @@ const (
 	uiHistory = 20
 	// The audit log's recent entries are kept in memory; the file is
 	// archived (renamed, never deleted) once it passes auditRotate bytes.
-	auditKeep   = 200
+	auditKeep   = 1000
 	auditRotate = 5 << 20
 )
 
@@ -113,11 +115,21 @@ func (s *Store) appendAudit(v any) error {
 			return err
 		}
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
+	// A power cut or a full disk can leave half a line. The next one starts
+	// afresh, or it would be lost with it.
+	if st, err := f.Stat(); err == nil && st.Size() > 0 {
+		end := make([]byte, 1)
+		if _, err := f.ReadAt(end, st.Size()-1); err == nil && end[0] != '\n' {
+			if _, err := f.WriteString("\n"); err != nil {
+				return err
+			}
+		}
+	}
 	return json.NewEncoder(f).Encode(v)
 }
 
