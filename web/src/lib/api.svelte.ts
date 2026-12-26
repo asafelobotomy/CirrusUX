@@ -23,7 +23,7 @@ export const mode = $state({
   wakeVia: 'wol',
   assistant: { enabled: true, name: 'Assistant' },
   /** Modules the server has (sleep, stay-awake, backup, av, security, egress); demo has all. */
-  features: ['sleep', 'stay-awake', 'backup', 'av', 'security', 'egress', 'apps', 'os', 'storage', 'access'] as string[],
+  features: ['sleep', 'stay-awake', 'backup', 'av', 'security', 'egress', 'apps', 'os', 'storage', 'files', 'access'] as string[],
   /** Git hosting is on (CIRRUS_GIT on the gateway). */
   git: true,
   /** The browser terminal is on (CIRRUS_TERMINAL on the gateway). */
@@ -40,6 +40,8 @@ export const mode = $state({
   role: 'owner' as Role,
   may: { ...FULL } as Perms,
   folders: [] as PersonFolder[],
+  /** Actions this person may never take. */
+  cannot: [] as string[],
 });
 
 /** Whether the signed-in person has at least a level in an area. */
@@ -79,6 +81,7 @@ interface Me {
   role?: Role;
   may?: Perms;
   folders?: PersonFolder[] | null;
+  cannot?: string[];
 }
 
 /**
@@ -93,7 +96,7 @@ export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: 
       live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost,
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
       features: [], git: me.git ?? false, terminal: me.terminal ?? false, local: me.local ?? false,
-      name: me.name ?? '', role: me.role ?? 'owner', may: me.may ?? { ...FULL }, folders: me.folders ?? [],
+      name: me.name ?? '', role: me.role ?? 'owner', may: me.may ?? { ...FULL }, folders: me.folders ?? [], cannot: me.cannot ?? [],
     });
     return 'live';
   } catch (err) {

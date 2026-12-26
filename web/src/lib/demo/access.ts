@@ -8,7 +8,7 @@ const key = (type: string, fp: string, comment: string, sk = false) => ({
 export const access: AccessInfo = {
   ssh: {
     installed: true, running: true, ports: [22], passwordAuth: false, pubkeyAuth: true, kbdInteractive: true,
-    rootLogin: 'prohibit-password', authMethods: 'publickey', sftp: true, sftpInternal: false,
+    rootLogin: 'prohibit-password', authMethods: 'publickey', sftp: true, sftpInternal: false, sftpLogs: true,
     allowUsers: ['alice@192.0.2.0/24', 'alice@100.64.0.0/10'], totp: true,
   },
   users: [

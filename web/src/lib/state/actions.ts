@@ -13,6 +13,7 @@ import { installedApp, loadCatalogue, store } from './store.svelte';
 import { d3, offline, sendAction, type ActionReq, type Opts } from './send';
 import { confirmRemove, confirmUpdate } from './actionsStore';
 import { confirmAddKey, confirmCreateAccount, confirmLock, confirmRemoveAccount, confirmRemoveKey } from './actionsAccess';
+import { confirmFiles } from './actionsFiles';
 import { confirmDNS, confirmTailscale } from './actionsNetwork';
 
 export { sendAction, type ActionReq } from './send';
@@ -187,6 +188,11 @@ export async function confirmAction(req: ActionReq, o: Opts = {}): Promise<void>
       toast(`Can't undo: ${a.app} isn't in the app catalogue`, 'warn');
       return;
     }
+    case 'files_move':
+    case 'files_permit':
+    case 'files_delete':
+    case 'files_restore':
+      return confirmFiles(req, o);
     case 'ssh_key_add':
       return confirmAddKey(a.user, a.key, o);
     case 'ssh_key_remove': {

@@ -1,6 +1,7 @@
 // Server data the widgets show. Starts as the sample data (demo mode) and
 // is replaced from the gateway's snapshot in live mode (lib/sync.svelte.ts).
 import * as data from '../demo/data';
+import { mode } from '../api.svelte';
 import { agentRuns } from './agentActions';
 import type { BuildLimits } from '../git/builds';
 import type { Install } from '../release';
@@ -65,10 +66,14 @@ export const live = $state({
 /** Why a button is disabled when the agent can't run an action. */
 export const UPDATE_HINT = 'Update CirrusUX on the server to use this';
 
-/** Whether the server's agent will run this action. Always true for sample data. */
+export const NOT_ALLOWED = "Your account can't do this. An owner can change that on the People page";
+
+/** Whether this action can be asked for: the server's agent knows it, and
+ *  the signed-in person may. Always true for sample data. */
 export function agentCan(action: string): boolean {
-  return agentRuns(live.actions, live.agentTooOld || live.gatewayTooOld, action);
+  return !mode.cannot.includes(action) && agentRuns(live.actions, live.agentTooOld || live.gatewayTooOld, action);
 }
 
-/** A tooltip for a control that needs the action: the hint when it can't be used, else nothing. */
-export const needsAgent = (action: string): string | undefined => (agentCan(action) ? undefined : UPDATE_HINT);
+/** A tooltip for a control that needs the action: why it can't be used, else nothing. */
+export const needsAgent = (action: string): string | undefined =>
+  mode.cannot.includes(action) ? NOT_ALLOWED : agentCan(action) ? undefined : UPDATE_HINT;

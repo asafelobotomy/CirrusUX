@@ -94,6 +94,8 @@ export function crumbs(route: Route, inside: Crumb[] = []): Crumb[] {
   const page = group?.items.find((n) => n.route === base);
   const out: Crumb[] = [];
   if (group?.title && group.title !== 'Panel') out.push({ label: group.title });
+  const over = page?.sub ? group!.items[group!.items.indexOf(page) - 1] : null;
+  if (over && shown(over)) out.push({ label: over.label, href: `#/${over.route}` });
   if (page) out.push({ label: page.label, href: `#/${page.route}` });
   if (inner) out.push({ label: inner.label, href: `#/${inner.route}` });
   return [...out, ...inside];

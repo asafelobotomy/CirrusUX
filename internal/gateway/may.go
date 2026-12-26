@@ -210,6 +210,20 @@ func (s *Server) mayAct(a people.Access, q ActionReq) bool {
 	return ok && n(s, a, q.Args)
 }
 
+// refusedTo lists the actions a person may never take, for the panel to
+// switch off their buttons. Changes to files and repositories are left out:
+// those depend on which one.
+func (s *Server) refusedTo(a people.Access) []string {
+	out := []string{}
+	for action := range actionNeeds {
+		if !strings.HasPrefix(action, "files_") && !strings.HasPrefix(action, "git_") && !s.mayAct(a, ActionReq{Action: action}) {
+			out = append(out, action)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // undoes reports whether the log offers this very undo: what was deleted,
 // under which number, and by whom when who is given.
 func (s *Server) undoes(who, action, trash, file string) bool {

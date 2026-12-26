@@ -11,7 +11,7 @@ export function fmtBytes(bytes: number, precise = false, small = false): string 
     if (bytes < 1e9) return `${(bytes / 1e6).toFixed(1)} MB`;
   }
   if (bytes >= 1e12) return `${(bytes / 1e12).toFixed(precise ? 2 : 1)} TB`;
-  if (bytes >= 1e9) return precise ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e9)} GB`;
+  if (bytes >= 1e9) return precise && bytes < 1e11 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e9)} GB`;
   if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`;
   return `${Math.round(bytes / 1e3)} kB`;
 }

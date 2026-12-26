@@ -44,7 +44,7 @@
 .c-facts dt { color: var(--text-muted); flex: none; }
 .c-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 
-.c-scroll { overflow-x: auto; }
+.c-scroll { overflow-x: auto; position: relative; }
 .c-table { width: 100%; min-width: var(--min-table, 560px); border-collapse: separate; border-spacing: 0; }
 .c-table th, .c-table td { text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
 .c-table thead th { padding: 10px 12px; font-size: 0.8rem; font-weight: 600; color: var(--text-faint); letter-spacing: 0.02em; white-space: nowrap; }
@@ -92,3 +92,13 @@ select.c-input { width: auto; max-width: 100%; }
 
 /* For screen readers only. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Tick boxes. :where keeps a component's own size in charge. */
+:where(input[type='checkbox']:not([role='switch'])) {
+  appearance: none; flex: none; display: inline-grid; place-content: center; width: 17px; height: 17px; margin: 0;
+  border: 1.5px solid var(--border-strong); border-radius: 5px; background: var(--bg); vertical-align: middle;
+}
+input[type='checkbox']:not([role='switch']):is(:checked, :indeterminate) { background: var(--accent); border-color: var(--accent); }
+input[type='checkbox']:not([role='switch']):checked::before { content: ''; width: 9px; height: 5px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 0 2px 2px; rotate: -45deg; }
+input[type='checkbox']:not([role='switch']):indeterminate::before { content: ''; width: 8px; height: 2px; background: var(--on-accent); }
+input[type='checkbox']:not([role='switch']):disabled { opacity: 0.55; }
