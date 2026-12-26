@@ -43,6 +43,12 @@ export const toolName = (t: string): string => TOOLS[t] ?? t.replaceAll('_', ' '
 
 export const chat = $state<{ messages: Msg[]; thinking: boolean }>({ messages: [], thinking: false });
 
+/** The demo's canned answer about the server; null when the question isn't about it. */
+export function demoAnswer(q: string): Msg | null {
+  const s = q.toLowerCase();
+  return /backup|wake|woke|why|space|storage|disk|biggest|restart|jellyfin|asleep|sleep|awake|status|running|app/.test(s) ? answer(q) : null;
+}
+
 function answer(q: string): Msg {
   const s = q.toLowerCase();
   const asleep = power.state !== 'awake';
@@ -98,7 +104,7 @@ interface LiveReply { text: string; tools?: string[]; cached: boolean; proposal?
 
 async function askLive(): Promise<Msg> {
   if (!mode.assistant.enabled) {
-    return { role: 'assistant', error: true, text: "The assistant isn't set up on the gateway yet. Set ASSISTANT_PROVIDER, ASSISTANT_MODEL and (for hosted providers) ASSISTANT_API_KEY in its environment file, then restart it." };
+    return { role: 'assistant', error: true, text: "No model is set up yet. An owner adds one in Settings, under Models." };
   }
   const history = chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', text: m.text }));
   try {

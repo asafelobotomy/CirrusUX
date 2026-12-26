@@ -82,9 +82,10 @@ func (s *Server) panelSettings() PanelSettings {
 
 // startAssistantLow has a machine without an assistant start at summaries
 // when it gets one: log lines are then a choice. One that has an assistant
-// already keeps what it could do before setup existed.
+// already keeps what it could do before setup existed. Adding the first
+// model on the Models page counts as getting one.
 func (s *Server) startAssistantLow() {
-	if s.cfg.AssistantEnabled() || s.panelSettings().Assistant != "" {
+	if s.hasModel() || s.panelSettings().Assistant != "" {
 		return
 	}
 	if err := s.savePanelSettings(PanelSettings{Assistant: "summaries"}); err != nil {
@@ -108,10 +109,10 @@ func (s *Server) updateCheck() bool {
 	return s.cfg.UpdateCheck
 }
 
-// assistantLevel is off without a provider in gateway.env, whatever the
-// panel's setting: only the terminal can give it a key.
+// assistantLevel is off with no model set up (on the Models page or in
+// gateway.env), whatever the panel's setting.
 func (s *Server) assistantLevel() string {
-	if !s.cfg.AssistantEnabled() {
+	if !s.hasModel() {
 		return "off"
 	}
 	if v := s.panelSettings().Assistant; v != "" {
