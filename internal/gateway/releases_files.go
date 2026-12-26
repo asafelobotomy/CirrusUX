@@ -64,4 +64,3 @@ func (s *Server) takeReleaseFile(w http.ResponseWriter, r *http.Request, repo st
 		gitArgs{"name": repo, "id": rel.ID, "tag": rel.Tag, "file": name})
 	writeJSONStatus(w, http.StatusCreated, f)
 }
-
