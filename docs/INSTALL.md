@@ -329,6 +329,7 @@ On the server itself (single) or the always-on machine (split).
 |---|---|---|
 | User | as above, if this is another machine | `sudo userdel cirrusux` |
 | Binary | `sudo install -m 755 cirrusux-gateway /usr/local/bin/` | `sudo rm /usr/local/bin/cirrusux-gateway` |
+| Command line tool, if you want it | `sudo install -m 755 cirrusux /usr/local/bin/` ([CLI.md](CLI.md)) | `sudo rm /usr/local/bin/cirrusux` |
 | Config | from `gateway.env.example`, mode 600, owner cirrusux | `sudo rm /etc/cirrusux/gateway.env` |
 | Unit | copy `deploy/gateway/cirrusux-gateway.service`, daemon-reload, `sudo systemctl enable --now cirrusux-gateway` | disable, remove, daemon-reload |
 

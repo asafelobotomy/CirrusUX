@@ -80,11 +80,15 @@ var routeNeeds = map[string]need{
 	// Connected apps (mcp.go). /mcp itself takes an app's token instead.
 	"GET /api/mcp": owners, "PUT /api/mcp": owners, "POST /api/mcp/check": owners, "POST /api/mcp/apps": owners,
 	"PUT /api/mcp/apps/{id}": owners, "DELETE /api/mcp/apps/{id}": owners,
+	// The command line tool's keys (cli.go).
+	"GET /api/cli": owners, "POST /api/cli/keys": owners, "PUT /api/cli/keys/{id}": owners, "DELETE /api/cli/keys/{id}": owners,
+	"GET /api/actions": anyone, "POST /api/actions/check": anyone, // actionNeeds decides
 	"GET /api/changelog":      anyone, // cut down
 	"GET /api/changelog/{id}": owners, // a connected app's whole command
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own
 	"GET /api/digest":         seeServer,
+	"GET /api/model-reports":  allServer, // as the logs
 	"GET /api/catalogue":      seeApps,
 	"GET /api/store":          seeApps,
 	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps,

@@ -32,7 +32,9 @@ made for itself is refused by most apps.
 ## What an app may do
 
 **View only**: how the server, its apps, backups, disk and security checks
-are doing, and what was changed lately. Addresses and paths are masked.
+are doing, and what was changed lately. Addresses and paths are masked. It
+can also log a bug it runs into, which changes nothing on the server
+([CHAT.md](CHAT.md), "Bugs a model finds").
 
 **Full access**: all of that, and
 

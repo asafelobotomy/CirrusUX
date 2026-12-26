@@ -63,8 +63,9 @@ func (s *Server) mcpRoutes(mux *http.ServeMux, api routes) {
 	mux.Handle("POST /oauth/register", open(s.mcpRegister))
 	mux.Handle("POST /oauth/token", open(s.mcpToken))
 	mux.Handle("GET /oauth/authorize", open(s.mcpAuthorize))
-	mux.Handle("GET /oauth/approve", open(s.mcpApprovePage))
-	mux.Handle("POST /oauth/approve", open(s.mcpApprove))
+	// The command line tool is let in here too, switched on or not.
+	mux.Handle("GET /oauth/approve", s.hostGate(http.HandlerFunc(s.mcpApprovePage)))
+	mux.Handle("POST /oauth/approve", s.hostGate(http.HandlerFunc(s.mcpApprove)))
 	s.mcpPanelRoutes(api)
 }
 
@@ -212,6 +213,8 @@ func redirectOK(want string, registered []string) bool {
 type mcpAsk struct {
 	client, name, redirect, state, challenge, scope, issuer string
 	made                                                    time.Time
+	// cli: it is the command line tool (cli_signin.go), not a connected app.
+	cli bool
 	// Once approved:
 	owner, may string
 }

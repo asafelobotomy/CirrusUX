@@ -50,6 +50,11 @@ module_cirrusux() {
 		put_file /usr/local/bin/cirrusux-gateway 755 root:root <"$rel/bin/cirrusux-gateway"
 	fi
 	local binaries_changed=$((CHANGES - before))
+	# The command line tool (docs/CLI.md). No service runs it, so a new one
+	# restarts nothing. A release before it, put back by a rollback, has none.
+	if [ -f "$rel/bin/cirrusux" ]; then
+		put_file /usr/local/bin/cirrusux 755 root:root <"$rel/bin/cirrusux"
+	fi
 	if [ "$role" = gateway ] && ! is_runit; then
 		_cx_gateway_upgrade "$rel"
 	fi
