@@ -174,5 +174,6 @@ func (s *Server) leaveSetup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "save failed", http.StatusInternalServerError)
 		return
 	}
+	s.startAssistantLow()
 	w.WriteHeader(http.StatusNoContent)
 }

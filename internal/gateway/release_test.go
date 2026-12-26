@@ -98,6 +98,21 @@ func TestReleaseCheckKeepsLatest(t *testing.T) {
 	}
 }
 
+// Setup restarts the gateway, perhaps during its first check. That says
+// nothing about GitHub, and the next start asks again.
+func TestReleaseCheckStoppedHalfway(t *testing.T) {
+	s, _ := newTestServer(t)
+	github(t, s, http.StatusOK, `{"tag_name":"v0.9.1"}`)
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	if _, err := s.checkRelease(ctx); err == nil {
+		t.Error("a stopped check gave no error")
+	}
+	if r := s.store.Release(); r.Error != "" || !s.releaseDue(time.Now()) {
+		t.Errorf("a stopped check was kept: %+v", r)
+	}
+}
+
 func TestReleaseCheckRefusesOddTags(t *testing.T) {
 	for _, body := range []string{`{"tag_name":"latest"}`, `{"tag_name":"v1.2.3 -y"}`, `{"tag_name":"v1.2.3-rc1"}`, `{}`, `not json`} {
 		s, _ := newTestServer(t)
