@@ -6,8 +6,10 @@
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
   import { fmtAgo } from '../time.svelte';
+  import Linked from './Linked.svelte';
+  import type { LinkRule } from './links';
 
-  let { repo, mayChange }: { repo: string; mayChange: boolean } = $props();
+  let { repo, mayChange, rules = [] }: { repo: string; mayChange: boolean; rules?: LinkRule[] } = $props();
   let list = $state<Todo[] | null>(null);
   let error = $state('');
   let text = $state('');
@@ -79,7 +81,7 @@
             <Button size="sm" onclick={() => (editing = 0)}>Cancel</Button>
           </form>
         {:else}
-          <span class="c-wrap words">{t.text}</span>
+          <span class="c-wrap words"><Linked text={t.text} {repo} {rules} /></span>
           <time class="muted c-small" datetime={t.closed ?? t.created}>{t.done ? 'done ' : ''}{fmtAgo(new Date(t.closed ?? t.created))}</time>
           {#if mayChange}
             {#if !t.done}<Button size="sm" onclick={() => { editing = t.id; words = t.text; }}>Edit</Button>{/if}

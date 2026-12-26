@@ -206,7 +206,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	// "signed" is never taken from the panel: postAction adds it from the
 	// verified cache.
 	for _, k := range []string{"minutes", "name", "app", "definition", "store", "options", "tag", "digest", "source", "lines", "confirm",
-		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "secrets", "max_file", "blocked", "copy", "region", "bucket", "port", "keep"} {
+		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "secrets", "max_file", "blocked", "copy", "links", "region", "bucket", "port", "keep"} {
 		if v, ok := q.Args[k]; ok {
 			if clean.Args == nil {
 				clean.Args = map[string]string{}

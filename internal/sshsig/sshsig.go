@@ -6,6 +6,7 @@ package sshsig
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/binary"
@@ -116,4 +117,55 @@ func Verify(pub ed25519.PublicKey, namespace string, msg, armoured []byte) error
 		return bad
 	}
 	return nil
+}
+
+// Signer is the Ed25519 key an armoured signature says it was made with.
+// It says nothing of whether the signature holds: Verify does. ok is
+// false for a signature by another kind of key, or one that doesn't read.
+func Signer(armoured []byte) (pub ed25519.PublicKey, ok bool) {
+	text := strings.TrimSpace(string(armoured))
+	text, a := strings.CutPrefix(text, begin)
+	text, b := strings.CutSuffix(text, end)
+	raw, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(text), ""))
+	if !a || !b || err != nil || !bytes.HasPrefix(raw, []byte(magic)) || len(raw) < 14 {
+		return nil, false
+	}
+	n := binary.BigEndian.Uint32(raw[10:14])
+	if uint64(n) > uint64(len(raw)-14) {
+		return nil, false
+	}
+	return parseBlob(raw[14 : 14+n])
+}
+
+func parseBlob(blob []byte) (ed25519.PublicKey, bool) {
+	want := keyBlob(make(ed25519.PublicKey, ed25519.PublicKeySize))
+	head := 4 + len(keyType) + 4
+	if len(blob) != len(want) || !bytes.Equal(blob[:head], want[:head]) {
+		return nil, false
+	}
+	return ed25519.PublicKey(bytes.Clone(blob[head:])), true
+}
+
+// ParsePublicKey reads an authorized_keys line of an Ed25519 key: the
+// kind, the key, and perhaps a comment.
+func ParsePublicKey(line string) (ed25519.PublicKey, error) {
+	f := strings.Fields(line)
+	if len(f) < 2 || f[0] != keyType {
+		return nil, errors.New("not an ssh-ed25519 public key")
+	}
+	blob, err := base64.StdEncoding.DecodeString(f[1])
+	if err != nil {
+		return nil, errors.New("not an ssh-ed25519 public key")
+	}
+	pub, ok := parseBlob(blob)
+	if !ok {
+		return nil, errors.New("not an ssh-ed25519 public key")
+	}
+	return pub, nil
+}
+
+// Fingerprint is the key's name as ssh shows it: SHA256: and the hash.
+func Fingerprint(pub ed25519.PublicKey) string {
+	sum := sha256.Sum256(keyBlob(pub))
+	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
 }

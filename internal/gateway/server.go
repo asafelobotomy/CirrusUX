@@ -89,6 +89,8 @@ type Server struct {
 	usage              *usageHistory // usage_history.go
 	gitHooks           string        // the folder of the push rules' hook; empty when it couldn't be written
 	webhooks           *webhookStore // webhooks.go
+	signing            *signingKeys  // git_signing.go
+	deps               *depsStore    // deps.go
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore
 	// ctx lives as long as the server; Close cancels it, and with it any
@@ -194,6 +196,8 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
 			s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
+			s.deps = openDeps(filepath.Join(cfg.DataDir, "git-deps.json"))
+			s.signing = openSigningKeys(filepath.Join(cfg.DataDir, "git-signing-keys.json"))
 		}
 	}
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {

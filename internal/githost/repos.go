@@ -57,6 +57,8 @@ type Repo struct {
 	ProtectTags string `json:"protectTags"`
 	// Rules are what a push may bring (pushrules.go).
 	Rules PushRules `json:"rules"`
+	// Links are words that become links in messages (links.go).
+	Links []LinkRule `json:"links"`
 	// Others are refs that are neither branches nor tags (health.go).
 	Others []OtherRef `json:"others"`
 }

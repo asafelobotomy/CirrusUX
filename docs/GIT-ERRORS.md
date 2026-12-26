@@ -500,6 +500,18 @@ The address couldn't be reached from the gateway's machine within 10 seconds, or
 
 **What to do:** Check the address and that the gateway's machine can reach it, then press Send a test.
 
+### CG-551: No list of dependencies to check
+
+The dependency check reads go.mod, package-lock.json, requirements.txt and Cargo.lock at the top of the default branch, and the repository has none of them, or they are larger than 16 MiB.
+
+**What to do:** Commit a lock file at the top of the repository. Files in folders further down aren't read.
+
+### CG-552: The dependency check couldn't ask
+
+The gateway's machine couldn't reach api.osv.dev within 30 seconds, or its answer wasn't what was expected. Nothing was saved, and the last result stands.
+
+**What to do:** Check that the gateway's machine can reach the internet, then try again.
+
 ## Pull requests
 
 ### CG-701: There's no pull request with that number

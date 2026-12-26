@@ -191,6 +191,41 @@ echo -n "$BODY" | openssl dgst -sha256 -hmac "$SECRET"
 
 An address can hold a key of its own, so the panel shows only its host again. A message is tried once, waits 10 seconds at most, and follows no redirect; the card shows how the last one went (`CG-542`). They aren't kept for later if the address is down.
 
+## Signed commits
+
+A commit's page says whether the commit is signed. List your public keys under **Signing keys** on the Repositories page, and a commit signed with one of them shows **Signed with one of your keys**. To sign with the SSH key you already have:
+
+```sh
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global commit.gpgsign true
+```
+
+The gateway checks SSH signatures made with Ed25519 keys itself, with nothing else installed. A commit signed with a key that isn't listed says so, with the key's fingerprint. One signed with GPG, or with an SSH key of another kind (RSA, ECDSA, a hardware key), shows as signed but not checked. A signature that names one of your keys but doesn't match the commit is shown as a warning. Only public keys are kept, in `git-signing-keys.json` in the gateway's data folder. Nothing is refused for being unsigned.
+
+## Links in messages
+
+In a commit's message and in to-dos, `#12` links to the repository's pull request 12. **Links in messages** on a repository's **Settings** tab adds rules of your own, one a line: a prefix, and an address with `<num>` where the number goes.
+
+```
+TICKET- https://tracker.example.com/browse/TICKET-<num>
+```
+
+With that, `TICKET-48` opens `https://tracker.example.com/browse/TICKET-48` in a new tab. Up to 10 rules, kept in the repository's config so they follow a rename. Only how the panel shows text changes, never a commit.
+
+## Dependency check
+
+**Dependency check** on a repository's **Settings** tab looks up the packages the repository depends on in [OSV](https://osv.dev), a public database of known vulnerabilities run by Google. It reads these files at the top of the default branch:
+
+| File | Packages |
+| --- | --- |
+| `go.mod` | Go modules it requires |
+| `package-lock.json` | npm packages, all of them |
+| `requirements.txt` | Python packages pinned with `==` |
+| `Cargo.lock` | Rust crates from crates.io |
+
+It runs only when you press **Check…**, and says first what is sent: the names and versions of those packages, from the gateway's machine to `api.osv.dev`. No code and not the repository's name. The card then lists each package something is known against, with links to what; the result is kept until the next check. Files in folders further down aren't read, nor are files over 16 MiB, and at most 5,000 packages are asked about. A clean result means nothing is known today (`CG-551`, `CG-552`).
+
 ## Push rules
 
 Each repository's **Settings** has **Push rules**. A push that breaks one is refused whole, before anything is kept, and git prints which file and why:
@@ -590,6 +625,7 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Delete for good everything deleted more than 30 days ago | None |
 | Check a repository's health | Nothing to undo |
 | Change the push rules | Puts the old rules back |
+| Change the link rules | Puts the old rules back |
 | Make a branch in the panel | Deletes it |
 | Revert a commit | Reverts the new commit |
 | Edit a file, rebase a branch | Nothing to press: revert the commit, or use the id Activity kept |
