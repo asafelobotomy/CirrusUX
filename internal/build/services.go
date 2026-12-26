@@ -118,6 +118,11 @@ func ServiceName(job string, i, k int) string {
 // firewall and all; the others and the step join the first one's. Like a
 // step, a service is an unprivileged user with no capabilities unless it
 // asks for root. Its files are writable, since servers keep state.
+//
+// Under Podman it goes without no-new-privileges: with it, Debian's
+// AppArmor profile stops a container's processes from signalling each
+// other, and PostgreSQL never gets ready. A set-user-ID program can then
+// make a service root in its own container, but one without capabilities.
 func ServiceArgs(runtime string, r Request, i, k int, lim Limits) []string {
 	all := r.Pipeline.Steps[i].Services
 	s := all[k]
@@ -135,7 +140,10 @@ func ServiceArgs(runtime string, r Request, i, k int, lim Limits) []string {
 	if s.Root {
 		user = "0:0"
 	}
-	args = append(args, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", user)
+	args = append(args, "--cap-drop", "ALL", "--user", user)
+	if runtime != "podman" {
+		args = append(args, "--security-opt", "no-new-privileges")
+	}
 	if s.Root {
 		for _, c := range rootCaps {
 			args = append(args, "--cap-add", c)

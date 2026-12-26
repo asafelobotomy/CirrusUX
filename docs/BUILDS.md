@@ -236,6 +236,8 @@ outside the build can. Up to 5 a step.
   it can write (`PGDATA: /tmp/pg` for PostgreSQL 17 and older) or `root:
   true` on the service, which the server has to allow as for [a
   step](#steps-that-install-packages).
+- With Podman a service runs without `no-new-privileges`, which on Debian
+  stops PostgreSQL from starting. The step itself keeps it.
 - Two services of one step can't listen on the same port.
 - Each has the step's memory and CPU limits to itself. When the step or a
   service fails, the end of each service's log is in the build's log.

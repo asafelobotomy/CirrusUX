@@ -78,6 +78,9 @@ func TestMatrixAndServices(t *testing.T) {
 	if !strings.Contains(second, "--network container:cirrusux-build-0123456789abcdef-3-s1 ") || strings.Contains(second, "--add-host") || !strings.HasSuffix(second, "docker.io/library/redis:8 --save ") {
 		t.Errorf("second service: %s", second)
 	}
+	if p := strings.Join(ServiceArgs("podman", r, 2, 0, lim), " "); strings.Contains(p, "no-new-privileges") || !strings.Contains(p, "--cap-drop ALL --user 65532:65532") {
+		t.Errorf("under podman: %s", p)
+	}
 	if step := strings.Join(RunArgs(r, 2, "/w", "", "", lim), " "); !strings.Contains(step, "--network container:cirrusux-build-0123456789abcdef-3-s1 ") {
 		t.Errorf("step: %s", step)
 	}
