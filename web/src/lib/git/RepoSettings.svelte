@@ -15,6 +15,7 @@
   import Mirror from './Mirror.svelte';
   import Health from './Health.svelte';
   import PushRules from './PushRules.svelte';
+  import Webhooks from './Webhooks.svelte';
   import { can, has, mode, sleeps } from '../api.svelte';
   import { gitData } from './state.svelte';
   import { Info } from '../icons';
@@ -141,6 +142,8 @@
   {/if}
 
   <PushRules {repo} {mayChange} />
+
+  {#if mayChange}<Webhooks repo={repo.name} />{/if}
 
   <Mirror {repo} all={can('code', 'all')} />
 

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -307,9 +306,9 @@ func (t *tool) hidden(name string) (string, error) {
 		b, err := io.ReadAll(io.LimitReader(t.in, 1<<20))
 		return strings.TrimSuffix(strings.TrimSuffix(string(b), "\n"), "\r"), err
 	}
-	fmt.Fprintf(t.err, "Value of %s (it isn't shown): ", clean(name))
-	defer fmt.Fprintln(t.err)
+	seen := "it will be seen here"
 	if echo(false) == nil {
+		seen = "it isn't shown"
 		defer func() { _ = echo(true) }()
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, os.Interrupt)
@@ -320,20 +319,11 @@ func (t *tool) hidden(name string) (string, error) {
 			os.Exit(exitFailed)
 		}()
 	}
+	fmt.Fprintf(t.err, "Value of %s (%s): ", clean(name), seen)
+	defer fmt.Fprintln(t.err)
 	v := readLine(bufio.NewReader(t.in))
 	if v == "" {
 		return "", errNotDone
 	}
 	return v, nil
-}
-
-// echo turns showing what is typed on or off, where stty can.
-func echo(on bool) error {
-	arg := "-echo"
-	if on {
-		arg = "echo"
-	}
-	cmd := exec.Command("stty", arg)
-	cmd.Stdin = os.Stdin
-	return cmd.Run()
 }

@@ -559,6 +559,20 @@ every read-write access token) can start builds this way, and decides what
 the steps run, as they could by pressing Run build. The steps are as
 restricted as any build (below).
 
+## Start a build with a token
+
+A script can start a build and ask how it went, with a read and write [access token](GIT.md#cloning-pushing-and-pulling) as the password, beside the clone address:
+
+```sh
+curl -u me:$TOKEN -H 'Content-Type: application/json' \
+  -d '{"ref": "main"}' https://server.example.ts.net/git/notes/builds
+curl -u me:$TOKEN https://server.example.ts.net/git/notes/builds/<id>
+```
+
+`ref` is a branch, tag or commit, and `"pipeline": "name"` picks `.cirrus/name.yml` instead of `build.yml`. The answer is the build, with its `id` and `state`. A token for one repository starts builds of that one only, and a read-only token can ask but not start.
+
+A build started this way gets no secrets, like one from a push: a pipeline whose steps list any is refused, and is started with **Run build** in the panel.
+
 ## Release tags
 
 A tag made on the Tags tab, or by a release made by hand, builds like a

@@ -165,6 +165,32 @@ Small changes need no clone. Each is confirmed first, written to Activity, and c
 
 They are held to what a push is held to. A default branch set to **Require passing builds** isn't edited or reverted here (`CG-220`): make the change on another branch and merge it. A branch that a push may not rewrite isn't rebased (`CG-201`). Revert and Rebase need git 2.40 on the server. The push rules don't look at commits made here.
 
+## To-do list
+
+Each repository has a **To do** tab: one line for each thing left to do, ticked when it is done. Lines can be reworded and deleted, and **Clear done…** removes every ticked one. Up to 500 lines of 500 characters.
+
+The list is the file `cirrus-todo.json` in the repository's folder on the server. It follows a rename, a delete and a restore, and it is in every backup. It isn't part of the code, so a clone doesn't have it.
+
+## Webhooks
+
+A repository can tell up to five addresses when something happens to it. Add them under **Webhooks** on its **Settings** tab. Each message is a `POST` of JSON from the gateway's machine, named by the `X-Cirrus-Event` header:
+
+| Event | When | What it says |
+| --- | --- | --- |
+| `push` | Branches or tags changed: a push, a merge, a bring-in or a change in the panel | `by`, and `changes`: each `ref` with the commit `before` and `after` (a new one has no `before`, a deleted one no `after`) |
+| `build` | A build ended | `id`, `ref`, `commit`, `state` (`passed`, `failed` or `cancelled`), `pipeline`, `by`, `error` |
+| `ping` | **Send a test** was pressed | nothing more |
+
+Every message also has `event`, `repo` and `at`. No code, token or secret is ever in one.
+
+With a **Secret**, each message carries `X-Cirrus-Signature: sha256=` followed by the HMAC-SHA256 of the body in hex, keyed with the secret, so the receiver can tell the message is yours:
+
+```sh
+echo -n "$BODY" | openssl dgst -sha256 -hmac "$SECRET"
+```
+
+An address can hold a key of its own, so the panel shows only its host again. A message is tried once, waits 10 seconds at most, and follows no redirect; the card shows how the last one went (`CG-542`). They aren't kept for later if the address is down.
+
 ## Push rules
 
 Each repository's **Settings** has **Push rules**. A push that breaks one is refused whole, before anything is kept, and git prints which file and why:

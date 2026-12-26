@@ -17,6 +17,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - `cirrusstore newest DEF.json…` for catalogue publishers: the releases
   after each pinned image, by the rule the panel's update check uses.
   `-write` puts the newest tag and digest in the file.
+- **To-do list.** Each repository has a **To do** tab: lines of what is left, ticked when done. Kept beside the repository, so it is in every backup (docs/GIT.md "To-do list").
+- **Webhooks.** A repository can tell up to five addresses about pushes and builds that end, signed with a secret if you set one (docs/GIT.md "Webhooks").
+- **Start a build with a token.** `POST /git/<repo>/builds` with a read and write access token starts a build, and `GET /git/<repo>/builds/<id>` says how it went. Such a build gets no secrets (docs/BUILDS.md).
 - Generated secrets for apps: a definition can use `{{secret:name}}` for a
   password the server makes at install, such as the one between an app and
   its database. It stays the same through updates and changed settings, is
@@ -66,6 +69,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   `updates`, `network`, `models`, `ask` and `chats`. `--wait` follows an
   install or update to its end, and `cirrusux completion` lets bash, zsh and
   fish complete commands with Tab.
+- `cirrusux` has downloads of its own in a release, for Linux, macOS and
+  Windows, and keeps its key in the computer's password store where there is
+  one: macOS's keychain, Windows' Credential Manager or a Linux keyring.
 - Git can sign in through `cirrusux`, with a password that works for git
   only and for an hour: `cirrusux repos clone`, or `cirrusux git setup`.
 - **Settings → Command line** lists its keys, sets each to **Full access**

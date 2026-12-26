@@ -60,8 +60,17 @@ func login(t *tool, args []string) error {
 		return err
 	}
 	old, had := set.Servers[addr.Host]
+	if had {
+		if old, err = t.withKey(old); err != nil {
+			old.Key = "" // it ends by itself once it isn't used
+		}
+	}
 	s.Git = old.Git
-	set.Servers[addr.Host], set.Use = s, addr.Host
+	kept := t.keep(s)
+	if kept.Keep == "" {
+		t.drop(old)
+	}
+	set.Servers[addr.Host], set.Use = kept, addr.Host
 	if err := t.save(set); err != nil {
 		return err
 	}
@@ -71,7 +80,7 @@ func login(t *tool, args []string) error {
 			return err
 		}
 	}
-	if had && old.Key != s.Key {
+	if had && old.Key != "" && old.Key != s.Key {
 		// The key before has no more use. If it is gone already, good.
 		old.Fingerprint = s.Fingerprint
 		_ = newClient(old).call(context.Background(), "DELETE", "/key", nil, nil)
@@ -216,11 +225,14 @@ func logout(t *tool, args []string) error {
 	if !ok {
 		return errNoServer
 	}
-	err = newClient(s).call(context.Background(), "DELETE", "/key", nil, nil)
+	if s, err = t.withKey(s); err == nil {
+		err = newClient(s).call(context.Background(), "DELETE", "/key", nil, nil)
+	}
 	var e exitError
-	if errors.As(err, &e) && e.code == exitSignin {
+	if s.Key != "" && errors.As(err, &e) && e.code == exitSignin {
 		err = nil // it had ended already
 	}
+	t.drop(s)
 	delete(set.Servers, name)
 	if set.Use == name {
 		set.Use = ""

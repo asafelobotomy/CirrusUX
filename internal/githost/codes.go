@@ -99,6 +99,8 @@ const (
 	CodeCopyOff         Code = "CG-530"
 	CodeNoticeAddress   Code = "CG-531"
 	CodeNoticeSend      Code = "CG-532"
+	CodeHookAddress     Code = "CG-541"
+	CodeHookSend        Code = "CG-542"
 
 	CodeNoPull       Code = "CG-701"
 	CodePullBranches Code = "CG-702"
@@ -118,6 +120,9 @@ const (
 	CodeMergeBuilds  Code = "CG-718"
 	CodeMergeNoBuild Code = "CG-719"
 	CodeNoNote       Code = "CG-720"
+	CodeTodoText     Code = "CG-731"
+	CodeNoTodo       Code = "CG-732"
+	CodeTodoRecords  Code = "CG-733"
 
 	CodeOff        Code = "CG-901"
 	CodeServerBusy Code = "CG-902"
