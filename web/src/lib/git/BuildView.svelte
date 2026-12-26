@@ -146,7 +146,7 @@
           <h2 class="what"><code>{step?.name ?? 'Log'}</code>{#if step && isOver(step.state) && step.state !== 'skipped'}<BuildBadge state={step.state as BuildRun['state']} />{:else if step}<span class="muted c-small">{stateText(step.state)}</span>{/if}</h2>
           <div class="c-row">
             {#if step && lines.length && (mode.assistant.enabled || !mode.live)}<Button size="sm" onclick={explain}>{#snippet icon()}<Sparkles />{/snippet}Explain</Button>{/if}
-            <Button size="sm" variant="ghost" disabled={!log} onclick={download}>{#snippet icon()}<Download />{/snippet}Download log</Button>
+            <Button size="sm" variant="ghost" label="Download log" disabled={!log} onclick={download}>{#snippet icon()}<Download />{/snippet}</Button>
           </div>
         </div>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -164,7 +164,7 @@
         <ul class="c-list">
           {#if b.artifacts}
             <li><div class="c-item"><span>{plural(b.artifacts.files, 'file')} kept</span><span>{fmtBytes(b.artifacts.bytes)} packed{b.artifactsReady ? '' : ` · on the way from ${mode.server}`}</span></div>
-              {#if b.artifactsReady && mode.live}<Button size="sm" onclick={() => (location.href = artifactsUrl(id))}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}</li>
+              {#if b.artifactsReady && mode.live}<Button size="sm" variant="ghost" label="Download" aria-label="Download the files" onclick={() => (location.href = artifactsUrl(id))}>{#snippet icon()}<Download />{/snippet}</Button>{/if}</li>
           {/if}
           {#if b.record}
             <li><div class="c-item"><span>Signed record</span><span>Proves what was built, from which commit. To check a file, see docs/BUILDS.md.</span></div>

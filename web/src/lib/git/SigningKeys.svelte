@@ -3,6 +3,7 @@
   // them shows as verified (docs/GIT.md "Signed commits").
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
+  import { Trash2 } from '../icons';
   import { getSigningKeys, putSigningKeys, type SigningKey } from './api';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
@@ -36,7 +37,7 @@
   {#if list.length}
     <ul>
       {#each list as k (k.fingerprint)}
-        <li><span class="what"><code class="c-wrap">{k.fingerprint}</code>{#if comment(k)}<span class="muted c-small">{comment(k)}</span>{/if}</span><Button size="sm" onclick={() => remove(k)}>Remove…</Button></li>
+        <li><span class="what"><code class="c-wrap">{k.fingerprint}</code>{#if comment(k)}<span class="muted c-small">{comment(k)}</span>{/if}</span><Button size="sm" variant="danger" label="Remove…" aria-label="Remove {comment(k) || k.fingerprint}" onclick={() => remove(k)}>{#snippet icon()}<Trash2 />{/snippet}</Button></li>
       {/each}
     </ul>
   {/if}

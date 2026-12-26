@@ -20,7 +20,7 @@
       <header>
         {@render icon?.()}
         <div class="c-grow"><h2>{title}</h2>{#if subtitle}<p class="muted c-small">{subtitle}</p>{/if}</div>
-        <Button variant="ghost" size="sm" aria-label="Close" onclick={() => (open = false)}>{#snippet icon()}<X />{/snippet}</Button>
+        <Button variant="ghost" size="sm" label="Close" onclick={() => (open = false)}>{#snippet icon()}<X />{/snippet}</Button>
       </header>
       <div class="body">{@render children()}</div>
       {#if footer}<footer>{@render footer()}</footer>{/if}

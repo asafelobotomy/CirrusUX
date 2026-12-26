@@ -41,7 +41,7 @@
       <Button disabled>Disabled</Button>
       <Button size="sm">Small</Button>
       <Button size="lg" variant="primary">Large</Button>
-      <Button variant="ghost" aria-label="Add">{#snippet icon()}<Plus />{/snippet}</Button>
+      <Button variant="ghost" label="Add">{#snippet icon()}<Plus />{/snippet}</Button>
     </div>
   </Card>
 
