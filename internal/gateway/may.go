@@ -104,7 +104,7 @@ var routeNeeds = map[string]need{
 	"POST /api/terminal/{id}/input": terminal, "POST /api/terminal/{id}/resize": terminal, "DELETE /api/terminal/{id}": terminal,
 
 	"GET /api/git/repos": seeCode, "GET /api/git/repos/{name}": seeCode, "GET /api/git/repos/{name}/tree": seeCode,
-	"GET /api/git/repos/{name}/blob": seeCode, "GET /api/git/repos/{name}/commits": seeCode, "GET /api/git/repos/{name}/commit/{sha}": seeCode,
+	"GET /api/git/repos/{name}/blob": seeCode, "GET /api/git/repos/{name}/blame": seeCode, "GET /api/git/search": seeCode, "GET /api/git/repos/{name}/commits": seeCode, "GET /api/git/repos/{name}/commit/{sha}": seeCode,
 	"GET /api/git/repos/{name}/archive": seeCode, "GET /api/git/repos/{name}/last": seeCode, "GET /api/git/activity": seeCode,
 	"GET /api/git/repos/{name}/compare": seeCode, "GET /api/git/repos/{name}/pulls": seeCode, "GET /api/git/repos/{name}/pulls/{number}": seeCode,
 	"POST /api/git/repos/{name}/pulls": ownRepo, "PUT /api/git/repos/{name}/pulls/{number}": ownRepo,

@@ -20,6 +20,7 @@
   import ProfileStrip from '../lib/git/ProfileStrip.svelte';
   import RepoList from '../lib/git/RepoList.svelte';
   import RepoView from '../lib/git/RepoView.svelte';
+  import Search from '../lib/git/Search.svelte';
   import Tokens from '../lib/git/Tokens.svelte';
   import Trash from '../lib/git/Trash.svelte';
   import { Download, Info, Plus } from '../lib/icons';
@@ -71,6 +72,7 @@
     {:else if activity.error}
       <p class="c-warn">Couldn't count the commits: <CodeText text={activity.error} /></p>
     {/if}
+    {#if mode.live && list?.some((r) => !r.empty)}<Search />{/if}
     <RepoList {list} {error} />
     <Tokens />
     <Trash />

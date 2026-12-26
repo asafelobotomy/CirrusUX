@@ -11,6 +11,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Search across repositories.** The Repositories page has a search box that looks for words in the files of every repository's default branch, and in file names. Each match links to its file (docs/GIT.md "Search and blame").
+- **Blame.** A file's page has "Show blame", which puts beside each line who last changed it and when, linked to that commit.
 - Git hosting: a **health check**. The gateway reads every repository whole
   once a week (`git fsck`), tidies the ones that pass, and marks a damaged
   one in the list, on its Settings tab and in Activity (`CG-315`). **Check

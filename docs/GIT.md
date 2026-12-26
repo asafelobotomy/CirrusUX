@@ -456,6 +456,12 @@ This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),
 and it only happens for repositories you set it for.
 
+## Search and blame
+
+The Repositories page has a search box. It looks for the words you type, in any case, in the files of every repository's default branch, and in file names. It reads the files as they are at that moment, so nothing is kept on the side and nothing needs rebuilding. Each repository shows up to 40 matches, and a search stops after 20 seconds and says so. Binary files are left out.
+
+A text file's page has **Show blame**. It puts beside each line the person who last changed it and when, and links to that commit. Files over 1 MiB have no blame.
+
 ## Health check
 
 The gateway checks every repository once a week: git reads every object

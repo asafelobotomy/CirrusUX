@@ -68,6 +68,13 @@ export const getCommit = (name: string, sha: string): Promise<CommitDetail> =>
 /** The newest commit that touched each entry of a folder. */
 export const getLast = (name: string, ref = '', path = ''): Promise<Record<string, { sha: string; subject: string; time: string }>> =>
   mode.live ? api(repoPath(name) + '/last' + qs({ ref, path })) : demo.getLast(name, path);
+/** Which commit last changed each line of a file: spans of lines, top to bottom. */
+export interface Blame { path: string; spans: { sha: string; lines: number }[]; commits: Record<string, { author: string; time: string; subject: string }> }
+export const getBlame = (name: string, ref = '', path = ''): Promise<Blame> => api(repoPath(name) + '/blame' + qs({ ref, path }));
+/** line is 0 for a file whose name matched. */
+export interface Match { path: string; line: number; text?: string }
+export interface Found { repos: { repo: string; commit: string; matches: Match[]; more?: boolean }[]; partial?: boolean }
+export const searchCode = (q: string, repo = ''): Promise<Found> => api('/api/git/search' + qs({ q, repo }));
 export const getActivity = (): Promise<GitActivity> => (mode.live ? api('/api/git/activity') : demoActivity.getActivity());
 export const putMe = (me: { name: string; emails: string[] }): Promise<unknown> =>
   mode.live ? api('/api/git/me', { method: 'PUT', body: JSON.stringify(me) }) : demoActivity.putMe(me);
