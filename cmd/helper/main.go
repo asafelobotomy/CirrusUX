@@ -104,11 +104,18 @@ func main() {
 	if err != nil {
 		fail("%v", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeoutFor(os.Args[1]))
+	sub := os.Args[1]
+	if needsOutside(sub) {
+		code, err := runOutside(os.Args[1:])
+		if err != nil {
+			fail("%s: %v", sub, err)
+		}
+		os.Exit(code)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeoutFor(sub))
 	defer cancel()
 
 	var out any
-	sub := os.Args[1]
 	need := func(mod string) {
 		if !slices.Contains(c.features().Modules, mod) {
 			fail("%s: the %s module isn't set up in %s", sub, mod, configPath)

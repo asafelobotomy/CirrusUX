@@ -29,6 +29,8 @@ fi
 if [ "${CIRRUS_CONTAINER_TESTS:-}" = 1 ] && command -v podman >/dev/null; then
 	echo "runit in a container:"
 	bash tests/runit-container.sh || failed runit-container $?
+	echo "the agent's unit in a container:"
+	bash tests/agent-unit-container.sh || failed agent-unit-container $?
 fi
 if command -v nft >/dev/null; then
 	if command -v python3 >/dev/null; then
