@@ -17,6 +17,7 @@ import (
 
 	"cirrusux/internal/access"
 	"cirrusux/internal/appjob"
+	"cirrusux/internal/catalogue"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/netinfo"
@@ -283,8 +284,10 @@ func (c *Collector) collectSleep(ctx context.Context, s *snapshot.Snapshot, errf
 // helper writes both readable, so no root is needed.
 func installedApps() []snapshot.App {
 	var apps []snapshot.App
+	builtIn, _ := catalogue.Load()
 	for _, r := range appjob.Records(helperapi.AppRecordsDir) {
-		apps = append(apps, snapshot.App{ID: r.App, Name: r.Name, Tag: r.Tag, Digest: r.Digest, PreviousTag: r.PreviousTag, PreviousDigest: r.PreviousDigest, Runtime: r.Runtime, MainPort: r.MainPort, HTTPS: r.HTTPS, Installed: r.Installed, Source: r.Source, Serial: r.Serial})
+		opts := r.Options
+		apps = append(apps, snapshot.App{Image: r.Image(builtIn), Options: &opts, ID: r.App, Name: r.Name, Tag: r.Tag, Digest: r.Digest, PreviousTag: r.PreviousTag, PreviousDigest: r.PreviousDigest, Runtime: r.Runtime, MainPort: r.MainPort, HTTPS: r.HTTPS, Installed: r.Installed, Source: r.Source, Serial: r.Serial})
 	}
 	return apps
 }

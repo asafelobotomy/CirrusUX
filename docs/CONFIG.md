@@ -61,7 +61,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_POWER_CHECK_CMD` | — | Split only: a command that prints `online` or `offline` for the server, e.g. `sudo -n /usr/local/sbin/cirrusux-router-check` (TR-064). A second opinion beside Tailscale, the fallback when Tailscale can't be read, and a wake's "network up" step |
 | `CIRRUS_POWER_CHECK_SECS` | `60` | How often the power check runs |
 | `CIRRUS_CHANGELOG` | — | Also append every action to this Markdown file |
-| `HTTPS_PROXY` | — (direct) | Check CirrusStore fetches catalogues through this proxy. Only when the owner presses it; verified files are cached in `CIRRUS_DATA_DIR/store/` |
+| `HTTPS_PROXY` | — (direct) | **Check for new apps** in CirrusStore fetches catalogues through this proxy. Only when the owner presses it; verified files are cached in `CIRRUS_DATA_DIR/store/` |
 | `CIRRUS_STORE_PREVIEW_PRIVATE` | off | Add a source checks a catalogue someone typed in, so it won't fetch one from this machine or its own network. `1` allows it, for a source you host at home. Sources root trusted on the server aren't affected |
 | `ASSISTANT_PROVIDER` | — | `xai`, `openai`, `anthropic`, `ollama` or `custom`. These five lines set one model for the chat and the assistant from this file. Models are easier added in the panel, on **Settings → Models** ([CHAT.md](CHAT.md)); one set here is shown there and changed here |
 | `ASSISTANT_MODEL` | — | The model; nothing is set from this file without one |

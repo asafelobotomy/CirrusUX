@@ -71,20 +71,42 @@ func less(a, b version) bool {
 	return cmpInts(a.extra, b.extra) < 0
 }
 
-// Newest returns the highest tag of the pinned tag's shape whose version
-// numbers are higher than its, or "" when there is none.
+// Newest returns the tag to update the pinned one to, or "" when there is
+// none: the highest tag of its shape with higher version numbers, one major
+// version at a time. While the pinned major version still has a newer
+// release, that comes first; after it, the highest release of the next
+// major version there is. Some apps (Nextcloud is one) refuse to start on
+// data from two major versions back, so none is ever skipped.
 func Newest(pinned string, tags []string) string {
 	cur, ok := parse(pinned)
 	if !ok {
 		return ""
 	}
-	best, bestTag := cur, ""
+	var best version
+	bestTag := ""
 	for _, t := range tags {
 		v, ok := parse(t)
-		if !ok || v.pre || v.shape != cur.shape || cmpInts(cur.nums, v.nums) >= 0 || !less(best, v) {
+		if !ok || v.pre || v.shape != cur.shape || cmpInts(cur.nums, v.nums) >= 0 {
+			continue
+		}
+		switch {
+		case bestTag == "":
+		case v.nums[0] != best.nums[0]:
+			if v.nums[0] > best.nums[0] {
+				continue // a later major version than the one in hand
+			}
+		case !less(best, v):
 			continue
 		}
 		best, bestTag = v, t
 	}
 	return bestTag
+}
+
+// Newer reports whether tag a is a later version than tag b of the same
+// shape. Tags it can't compare are not newer.
+func Newer(a, b string) bool {
+	x, ok1 := parse(a)
+	y, ok2 := parse(b)
+	return ok1 && ok2 && x.shape == y.shape && cmpInts(x.nums, y.nums) > 0
 }

@@ -13,14 +13,14 @@
   import JobList from './JobList.svelte';
   import * as Icons from '../icons';
   import { api, can, mode } from '../api.svelte';
-  import { appKey, BUILT_IN, cleanOptions, defaultOptions, needsMessage, sourceLabel, type AppOptions } from '../catalogue';
+  import { appKey, BUILT_IN, cleanOptions, defaultOptions, needsMessage, runningOptions, sourceLabel, type AppOptions } from '../catalogue';
   import { findApp, isInstalled, runningJob, store } from '../state/store.svelte';
   import { agentCan, needsAgent, UPDATE_HINT } from '../state/live.svelte';
   import { power } from '../state/power.svelte';
   import { useCrumbs } from '../shell/crumbs.svelte';
   import { ui } from '../state/ui.svelte';
   import { fmtDay } from '../time.svelte';
-  import { confirmInstall, confirmRemove } from '../state/actions';
+  import { confirmConfigure, confirmInstall, confirmRemove } from '../state/actions';
 
   let options = $state<AppOptions>({ ports: {}, media: {}, env: {}, devices: {} });
   let preview = $state<{ file?: string; content?: string; error?: string; warnings?: string[] } | null>(null);
@@ -39,13 +39,26 @@
 
   // A fresh page starts from the app's suggestions, before it's drawn. Only
   // a different app resets them: each poll brings a new store.host.
+  // An installed app starts from the choices it runs with, and again when
+  // the server reports other ones (after Change settings).
+  const rec = $derived(store.installed.find((a) => a.id === app?.id));
+  const running = $derived(app && rec?.options ? runningOptions(app, rec.options, store.host?.mediaRoots[0]) : null);
   let lastId = '';
   $effect.pre(() => {
-    if (app && appKey(app) !== lastId) {
-      lastId = appKey(app);
-      options = defaultOptions(app, untrack(() => store.host?.mediaRoots[0]));
+    const key = app ? `${appKey(app)} ${rec?.options ? JSON.stringify(rec.options) : ''}` : '';
+    if (app && key !== lastId) {
+      lastId = key;
+      options = untrack(() => (running ? structuredClone($state.snapshot(running)) : defaultOptions(app, store.host?.mediaRoots[0])));
       preview = null;
     } else if (!app) lastId = '';
+  });
+  const changed = $derived(!!app && !!running && JSON.stringify(cleanOptions(app, $state.snapshot(options))) !== JSON.stringify(cleanOptions(app, $state.snapshot(running))));
+  const cantChange = $derived.by(() => {
+    if (!agentCan('app_configure')) return needsAgent('app_configure') ?? UPDATE_HINT;
+    if (job) return 'Wait for the job to finish';
+    if (mode.live && !awake) return `${mode.server} is asleep: wake it first`;
+    if (!changed) return 'Nothing changed';
+    return '';
   });
 
   // Live, the gateway renders the file with the server's settings, a
@@ -71,22 +84,23 @@
     if (app.unavailable) return app.unavailable;
     if (app.needsVersion) return needsMessage(app.needsVersion);
     if (!agentCan('app_install')) return needsAgent('app_install') ?? UPDATE_HINT;
-    if (job) return `${job.action === 'install' ? 'Installing' : 'Removing'}…`;
+    if (job) return 'Wait for the job to finish';
     if (mode.live && !awake) return `${mode.server} is asleep. Wake it first`;
     if (mode.live && (previewing || !preview)) return 'Checking…';
     if (preview?.error) return 'Fix the choices above first';
     return '';
   });
 
-  const rec = $derived(store.installed.find((a) => a.id === app?.id));
   const openUrl = $derived(rec ? `${rec.https ? 'https' : 'http'}://${mode.serverHost}:${rec.mainPort}/` : '');
   const memory = $derived(!app?.minMemoryMB ? '' : app.minMemoryMB >= 1024 ? `${app.minMemoryMB / 1024} GB` : `${app.minMemoryMB} MB`);
   const media = $derived(app?.volumes.filter((v) => v.kind === 'media') ?? []);
   const own = $derived(app?.volumes.filter((v) => v.kind !== 'media') ?? []);
   const choices = $derived((app?.env ?? []).filter((e) => e.choices));
   const extras = $derived((app?.devices ?? []).filter((d) => d.optional));
-  const fixedDevices = $derived((app?.devices ?? []).filter((d) => !d.optional || (options.devices?.[d.path] ?? false)));
-  const port = (p: { name: string; host: number }) => options.ports?.[p.name] ?? p.host;
+  const fixedDevices = $derived((app?.devices ?? []).filter((d) => !d.optional || ((installed && running ? running : options).devices?.[d.path] ?? false)));
+  // An installed app's list shows what it runs with, not what is being typed.
+  const shown = $derived(installed && running ? running : options);
+  const port = (p: { name: string; host: number }) => shown.ports?.[p.name] ?? p.host;
   const jobsHere = $derived(store.jobs.some((j) => j.app === app?.id));
 </script>
 
@@ -106,10 +120,10 @@
             <li><div class="c-item"><span>{installed ? 'Its image' : 'Downloads the image'}</span><span><code>{app.image}:{rec?.tag ?? app.tag}</code>, pinned by its digest.</span></div></li>
             {#if own.length}<li><div class="c-item"><span>{installed ? 'Its folder' : 'Creates its folder'}</span><span><code>{appsDir}/{app.id}</code>, for its {own.map((v) => ({ config: 'settings', cache: 'cache', data: 'data', media: '' })[v.kind]).filter((v, i, l) => l.indexOf(v) === i).join(' and ')}.</span></div></li>{/if}
             {#each media as v}
-              <li><div class="c-item"><span>{installed ? 'Uses' : 'Gives it'} the {(v.label ?? v.name).toLowerCase()}, {v.writable ? 'to read and change' : 'read-only'}</span><span>{#if !installed}<code>{options.media?.[v.name]}</code>.{' '}{/if}{v.writable ? 'It can add, change and delete files there.' : "It can't change or delete them."}</span></div></li>
+              <li><div class="c-item"><span>{installed ? 'Uses' : 'Gives it'} the {(v.label ?? v.name).toLowerCase()}, {v.writable ? 'to read and change' : 'read-only'}</span><span>{#if !installed || running}<code>{shown.media?.[v.name]}</code>.{' '}{/if}{v.writable ? 'It can add, change and delete files there.' : "It can't change or delete them."}</span></div></li>
             {/each}
             {#each app.ports as p}
-              <li><div class="c-item"><span>{installed ? 'Its port' : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. Not open to the internet.</span></div></li>
+              <li><div class="c-item"><span>{installed ? 'Its port' : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && !running && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. Not open to the internet.</span></div></li>
             {/each}
             {#each fixedDevices as d}<li><div class="c-item"><span>{d.why}</span><span><code>{d.path}</code>{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}</span></div></li>{/each}
           </ol>
@@ -132,6 +146,17 @@
           </Card>
         {/if}
 
+        {#if installed && running && may && (app.ports.length || media.length || choices.length || extras.length)}
+          <Card title="Settings" subtitle="Changing them restarts {app.name}. Its version and data stay.">
+            <div class="c-grid" style:--min="240px">
+              {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} /></label>{/each}
+              {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'}</small></label>{/each}
+              {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
+            </div>
+            {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}
+            <div><Button disabled={!!cantChange} title={cantChange} onclick={() => confirmConfigure(app, $state.snapshot(options))}>{#snippet icon()}<Icons.Settings />{/snippet}Change settings…</Button></div>
+          </Card>
+        {/if}
         <Card title="It can't" info="These limits apply to every app from CirrusStore.">
           <ul class="cant">
             <li><Icons.ShieldCheck size={16} />Use {mode.server}'s network directly</li>

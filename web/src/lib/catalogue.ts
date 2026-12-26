@@ -76,6 +76,25 @@ export function defaultOptions(app: CatalogueApp, mediaRoot = '/srv/media'): App
   return o;
 }
 
+/** The choices an installed app runs with, as a page shows them: what the
+ *  server recorded, on top of the definition's suggestions. */
+export function runningOptions(app: CatalogueApp, recorded: AppOptions | undefined, mediaRoot?: string): AppOptions {
+  const o = defaultOptions(app, mediaRoot);
+  for (const p of app.ports) if (recorded?.ports?.[p.name] !== undefined) o.ports![p.name] = recorded.ports[p.name];
+  for (const v of app.volumes) if (v.kind === 'media' && recorded?.media?.[v.name]) o.media![v.name] = recorded.media[v.name];
+  for (const e of app.env ?? []) if (e.choices && recorded?.env?.[e.name] !== undefined && e.choices.includes(recorded.env[e.name])) o.env![e.name] = recorded.env[e.name];
+  for (const d of app.devices ?? []) if (d.optional) o.devices![d.path] = recorded?.devices?.[d.path] ?? false;
+  return o;
+}
+
+/** The folders a newer definition asks for that the installed app has no
+ *  choice for yet: an update sends a folder for each. */
+export function newFolders(next: CatalogueApp, recorded: AppOptions | undefined, mediaRoot = '/srv/media'): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const v of next.volumes) if (v.kind === 'media' && !recorded?.media?.[v.name]) out[v.name] = `${mediaRoot.replace(/\/$/, '')}/${v.name}`;
+  return out;
+}
+
 /** Only what the server needs: unchanged defaults are left out. */
 export function cleanOptions(app: CatalogueApp, o: AppOptions): AppOptions {
   const out: AppOptions = {};

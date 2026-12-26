@@ -125,8 +125,19 @@ var (
 	placeRe  = regexp.MustCompile(`\{\{([a-z]+)\}\}`)
 )
 
-// Devices an app may ask for, by path prefix.
-var deviceAllow = []string{"/dev/dri", "/dev/ttyUSB", "/dev/ttyACM", "/dev/snd"}
+// Devices an app may ask for: the folders /dev/dri and /dev/snd and what
+// is in them, and numbered USB serial ports.
+var (
+	deviceAllow = []string{"/dev/dri", "/dev/ttyUSB", "/dev/ttyACM", "/dev/snd"}
+	serialRe    = regexp.MustCompile(`^/dev/tty(USB|ACM)[0-9]{1,3}$`)
+)
+
+func allowedDevice(p string) bool {
+	if !devicePathRe.MatchString(p) || path.Clean(p) != p {
+		return false
+	}
+	return p == "/dev/dri" || p == "/dev/snd" || strings.HasPrefix(p, "/dev/dri/") || strings.HasPrefix(p, "/dev/snd/") || serialRe.MatchString(p)
+}
 
 // Load reads and checks every definition in the built-in catalogue.
 func Load() ([]App, error) { return LoadFS(builtIn, "apps") }
@@ -198,6 +209,10 @@ func (a App) Validate() error {
 		return bad("website %q: an https:// address", a.Website)
 	}
 
+	if f, ok := a.textFields(); !ok {
+		return bad("%s: one line of plain text, without line breaks or control characters", f)
+	}
+
 	ports := map[string]bool{}
 	mains := 0
 	for _, p := range a.Ports {
@@ -225,8 +240,8 @@ func (a App) Validate() error {
 		switch {
 		case !wordRe.MatchString(v.Name) || vols[v.Name]:
 			return bad("volume name %q: a unique lowercase word", v.Name)
-		case !path.IsAbs(v.Path) || path.Clean(v.Path) != v.Path || v.Path == "/" || paths[v.Path]:
-			return bad("volume %s: path %q must be a clean, unique absolute path", v.Name, v.Path)
+		case !insidePathRe.MatchString(v.Path) || path.Clean(v.Path) != v.Path || v.Path == "/" || paths[v.Path]:
+			return bad("volume %s: path %q must be a clean, unique absolute path of letters, digits and . _ / @ + -", v.Name, v.Path)
 		case !slices.Contains([]string{KindConfig, KindCache, KindData, KindMedia}, v.Kind):
 			return bad("volume %s: kind config, cache, data or media", v.Name)
 		case v.Writable && v.Kind != KindMedia:
@@ -236,7 +251,7 @@ func (a App) Validate() error {
 	}
 
 	for _, d := range a.Devices {
-		if path.Clean(d.Path) != d.Path || !slices.ContainsFunc(deviceAllow, func(p string) bool { return d.Path == p || strings.HasPrefix(d.Path, p) }) {
+		if !allowedDevice(d.Path) {
 			return bad("device %q isn't on the allow-list (%s)", d.Path, strings.Join(deviceAllow, ", "))
 		}
 		if d.Why == "" {
@@ -269,8 +284,8 @@ func (a App) Validate() error {
 		names[e.Name] = true
 	}
 
-	if c := a.Check; c != nil && (!ports[c.Port] || !strings.HasPrefix(c.Path, "/")) {
-		return bad("check: an existing port name and a path starting with /")
+	if c := a.Check; c != nil && (!ports[c.Port] || !checkPathRe.MatchString(c.Path)) {
+		return bad("check: an existing port name and a plain path starting with /")
 	}
 	return nil
 }
@@ -279,7 +294,7 @@ func (a App) Validate() error {
 // a link could misuse.
 func httpsURL(s string) bool {
 	u, err := url.Parse(s)
-	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && !strings.ContainsAny(s, " \t\r\n\"'<>\\")
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && plainLine(s) && !strings.ContainsAny(s, " \"'<>\\")
 }
 
 // ValidDigest reports whether d is an image digest: sha256 and 64 hex digits.

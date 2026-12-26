@@ -76,16 +76,23 @@ func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) checkApp(ctx context.Context, a snapshot.App) AppUpdate {
 	res := AppUpdate{App: a.ID, Name: a.Name, Current: a.Tag}
-	cat, ok := s.findStoreApp("", a.ID)
-	if !ok {
+	// The image its own recorded definition names. An older agent doesn't
+	// report it; then the catalogue's is used, as it always was.
+	image := a.Image
+	if cat, ok := s.findStoreApp("", a.ID); ok {
+		if cat.NeedsVersion != "" {
+			res.NeedsVersion, res.Error = cat.NeedsVersion, catalogue.NeedsMessage(cat.NeedsVersion)
+			return res
+		}
+		if image == "" {
+			image = cat.Image
+		}
+	}
+	if image == "" {
 		res.Error = "not in CirrusStore's catalogue"
 		return res
 	}
-	if cat.NeedsVersion != "" {
-		res.NeedsVersion, res.Error = cat.NeedsVersion, catalogue.NeedsMessage(cat.NeedsVersion)
-		return res
-	}
-	tags, err := s.registry.Tags(ctx, cat.Image)
+	tags, err := s.registry.Tags(ctx, image)
 	if err != nil {
 		res.Error = err.Error()
 		return res
@@ -93,7 +100,7 @@ func (s *Server) checkApp(ctx context.Context, a snapshot.App) AppUpdate {
 	if res.Latest = registry.Newest(a.Tag, tags); res.Latest == "" {
 		return res
 	}
-	if res.Digest, err = s.registry.Digest(ctx, cat.Image, res.Latest); err != nil {
+	if res.Digest, err = s.registry.Digest(ctx, image, res.Latest); err != nil {
 		res.Latest, res.Error = "", err.Error()
 	}
 	return res
@@ -124,7 +131,8 @@ func (s *Server) withDefinitionUpdates(u Updates, snap *snapshot.Snapshot) Updat
 			}
 			continue
 		}
-		up := AppUpdate{App: a.ID, Name: a.Name, Current: a.Tag, Latest: c.Tag, Digest: c.Digest, Definition: true, Source: c.Source, Serial: c.Serial}
+		tag, digest := definitionPin(a, c)
+		up := AppUpdate{App: a.ID, Name: a.Name, Current: a.Tag, Latest: tag, Digest: digest, Definition: true, Source: c.Source, Serial: c.Serial}
 		i := slices.IndexFunc(u.Apps, func(x AppUpdate) bool { return x.App == a.ID })
 		if i < 0 {
 			u.Apps = append(u.Apps, up)
@@ -150,14 +158,19 @@ func (s *Server) checkUpdate(a map[string]string, snap *snapshot.Snapshot) error
 			return nil // rolling back
 		}
 	}
+	if a["store"] == "" && a["options"] != "" {
+		return errors.New("an update takes options only with a newer definition")
+	}
 	if a["store"] != "" {
 		for _, x := range snap.Apps {
 			if h, held := s.heldBackUpdate(x); held && x.ID == a["app"] && h.Source == a["store"] {
 				return errors.New(catalogue.NeedsMessage(h.NeedsVersion))
 			}
-			if c, ok := s.definitionUpdate(x); ok && x.ID == a["app"] && c.Source == a["store"] && c.Tag == a["tag"] && c.Digest == a["digest"] {
-				a["signed"] = encodeSigned(c.signed)
-				return nil
+			if c, ok := s.definitionUpdate(x); ok && x.ID == a["app"] && c.Source == a["store"] {
+				if tag, digest := definitionPin(x, c); tag == a["tag"] && digest == a["digest"] {
+					a["signed"] = encodeSigned(c.signed)
+					return nil
+				}
 			}
 		}
 		return errNotOffered
@@ -168,6 +181,17 @@ func (s *Server) checkUpdate(a map[string]string, snap *snapshot.Snapshot) error
 		}
 	}
 	return errNotOffered
+}
+
+// definitionPin is the version a newer definition moves an installed app
+// to: the definition's own, unless the app already runs a later version of
+// the same image (the owner took it from the registry). Then that stays,
+// and only the rest of the definition changes: an update never goes back.
+func definitionPin(a snapshot.App, c StoreApp) (tag, digest string) {
+	if (a.Image == "" || a.Image == c.Image) && catalogue.ValidPin(a.Tag, a.Digest) && registry.Newer(a.Tag, c.Tag) {
+		return a.Tag, a.Digest
+	}
+	return c.Tag, c.Digest
 }
 
 func (s *Store) Updates() Updates {

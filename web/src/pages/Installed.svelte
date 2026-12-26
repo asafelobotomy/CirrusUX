@@ -42,7 +42,7 @@
   const down = $derived(tiles.filter((t) => appState(t.id).tone === 'bad'));
   const memMb = $derived(live.containers.reduce((n, c) => n + c.memMb, 0));
   const waiting = $derived(pendingUpdates());
-  const jobs = $derived(store.jobs.some((j) => j.state === 'running' && ['install', 'remove', 'update'].includes(j.action)));
+  const jobs = $derived(store.jobs.some((j) => j.state === 'running' && ['install', 'remove', 'update', 'configure'].includes(j.action)));
   const title = $derived(
     !tiles.length ? 'No apps yet' : !awake ? `${countWords(tiles.length, 'app')}, waiting for a wake`
       : down.length ? `${down.length === 1 ? `${down[0].name} isn't` : `${countWords(down.length, 'app')} aren't`} running` : `${countWords(up, 'app is', 'apps are')} running`,

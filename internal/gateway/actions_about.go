@@ -44,6 +44,7 @@ var actionAbouts = map[string]actionAbout{
 	"app_install":       {About: "Install an app from CirrusStore. options is JSON", Args: "app [store] [options]", Undo: true},
 	"app_update":        {About: "Move an installed app to another version, as GET /api/updates gives it. Its data is backed up first", Args: "app tag digest [store]", Undo: true},
 	"app_remove":        {About: "Remove an app. Its folder is kept in the archive", Args: "app"},
+	"app_configure":     {About: "Change an installed app's ports, folders and choices. It restarts", Args: "app options"},
 	"os_check":          {About: "Look for updates to the operating system"},
 	"os_upgrade":        {About: "Install the operating system's updates. This can't be undone, and services may restart"},
 	"storage_scan":      {About: "Measure the storage and list the archive"},
