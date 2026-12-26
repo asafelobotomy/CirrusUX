@@ -13,6 +13,9 @@ type rule struct {
 // IP-like fragment is masked as a whole. rules are the secrets.
 var rules = []rule{
 	{regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+`), "Bearer [secret]"},
+	// other kinds of login in a header, before the rule below takes the
+	// kind for the value and leaves the login
+	{regexp.MustCompile(`(?i)\b((?:proxy-)?authorization)\s*[:=]\s*(?:basic|digest|token|negotiate|apikey)\s+[^\s"']+`), "$1 [secret]"},
 	// key=value / key: value pairs whose key looks secret
 	{regexp.MustCompile(`(?i)\b([A-Z0-9_]*(?:PASS(?:WORD)?|SECRET|TOKEN|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY|COOKIE|SESSION)[A-Z0-9_]*)\s*[:=]\s*("[^"]*"|'[^']*'|\S+)`), "$1=[secret]"},
 	// The same as an option of a command: --password x, --db-token x
@@ -20,9 +23,13 @@ var rules = []rule{
 	// a login in an address: https://name:password@host
 	{regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://[^\s/:@]*):[^\s/@]+@`), "$1:[secret]@"},
 	// curl -u name:password, and the password stuck to -p that the MySQL
-	// tools and sshpass take. Elsewhere -u and -p mean other things.
+	// tools take. Elsewhere -u and -p mean other things.
 	{regexp.MustCompile(`(\bcurl\b[^|;\n]*?\s(?:-u|--user)[\s=]*["']?[^\s:"']+):("[^"]*"|[^\s"']+)`), "$1:[secret]"},
-	{regexp.MustCompile(`(\b(?:mysql|mariadb|sshpass)[a-z-]*\b[^|;\n]*?\s-p)("[^"]*"|'[^']*'|[^\s"']+)`), "$1[secret]"},
+	{regexp.MustCompile(`(\b(?:mysql|mariadb)[a-z-]*\b[^|;\n]*?\s-p)("[^"]*"|'[^']*'|[^\s"']+)`), "$1[secret]"},
+	{regexp.MustCompile(`(\b(?:sshpass\b[^|;\n]*?\s-p|redis-cli\b[^|;\n]*?\s-a)\s*)("[^"]*"|'[^']*'|[^\s"']+)`), "$1[secret]"},
+	// what chpasswd is fed: name:password
+	{regexp.MustCompile(`("[^"]*"|'[^']*'|[^\s"'|]+)(\s*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:/\S*/)?chpasswd\b)`), "[secret]$2"},
+	{regexp.MustCompile(`(\bchpasswd\b[^|;\n]*?<<<\s*)("[^"]*"|'[^']*'|[^\s"']+)`), "$1[secret]"},
 	{regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`), "[private key]"},
 	{regexp.MustCompile(`\bAGE-SECRET-KEY-[A-Z0-9]+`), "[secret]"},
 	{regexp.MustCompile(`\btskey-[A-Za-z0-9-]+`), "[secret]"},
