@@ -152,6 +152,24 @@ The repository protects tags, and the list of what the push changes was compress
 
 **What to do:** Push fewer branches and tags at once.
 
+### CG-212: The push has a secret in it
+
+A file the push adds holds something shaped like a private key or an access token. Nothing was kept. The check looks at new files up to 1 MiB and names the file and line, never the secret.
+
+**What to do:** Take the secret out of the commits (git commit --amend or git rebase) and push again, and replace the secret if it ever left your computer. If it isn't a secret, push with git push -o allow-secrets, or turn the check off under Push rules in the repository's Settings.
+
+### CG-213: The push has a file that is too large
+
+The repository's push rules set a largest file size, and a file the push adds is over it. Nothing was kept.
+
+**What to do:** Take the file out of the commits and push again, or raise the limit under Push rules in the repository's Settings.
+
+### CG-214: The push has a file whose name is blocked
+
+The repository's push rules list file names that aren't taken, such as .env, and the push adds one. Nothing was kept.
+
+**What to do:** Take the file out of the commits and push again, or change the list under Push rules in the repository's Settings.
+
 ### CG-220: The commit hasn't passed its builds
 
 The repository's default branch only takes commits whose builds passed. This one was never built, is still building, or failed. Nothing else in the same push was kept.

@@ -231,7 +231,7 @@ var actionNeeds = map[string]actionNeed{
 	"git_create": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
 	"git_import": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
 	"git_rename": changesRepo, "git_delete": changesRepo, "git_describe": changesRepo, "git_default_branch": changesRepo,
-	"git_protect": changesRepo, "git_branch_delete": changesRepo, "git_tag_delete": changesRepo, "git_ref_restore": changesRepo,
+	"git_protect": changesRepo, "git_push_rules": changesRepo, "git_branch_delete": changesRepo, "git_tag_delete": changesRepo, "git_ref_restore": changesRepo,
 	"git_pull_merge": changesRepo, "git_pull_unmerge": changesRepo, "git_pull_wait": changesRepo, "git_pull_unwait": changesRepo,
 	"git_tag_create": changesRepo, "git_release_delete": changesRepo, "git_release_restore": changesRepo,
 	"git_release_file_delete": changesRepo, "git_release_file_restore": changesRepo,

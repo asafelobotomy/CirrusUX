@@ -42,6 +42,16 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Delete old repositories for good?`, body: `Those deleted more than ${a.days} days ago go, with their history, releases and pull requests. This can't be undone.`,
     confirmLabel: 'Delete for good', danger: true, changelog: `Deleted for good the repositories that were deleted more than ${a.days} days ago`,
   }),
+  git_push_rules: (a) => {
+    const parts = [a.secrets === 'off' ? "keys and tokens aren't looked for" : 'keys and tokens are refused'];
+    if (Number(a.max_file) > 0) parts.push(`no file over ${a.max_file} MiB`);
+    if (a.blocked) parts.push(`no files named ${a.blocked.split(' ').join(', ')}`);
+    return {
+      title: `Change the push rules of ${a.name}?`,
+      body: `From the next push: ${parts.join('; ')}.` + (a.secrets === 'off' ? ' A key pushed by mistake will be kept in the history.' : ''),
+      confirmLabel: 'Save', changelog: `Push rules in ${a.name}: ${parts.join('; ')}`, undo: 'Put the old rules back',
+    };
+  },
   git_check: (a) => ({
     title: `Check ${a.name} now?`, body: 'Looks for damage, and tidies the repository if there is none. Pushes and clones still work. Large ones take minutes.',
     confirmLabel: 'Check', changelog: `Checked the health of ${a.name}`,

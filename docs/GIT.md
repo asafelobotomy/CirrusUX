@@ -151,6 +151,18 @@ Both are worth keeping on a repository that is copied to GitHub: nothing
 there is ever overwritten, so a branch or tag rewritten here stops being
 copied, and a release would no longer match its tag.
 
+## Push rules
+
+Each repository's **Settings** has **Push rules**. A push that breaks one is refused whole, before anything is kept, and git prints which file and why:
+
+- **Refuse keys and tokens** (on unless you turn it off). Files the push adds are read for private keys and for access tokens of common services: GitHub, GitLab, AWS, Google, Slack, Stripe, Anthropic, OpenAI, npm and CirrusUX's own. Only shapes that are hardly ever anything else are looked for, so a password in a config file isn't caught. The message names the file and line, never the secret (`CG-212`). If it isn't a secret, push with `git push -o allow-secrets`.
+- **Largest file**, in MiB (`CG-213`). 0 is no limit.
+- **Blocked file names**, such as `.env *.pem`, in any folder (`CG-214`).
+
+What is checked is what the push adds: files no branch or tag here has yet. Files over 1 MiB and binary files aren't read for secrets. Imports, bring-ins from elsewhere and merges made in the panel aren't checked. If the check itself can't run, the push is let through with a line saying so, so a fault in it never locks you out.
+
+A secret that reached the server in an earlier push stays in the history until you rewrite it; treat it as known and replace it.
+
 ## Tags and releases
 
 **New tag** on the Tags tab names a commit: the newest of a branch, or any
@@ -539,6 +551,7 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 | Delete for good everything deleted more than 30 days ago | None |
 | Check a repository's health | Nothing to undo |
+| Change the push rules | Puts the old rules back |
 
 Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history

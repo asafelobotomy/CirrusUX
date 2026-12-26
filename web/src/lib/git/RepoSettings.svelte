@@ -14,6 +14,7 @@
   import { pushMode, scheduleMode, settingsArgs, validTagFrom, type PushMode } from './builds';
   import Mirror from './Mirror.svelte';
   import Health from './Health.svelte';
+  import PushRules from './PushRules.svelte';
   import { can, has, mode, sleeps } from '../api.svelte';
   import { gitData } from './state.svelte';
   import { Info } from '../icons';
@@ -138,6 +139,8 @@
       </div>
     </Card>
   {/if}
+
+  <PushRules {repo} {mayChange} />
 
   <Mirror {repo} all={can('code', 'all')} />
 
