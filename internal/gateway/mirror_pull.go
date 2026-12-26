@@ -23,7 +23,7 @@ func (s *Server) mirrorPullNow(w http.ResponseWriter, r *http.Request) {
 		gitError(w, errNoRepo(name))
 		return
 	}
-	who := userOf(r)
+	who, note := userOf(r), via(r.Context())
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
 	defer cancel()
 	done, _, place, err := s.mirrorPull(ctx, name, who)
@@ -33,11 +33,11 @@ func (s *Server) mirrorPullNow(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_, msg := gitStatus(err)
-		s.record(AuditEntry{Who: who, What: "Bringing in " + name + " from " + place + " (failed)", Result: msg})
+		s.record(AuditEntry{Who: who, What: "Bringing in " + name + " from " + place + " (failed)" + note, Result: msg})
 		http.Error(w, msg, http.StatusBadGateway)
 		return
 	}
-	s.record(AuditEntry{Who: who, What: done})
+	s.record(AuditEntry{Who: who, What: done + note})
 	writeJSON(w, map[string]string{"done": done})
 }
 

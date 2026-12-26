@@ -282,7 +282,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) wake(w http.ResponseWriter, r *http.Request) {
-	if code, err := s.wakeServer(userOf(r), via(r)); err != nil {
+	if code, err := s.wakeServer(userOf(r), via(r.Context())); err != nil {
 		http.Error(w, err.Error(), code)
 		return
 	}

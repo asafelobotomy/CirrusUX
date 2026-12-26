@@ -39,7 +39,7 @@ func newRig(t *testing.T) *rig {
 	cfg := gateway.Config{
 		AllowedUsers: []string{"owner@example.com"}, AgentToken: agentToken, ServerName: "atlas", ServerHost: "atlas", GatewayName: "gw", Setup: "split",
 		TZ: time.UTC, TZName: "UTC", Auth: "tailscale", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}, Wake: "none",
-		Hosts: []string{"127.0.0.1"}, DataDir: t.TempDir(), Git: true, GitDir: t.TempDir(),
+		Hosts: []string{"127.0.0.1"}, DataDir: t.TempDir(), Git: true, GitDir: t.TempDir(), GitMaxPush: 1 << 20,
 	}
 	store, err := gateway.OpenStore(cfg.DataDir)
 	if err != nil {
@@ -291,7 +291,9 @@ func TestDoAndAPI(t *testing.T) {
 	r.want(r.run("", "api", "POST", "/api/updates/check"), exitUsage, "", "needs --yes")
 	r.want(r.run("", "api", "POST", "/api/actions"), exitUsage, "", "cirrusux do")
 	r.want(r.run(`{"name":"Me","emails":["me@example.com"]}`, "api", "PUT", "/api/git/me", "--data", "-", "-y"), 0, "", "")
-	r.want(r.run("", "activity"), 0, "Used the command line, laptop: PUT /api/git/me", "")
+	r.want(r.run("", "activity"), 0, "on their Git profile (from the command line, laptop)", "")
+	r.want(r.run("", "api", "POST", "/api/updates/check", "-y"), 0, "", "")
+	r.want(r.run("", "activity"), 0, "Used the command line, laptop: POST /api/updates/check", "")
 	r.want(r.run("", "sleep", "-y"), exitAsleep, "", "isn't awake")
 }
 

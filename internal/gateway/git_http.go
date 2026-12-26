@@ -55,6 +55,7 @@ type gitCaller struct {
 	CanPush bool
 	Repo    string // the one repository a token is limited to, if any
 	Access  people.Access
+	key     *CLIKey // the command line key it signed in through, if one
 }
 
 // gitCaller signs a git client in: Tailscale's identity header first,
@@ -69,6 +70,9 @@ func (s *Server) gitCaller(r *http.Request) (gitCaller, error) {
 		}
 	}
 	if _, secret, ok := r.BasicAuth(); ok {
+		if c, ok, err := s.gitByPass(secret); ok {
+			return c, err
+		}
 		tok, ok := s.gitTokens.Check(secret)
 		if !ok {
 			return gitCaller{}, githost.Errf(githost.CodeBadToken, "This access token isn't accepted")
@@ -102,6 +106,18 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.gitRefuse(w, r, "", err)
 		return
+	}
+	if caller.key != nil {
+		// Removing the key in the panel ends a clone or push too.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		done, ok := s.cli.begin(*caller.key, cancel)
+		if !ok {
+			s.gitRefuse(w, r, "", githost.Errf(githost.CodeBadToken, "This sign-in just ended. Try again"))
+			return
+		}
+		defer done()
+		r = r.WithContext(ctx)
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/git/")
 	if repo, what, ok := releaseAddress(rest); ok {

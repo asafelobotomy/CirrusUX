@@ -42,7 +42,7 @@ func (s *Server) buildAgain(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "saving the build failed", http.StatusInternalServerError)
 		return
 	}
-	s.queueBuild(run)
+	s.queueBuild(run, via(r.Context()))
 	writeJSONStatus(w, http.StatusAccepted, run.view())
 }
 

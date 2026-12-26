@@ -106,7 +106,10 @@ by itself if its owner has no account any more, and one made while signed
 in with the home network password is deleted when that password is switched
 off.
 
-So you aren't asked every time, let git remember the token:
+With the command line tool, git needs no token: `cirrusux repos clone NAME`,
+or `cirrusux git setup` for clones you have ([CLI.md](CLI.md)).
+
+With a token, let git remember it, so you aren't asked every time:
 
 ```sh
 git config --global credential.helper store      # in a file in your home folder
