@@ -4,7 +4,7 @@ import { api, mode } from '../api.svelte';
 import * as demo from '../demo/git';
 import * as demoBuilds from '../demo/builds';
 import * as demoActivity from '../demo/gitActivity';
-import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo } from './builds';
+import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo, Starter } from './builds';
 import type { GitActivity } from './people';
 import type { MirrorView } from './mirror';
 
@@ -106,6 +106,10 @@ export const copyToGitHub = (name: string): Promise<{ done: string }> =>
   api(repoPath(name) + '/mirror/copy', { method: 'POST' });
 export const startBuild = (name: string, ref: string, pipeline = 'build'): Promise<BuildRun> =>
   api(repoPath(name) + '/builds', { method: 'POST', body: JSON.stringify({ ref, pipeline }) });
+export const againBuild = (id: string): Promise<BuildRun> =>
+  api(`/api/git/builds/${encodeURIComponent(id)}/again`, { method: 'POST' });
+export const getStarter = (name: string): Promise<Starter> =>
+  mode.live ? api(repoPath(name) + '/starter') : demoBuilds.getStarter(name);
 export const cancelBuild = (id: string): Promise<BuildRun> =>
   api(`/api/git/builds/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
 

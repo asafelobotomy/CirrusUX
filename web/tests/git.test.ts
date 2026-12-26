@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '../src/lib/git/diff.ts';
 import { fmtBytes } from '../src/lib/format.ts';
 import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
+import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../src/lib/git/results.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
 
@@ -147,6 +148,30 @@ test('the panel follows a build until its log and kept files are here', () => {
   assert.equal(stillChanging({ ...kept, artifactsReady: true }, 10, at), false);
   // Files that never arrive aren't waited on for ever.
   assert.equal(stillChanging({ ...kept, finished: '2026-01-01T11:40:00Z' }, 10, at), false);
+});
+
+test('test results and coverage read plainly', () => {
+  const t = { total: 42, failed: 0, skipped: 0, seconds: 1 };
+  assert.equal(testsLine(t), 'All 42 tests passed');
+  assert.equal(testsLine({ ...t, failed: 2, skipped: 1 }), '2 of 41 tests failed, 1 skipped');
+  assert.equal(testsLine({ ...t, total: 1 }), '1 test passed');
+  assert.equal(testsLine({ ...t, total: 3, skipped: 3 }), 'Every test was skipped (3)');
+  assert.equal(testsLine({ ...t, total: 0 }), 'No tests ran');
+  assert.equal(percent({ covered: 9999, total: 10000 }), 99.9);
+  assert.equal(percent({ covered: 0, total: 0 }), 0);
+  assert.equal(coverageMove({ covered: 80, total: 100 }, { builds: 0, coverage: 79, coverageRef: 'main' }), '1 point more than main');
+  assert.equal(coverageMove({ covered: 80, total: 100 }, { builds: 0, coverage: 82.5, coverageRef: 'main' }), '2.5 points less than main');
+  assert.equal(coverageMove({ covered: 80, total: 100 }, undefined), '');
+  assert.deepEqual(failedBefore(0, { builds: 10, failedBefore: [0, 3] }), { text: "New: it didn't fail in the last 10 builds", fresh: true });
+  assert.equal(failedBefore(1, { builds: 10, failedBefore: [0, 3] })!.fresh, false);
+  assert.equal(failedBefore(0, { builds: 0 }), null);
+});
+
+test('a commit shows the worst of its newest builds', () => {
+  const run = (id: string, state: string, file?: string) => ({ id, state, file, commit: 'a' }) as BuildRun;
+  assert.equal(commitRun([run('3', 'passed'), run('2', 'failed'), run('1', 'passed', 'nightly')], 'a')!.id, '3');
+  assert.equal(commitRun([run('3', 'passed'), run('1', 'failed', 'nightly')], 'a')!.id, '1');
+  assert.equal(commitRun([run('3', 'passed')], 'b'), undefined);
 });
 
 test('an error code is found in a message and linked', () => {

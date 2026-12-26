@@ -23,6 +23,18 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   (`SEC_AV_SCHEDULE=off`, with a **Scan now** button on Security), and a
   server can be set to never sleep by itself (`SLEEP_IDLE_MIN=0`).
 - A 12 or 24 hour clock, in Settings.
+- Builds: **test results and coverage**. A pipeline names its report files
+  under `reports:` (JUnit XML, `go test -json`, Cobertura, JaCoCo, LCOV, Go
+  cover profiles), and the build's page lists each failed test, whether it
+  is new, the slowest tests, and coverage beside the default branch's.
+  `min_coverage` fails a build that covers less.
+- Builds: `matrix:` runs a step for several versions, `services:` runs
+  databases and the like beside a step, and a step can have its own
+  `timeout:` and `retries:`.
+- Builds: **Run again** builds the same commit once more, and a repository
+  without a pipeline gets one to start from.
+- Git hosting: **Tests before the default branch**, off by default: the
+  default branch only takes commits whose builds passed (`CG-220`).
 - **People** (Server → People): an account of the panel's own for its one
   user, the owner. Sign in with Tailscale, or with a password and a 6-digit
   code on the local address, with recovery codes and rules you choose. The

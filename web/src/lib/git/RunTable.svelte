@@ -4,6 +4,7 @@
   import StepBars from './StepBars.svelte';
   import { gitHref } from './diff';
   import { startedBy, took, type BuildRun } from './builds';
+  import { testsLine } from './results';
   import { fmtAgo, fmtDayTime, now } from '../time.svelte';
   let { runs, repo = true }: { runs: BuildRun[]; repo?: boolean } = $props();
 </script>
@@ -18,7 +19,7 @@
           {#if repo}<td><a class="q" href={gitHref({ repo: b.repo, tab: 'files' })}><code>{b.repo}</code></a></td>{/if}
           <td><code>{b.ref}</code></td>
           <td><StepBars steps={b.steps} /></td>
-          <td><BuildBadge state={b.state} /></td>
+          <td><BuildBadge state={b.state} />{#if b.reports?.tests}<small>{testsLine(b.reports.tests)}</small>{/if}</td>
           <td class="nw">{took(b.started, b.finished, now()) || '–'}</td>
           <td class="r nw" title={fmtDayTime(new Date(b.created))}>{fmtAgo(new Date(b.created))}</td>
         </tr>

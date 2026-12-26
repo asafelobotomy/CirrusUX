@@ -39,6 +39,9 @@ const (
 	CodeTagProtected  Code = "CG-210"
 	CodeTagsUnread    Code = "CG-211"
 
+	CodeBuildRequired Code = "CG-220"
+	CodeBuildsUnread  Code = "CG-221"
+
 	CodeNoRepo       Code = "CG-301"
 	CodeRepoName     Code = "CG-302"
 	CodeRepoExists   Code = "CG-303"

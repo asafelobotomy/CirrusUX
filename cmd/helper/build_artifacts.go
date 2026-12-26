@@ -82,3 +82,31 @@ func (b *builder) keepArtifacts() {
 	}
 	os.Remove(path)
 }
+
+// readReports puts what the build's test results and coverage say in its
+// status and log. It returns why the coverage fails the build, or "".
+func (b *builder) readReports(failed bool) string {
+	want := b.req.Pipeline.Reports
+	if want == nil {
+		return ""
+	}
+	if _, err := os.Lstat(b.workspace()); err != nil {
+		return "" // the build never got as far as a workspace
+	}
+	r := build.ReadReports(b.workspace(), *want, b.hide)
+	if failed && r.Tests == nil && r.Coverage == nil {
+		return "" // it failed before there was anything to report
+	}
+	b.st.Reports = r
+	b.logf("\n")
+	if t := r.Tests; t != nil {
+		b.logf("Tests: %d ran, %d failed, %d skipped.\n", t.Total-t.Skipped, t.Failed, t.Skipped)
+	}
+	if c := r.Coverage; c != nil {
+		b.logf("Coverage: %.1f%% (%d of %d).\n", c.Percent(), c.Covered, c.Total)
+	}
+	if r.Problem != "" {
+		b.logf("Reports: %s.\n", r.Problem)
+	}
+	return r.TooLow(want.MinCoverage)
+}

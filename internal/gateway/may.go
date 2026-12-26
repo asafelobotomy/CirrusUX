@@ -109,7 +109,8 @@ var routeNeeds = map[string]need{
 	"GET /api/git/pipelines": seeCode, "GET /api/git/builds/{id}": seeCode, "GET /api/git/builds/{id}/log": seeCode,
 	"GET /api/git/builds/{id}/artifacts": seeCode, "GET /api/git/builds/{id}/record": seeCode, "GET /api/git/builds/{id}/record/{part}": seeCode,
 	"GET /api/git/build-key":            seeCode,
-	"POST /api/git/repos/{name}/builds": ownRepo, "POST /api/git/builds/{id}/cancel": ownBuild,
+	"POST /api/git/repos/{name}/builds": ownRepo, "POST /api/git/builds/{id}/cancel": ownBuild, "POST /api/git/builds/{id}/again": ownBuild,
+	"GET /api/git/repos/{name}/starter": seeCode,
 	"GET /api/git/repos/{name}/secrets": ownRepo, "PUT /api/git/repos/{name}/secrets/{key}": ownRepo, "DELETE /api/git/repos/{name}/secrets/{key}": ownRepo,
 
 	"GET /api/people": owners, "POST /api/people": owners, "PUT /api/people/{id}": owners, "DELETE /api/people/{id}": owners,

@@ -69,6 +69,16 @@ const COPY: Record<string, (a: Args) => Copy> = {
     confirmLabel: 'Restore', changelog: `Restored ${short(a.ref)} in ${a.name}`, undo: 'Delete it again',
   }),
   git_build_settings: (a) => {
+    if (a.require) {
+      const on = a.require === 'yes';
+      return {
+        title: on ? `Only let passed commits onto the default branch of ${a.name}?` : `Let any commit onto the default branch of ${a.name}?`,
+        body: on ? 'A push that moves the default branch to a commit is refused until the builds of that commit have passed. Push it to another branch first. Bringing commits in from GitHub is not held back.' : 'Pushes to the default branch are no longer held back by builds.',
+        confirmLabel: 'Save',
+        changelog: `For ${a.name}: the default branch ${on ? 'only takes commits that passed' : 'takes any commit'}`,
+        undo: 'Put the old setting back',
+      };
+    }
     const when = [a.on_push === 'yes' ? 'on push' : '', a.on_schedule === 'yes' ? 'at the times its pipelines list' : ''].filter(Boolean).join(' and ');
     const wake = a.wake === 'yes' ? ', waking the server if it sleeps' : '';
     const tags = a.tag_from ? ` A push that changes the version in ${a.tag_from} on the default branch tags that commit v<version>.` : '';

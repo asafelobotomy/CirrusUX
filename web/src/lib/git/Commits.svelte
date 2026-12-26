@@ -7,6 +7,7 @@
   import RefPicker from './RefPicker.svelte';
   import { getCommits, type Commit, type Repo } from './api';
   import type { BuildRun } from './builds';
+  import { commitRun } from './results';
   import { gitHref } from './diff';
   import { fmtAgo, fmtDay, fmtDayTime, localMidnight } from '../time.svelte';
   import { GitCommit } from '../icons';
@@ -36,7 +37,7 @@
       <Card>
         <ul class="c-list">
           {#each d.list as c (c.sha)}
-            {@const run = runs.find((b) => b.commit === c.sha)}
+            {@const run = commitRun(runs, c.sha)}
             <li>
               <span class="muted ic"><GitCommit size={16} /></span>
               <div class="c-item"><a href={gitHref({ repo: repo.name, tab: 'commit', sha: c.sha })}>{c.subject}</a><span title={fmtDayTime(new Date(c.time))}>{c.author} · {fmtAgo(new Date(c.time))}</span></div>
