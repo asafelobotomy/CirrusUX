@@ -37,7 +37,6 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - Background moved into tips: an ⓘ after a title opens on hover, tap or
   keyboard focus. A button that can't be pressed says why the same way.
 - docs/WORDING.md has the rules for text in the panel.
-
 - Activity shows how things ended: why an action failed, and a connected
   app's command with its exit code, or that it was stopped or never started.
 
