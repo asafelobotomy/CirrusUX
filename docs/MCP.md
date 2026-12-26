@@ -52,7 +52,8 @@ upgrades, deleting backups, or installing and removing CirrusStore apps.
 Commands can still do whatever their account can.
 
 You can change what an app may do, or disconnect it, at any time. It takes
-hold at once and stops a command the app has running.
+hold at once and stops a command the app has running. What a command
+left in a session of its own (`systemd-run`, `setsid`) goes on.
 
 ## Commands
 

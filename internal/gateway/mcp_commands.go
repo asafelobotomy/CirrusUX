@@ -96,7 +96,7 @@ func (s *Server) commandTool(app MCPApp) mcp.Tool {
 				Stdin   string `json:"stdin"`
 				Timeout int    `json:"timeout_seconds"`
 			}
-			if json.Unmarshal(raw, &q) != nil || strings.TrimSpace(q.Command) == "" || strings.ContainsRune(q.Command, 0) || len(q.Command) > 100<<10 {
+			if json.Unmarshal(raw, &q) != nil || strings.TrimSpace(q.Command) == "" || strings.ContainsRune(q.Command, 0) || len(q.Command) > 90<<10 {
 				return "", mcp.ErrArgs
 			}
 			wait := commandWait
@@ -167,14 +167,11 @@ func (s *Server) sshRun(ctx context.Context, app, account, command, stdin string
 	ctx, cancel := context.WithTimeoutCause(ctx, wait, fmt.Errorf("stopped waiting after %s; it may still be running on the server", wait))
 	defer cancel()
 
-	argv := s.commandArgv(account, command)
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir, cmd.WaitDelay = s.termDir(), 2*time.Second
-	cmd.Env = []string{"LANG=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + s.termDir()}
+	cmd := s.sshCommand(ctx, account, startWords(command))
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
-	var out clipped
+	var out groupSeen
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
 	text := out.String()
@@ -182,7 +179,14 @@ func (s *Server) sshRun(ctx context.Context, app, account, command, stdin string
 		return cmp.Or(text, "(no output, exit code 0)"), nil
 	}
 	if ctx.Err() != nil {
-		return text, context.Cause(ctx)
+		why := context.Cause(ctx)
+		if errors.Is(why, errCutOff) {
+			if err := s.endGroup(account, out.group); err != nil {
+				s.record(AuditEntry{Who: "CirrusUX", What: "A command of a disconnected app couldn't be stopped and may still be running as " + account + ": " + logLine(command)})
+				return text, err
+			}
+		}
+		return text, why
 	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) {

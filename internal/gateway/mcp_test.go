@@ -207,7 +207,7 @@ func TestMCPCommands(t *testing.T) {
 	if n := len(real); real[n-1] != "echo 'a b'" || real[n-3] != "--" || !strings.Contains(strings.Join(real, " "), "StrictHostKeyChecking=yes") {
 		t.Errorf("ssh is run as %q", real)
 	}
-	s.mcpCmd = func(_, command string) []string { return []string{"/bin/sh", "-c", command} }
+	s.mcpCmd = func(_, command string) []string { return []string{"setsid", "/bin/sh", "-c", command} } // a group of its own, as sshd gives
 	s.terms.keyOnce.Do(func() {})
 	s.terms.keyErr = nil // there may be no ssh-keygen here
 	if err := os.MkdirAll(s.termDir(), 0o700); err != nil {
@@ -239,12 +239,10 @@ func TestMCPCommands(t *testing.T) {
 		t.Errorf("a long answer: %d bytes", len(got))
 	}
 	// Cutting the app off stops what it has going.
+	begun, mark := filepath.Join(t.TempDir(), "begun"), filepath.Join(t.TempDir(), "still-going")
 	go func() {
-		for {
-			s.running.mu.Lock()
-			n := len(s.running.by)
-			s.running.mu.Unlock()
-			if n > 0 {
+		for i := 0; i < 1000; i++ {
+			if _, err := os.Stat(begun); err == nil {
 				break
 			}
 			time.Sleep(5 * time.Millisecond)
@@ -252,7 +250,11 @@ func TestMCPCommands(t *testing.T) {
 		do(h, "DELETE", "/api/mcp/apps/"+id, "", ownerPost)
 	}()
 	start := time.Now()
-	if got, bad := callTool(t, h, full, "run_command", `{"command":"exec sleep 30"}`); !bad || !strings.Contains(got, "disconnected the app") || time.Since(start) > 10*time.Second {
+	if got, bad := callTool(t, h, full, "run_command", `{"command":"touch `+begun+`; (sleep 4; touch `+mark+`) & sleep 30; touch `+mark+`"}`); !bad || !strings.Contains(got, "so the command was stopped") || time.Since(start) > 10*time.Second {
 		t.Errorf("cut off part-way: %v %q", bad, got)
+	}
+	time.Sleep(max(0, 5*time.Second-time.Since(start)))
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("the command went on after the app was cut off")
 	}
 }
