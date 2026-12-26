@@ -103,7 +103,7 @@ func TestBuildRunPasses(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, all)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "workspace")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "closed")); !os.IsNotExist(err) {
 		t.Error("workspace left behind")
 	}
 	if log, _ := os.ReadFile(filepath.Join(dir, "log")); !strings.Contains(string(log), "Step 2 of 2: lint") {
@@ -340,5 +340,27 @@ func TestBuildRefusesSecretsThatDontMatch(t *testing.T) {
 	}
 	if len(*calls) != 0 {
 		t.Fatalf("ran %v", *calls)
+	}
+}
+
+// While a step runs, its workspace is out of every other account's reach.
+func TestWorkspaceIsClosedOff(t *testing.T) {
+	var dir string
+	seen := false
+	dir, _ = fakeBuild(t, func(a []string) int {
+		if len(a) > 1 && a[1] == "run" {
+			fi, err := os.Stat(filepath.Join(dir, "closed"))
+			if err != nil || fi.Mode().Perm() != 0o700 {
+				t.Errorf("the folder around the workspace: %v %v", fi, err)
+			}
+			if !strings.Contains(strings.Join(a, " "), "src="+filepath.Join(dir, "closed", "workspace")+",") {
+				t.Error("the step got another folder:", a)
+			}
+			seen = true
+		}
+		return 0
+	})
+	if _, err := buildRun(conf{ContainerRuntime: "docker"}, testJob); err != nil || !seen {
+		t.Error(err, seen)
 	}
 }

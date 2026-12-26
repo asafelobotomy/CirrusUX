@@ -3,8 +3,6 @@ package githost
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,20 +129,21 @@ func (h *Host) EditFile(ctx context.Context, name, branch, file string, content 
 		return "", "", err
 	}
 	// A throwaway index holds the branch's files with the one changed.
-	b := make([]byte, 6)
-	_, _ = rand.Read(b)
-	index := filepath.Join(h.Dir, ".tmp-index-"+hex.EncodeToString(b))
-	defer os.Remove(index)
-	defer os.Remove(index + ".lock")
-	env := []string{"GIT_INDEX_FILE=" + index}
+	tmp, err := os.MkdirTemp(h.home, "index-*")
+	if err != nil {
+		return "", "", err
+	}
+	defer os.RemoveAll(tmp)
+	b := box{write: []string{p, tmp}}
+	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
 	var tree limitWriter
 	tree.n = 4096
 	for _, args := range [][]string{{"read-tree", old}, {"update-index", "--add", "--cacheinfo", mode + "," + strings.TrimSpace(blob.buf.String()) + "," + file}} {
-		if err := h.execIn(ctx, p, nil, &limitWriter{n: 4096}, env, args...); err != nil {
+		if err := h.execBox(ctx, b, p, nil, &limitWriter{n: 4096}, env, args...); err != nil {
 			return "", "", Errf(CodePath, "%q can't be written there: a file is in the way of one of its folders", file)
 		}
 	}
-	if err := h.execIn(ctx, p, nil, &tree, env, "write-tree"); err != nil {
+	if err := h.execBox(ctx, b, p, nil, &tree, env, "write-tree"); err != nil {
 		return "", "", err
 	}
 	if cur, _ := h.run(ctx, p, 4096, "rev-parse", old+"^{tree}"); strings.TrimSpace(string(cur)) == strings.TrimSpace(tree.buf.String()) {

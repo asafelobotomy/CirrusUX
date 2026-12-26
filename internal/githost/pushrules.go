@@ -122,6 +122,7 @@ func (h *Host) InstallHooks(exe string) (string, error) {
 	}
 	script := "#!/bin/sh\n# Written by CirrusUX at each start. Checks a push against the repository's rules.\nexec '" +
 		strings.ReplaceAll(exe, "'", `'\''`) + "' " + hookSubcmd + " " + hookName + "\n"
+	h.programs = append(h.programs, exe)
 	path := filepath.Join(dir, hookName)
 	if old, err := os.ReadFile(path); err == nil && string(old) == script {
 		return dir, nil

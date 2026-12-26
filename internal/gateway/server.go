@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"os"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -177,28 +176,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s.notices, s.started = openNotices(filepath.Join(cfg.DataDir, "notices.json")), time.Now()
 	s.cli = openCLI(filepath.Join(cfg.DataDir, "cli.json"))
 	if cfg.Git {
-		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
-		if err != nil {
-			slog.Error("git hosting is off", "code", githost.CodeOff, "err", err)
-		} else {
-			h.AllowPrivateImport = cfg.GitImportPrivate
-			s.gitHooks = os.DevNull
-			if exe, err := os.Executable(); err != nil {
-				slog.Warn("push rules are off: the gateway's own program wasn't found", "err", err)
-			} else if dir, err := h.InstallHooks(exe); err != nil {
-				slog.Warn("push rules are off: the hook couldn't be written", "err", err)
-			} else {
-				s.gitHooks = dir
-			}
-			s.git, s.gitTokens = h, openGitTokens(filepath.Join(cfg.DataDir, "git-tokens.json"))
-			s.gitPeople = openGitPeople(filepath.Join(cfg.DataDir, "git-people.json"))
-			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
-			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
-			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
-			s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
-			s.deps = openDeps(filepath.Join(cfg.DataDir, "git-deps.json"))
-			s.signing = openSigningKeys(filepath.Join(cfg.DataDir, "git-signing-keys.json"))
-		}
+		s.openGit()
 	}
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {
 		s.dropShared() // it was switched off by a version that kept them, or with Git hosting off
@@ -288,7 +266,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"setup": c.Setup, "tz": c.TZName, "wake": s.power.CanWake(), "wakeVia": c.Wake,
 		"assistant": map[string]any{"enabled": s.assistantLevel() != "off", "name": s.assistantName(), "logs": s.assistantLevel() == "logs"},
 		"git":       s.git != nil,
-		"terminal":  c.Terminal.On,
+		// Why git runs without its sandbox, "" when it has it.
+		"gitNoSandbox": s.gitNoSandbox(),
+		"terminal":     c.Terminal.On,
 		// Signed in with the local address's password: the panel offers to sign out.
 		"local": viaLocal(r),
 		// The panel is for one person, so nothing about others is offered.
