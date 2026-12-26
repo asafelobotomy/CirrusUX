@@ -18,6 +18,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - `cirrusux` has commands for Git: `repos`, `pr`, `builds`, `releases` and
   `secrets`. Inside a clone they know which repository is meant, and
   `builds run --wait` follows a build to its end for scripts.
+- `cirrusux` has commands for the rest of the panel: `files`, `store`,
+  `updates`, `network`, `models`, `ask` and `chats`. `--wait` follows an
+  install or update to its end, and `cirrusux completion` lets bash, zsh and
+  fish complete commands with Tab.
 - Git can sign in through `cirrusux`, with a password that works for git
   only and for an hour: `cirrusux repos clone`, or `cirrusux git setup`.
 - **Settings → Command line** lists its keys, sets each to **Full access**

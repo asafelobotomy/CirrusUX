@@ -64,11 +64,14 @@ it may do, in **Settings → Command line**; both take hold at once.
 | `wake [--wait]`, `sleep`, `awake 30\|120\|forever\|off` | Power |
 | `logs NAME [--lines N]` | An app's recent log |
 | `activity [--limit N]` | What was changed lately |
+| `files`, `store`, `updates`, `network` | [Below](#the-server) |
+| `models`, `ask`, `chats` | [Below](#language-models) |
 | `repos`, `repos create NAME`, `repos clone NAME [FOLDER]` | Git repositories |
 | `pr`, `builds`, `releases`, `secrets`, `git` | [Below](#repositories) |
 | `actions [ACTION]` | Every action, or what one does and takes |
 | `do ACTION [NAME=VALUE…]` | Take any action by name |
 | `api [METHOD] PATH [--data FILE]` | Call any of the panel's addresses |
+| `completion bash\|zsh\|fish` | [Complete commands with Tab](#completing-with-tab) |
 
 `cirrusux help COMMAND` says more about one.
 
@@ -79,6 +82,54 @@ cirrusux actions git_rename
 cirrusux do git_rename name=notes to=journal
 cirrusux api /api/git/trash
 ```
+
+## The server
+
+| Command | |
+|---|---|
+| `files`, `files PATH` | The drives, or what is in a folder. Paths on the server start with `/` |
+| `files get PATH [--output FILE]` | Download a file |
+| `files put FILE… PATH` | Upload files into a folder, or one file under a new name. It never replaces a file |
+| `files folder PATH`, `files move PATH TO`, `files delete PATH` | Make a folder, move or rename, delete |
+| `files deleted`, `files restore ID` | What was deleted, and put it back |
+| `store`, `store show APP` | CirrusStore's apps, or one and its choices |
+| `store install APP [NAME=VALUE…] [--wait]`, `store remove APP [--wait]` | Install or remove an app |
+| `store sources`, `store check` | Where the apps come from, and look there for new ones |
+| `updates`, `updates check` | The updates known, or look for new ones |
+| `updates install APP… [--wait]` | Update these apps. `all` is every app, `system` the operating system, `cirrusux` the server's CirrusUX and `gateway` a separate gateway's |
+| `updates back APP [--wait]` | Go back to the version before; also `cirrusux` and `gateway` |
+| `network` | Addresses, DNS and Tailscale's settings |
+| `network dns SERVER… [--search DOMAINS]`, `network dns off` | Set the DNS servers, or use the system's own |
+| `network tailscale [dns=on\|off] [routes=on\|off]` | What the server takes from the tailnet |
+| `network keep`, `network undo` | Keep a network change, or undo it now |
+
+The file manager and network changes have to be switched on for the server
+([FILES.md](FILES.md), [CONFIG.md](CONFIG.md)). A network change goes back
+in two minutes unless you run `cirrusux network keep`.
+
+```sh
+cirrusux store show kavita
+cirrusux store install kavita books=/srv/media/books web=5001 --wait
+```
+
+## Language models
+
+| Command | |
+|---|---|
+| `ask TEXT [--model NAME]` | Ask a model. `ask -` sends what is on standard input |
+| `ask TEXT --chat ID` | Go on with a conversation; `--chat last` with the newest |
+| `chats`, `chats show ID`, `chats delete ID` | Your conversations, the same as in Chat |
+| `models` | The models you can ask |
+| `models find` | Look for model servers on your server |
+| `models add KIND [ADDRESS] [--name NAME] [--model NAME,…] [--key] [--mine]` | Add a model server. It asks for the key if the kind needs one |
+| `models test NAME`, `models remove NAME` | Try a connection, or remove it |
+| `models use MODEL` | Use this model first |
+| `models download MODEL` | Have Ollama download a model |
+
+What a model suggests doing isn't done: `ask` prints the command for it.
+`--mine` says that the model server is yours, on your own network, so it
+gets the server's data unmasked, except passwords and keys
+([CHAT.md](CHAT.md)).
 
 ## Repositories
 
@@ -119,6 +170,18 @@ git push && cirrusux builds run --wait --yes && cirrusux releases create v1.4.0 
 `--output FILE` says where a download goes, `-` for standard output.
 Without it a download never replaces a file.
 
+## Completing with Tab
+
+Add the line for your shell to its settings:
+
+```sh
+source <(cirrusux completion bash)     # ~/.bashrc
+source <(cirrusux completion zsh)      # ~/.zshrc, after compinit
+cirrusux completion fish | source      # ~/.config/fish/config.fish
+```
+
+It completes commands and flags, and asks no server for it.
+
 ## Before it changes something
 
 It says what will happen and whether that can be undone, and asks. When it
@@ -134,8 +197,8 @@ Activity, with the name of the key.
 
 `--json` prints JSON, and everything that isn't the result goes to
 standard error. `--no-input` never asks. A command that starts something
-waits until it has ended, except a backup and a wake, which go on by
-themselves: add `--wait`.
+waits until it has ended, except a backup, a wake, and installing, removing
+or updating, which go on by themselves: add `--wait`.
 
 | Exit code | |
 |---|---|
