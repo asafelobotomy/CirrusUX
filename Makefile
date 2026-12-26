@@ -5,14 +5,15 @@ GO      ?= go
 BIN     := bin
 # VERSION is the single source of the version number (see `make bump`).
 VERSION := $(shell cat VERSION)
-COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+# A CirrusUX build has no .git folder; it gives the commit as CIRRUS_COMMIT.
+COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || printf '%.7s\n' "$${CIRRUS_COMMIT:-unknown}")
 STAMP   := -X cirrusux/internal/version.Version=$(VERSION) -X cirrusux/internal/version.Commit=$(COMMIT)
 LDFLAGS := -s -w $(STAMP)
 
 # Development only: a fixed token for the local gateway and agent.
 DEV_TOKEN := dev-only-token-not-a-secret-0123456789
 
-.PHONY: all web web-stub build build-go test lint ci release-local test-host dev-gateway dev-agent store-site bump clean
+.PHONY: all web web-stub build build-go test test-go test-web lint ci release-local test-host dev-gateway dev-agent store-site bump clean
 
 all: build
 
@@ -39,11 +40,17 @@ build-go:
 	mkdir -p $(BIN)
 	$(foreach b,$(BINARIES),CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN)/$(word 1,$(subst :, ,$(b))) ./cmd/$(word 2,$(subst :, ,$(b)))$(newline))
 
-test: web-stub
+# test is both halves; each also runs alone, as a step of .cirrus/build.yml
+# does in an image that has only Go or only Node.
+test: test-go test-web
+
+test-go: web-stub
 	scripts/check-file-length.sh
 	test -z "$$(gofmt -l .)" || { gofmt -l .; echo "run gofmt -w ."; exit 1; }
 	$(GO) vet ./...
 	$(GO) test ./...
+
+test-web:
 	cd web && npm run check && npm test
 
 # Deeper checks than vet: staticcheck (staticcheck.conf), and deadcode for

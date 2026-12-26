@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '../src/lib/git/diff.ts';
 import { fmtBytes } from '../src/lib/format.ts';
-import { fmtBuildTime, isOver, modeArgs, pushMode, stateText, stateTone, took } from '../src/lib/git/builds.ts';
+import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
@@ -104,4 +104,28 @@ test('the push setting is one choice of three', () => {
   assert.deepEqual(modeArgs('off'), { on_push: 'no', wake: 'no' });
   assert.deepEqual(modeArgs('wait'), { on_push: 'yes', wake: 'no' });
   assert.deepEqual(modeArgs('wake'), { on_push: 'yes', wake: 'yes' });
+});
+
+test('the pipelines of a .cirrus folder, build first', () => {
+  const entries = [
+    { name: 'release.yml', type: 'file' }, { name: 'notes.md', type: 'file' }, { name: 'build.yml', type: 'file' },
+    { name: 'aur.yml', type: 'file' }, { name: 'old.yml', type: 'folder' }, { name: 'Bad Name.yml', type: 'file' },
+  ];
+  assert.deepEqual(pipelineNames(entries), ['build', 'aur', 'release']);
+  assert.deepEqual(pipelineNames([]), []);
+  assert.equal(pipelineFile('release'), '.cirrus/release.yml');
+  assert.equal(pipelineFile(''), '.cirrus/build.yml');
+});
+
+test('the panel follows a build until its log and kept files are here', () => {
+  const at = new Date('2026-01-01T12:00:00Z');
+  const b = { state: 'passed', logSize: 10, finished: '2026-01-01T11:59:00Z' } as BuildRun;
+  assert.equal(stillChanging({ ...b, state: 'running' }, 10, at), true);
+  assert.equal(stillChanging(b, 4, at), true);
+  assert.equal(stillChanging(b, 10, at), false);
+  const kept = { ...b, artifacts: { files: 2, bytes: 9 } };
+  assert.equal(stillChanging(kept, 10, at), true);
+  assert.equal(stillChanging({ ...kept, artifactsReady: true }, 10, at), false);
+  // Files that never arrive aren't waited on for ever.
+  assert.equal(stillChanging({ ...kept, finished: '2026-01-01T11:40:00Z' }, 10, at), false);
 });

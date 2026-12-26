@@ -168,6 +168,9 @@ func (a *Agent) watchBuild(ctx context.Context, job string) {
 		}
 		from = reply.Size
 		if build.Finished(st.State) && from >= logSize(filepath.Join(dir, "log")) {
+			if st.Artifacts != nil {
+				a.sendArtifacts(ctx, job)
+			}
 			return
 		}
 		if len(chunk) < logChunk {
@@ -249,4 +252,48 @@ func (a *Agent) resumeBuilds(ctx context.Context) {
 			go a.watchBuild(ctx, e.Name())
 		}
 	}
+}
+
+// sendArtifacts sends the files a build kept to the gateway, trying a few
+// times. The gateway takes them once; a second copy is refused, which
+// counts as sent.
+func (a *Agent) sendArtifacts(ctx context.Context, job string) {
+	path := filepath.Join(buildsDir, job, build.ArtifactsFile)
+	for try := 0; try < 5 && ctx.Err() == nil; try++ {
+		done, err := a.postArtifacts(ctx, job, path)
+		if done {
+			return
+		}
+		slog.Warn("build files", "build", job, "err", err)
+		sleepCtx(ctx, 15*time.Second)
+	}
+}
+
+func (a *Agent) postArtifacts(ctx context.Context, job, path string) (done bool, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return true, err // removed since, or never ours to read: nothing to send
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		return true, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.endpoint("builds/"+job+"/artifacts"), f)
+	if err != nil {
+		return true, err
+	}
+	req.ContentLength = fi.Size()
+	req.Header.Set("Authorization", "Bearer "+a.cfg.Token)
+	req.Header.Set("Content-Type", "application/gzip")
+	resp, err := sourceClient.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusConflict, http.StatusNotFound, http.StatusGone, http.StatusRequestEntityTooLarge:
+		return true, nil
+	}
+	return false, fmt.Errorf("gateway: %s", resp.Status)
 }

@@ -54,15 +54,16 @@ func RunArgs(r Request, i int, workspace, cache string, lim Limits) []string {
 		"--network", Network,
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
-		"--user", fmt.Sprintf("%d:%d", UID, UID),
-		"--read-only",
+	}
+	args = append(args, userArgs(s.Root)...)
+	args = append(args,
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g",
 		"--memory", mem, "--memory-swap", mem,
 		"--cpus", strconv.Itoa(lim.CPUs),
 		"--pids-limit", strconv.Itoa(lim.Pids),
-		"--mount", "type=bind,src=" + workspace + ",dst=" + Workspace,
+		"--mount", "type=bind,src="+workspace+",dst="+Workspace,
 		"--workdir", Workspace,
-	}
+	)
 	if cache != "" {
 		args = append(args, "--mount", "type=bind,src="+cache+",dst="+CacheMount)
 	}
@@ -86,6 +87,26 @@ func RunArgs(r Request, i int, workspace, cache string, lim Limits) []string {
 		args = append(args, "--env", n)
 	}
 	return append(args, "--entrypoint", "/bin/sh", s.Image, "-c", Script(s.Commands))
+}
+
+// rootCaps are what a step that runs as root (root: true) may do: own and
+// change files, switch user, and chroot, which package managers need to
+// install software. Nothing that reaches the network stack, devices, the
+// kernel or other processes outside the container.
+var rootCaps = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "SETGID", "SETUID", "SETFCAP", "SYS_CHROOT", "KILL"}
+
+// userArgs is who a step runs as. Most run as UID with the image's files
+// read-only. A root step is root inside its container only, with rootCaps
+// and files it can change, and is still held by everything else here.
+func userArgs(root bool) []string {
+	if !root {
+		return []string{"--user", fmt.Sprintf("%d:%d", UID, UID), "--read-only"}
+	}
+	args := []string{"--user", "0:0"}
+	for _, c := range rootCaps {
+		args = append(args, "--cap-add", c)
+	}
+	return args
 }
 
 // Script runs commands in order and stops at the first that fails, showing

@@ -18,6 +18,10 @@ type buildConf struct {
 	MaxMinutes int
 	CacheMB    int
 	Parallel   int
+	// Root lets a pipeline's steps ask to run as root in their container.
+	Root bool
+	// ArtifactsMB is the most a build's kept files may add up to.
+	ArtifactsMB int
 }
 
 // Defaults for a step's container and a build's length.
@@ -27,6 +31,7 @@ const (
 	defaultBuildMinutes  = 60
 	defaultBuildCacheMB  = 5120
 	defaultBuildParallel = 2
+	defaultArtifactsMB   = 256
 	buildPids            = 1024
 )
 
@@ -55,6 +60,13 @@ func (b buildConf) cacheMB() int {
 	return b.CacheMB
 }
 
+func (b buildConf) artifactBytes() int64 {
+	if b.ArtifactsMB == 0 {
+		return defaultArtifactsMB << 20
+	}
+	return int64(b.ArtifactsMB) << 20
+}
+
 // maxParallel is how many builds run at once; the rest wait their turn.
 func (b buildConf) maxParallel() int {
 	if b.Parallel == 0 {
@@ -78,6 +90,14 @@ func init() {
 		c.Build.On = v == "yes"
 		return nil
 	}
+	keys["BUILD_ROOT"] = func(c *conf, v string) error {
+		if v != "yes" && v != "no" {
+			return fmt.Errorf("yes or no")
+		}
+		c.Build.Root = v == "yes"
+		return nil
+	}
+	keys["BUILD_ARTIFACTS_MB"] = number(1, 1024, func(c *conf) *int { return &c.Build.ArtifactsMB })
 	keys["BUILD_SUBNET"] = func(c *conf, v string) error {
 		p, err := netip.ParsePrefix(v)
 		if err != nil || !p.Addr().Is4() || p.Bits() < 16 || p.Bits() > 28 || p.Masked() != p {

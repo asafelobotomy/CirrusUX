@@ -47,6 +47,12 @@ type BuildRun struct {
 	// until the server is awake; DispatchedAt is when the server was told.
 	Auto         bool       `json:"auto,omitempty"`
 	DispatchedAt *time.Time `json:"dispatchedAt,omitempty"`
+	// Artifacts are the files the build kept, as the server counted them;
+	// ArtifactsReady says the gateway has them, to download.
+	Artifacts      *build.Artifacts `json:"artifacts,omitempty"`
+	ArtifactsReady bool             `json:"artifactsReady,omitempty"`
+	// File is the pipeline file, when it isn't .cirrus/build.yml.
+	File string `json:"file,omitempty"`
 }
 
 // view is a build as the panel sees it.
@@ -150,6 +156,7 @@ func (b *buildStore) prune(repo string) {
 			delete(b.runs, r.ID)
 			os.Remove(filepath.Join(b.dir, r.ID+".json"))
 			os.Remove(b.logPath(r.ID))
+			os.Remove(b.artifactsPath(r.ID))
 		}
 	}
 }
@@ -209,6 +216,9 @@ func (b *buildStore) update(id string, change func(r *BuildRun) error) (BuildRun
 // applyStatus takes the status the agent sent.
 func applyStatus(r *BuildRun, st build.Status, now time.Time) {
 	r.State, r.Steps, r.Error, r.Updated = st.State, st.Steps, st.Error, now
+	if !r.ArtifactsReady {
+		r.Artifacts = st.Artifacts
+	}
 	started := st.Started
 	r.Started, r.Finished = &started, st.Finished
 }

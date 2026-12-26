@@ -24,7 +24,7 @@ func TestStartAndWatchBuild(t *testing.T) {
 	req := build.Request{Job: buildJob, Repo: "notes", Ref: "main", Commit: strings.Repeat("b", 40), Pipeline: p}
 	var mu sync.Mutex
 	var gotLog []byte
-	var lastState string
+	var lastState, gotFiles string
 	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer tok" {
 			w.WriteHeader(401)
@@ -45,6 +45,11 @@ func TestStartAndWatchBuild(t *testing.T) {
 			}
 			lastState = p.Status.State
 			json.NewEncoder(w).Encode(progressReply{Size: int64(len(gotLog))})
+		case "/agent/builds/" + buildJob + "/artifacts":
+			body, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			gotFiles = string(body)
+			mu.Unlock()
 		default:
 			w.WriteHeader(404)
 		}
@@ -72,6 +77,8 @@ func TestStartAndWatchBuild(t *testing.T) {
 		st := build.NewStatus(req, time.Now())
 		now := time.Now()
 		st.State, st.Finished = build.Passed, &now
+		st.Artifacts = &build.Artifacts{Files: 1, Bytes: 8}
+		os.WriteFile(filepath.Join(dir, build.ArtifactsFile), []byte("the pack"), 0o600)
 		fsutil.WriteJSON(filepath.Join(dir, "status.json"), st, 0o644)
 		os.WriteFile(filepath.Join(dir, "log"), []byte("all of the log\n"), 0o644)
 		return []string{"started"}, nil
@@ -85,14 +92,14 @@ func TestStartAndWatchBuild(t *testing.T) {
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		mu.Lock()
-		done := string(gotLog) == "all of the log\n" && lastState == build.Passed
+		done := string(gotLog) == "all of the log\n" && lastState == build.Passed && gotFiles == "the pack"
 		mu.Unlock()
 		if done {
 			return
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatalf("gateway got %q, %s", gotLog, lastState)
+	t.Fatalf("gateway got %q, %s, files %q", gotLog, lastState, gotFiles)
 }
 
 func TestStartBuildRefusesBadID(t *testing.T) {

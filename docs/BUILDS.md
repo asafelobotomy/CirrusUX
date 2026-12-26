@@ -6,6 +6,9 @@ you pick a branch or tag on its **Builds** tab and press **Run build**. The
 server runs each step in a fresh container, and the panel shows each step's
 result and the whole log as it runs.
 
+If your repositories use GitHub Actions today, [Coming from GitHub
+Actions](#coming-from-github-actions) says what moves over and how.
+
 It is off until you turn it on. Builds start when you press Run build and
 confirm it, or, for a repository where you've turned on **Builds on push**,
 when someone pushes to it. Every build is in the Changelog.
@@ -26,6 +29,8 @@ BUILDS=yes
 #BUILD_MAX_PARALLEL=2     # builds running at once; the rest wait their turn
 #BUILD_SUBNET=10.231.0.0/24
 #BUILD_CACHE_MB=5120     # the most one cache folder may hold before it starts empty
+#BUILD_ARTIFACTS_MB=256  # the most the files one build keeps may add up to
+#BUILD_ROOT=no           # yes lets a step ask to run as root in its container
 ```
 
 The agent runs the helper's `build-job` and `build-cancel` through sudo.
@@ -63,6 +68,9 @@ steps:
   (`node:24@sha256:…`) to be sure what runs.
 - **commands**: run one after another with `sh -e`, each shown in the log
   before it runs. A `|` block is one command over several lines.
+- **root**: `true` runs the step as root inside its container, so it can
+  install packages. Only on a server that allows it; see [Steps that
+  install packages](#steps-that-install-packages).
 - **env**: plain variables. `HOME`, `CI`, `PATH` and names starting with
   `CIRRUS_` are CirrusUX's. Don't put secrets in the file: anyone who can
   read the repository can read them.
@@ -105,7 +113,7 @@ characters to 8 KB. Up to 20 a step and 50 a repository.
   so they're in backups of it. Treat the backup like the secrets.
 
 **Caches.** `cache:` gives every step `/cache`, a folder that stays between
-builds (set `GOCACHE`, `npm_config_cache` and the like to point there;
+builds (set `GOCACHE` and `GOPATH`, `CARGO_HOME`, `npm_config_cache` and the like to point there;
 `CIRRUS_CACHE` holds the path). Pushed and hand-started builds have separate
 caches, so a push can't plant something a build with secrets then uses. A
 cache over `BUILD_CACHE_MB` starts empty (the log says so), and one unused
@@ -116,6 +124,80 @@ unless set), and only one build at a time uses a cache folder. A build that
 has to wait says why in its log and starts when its turn comes; its time
 limit counts from then. One that has waited an hour fails and says so.
 Cancel works while it waits.
+
+## Files a build keeps
+
+```yaml
+artifacts:
+  - dist              # a folder, with everything in it
+  - build/*.tar.gz    # * and ? stand for parts of a name
+  - report.html
+steps: …
+```
+
+When the steps are over, passed or failed, the server packs the files
+these paths name into one `.tar.gz`, and the build's page offers it as a
+download. Screenshots from a failed test are kept as well as a passed
+build's binaries; a cancelled build keeps nothing.
+
+- Paths are in the repository's folder (`/workspace`). Up to 20 of them.
+  Links are left out, so a build can't make the server pack a file from
+  outside its workspace.
+- A build keeps up to `BUILD_ARTIFACTS_MB` (256 MB unless set, 1024 at
+  most) and 5,000 files. Over that, nothing is kept and the log says so.
+- The panel keeps the files of each repository's 10 newest builds that
+  have any; older builds keep their log but lose their files. The pack
+  stays on the server, readable by the agent only, for a day.
+- Whoever can open the panel can download them. Don't keep a file that
+  holds a secret.
+
+## More than one pipeline
+
+`.cirrus/build.yml` is the pipeline pushes run. A repository can keep
+others beside it, such as `.cirrus/release.yml` or `.cirrus/nightly.yml`
+(lower-case letters, digits, `_` and `-`). When the branch or tag you
+picked has any, the Builds tab shows a **Pipeline** choice next to it.
+These run only when you press Run build, so they are where steps that use
+secrets belong: a release, a deploy, a package upload.
+
+## Steps that install packages
+
+A step runs as an ordinary user and can't change its image, so it can't
+`apt-get install` or `pacman -S`. Where an image with the tools already in
+it exists, use that. Where it doesn't, a step can ask to be root:
+
+```yaml
+steps:
+  - name: test
+    image: archlinux:latest
+    root: true
+    commands:
+      - pacman -Syu --noconfirm --needed base-devel cmake ninja qt6-base
+      - cmake -B build -G Ninja && cmake --build build
+      - ctest --test-dir build --output-on-failure
+```
+
+This is off until the server's owner sets `BUILD_ROOT=yes` in helper.env;
+without it, a pipeline with such a step fails before anything runs and says
+why. A root step:
+
+- is root only inside its own container, with the image's files writable,
+  and may own and change files, switch user and chroot (what package
+  managers need). It gets nothing else: no privileged mode, no devices, no
+  mounting, no network settings, no other containers' processes;
+- is on the same closed network, with the same limits, as any step;
+- can't install for later steps: each step starts from its image again.
+  Install and use in the same step. What it writes in `/workspace` and
+  `/cache` stays, and is handed back to the ordinary user afterwards.
+
+What changes is how much stands between a pipeline and the server. An
+ordinary step is an unprivileged user in a container; a root step is the
+kernel's root user held in by the container alone, so a flaw in the
+container runtime or the kernel that lets root out is worth more to
+whoever can push to a repository. Turn it on if you trust everyone who can
+push as you would with a shell on the server's containers, which is what
+GitHub's own `container:` jobs assume. `sudo` isn't needed in a root step
+(and `sudo` from another user doesn't work in any step).
 
 ## Builds on push
 
@@ -181,7 +263,15 @@ anything runs. Builds use the same container runtime as your apps, but
 their own network, and each container is removed after its step.
 
 The source is the commit as `git archive` makes it: no `.git` folder, and
-no submodules.
+no submodules. A script that asks git which files are the project's
+(`git ls-files`, `git diff --exit-code`) works after
+
+```sh
+git init -q . && git add -A
+```
+
+in an image that has git. The commit is in `CIRRUS_COMMIT`; history, tags
+and `git describe` aren't there.
 
 ## While it runs
 
@@ -206,3 +296,69 @@ name.
 - The source is up to 1 GB packed and 2 GB unpacked.
 - The workspace has no size limit of its own: it uses the server's disk.
 - A pipeline file is up to 64 KB, with up to 50 commands a step.
+
+## Coming from GitHub Actions
+
+A workflow file doesn't run here as it is: there are no `uses:` actions, and
+a pipeline is one list of steps. Most of what a workflow does has a direct
+counterpart.
+
+| In a workflow | Here |
+|---|---|
+| `.github/workflows/ci.yml` | `.cirrus/build.yml` |
+| Other workflows (`release.yml`, …), `workflow_dispatch` | [Other pipelines](#more-than-one-pipeline), started with Run build |
+| `on: push`, `branches:` | [Builds on push](#builds-on-push), `branches:` in the pipeline |
+| `on: pull_request` | There are no pull requests: push the branch, and it builds |
+| `jobs:` side by side, `needs:` | Steps, one after another, sharing `/workspace` |
+| `runs-on:` + `container:` | Each step's `image:` |
+| `actions/checkout` | Not needed: the source is already in `/workspace` |
+| `actions/setup-go`, `setup-node`, `setup-python`, `dtolnay/rust-toolchain` | An image that has it: `golang:1.27`, `node:26`, `python:3.14`, `rust:1` |
+| `sudo apt-get install`, `pacman -S` in a `container:` job | A [root step](#steps-that-install-packages), or an image with the packages |
+| `actions/cache`, `Swatinem/rust-cache` | `cache: true`, and point the tool at `/cache` (`CARGO_HOME`, `GOCACHE`, `npm_config_cache`) |
+| `actions/upload-artifact` | [`artifacts:`](#files-a-build-keeps) |
+| `actions/download-artifact` between jobs | Not needed: later steps see earlier steps' files |
+| `secrets.NAME` | `secrets: [NAME]` on the step, in a pipeline you start by hand |
+| `secrets.GITHUB_TOKEN`, `gh release create` | A token of your own as a secret, in an image with `gh` |
+| `env:`, `working-directory:` | `env:`, and `cd` in the command |
+| `timeout-minutes:` | `timeout:` for the whole pipeline |
+| `$GITHUB_SHA`, `$GITHUB_REF_NAME`, `$GITHUB_REPOSITORY` | `$CIRRUS_COMMIT`, `$CIRRUS_REF`, `$CIRRUS_REPO` |
+| `$GITHUB_WORKSPACE`, `$RUNNER_TEMP` | `/workspace`, `/tmp` |
+
+A job that sets up a tool and runs a few commands becomes one step:
+
+```yaml
+# .github/workflows/ci.yml                 # .cirrus/build.yml
+jobs:                                      cache: true
+  test:                                    steps:
+    runs-on: ubuntu-latest                   - name: test
+    steps:                                     image: rust:1
+      - uses: actions/checkout@…               env:
+      - uses: dtolnay/rust-toolchain@…           CARGO_HOME: /cache/cargo
+        with: { components: clippy }             CARGO_TARGET_DIR: /cache/target
+      - uses: Swatinem/rust-cache@…            commands:
+      - run: cargo clippy -- -D warnings         - rustup component add clippy
+      - run: cargo test --locked                 - cargo clippy -- -D warnings
+                                                 - cargo test --locked
+```
+
+What has no counterpart yet, so those jobs stay where they are or run by
+hand:
+
+- **Scheduled runs** (`on: schedule`). Nothing here starts by the clock.
+- **Tags starting a build.** Pick the tag and press Run build.
+- **A matrix.** Write a step per variant.
+- **Steps that run after a failure** (`if: always()`), other than keeping
+  files, and steps that may fail (`continue-on-error`).
+- **Another repository's source, or a workflow shared between
+  repositories.** A step can clone a public repository from the internet,
+  but can't reach this server's own Git, so it can't fetch a private
+  repository kept here.
+- **Anything that needs the machine itself**: kernel modules
+  (`modprobe vkms`), `docker build` or `docker run` inside a step,
+  Flatpak's builder, extra capabilities (`--cap-add`), user namespaces.
+- **GitHub's own services**: build attestations, Pages, code scanning
+  uploads, Dependabot. Publishing a GitHub release from a step works with
+  a token, since a step can reach the internet.
+
+CirrusUX's own `.cirrus/build.yml` and `.cirrus/release.yml` are worked
+examples of a workflow moved over.

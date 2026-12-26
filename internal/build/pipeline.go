@@ -6,6 +6,7 @@
 package build
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -17,6 +18,21 @@ import (
 
 // File is where a repository keeps its pipeline.
 const File = ".cirrus/build.yml"
+
+// A repository can keep more pipelines beside File, each started by hand:
+// .cirrus/<name>.yml, such as .cirrus/release.yml.
+var pipelineNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+
+// FileFor is the pipeline file called name; "" and "build" are File.
+func FileFor(name string) (string, error) {
+	if name == "" {
+		name = "build"
+	}
+	if !pipelineNameRe.MatchString(name) {
+		return "", fmt.Errorf("a pipeline's name is lower-case letters, digits, _ and -, as in .cirrus/release.yml")
+	}
+	return ".cirrus/" + name + ".yml", nil
+}
 
 // Limits on a pipeline. The helper has its own, smaller, time limit.
 const (
@@ -46,6 +62,9 @@ type Pipeline struct {
 	// Cache names a per-repository folder that survives between builds,
 	// at /cache in every step. "" is none.
 	Cache string `json:"cache,omitempty"`
+	// Artifacts are the files to keep when the build ends: paths in the
+	// workspace, which may use * and ? (artifacts.go).
+	Artifacts []string `json:"artifacts,omitempty"`
 }
 
 // Step runs its commands, in order, in a fresh container of Image, with
@@ -59,6 +78,9 @@ type Step struct {
 	// Secrets are the names of the repository's secrets this step gets, as
 	// environment variables. Only a build started by hand has them.
 	Secrets []string `json:"secrets,omitempty"`
+	// Root runs the step as root inside its container, so it can install
+	// packages. Only a server that allows it (BUILD_ROOT=yes) runs one.
+	Root bool `json:"root,omitempty"`
 }
 
 var (
@@ -79,7 +101,7 @@ var reservedEnv = []string{"HOME", "CI", "PATH"}
 // Parse reads and checks a pipeline file.
 func Parse(src []byte) (Pipeline, error) {
 	if len(src) > MaxFileBytes {
-		return Pipeline{}, fmt.Errorf("%s is over %d KB", File, MaxFileBytes>>10)
+		return Pipeline{}, fmt.Errorf("the file is over %d KB", MaxFileBytes>>10)
 	}
 	doc, err := parseYAML(string(src))
 	if err != nil {
@@ -89,7 +111,7 @@ func Parse(src []byte) (Pipeline, error) {
 	if !ok {
 		return Pipeline{}, fmt.Errorf("the file should start with steps:")
 	}
-	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "cache"); err != nil {
+	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "cache", "artifacts"); err != nil {
 		return Pipeline{}, err
 	}
 	p := Pipeline{Minutes: DefaultMinutes}
@@ -102,18 +124,8 @@ func Parse(src []byte) (Pipeline, error) {
 			return Pipeline{}, err
 		}
 	}
-	if b, ok := top["branches"]; ok && b != nil {
-		list, ok := b.([]any)
-		if !ok {
-			return Pipeline{}, fmt.Errorf("branches: write a list, one branch per line")
-		}
-		for _, x := range list {
-			name, ok := x.(string)
-			if !ok {
-				return Pipeline{}, fmt.Errorf("branches: each is a branch name, such as main or release/*")
-			}
-			p.Branches = append(p.Branches, name)
-		}
+	if p.Branches, err = textList(top["branches"], "branches: write a list, one branch per line, such as main or release/*"); err != nil {
+		return Pipeline{}, err
 	}
 	if c, ok := top["cache"]; ok && c != nil {
 		name, ok := c.(string)
@@ -124,6 +136,9 @@ func Parse(src []byte) (Pipeline, error) {
 			name = "default"
 		}
 		p.Cache = name
+	}
+	if p.Artifacts, err = textList(top["artifacts"], "artifacts: write a list of files or folders, one per line"); err != nil {
+		return Pipeline{}, err
 	}
 	steps, ok := top["steps"].([]any)
 	if !ok {
@@ -148,7 +163,7 @@ func readStep(i int, raw any) (Step, error) {
 	if n, ok := m["name"].(string); ok {
 		where = "step " + n
 	}
-	if err := onlyKeys(m, where, "name", "image", "commands", "env", "secrets"); err != nil {
+	if err := onlyKeys(m, where, "name", "image", "commands", "env", "secrets", "root"); err != nil {
 		return Step{}, err
 	}
 	var st Step
@@ -176,18 +191,16 @@ func readStep(i int, raw any) (Step, error) {
 	default:
 		return Step{}, fmt.Errorf("%s: commands: is needed, as a list", where)
 	}
-	if sec, ok := m["secrets"]; ok && sec != nil {
-		list, ok := sec.([]any)
-		if !ok {
-			return Step{}, fmt.Errorf("%s: secrets: write a list of names, one per line", where)
-		}
-		for _, x := range list {
-			name, ok := x.(string)
-			if !ok {
-				return Step{}, fmt.Errorf("%s: secrets: each is a name such as DEPLOY_TOKEN", where)
-			}
-			st.Secrets = append(st.Secrets, name)
-		}
+	var err error
+	if st.Secrets, err = textList(m["secrets"], where+": secrets: write a list of names such as DEPLOY_TOKEN, one per line"); err != nil {
+		return Step{}, err
+	}
+	switch m["root"] {
+	case nil, "false":
+	case "true":
+		st.Root = true
+	default:
+		return Step{}, fmt.Errorf("%s: root: true or false", where)
 	}
 	if e, ok := m["env"]; ok && e != nil {
 		em, ok := e.(map[string]any)
@@ -204,6 +217,26 @@ func readStep(i int, raw any) (Step, error) {
 		}
 	}
 	return st, nil
+}
+
+// textList reads an optional list of plain text values.
+func textList(v any, problem string) ([]string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	list, ok := v.([]any)
+	if !ok {
+		return nil, errors.New(problem)
+	}
+	var out []string
+	for _, x := range list {
+		s, ok := x.(string)
+		if !ok {
+			return nil, errors.New(problem)
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 func onlyKeys(m map[string]any, where string, allowed ...string) error {
@@ -248,6 +281,9 @@ func (p Pipeline) Validate() error {
 	}
 	if p.Cache != "" && !cacheNameRe.MatchString(p.Cache) {
 		return fmt.Errorf("cache: write true, or a name of lower-case letters, digits, . _ and - (up to 32)")
+	}
+	if err := checkArtifacts(p.Artifacts); err != nil {
+		return err
 	}
 	if len(p.Steps) == 0 {
 		return fmt.Errorf("steps: there are none")

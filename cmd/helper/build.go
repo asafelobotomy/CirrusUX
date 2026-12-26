@@ -61,6 +61,10 @@ func buildJob(ctx context.Context, c conf, job string) (helperapi.Result, error)
 		removeAgentFile(helperapi.RequestsDir, job+".tar.gz")
 		return helperapi.Result{}, fmt.Errorf("the pipeline asks for %d minutes; this server allows up to %d (BUILD_MAX_MINUTES)", req.Pipeline.Minutes, c.Build.maxMinutes())
 	}
+	if err := rootAllowed(c, req); err != nil {
+		removeAgentFile(helperapi.RequestsDir, job+".tar.gz")
+		return helperapi.Result{}, err
+	}
 	pruneBuilds(buildsDir, 7*24*time.Hour, time.Now())
 	if err := os.MkdirAll(buildsDir, 0o755); err != nil {
 		return helperapi.Result{}, err
@@ -196,15 +200,37 @@ func finishStatus(st *build.Status, state, msg string) {
 	}
 }
 
-// pruneBuilds removes builds older than keep, with their logs.
+// artifactsKeep is how long a build's kept files stay on the server. The
+// gateway has its copy within minutes of the build ending.
+const artifactsKeep = 24 * time.Hour
+
+// pruneBuilds removes builds older than keep, with their logs, and the
+// kept files of builds older than artifactsKeep.
 func pruneBuilds(dir string, keep time.Duration, now time.Time) {
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		fi, err := e.Info()
-		if err == nil && e.IsDir() && helperapi.JobRe.MatchString(e.Name()) && now.Sub(fi.ModTime()) > keep {
+		if err != nil || !e.IsDir() || !helperapi.JobRe.MatchString(e.Name()) {
+			continue
+		}
+		switch age := now.Sub(fi.ModTime()); {
+		case age > keep:
 			os.RemoveAll(filepath.Join(dir, e.Name()))
+		case age > artifactsKeep:
+			os.Remove(filepath.Join(dir, e.Name(), build.ArtifactsFile))
 		}
 	}
+}
+
+// rootAllowed refuses a pipeline with a root step on a server that hasn't
+// been set to run them.
+func rootAllowed(c conf, r build.Request) error {
+	for _, s := range r.Pipeline.Steps {
+		if s.Root && !c.Build.Root {
+			return fmt.Errorf("step %s asks to run as root (root: true), which this server doesn't allow. To allow it, set BUILD_ROOT=yes in its helper.env (docs/BUILDS.md)", s.Name)
+		}
+	}
+	return nil
 }
 
 // openAgentFile opens name in the agent's folder dir through an os.Root at

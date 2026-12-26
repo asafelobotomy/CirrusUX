@@ -4,13 +4,14 @@
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
   import BuildIcon from './BuildIcon.svelte';
-  import { cancelBuild, getBuild, getBuildLog } from './api';
+  import { artifactsUrl, cancelBuild, getBuild, getBuildLog } from './api';
   import { gitHref } from './diff';
-  import { isOver, stateText, stateTone, took, type BuildRun } from './builds';
+  import { isOver, stateText, stateTone, stillChanging, took, type BuildRun } from './builds';
+  import { fmtBytes } from '../format';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
   import { fmtAgo, fmtDayTime, now } from '../time.svelte';
-  import { Square } from '../icons';
+  import { Download, Square } from '../icons';
 
   let { repo, id }: { repo: string; id: string } = $props();
 
@@ -44,9 +45,10 @@
     next = 0;
     void load(want);
   });
-  // Until the build is over and its whole log is here, look again.
+  // Until the build is over, its whole log is here and the files it kept
+  // have arrived, look again.
   $effect(() => {
-    if (!b || (isOver(b.state) && next >= b.logSize)) return;
+    if (!b || !stillChanging(b, next, new Date())) return;
     const t = setTimeout(() => load(id), 2000);
     return () => clearTimeout(t);
   });
@@ -93,7 +95,7 @@
       <div class="gx-grow">
         <strong>{b.subject || 'Build'}</strong>
         <span class="faint gx-small" title={fmtDayTime(new Date(b.created))}>
-          {b.ref} ·
+          {b.ref}{#if b.file} · pipeline {b.file}{/if} ·
           <a href={gitHref({ repo, tab: 'commit', sha: b.commit })}><code class="gx-mono">{b.commit.slice(0, 8)}</code></a>
           · {b.auto ? 'started by a push from' : 'started by'} {b.who} {fmtAgo(new Date(b.created))}
           {#if b.started} · {took(b.started, b.finished, now())}{/if}
@@ -117,6 +119,17 @@
         </li>
       {/each}
     </ol>
+    {#if b.artifacts}
+      <div class="files gx-row">
+        <span class="gx-grow gx-small">
+          Kept {b.artifacts.files} {b.artifacts.files === 1 ? 'file' : 'files'} ({fmtBytes(b.artifacts.bytes)} packed)
+          {#if !b.artifactsReady}<span class="faint"> · on their way from {mode.server}…</span>{/if}
+        </span>
+        {#if b.artifactsReady}
+          <Button size="sm" variant="ghost" onclick={() => (location.href = artifactsUrl(id))}>{#snippet icon()}<Download />{/snippet}Download .tar.gz</Button>
+        {/if}
+      </div>
+    {/if}
   </Card>
 
   <pre class="gx-code log" bind:this={pre} onscroll={onScroll} aria-label="Build log">{log || (b.state === 'queued' ? `Waiting for ${mode.server} to start it…` : 'No output yet.')}</pre>
@@ -128,5 +141,6 @@
   .err { margin: var(--space-2) 0 0; }
   .steps { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .steps li { flex-wrap: nowrap; }
+  .files { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
   .log { max-height: 70vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 120px; }
 </style>

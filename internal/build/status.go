@@ -133,6 +133,8 @@ type Status struct {
 	Error    string       `json:"error,omitempty"`
 	Started  time.Time    `json:"started"`
 	Finished *time.Time   `json:"finished,omitempty"`
+	// Artifacts is set once the build has packed the files it keeps.
+	Artifacts *Artifacts `json:"artifacts,omitempty"`
 }
 
 type StepStatus struct {
@@ -161,6 +163,9 @@ func (s Status) Check() error {
 	case Running, Passed, Failed, Cancelled:
 	default:
 		return fmt.Errorf("unknown build state %q", s.State)
+	}
+	if a := s.Artifacts; a != nil && (a.Files < 1 || a.Files > MaxArtifactFiles || a.Bytes < 1) {
+		return fmt.Errorf("bad artifacts in a build status")
 	}
 	if len(s.Steps) > MaxSteps || len(s.Error) > 2000 {
 		return fmt.Errorf("build status too large")

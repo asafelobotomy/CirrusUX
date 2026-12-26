@@ -1,0 +1,38 @@
+# Builds a release's files, as .github/workflows/release.yml does, for a
+# CirrusUX server that keeps this repository: on the Builds tab, pick the
+# tag (vX.Y.Z) and this pipeline, then download the files it keeps.
+#
+# Nothing is published or signed here. Publishing and signing stay with the
+# maintainer (CONTRIBUTING.md, Releases); this only saves building by hand.
+timeout: 30m
+cache: true
+artifacts:
+  - dist
+steps:
+  - name: web
+    image: node:26
+    env:
+      npm_config_cache: /cache/npm
+    commands:
+      - make web
+  - name: bundles
+    image: golang:1.27
+    env:
+      GOCACHE: /cache/go-build
+      GOPATH: /cache/go
+      GOFLAGS: -buildvcs=false
+    commands:
+      - |
+        [ "v$(cat VERSION)" = "$CIRRUS_REF" ] || { echo "$CIRRUS_REF isn't the tag of VERSION $(cat VERSION): build the tag v$(cat VERSION)" >&2; exit 1; }
+      - |
+        # A release whose install.sh holds no release key would install unsigned bundles.
+        grep -q "^RELEASE_KEY='release@cirrusux namespaces=\"cirrusux-release\" ssh-" install.sh || { echo "install.sh holds no release key (RELEASE_KEY)" >&2; exit 1; }
+      - |
+        for arch in amd64 arm64; do
+          scripts/bundle.sh "$(cat VERSION)" "$arch" dist
+        done
+      - cp install.sh dist/
+      - |
+        cd dist
+        sha256sum ./*.tar.gz install.sh | sed 's|\./||' > SHA256SUMS
+        cat SHA256SUMS

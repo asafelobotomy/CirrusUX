@@ -33,7 +33,10 @@ var buildCmd = func(ctx context.Context, out io.Writer, env []string, name strin
 	cmd.WaitDelay = 10 * time.Second
 	err := cmd.Run()
 	var exit *exec.ExitError
-	if errors.As(err, &exit) && ctx.Err() == nil {
+	switch {
+	case err == nil:
+		return 0, nil
+	case errors.As(err, &exit) && ctx.Err() == nil:
 		return exit.ExitCode(), nil
 	}
 	return -1, err
@@ -86,6 +89,9 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 		err = b.run(ctx)
 	}
 	defer b.cleanup()
+	if stopped.Err() == nil {
+		b.keepArtifacts()
+	}
 	defer masked.Flush()
 	switch {
 	case stopped.Err() != nil:
@@ -146,6 +152,9 @@ func takeSecrets(dir string) (map[string]string, error) {
 
 func (b *builder) run(ctx context.Context) error {
 	b.logf("Building %s at %s (%s)\n", b.req.Repo, b.req.Commit[:12], b.req.Ref)
+	if err := rootAllowed(b.c, b.req); err != nil {
+		return err
+	}
 	if err := b.prepare(ctx); err != nil {
 		return err
 	}
@@ -213,6 +222,12 @@ func (b *builder) step(ctx context.Context, i int, s build.Step) error {
 	// The runtime gets a step's secrets in its environment, by name on the
 	// command line, so they can't be read from a process listing.
 	code, err := buildCmd(ctx, b.log, build.SecretEnv(b.req, i), b.rt(), build.RunArgs(b.req, i, b.workspace(), b.cache, b.c.Build.limits())...)
+	if s.Root {
+		// What a root step made is root's; later steps, which aren't, get it back.
+		if cerr := b.reown(); cerr != nil && err == nil && ctx.Err() == nil {
+			return b.stepFailed(i, -1, fmt.Sprintf("Step %s: %v", s.Name, cerr))
+		}
+	}
 	if ctx.Err() != nil || err != nil {
 		// The runtime keeps a container going when its client is stopped.
 		rm, cancel := context.WithTimeout(context.Background(), 30*time.Second)

@@ -184,7 +184,7 @@ func (s *Server) afterPush(repo, who string, before map[string]string) {
 // pushBuild makes a waiting build of branch b at sha, unless the pipeline
 // there doesn't ask for one. It reports whether a build was made.
 func (s *Server) pushBuild(ctx context.Context, repo, b, sha, who string) bool {
-	c, p, ref, err := s.prepareBuild(ctx, repo, b)
+	c, p, ref, err := s.prepareBuild(ctx, repo, b, "")
 	var bp *buildProblem
 	switch {
 	case errors.As(err, &bp) && bp.noPipeline:

@@ -45,6 +45,8 @@ func (s *Server) buildRoutes(mux, api *http.ServeMux) {
 	mux.HandleFunc("GET /agent/builds/{id}", s.agentOnly(on(s.agentBuild)))
 	mux.HandleFunc("GET /agent/builds/{id}/source", s.agentOnly(on(s.agentBuildSource)))
 	mux.HandleFunc("POST /agent/builds/{id}/progress", s.agentOnly(on(s.agentBuildProgress)))
+	api.HandleFunc("GET /api/git/builds/{id}/artifacts", on(s.buildArtifacts))
+	mux.HandleFunc("POST /agent/builds/{id}/artifacts", s.agentOnly(on(s.agentBuildArtifacts)))
 }
 
 func (s *Server) buildList(w http.ResponseWriter, r *http.Request) {
@@ -104,8 +106,13 @@ type buildProblem struct {
 
 func (e *buildProblem) Error() string { return e.msg }
 
-// prepareBuild finds the commit ref points at and reads its pipeline.
-func (s *Server) prepareBuild(ctx context.Context, name, ref string) (githost.Commit, build.Pipeline, string, error) {
+// prepareBuild finds the commit ref points at and reads its pipeline:
+// .cirrus/build.yml, or .cirrus/<pipeline>.yml when one is named.
+func (s *Server) prepareBuild(ctx context.Context, name, ref, pipeline string) (githost.Commit, build.Pipeline, string, error) {
+	file, err := build.FileFor(pipeline)
+	if err != nil {
+		return githost.Commit{}, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest, msg: err.Error()}
+	}
 	commits, err := s.git.Commits(ctx, name, ref, "", 1)
 	if err != nil {
 		code, msg := gitStatus(err)
@@ -118,21 +125,21 @@ func (s *Server) prepareBuild(ctx context.Context, name, ref string) (githost.Co
 	if ref == "" {
 		ref = c.SHA[:12]
 	}
-	blob, err := s.git.Blob(ctx, name, c.SHA, build.File)
+	blob, err := s.git.Blob(ctx, name, c.SHA, file)
 	var gerr *githost.Error
 	switch {
 	case errors.As(err, &gerr) && gerr.Kind == githost.NotFound:
 		return c, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest, noPipeline: true,
-			msg: "There's no " + build.File + " in " + name + " at " + ref + ". Add one to say what to build (docs/BUILDS.md)."}
+			msg: "There's no " + file + " in " + name + " at " + ref + ". Add one to say what to build (docs/BUILDS.md)."}
 	case err != nil:
 		code, msg := gitStatus(err)
 		return c, build.Pipeline{}, ref, &buildProblem{code: code, msg: msg}
 	case blob.TooLarge || blob.Binary:
-		return c, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest, msg: build.File + " isn't a small text file"}
+		return c, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest, msg: file + " isn't a small text file"}
 	}
 	p, err := build.Parse([]byte(blob.Text))
 	if err != nil {
-		return c, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest, msg: build.File + ": " + err.Error()}
+		return c, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest, msg: file + ": " + err.Error()}
 	}
 	return c, p, ref, nil
 }
@@ -151,7 +158,8 @@ func newRun(name, ref string, c githost.Commit, p build.Pipeline, who string) *B
 func (s *Server) buildStart(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var body struct {
-		Ref string `json:"ref"`
+		Ref      string `json:"ref"`
+		Pipeline string `json:"pipeline"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
@@ -161,7 +169,7 @@ func (s *Server) buildStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, msg, code)
 		return
 	}
-	c, p, ref, err := s.prepareBuild(r.Context(), name, body.Ref)
+	c, p, ref, err := s.prepareBuild(r.Context(), name, body.Ref, body.Pipeline)
 	if err != nil {
 		var bp *buildProblem
 		errors.As(err, &bp)
@@ -173,6 +181,9 @@ func (s *Server) buildStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	run := newRun(name, ref, c, p, userOf(r))
+	if body.Pipeline != "" && body.Pipeline != "build" {
+		run.File = body.Pipeline
+	}
 	if err := s.builds.add(run); err != nil {
 		http.Error(w, "saving the build failed", http.StatusInternalServerError)
 		return
@@ -194,6 +205,9 @@ func buildLabel(run *BuildRun) string {
 	after := ""
 	if run.Auto {
 		after = " after a push"
+	}
+	if run.File != "" {
+		after = ", pipeline " + run.File
 	}
 	return fmt.Sprintf("Started a build of %s at %s (%s)%s", run.Repo, run.Commit[:8], run.Ref, after)
 }

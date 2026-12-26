@@ -80,11 +80,12 @@ export const putSecret = (name: string, key: string, value: string): Promise<Sec
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteSecret = (name: string, key: string): Promise<SecretInfo[]> =>
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'DELETE' });
-export const startBuild = (name: string, ref: string): Promise<BuildRun> =>
-  api(repoPath(name) + '/builds', { method: 'POST', body: JSON.stringify({ ref }) });
+export const startBuild = (name: string, ref: string, pipeline = 'build'): Promise<BuildRun> =>
+  api(repoPath(name) + '/builds', { method: 'POST', body: JSON.stringify({ ref, pipeline }) });
 export const cancelBuild = (id: string): Promise<BuildRun> =>
   api(`/api/git/builds/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
 
 /** Links the browser downloads; demo mode has none. */
 export const rawUrl = (name: string, ref: string, path: string) => repoPath(name) + '/blob' + qs({ ref, path, raw: 1 });
+export const artifactsUrl = (id: string) => `/api/git/builds/${encodeURIComponent(id)}/artifacts`;
 export const archiveUrl = (name: string, ref: string, format: 'tar.gz' | 'zip') => repoPath(name) + '/archive' + qs({ ref, format });

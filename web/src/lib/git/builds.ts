@@ -29,6 +29,11 @@ export interface BuildRun {
   logSize: number;
   /** A push started it. */
   auto?: boolean;
+  /** The files it kept, and whether the panel has them to download yet. */
+  artifacts?: { files: number; bytes: number };
+  artifactsReady?: boolean;
+  /** The pipeline it ran, when that isn't build (.cirrus/<file>.yml). */
+  file?: string;
 }
 
 export interface BuildSettings { onPush: boolean; wake: boolean }
@@ -42,6 +47,22 @@ export interface BuildLog { text: string; next: number }
 
 /** The pipeline file a repository keeps (build.File). */
 export const PIPELINE_FILE = '.cirrus/build.yml';
+
+/** The pipelines among the files of a repository's .cirrus folder: build first, then by name. */
+export function pipelineNames(entries: { name: string; type: string }[]): string[] {
+  const names = entries
+    .filter((e) => e.type === 'file' && /^[a-z0-9][a-z0-9_-]{0,39}\.yml$/.test(e.name))
+    .map((e) => e.name.slice(0, -4));
+  return names.sort((a, b) => (a === 'build' ? -1 : b === 'build' ? 1 : a.localeCompare(b)));
+}
+export const pipelineFile = (name: string): string => `.cirrus/${name || 'build'}.yml`;
+
+/** Whether the panel should keep asking about a build: it runs, or its files are still on their way (for ten minutes). */
+export function stillChanging(b: BuildRun, logAt: number, now: Date): boolean {
+  if (!isOver(b.state) || logAt < b.logSize) return true;
+  const waiting = !!b.artifacts && !b.artifactsReady;
+  return waiting && !!b.finished && now.getTime() - new Date(b.finished).getTime() < 10 * 60_000;
+}
 
 export const isOver = (s: BuildState | StepState): boolean =>
   s === 'passed' || s === 'failed' || s === 'cancelled' || s === 'skipped';

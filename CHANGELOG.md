@@ -9,6 +9,21 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Builds keep files: `artifacts:` in a pipeline names files and folders to
+  keep when the build ends, passed or failed, and the build's page offers
+  them as one download. Up to `BUILD_ARTIFACTS_MB` (256 MB) a build; the
+  panel keeps those of each repository's 10 newest builds
+  (docs/BUILDS.md).
+- A repository can keep more pipelines beside `.cirrus/build.yml`, such as
+  `.cirrus/release.yml`. The Builds tab offers the choice; they run only
+  when started by hand.
+- Builds: a step can ask to run as root inside its container
+  (`root: true`), to install packages with `apt-get` or `pacman`. Off
+  unless the server's owner sets `BUILD_ROOT=yes` in helper.env; the
+  step still has no privileged mode, devices, mounts or network settings.
+- docs/BUILDS.md has a guide for moving a GitHub Actions workflow over,
+  and CirrusUX has its own `.cirrus/build.yml` and `.cirrus/release.yml`.
+  `make test-go` and `make test-web` are the two halves of `make test`.
 - Builds take turns: the server runs up to `BUILD_MAX_PARALLEL` builds at
   once (2 unless set in helper.env), and only one build at a time uses a
   cache folder. A build that waits says why in its log, can be cancelled,
@@ -51,6 +66,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- Builds never ran: the server took every command that worked as one that
+  failed, so each build stopped at its first, saying the firewall rules
+  couldn't be loaded. Since 0.11.0.
+- A release built without a `.git` folder (a CirrusUX build) is stamped
+  with its commit, from `CIRRUS_COMMIT`, instead of `unknown`.
 - Accounts: a new account never gets the number of a removed one whose
   home folder was kept, so the old files don't become the new person's.
   The same name again gets its old number, and its files, back.
