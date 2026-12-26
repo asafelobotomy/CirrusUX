@@ -22,7 +22,7 @@ const seesFiles = (): boolean => can('files', 'look') && mode.may.files !== 'own
 const HOME: NavItem = { route: 'home', label: 'Home', icon: I.House };
 
 export const NAV: NavGroup[] = [
-  { title: '', items: [HOME] },
+  { title: '', items: [HOME, { route: 'chat', label: 'Chat', icon: I.MessageCircle }] },
   {
     title: 'Apps',
     items: [
@@ -70,6 +70,7 @@ export const NAV: NavGroup[] = [
 /** Pages reached from another page: the breadcrumbs name their parent. */
 const INNER: (NavItem & { parent: Route })[] = [
   { route: 'git-profile', label: 'Your Git profile', icon: I.User, parent: 'git', available: () => mode.git && can('code', 'look') },
+  { route: 'models', label: 'Models', icon: I.Cpu, parent: 'settings', available: isOwner },
   { route: 'my-sign-in', label: 'Your own sign-in', icon: I.KeyRound, parent: 'settings' },
   { route: 'theme-editor', label: 'Theme editor', icon: I.Palette, parent: 'settings' },
   { route: 'gallery', label: 'Components', icon: I.Component, parent: 'settings' },

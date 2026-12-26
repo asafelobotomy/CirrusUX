@@ -16,8 +16,9 @@ import (
 )
 
 // systemPrompt tells the model what it is looking at. The server's own
-// description comes from CIRRUS_SERVER_ABOUT.
-func (s *Server) systemPrompt() string {
+// description comes from CIRRUS_SERVER_ABOUT. On the chat page it also
+// answers questions that have nothing to do with the server.
+func (s *Server) systemPrompt(chat bool) string {
 	c := s.cfg
 	name := s.serverName()
 	var b strings.Builder
@@ -40,17 +41,26 @@ func (s *Server) systemPrompt() string {
 	}
 	b.WriteString("- Updates and deleting things aren't available: describe them instead.\n")
 	b.WriteString("- Never ask for or repeat passwords, keys or tokens. Some values in tool results are masked on purpose.\n")
-	b.WriteString("- Be brief and concrete: a few sentences, no headings.")
+	if !chat {
+		b.WriteString("- Be brief and concrete: a few sentences, no headings.")
+		return b.String()
+	}
+	b.WriteString("- About the server, be brief and concrete.\n")
+	b.WriteString("- You also answer questions on any other subject, like any capable assistant. Don't use the tools for those, and answer as fully as helps. Markdown is shown formatted: use it for code, lists and tables when it makes the answer clearer.")
 	return b.String()
 }
 
+// askAssistant answers one question from the side panel, whole, with the
+// model the panel uses first. Everything sent is masked, the person's own
+// words included: the panel is where log lines are sent from.
 func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
-	if s.assistant == nil {
-		http.Error(w, "The assistant is not set up on the gateway (ASSISTANT_MODEL and, for hosted providers, ASSISTANT_API_KEY)", http.StatusServiceUnavailable)
+	client, conn := s.defaultClient()
+	if client == nil {
+		http.Error(w, "No model is set up yet. An owner adds one on the Models page, or in gateway.env (ASSISTANT_PROVIDER, ASSISTANT_MODEL and, for hosted providers, ASSISTANT_API_KEY)", http.StatusServiceUnavailable)
 		return
 	}
 	if s.assistantLevel() == "off" {
-		http.Error(w, s.cfg.Assistant.Name+" is switched off for this panel (Settings)", http.StatusForbidden)
+		http.Error(w, s.assistantName()+" is switched off for this panel (Settings)", http.StatusForbidden)
 		return
 	}
 	var body struct {
@@ -69,28 +79,41 @@ func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 		prompt += len(t.Text)
 	}
 	// Reserve an estimate up front so parallel questions can't all pass the
-	// check; settle with the real count afterwards.
-	reserved := prompt/charsPerToken + replyAllowance
-	if !s.store.ReserveAssistant(reserved, s.cfg.AssistantDailyTokens) {
-		http.Error(w, s.cfg.Assistant.Name+"'s daily token budget is used up", http.StatusTooManyRequests)
-		return
+	// check; settle with the real count afterwards. Only a hosted model
+	// has a budget.
+	reserved := 0
+	if !conn.Local() {
+		reserved = prompt/charsPerToken + replyAllowance
+		if !s.store.ReserveAssistant(reserved, s.cfg.AssistantDailyTokens) {
+			http.Error(w, s.assistantName()+"'s daily token budget is used up", http.StatusTooManyRequests)
+			return
+		}
 	}
 
 	a := accessOf(r)
 	snap := viewFor(a, s.store.Snapshot())
 	view := s.power.View(time.Now(), snap)
-	system := s.systemPrompt() + "\n\nNow: " + s.stamp(time.Now()) + ". Server state: " + view.State + "."
+	if s.onSleepingServer(conn, view) {
+		s.store.AssistantUsage(-reserved)
+		http.Error(w, conn.Name+" runs on "+s.serverName()+", which is asleep. Wake it first, or pick another model on the Models page", http.StatusConflict)
+		return
+	}
+	system := s.systemPrompt(false) + "\n\nNow: " + s.stamp(time.Now()) + ". Server state: " + view.State + "."
 	if snap != nil {
 		system += " Last snapshot: " + s.stamp(snap.TakenAt) + "."
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Minute)
 	defer cancel()
-	reply, err := s.assistant.Ask(ctx, system, body.Messages, s.assistantTools(a, snap, view))
-	s.store.AssistantUsage(settleDelta(reserved, reply, len(system)+prompt))
+	// Streamed, though the panel shows it whole: a slow local model then
+	// isn't cut off for taking long, only for going quiet.
+	reply, err := client.Stream(ctx, system, body.Messages, s.assistantTools(a, snap, view), func(assistant.Event) {})
+	if !conn.Local() {
+		s.store.AssistantUsage(settleDelta(reserved, reply, len(system)+prompt))
+	}
 	if err != nil {
 		slog.Warn("assistant", "err", err)
-		http.Error(w, s.cfg.Assistant.Name+" could not answer: "+err.Error(), http.StatusBadGateway)
+		http.Error(w, s.assistantName()+" could not answer: "+why(err), http.StatusBadGateway)
 		return
 	}
 	reply.Proposal = s.checkProposal(a, reply.Proposal, view, snap)

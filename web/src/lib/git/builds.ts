@@ -1,6 +1,8 @@
 // Pure helpers for builds: their shapes as the gateway sends them, and the
 // words and tones the panel shows. No imports, so the unit tests run them.
 
+import type { Comparison, Reports } from './results';
+
 export type BuildState = 'queued' | 'running' | 'passed' | 'failed' | 'cancelled';
 export type StepState = 'waiting' | 'running' | 'passed' | 'failed' | 'cancelled' | 'skipped';
 
@@ -11,6 +13,8 @@ export interface StepStatus {
   started?: string;
   finished?: string;
   exit?: number;
+  /** How many times it ran, when more than once. */
+  tries?: number;
 }
 
 export interface BuildRun {
@@ -38,11 +42,18 @@ export interface BuildRun {
   tag?: boolean;
   /** A signed record of what it built can be downloaded. */
   record?: boolean;
-  /** How publishing it on GitHub went, when its pipeline asks for a release. */
-  release?: { url?: string; files?: number; error?: string };
+  /** How making its release went, when its pipeline asks for one: the release here and the files it got, and its copy on GitHub. */
+  release?: { id?: string; kept?: number; url?: string; files?: number; error?: string };
+  /** Its test results and coverage; lists have only the counts. */
+  reports?: Reports;
+  /** How those compare with earlier builds; only on the build's own page. */
+  compared?: Comparison;
 }
 
-export interface BuildSettings { onPush: boolean; wake: boolean; onSchedule?: boolean; tagFrom?: string }
+/** A first pipeline for a repository without one (GET .../starter). */
+export interface Starter { kind: string; file: string; text: string }
+
+export interface BuildSettings { onPush: boolean; wake: boolean; onSchedule?: boolean; tagFrom?: string; /** The default branch only takes commits that passed. */ require?: boolean }
 
 /** The three choices for building on push, as one setting. */
 export type PushMode = 'off' | 'wait' | 'wake';

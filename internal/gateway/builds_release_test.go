@@ -189,12 +189,16 @@ func TestReleasePublishedWithASignedRecord(t *testing.T) {
 		return b
 	}
 
-	// Copying is off: the record is signed, and the release says why it didn't go.
+	// Copying is off: the record is signed, and the release is kept here only.
 	run := p.finishByHand("v1.0.0", "release", kept)
 	waitFor(t, "the release's answer", func() bool { return get(run.ID).Release != nil })
-	got := get(run.ID)
-	if !got.Tag || !got.Record || !strings.Contains(got.Release.Error, "(CG-530)") || fake.asked != nil {
+	got, first := get(run.ID), run.ID
+	if !got.Tag || !got.Record || got.Release.Error != "" || got.Release.Kept != 3 || got.Release.URL != "" || fake.asked != nil {
 		t.Fatalf("with copying off: %+v %+v", got, got.Release)
+	}
+	rel, err := p.s.git.ReleaseOf("notes", "v1.0.0")
+	if err != nil || rel.ID != got.Release.ID || rel.Title != "Notes 1.0.0" || rel.Notes != "What changed.\n" || rel.Commit != head || rel.Draft || len(rel.Files) != 3 {
+		t.Fatalf("the release here: %+v %v", rel, err)
 	}
 	record := do(p.h, "GET", "/api/git/builds/"+run.ID+"/record", "", owner).Body.Bytes()
 	sig := do(p.h, "GET", "/api/git/builds/"+run.ID+"/record/sig", "", owner).Body.Bytes()
@@ -216,13 +220,14 @@ func TestReleasePublishedWithASignedRecord(t *testing.T) {
 		t.Fatalf("record: %s", record)
 	}
 
-	// Copying on: the tag goes to GitHub, then the release and its files.
+	// Copying on: the tag goes to GitHub, then the release and its files,
+	// which are still the first build's, as is their record.
 	p.action(`{"action":"git_mirror","args":{"name":"notes","url":"https://github.com/me/notes","mode":"green"}}`)
 	do(p.h, "PUT", "/api/git/mirror/token", tokenBody, actor)
 	run = p.finishByHand("v1.0.0", "release", kept)
 	waitFor(t, "the release", func() bool { return get(run.ID).Release != nil })
 	got = get(run.ID)
-	if got.Release.Error != "" || got.Release.Files != 3 || got.Release.URL != "https://github.com/me/notes/releases/tag/v1.0.0" {
+	if got.Release.Error != "" || got.Release.Kept != 0 || got.Release.Files != 3 || got.Release.URL != "https://github.com/me/notes/releases/tag/v1.0.0" {
 		t.Fatalf("release: %+v", got.Release)
 	}
 	if there("refs/tags/v1.0.0") == "" {
@@ -231,7 +236,7 @@ func TestReleasePublishedWithASignedRecord(t *testing.T) {
 	fake.mu.Lock()
 	if fake.asked["tag_name"] != "v1.0.0" || fake.asked["name"] != "Notes 1.0.0" || fake.asked["body"] != "What changed.\n" ||
 		fake.assets["app.bin"] != "the program" || len(fake.assets) != 3 || fake.assets["cirrus-build-release.json.sig"] == "" ||
-		!strings.Contains(fake.assets["cirrus-build-release.json"], run.ID) {
+		!strings.Contains(fake.assets["cirrus-build-release.json"], first) {
 		t.Errorf("GitHub was asked %v, given %v", fake.asked, fake.assets)
 	}
 	for _, a := range fake.auth {

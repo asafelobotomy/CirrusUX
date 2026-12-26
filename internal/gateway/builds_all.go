@@ -23,7 +23,7 @@ func (b *buildStore) all() []BuildRun {
 		if expire(r, now) {
 			_ = b.save(r)
 		}
-		out = append(out, r.view())
+		out = append(out, r.brief())
 	}
 	slices.SortFunc(out, func(x, y BuildRun) int { return y.Created.Compare(x.Created) })
 	return out

@@ -10,7 +10,8 @@
   import { artifactsUrl, getBuild, getBuildLog, getBuildKey, recordUrl, type BuildKey } from './api';
   import { gitHref } from './diff';
   import { isOver, pipelineFile, splitLog, startedBy, stateText, stillChanging, took, type BuildRun } from './builds';
-  import { confirmCancel, confirmRun } from './run';
+  import { confirmAgain, confirmCancel } from './run';
+  import TestResults from './TestResults.svelte';
   import { askAssistant } from '../state/assistant.svelte';
   import { plural } from './people';
   import { fmtBytes } from '../format';
@@ -84,7 +85,7 @@
     if (!b) return 'Build';
     if (b.state === 'failed') return failed >= 0 ? `The ${b.steps[failed].name} step failed` : 'The build failed';
     if (b.state === 'running') return doing >= 0 ? `Running the ${b.steps[doing].name} step` : 'The build is starting';
-    return { passed: 'Every step passed', queued: `Waiting for ${mode.server}`, cancelled: 'The build was cancelled' }[b.state];
+    return { passed: b.steps.some((s) => s.state === 'failed') ? 'The build passed' : 'Every step passed', queued: `Waiting for ${mode.server}`, cancelled: 'The build was cancelled' }[b.state];
   });
 
   function download() {
@@ -108,7 +109,7 @@
       “{b.subject || 'Build'}” on <code>{b.ref}</code>, {fmtAgo(new Date(b.created))}.
       {#snippet actions()}
         {#if !isOver(b!.state)}{#if mayChange}<Button variant="danger" onclick={() => confirmCancel(b!, (n) => (b = n))}>{#snippet icon()}<Square />{/snippet}{b!.state === 'queued' ? 'Cancel…' : 'Stop it…'}</Button>{/if}
-        {:else if mayChange}<Button variant="primary" onclick={() => confirmRun(repo, b!.ref, b!.file || 'build')}>{#snippet icon()}<RotateCcw />{/snippet}Run again…</Button>{/if}
+        {:else if mayChange}<Button variant="primary" onclick={() => confirmAgain(b!)}>{#snippet icon()}<RotateCcw />{/snippet}Run again…</Button>{/if}
         <Button onclick={() => (location.hash = gitHref({ repo, tab: 'commit', sha: b!.commit }))}>{#snippet icon()}<GitCommit />{/snippet}See the commit</Button>
       {/snippet}
     </PageHead>
@@ -132,12 +133,12 @@
           {#each b.steps as s, i (s.name)}
             <li><button class:on={i === shown} aria-current={i === shown ? 'step' : undefined} onclick={() => { picked = i; follow = true; }}>
               <BuildIcon state={s.state} size={17} />
-              <span class="c-item"><code>{s.name}</code><span>{s.image} · {s.exit !== undefined ? `exit ${s.exit}` : s.state === 'skipped' ? 'not run' : stateText(s.state).toLowerCase()}</span></span>
+              <span class="c-item"><code>{s.name}</code><span>{s.image}{s.tries ? ` · ${s.tries} tries` : ''} · {s.exit !== undefined ? `exit ${s.exit}` : s.state === 'skipped' ? 'not run' : stateText(s.state).toLowerCase()}</span></span>
               <span class="muted c-small nw">{took(s.started, s.finished, now())}</span>
             </button></li>
           {/each}
         </ol>
-        {#if failed >= 0 && failed < b.steps.length - 1}<p class="c-note"><Info />Steps after a failure don't run.</p>{/if}
+        {#if failed >= 0 && failed < b.steps.length - 1}<p class="c-note"><Info />After a failure only the rest of the same matrix, and steps marked always, still run.</p>{/if}
       </Card>
 
       <Card>
@@ -156,6 +157,8 @@
       </Card>
     </div>
 
+    {#if b.reports}<TestResults reports={b.reports} compared={b.compared} />{/if}
+
     {#if b.artifacts || b.record || b.release}
       <Card title="What it made">
         <ul class="c-list">
@@ -171,7 +174,9 @@
               </div></li>
           {/if}
           {#if b.release}
-            <li><div class="c-item">{#if b.release.error}<span class="c-warn">Not published on GitHub</span><span><CodeText text={b.release.error} /></span>{:else}<span>Published on GitHub</span><span>{plural(b.release.files ?? 0, 'file')} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a></span>{/if}</div></li>
+            {#if b.release.id}<li><div class="c-item"><a href={gitHref({ repo, tab: 'releases' })}>The release {b.ref}</a><span>{b.release.kept ? `${plural(b.release.kept, 'file')} added` : 'It had these files already'}{#if b.release.url} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">also on GitHub</a>{/if}</span></div></li>
+            {:else if b.release.url}<li><div class="c-item"><span>Published on GitHub</span><span>{plural(b.release.files ?? 0, 'file')} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a></span></div></li>{/if}
+            {#if b.release.error}<li><div class="c-item"><span class="c-warn">{b.release.id ? 'The release isn\'t complete' : 'No release was made'}</span><span><CodeText text={b.release.error} /></span></div></li>{/if}
           {/if}
         </ul>
         {#if key}<CodeLine wrap label="Copy it all" text={`# allowed_signers: this server's build key\n${key.allowedSigners}\n\nssh-keygen -Y verify -f allowed_signers -I ${key.signer} -n ${key.namespace} -s cirrus-build.json.sig < cirrus-build.json\nsha256sum <a file>   # and find that sum in cirrus-build.json`} />{/if}

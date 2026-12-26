@@ -1,7 +1,7 @@
 // Starting and stopping a build, confirmed first, from any page.
 import { mode } from '../api.svelte';
 import { ask, toast } from '../state/ui.svelte';
-import { cancelBuild, startBuild } from './api';
+import { againBuild, cancelBuild, startBuild } from './api';
 import { gitHref } from './diff';
 import { pipelineFile, type BuildRun } from './builds';
 
@@ -19,6 +19,29 @@ export function confirmRun(repo: string, ref: string, pipeline = 'build'): void 
       try {
         const b = await startBuild(repo, ref, pipeline);
         location.hash = gitHref({ repo, tab: 'build', build: b.id });
+      } catch (e) {
+        toast((e as Error).message, 'warn');
+      }
+    },
+  });
+}
+
+/** Runs a finished build once more: the same commit, whatever its branch has moved on to. */
+export function confirmAgain(b: BuildRun): void {
+  const at = b.commit.slice(0, 8);
+  ask({
+    title: 'Run this build again?',
+    body: `${mode.server} runs the steps in ${pipelineFile(b.file ?? '')} once more, from the same commit (${at}). To build what is on ${b.ref} now, use Run a build on the repository's page.`,
+    will: ['Give the steps the secrets they ask for, because you started it yourself'],
+    command: `build_run again=${b.id}`,
+    undoNote: 'Stop it at any time from its page.',
+    confirmLabel: 'Run it again',
+    changelog: `Started a build of ${b.repo} at ${at} (${b.ref})`,
+    run: async () => {
+      if (!mode.live) return toast('Demo: nothing was built', 'info');
+      try {
+        const next = await againBuild(b.id);
+        location.hash = gitHref({ repo: next.repo, tab: 'build', build: next.id });
       } catch (e) {
         toast((e as Error).message, 'warn');
       }

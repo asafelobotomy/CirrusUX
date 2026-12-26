@@ -45,7 +45,7 @@ export function pathTrail(path: string): { name: string; path: string }[] {
   return parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join('/') }));
 }
 
-export type GitTab = 'files' | 'commits' | 'commit' | 'builds' | 'build' | 'branches' | 'tags' | 'settings';
+export type GitTab = 'files' | 'commits' | 'commit' | 'builds' | 'build' | 'branches' | 'tags' | 'releases' | 'settings';
 
 export interface GitRoute {
   repo?: string;
@@ -91,6 +91,7 @@ export function parseGitRoute(sub: string): GitRoute {
     case 'builds':
     case 'branches':
     case 'tags':
+    case 'releases':
     case 'settings':
       return { repo, tab };
   }

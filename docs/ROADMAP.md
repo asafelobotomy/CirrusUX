@@ -40,6 +40,7 @@ What carries forward:
 | Official catalogue | CirrusStore's signed catalogue at `asafelobotomy.github.io/cirrusstore/` | Done (11 November 2026): 19 apps (the 11 built in, and a Downloads group), each installed, opened and removed through a panel on a Debian 13 test VM first; the signed site verified, and a 0.7.1 panel installed an app from it |
 | Access | Accounts (SSH keys, security keys, one-time codes, locking), File transfer (SFTP, FTPS), Network (DNS and Tailscale changes that undo themselves unless kept) and Terminal (SSH and SFTP in the browser) pages | Done: the pages in 0.10.0 (19 November 2026); creating and removing accounts and the network changes in 0.11.0 |
 | Interface | A new look with a grouped menu, a page for every build, a file manager ([FILES.md](FILES.md)) and an account of the panel's own for its one user ([PEOPLE.md](PEOPLE.md)) | Built, not released yet |
+| Chat | A Chat page with saved conversations and answers that appear as they are written, and a Models page where the owner sets up a model on their own hardware or a hosted one ([CHAT.md](CHAT.md)) | Built, not released yet. Tried against stand-in model servers only |
 | 8 | Reinstall a real server on the public tooling | Private; its outcome gates 1.0 (§5) |
 | 1.0 | The first stable release | Not started; what is left is in §5 |
 

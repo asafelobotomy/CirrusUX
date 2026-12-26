@@ -76,7 +76,7 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 		values = append(values, v)
 	}
 	masked := build.NewMasker(capped, values)
-	b := &builder{c: c, req: req, dir: dir, log: masked}
+	b := &builder{c: c, req: req, dir: dir, log: masked, hide: masked.Hide}
 	b.st = build.NewStatus(req, time.Now())
 	b.save()
 
@@ -93,6 +93,9 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 	defer b.cleanup()
 	if stopped.Err() == nil {
 		b.keepArtifacts()
+		if low := b.readReports(err != nil); low != "" && err == nil && ctx.Err() == nil {
+			err = errors.New(low)
+		}
 	}
 	defer masked.Flush()
 	switch {
@@ -119,6 +122,8 @@ type builder struct {
 	dir string
 	log io.Writer // the build's log, with secrets hidden
 	st  build.Status
+	// hide takes the build's secrets out of text that isn't its log.
+	hide func(string) string
 	// cache is the host folder mounted at /cache, if the pipeline has one.
 	cache string
 }
@@ -198,10 +203,12 @@ func (b *builder) run(ctx context.Context) error {
 		return err
 	}
 	// After a step fails, only steps marked always: still run; a step
-	// marked allow_failure: fails by itself.
+	// marked allow_failure: fails by itself. The other steps of the same
+	// matrix run too, so one build says which variants fail.
 	var failed error
+	group := ""
 	for i, s := range b.req.Pipeline.Steps {
-		if failed != nil && !s.Always {
+		if failed != nil && !s.Always && (s.Group == "" || s.Group != group) {
 			b.st.Steps[i].State = build.Skipped
 			continue
 		}
@@ -212,7 +219,7 @@ func (b *builder) run(ctx context.Context) error {
 		case err != nil && s.AllowFailure:
 			b.logf("%v. The pipeline lets this step fail, so the build carries on.\n", err)
 		case err != nil && failed == nil:
-			failed = err
+			failed, group = err, s.Group
 		}
 	}
 	return failed
@@ -257,60 +264,6 @@ func (b *builder) prepare(ctx context.Context) error {
 	}
 	b.cache, err = prepareCache(b.req, b.c.Build.cacheMB(), b.logf)
 	return err
-}
-
-func (b *builder) step(ctx context.Context, i int, s build.Step) error {
-	now := time.Now()
-	ss := &b.st.Steps[i]
-	ss.State, ss.Started = build.Running, &now
-	b.save()
-	b.logf("\n── Step %d of %d: %s (%s) ──\n", i+1, len(b.req.Pipeline.Steps), s.Name, s.Image)
-	if code, err := b.cmd(ctx, "pull", s.Image); err != nil || code != 0 {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return b.stepFailed(i, -1, fmt.Sprintf("Step %s: couldn't pull %s", s.Name, s.Image))
-	}
-	secrets, err := b.stepSecrets(i)
-	defer b.dropSecrets(i)
-	if err != nil {
-		return b.stepFailed(i, -1, fmt.Sprintf("Step %s: couldn't hand over its secrets: %v", s.Name, err))
-	}
-	code, err := b.cmd(ctx, build.RunArgs(b.req, i, b.workspace(), b.cache, secrets, b.c.Build.limits())...)
-	if s.Root {
-		// What a root step made is root's; later steps, which aren't, get it back.
-		if cerr := b.reown(); cerr != nil && err == nil && ctx.Err() == nil {
-			return b.stepFailed(i, -1, fmt.Sprintf("Step %s: %v", s.Name, cerr))
-		}
-	}
-	if ctx.Err() != nil || err != nil {
-		// The runtime keeps a container going when its client is stopped.
-		rm, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		buildCmd(rm, io.Discard, b.rt(), "rm", "-f", build.ContainerName(b.req.Job, i))
-		cancel()
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return b.stepFailed(i, -1, fmt.Sprintf("Step %s: %v", s.Name, err))
-	}
-	if code != 0 {
-		return b.stepFailed(i, code, fmt.Sprintf("Step %s failed (exit code %d)", s.Name, code))
-	}
-	end := time.Now()
-	ss.State, ss.Finished, ss.Exit = build.Passed, &end, &code
-	b.save()
-	return nil
-}
-
-func (b *builder) stepFailed(i, code int, msg string) error {
-	end := time.Now()
-	ss := &b.st.Steps[i]
-	ss.State, ss.Finished = build.Failed, &end
-	if code >= 0 {
-		ss.Exit = &code
-	}
-	b.save()
-	return errors.New(msg)
 }
 
 // cleanup removes the workspace and source; the status and log stay for a

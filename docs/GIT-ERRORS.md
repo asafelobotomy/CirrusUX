@@ -152,6 +152,18 @@ The repository protects tags, and the list of what the push changes was compress
 
 **What to do:** Push fewer branches and tags at once.
 
+### CG-220: The commit hasn't passed its builds
+
+The repository's default branch only takes commits whose builds passed. This one was never built, is still building, or failed. Nothing else in the same push was kept.
+
+**What to do:** Push the commit to another branch, let it build there, and push it to the default branch once it has passed. To push without that, change Tests before the default branch on the repository's Settings tab.
+
+### CG-221: The push couldn't be checked for passed builds
+
+The repository's default branch only takes commits whose builds passed, and what the push changes, or which branch is the default, couldn't be read.
+
+**What to do:** Push fewer branches and tags at once.
+
 ## Repositories and what is in them
 
 ### CG-301: There's no such repository
@@ -237,6 +249,60 @@ It was already restored or deleted for good.
 Deleting for good asks for the repository's name, and something else was typed.
 
 **What to do:** Type the name exactly as it is shown.
+
+### CG-321: There's no such release
+
+The tag has no release here, or the release was deleted.
+
+**What to do:** Look at the repository's Releases tab. A deleted release can be put back from Activity for 30 days.
+
+### CG-322: The tag already has a release
+
+A tag has one release at most.
+
+**What to do:** Change the release that is there, or delete it first.
+
+### CG-323: The title or notes can't be used
+
+A title is one line of up to 200 characters, and notes are text of up to 100 KB.
+
+**What to do:** Shorten it. Longer notes can go in a file of the release.
+
+### CG-324: The file's name can't be used
+
+A release's file has a plain name of up to 200 characters, with no slashes, that doesn't start with a dot.
+
+**What to do:** Rename the file and add it again.
+
+### CG-325: The release already has a file of that name
+
+A file that people may have downloaded isn't replaced in place.
+
+**What to do:** Delete the old file from the release first, or give the new one another name.
+
+### CG-326: The release has no such file
+
+No file of that name is in the release, or it was deleted.
+
+**What to do:** Look at the release's list of files. A deleted file can be put back from Activity for 30 days.
+
+### CG-327: The release can't take the file
+
+A release holds up to 200 files, of up to 2 GB each.
+
+**What to do:** Pack several files into one, or split a large one.
+
+### CG-328: The file didn't arrive whole
+
+The connection ended before all of the file was sent. Nothing of it was kept.
+
+**What to do:** Send it again.
+
+### CG-329: The tag is on another commit
+
+The release was asked for at one commit, and its tag is already there at another.
+
+**What to do:** Leave the commit out to release the tag as it is, or pick another tag.
 
 ## Importing and bringing in from GitHub
 

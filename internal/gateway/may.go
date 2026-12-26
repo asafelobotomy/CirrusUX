@@ -64,14 +64,19 @@ var (
 
 // routeNeeds is keyed by the pattern a route is registered with.
 var routeNeeds = map[string]need{
-	"GET /api/me":             anyone,
-	"GET /api/state":          anyone, // cut down to what they may see
-	"GET /api/ui":             anyone, // their own
-	"PUT /api/ui":             anyone,
-	"GET /api/wallpaper":      anyone,
-	"PUT /api/wallpaper":      anyone,
-	"POST /api/wake":          anyone,
-	"POST /api/assistant":     anyone, // told only what they may see
+	"GET /api/me":         anyone,
+	"GET /api/state":      anyone, // cut down to what they may see
+	"GET /api/ui":         anyone, // their own
+	"PUT /api/ui":         anyone,
+	"GET /api/wallpaper":  anyone,
+	"PUT /api/wallpaper":  anyone,
+	"POST /api/wake":      anyone,
+	"POST /api/assistant": anyone, // told only what they may see
+	// Conversations are each person's own; the models are an owner's to set up.
+	"GET /api/chat": anyone, "POST /api/chat": anyone, "DELETE /api/chat": anyone, "GET /api/chat/{id}": anyone,
+	"PATCH /api/chat/{id}": anyone, "DELETE /api/chat/{id}": anyone, "POST /api/chat/{id}/messages": anyone,
+	"GET /api/models": owners, "POST /api/models": owners, "PUT /api/models/default": owners, "PUT /api/models/{id}": owners,
+	"DELETE /api/models/{id}": owners, "POST /api/models/probe": owners, "POST /api/models/test": owners, "POST /api/models/{id}/pull": owners,
 	"GET /api/changelog":      anyone, // cut down
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own
@@ -98,7 +103,10 @@ var routeNeeds = map[string]need{
 	"GET /api/git/repos": seeCode, "GET /api/git/repos/{name}": seeCode, "GET /api/git/repos/{name}/tree": seeCode,
 	"GET /api/git/repos/{name}/blob": seeCode, "GET /api/git/repos/{name}/commits": seeCode, "GET /api/git/repos/{name}/commit/{sha}": seeCode,
 	"GET /api/git/repos/{name}/archive": seeCode, "GET /api/git/repos/{name}/last": seeCode, "GET /api/git/activity": seeCode,
-	"GET /api/git/trash": seeCode,
+	"GET /api/git/trash":                 seeCode,
+	"GET /api/git/repos/{name}/releases": seeCode, "GET /api/git/repos/{name}/releases/{id}/files/{file}": seeCode,
+	"GET /api/git/repos/{name}/release-notes": ownRepo, "POST /api/git/repos/{name}/releases": ownRepo, "PUT /api/git/repos/{name}/releases/{id}": ownRepo,
+	"POST /api/git/repos/{name}/releases/{id}/github": ownRepo, "PUT /api/git/repos/{name}/releases/{id}/files/{file}": ownRepo,
 	// Their own profile and tokens. A token never does more than its owner.
 	"PUT /api/git/me": seeCode, "GET /api/git/tokens": seeCode, "POST /api/git/tokens": seeCode, "DELETE /api/git/tokens/{id}": seeCode,
 	"GET /api/git/mirror": seeCode, "GET /api/git/repos/{name}/mirror": seeCode,
@@ -109,7 +117,8 @@ var routeNeeds = map[string]need{
 	"GET /api/git/pipelines": seeCode, "GET /api/git/builds/{id}": seeCode, "GET /api/git/builds/{id}/log": seeCode,
 	"GET /api/git/builds/{id}/artifacts": seeCode, "GET /api/git/builds/{id}/record": seeCode, "GET /api/git/builds/{id}/record/{part}": seeCode,
 	"GET /api/git/build-key":            seeCode,
-	"POST /api/git/repos/{name}/builds": ownRepo, "POST /api/git/builds/{id}/cancel": ownBuild,
+	"POST /api/git/repos/{name}/builds": ownRepo, "POST /api/git/builds/{id}/cancel": ownBuild, "POST /api/git/builds/{id}/again": ownBuild,
+	"GET /api/git/repos/{name}/starter": seeCode,
 	"GET /api/git/repos/{name}/secrets": ownRepo, "PUT /api/git/repos/{name}/secrets/{key}": ownRepo, "DELETE /api/git/repos/{name}/secrets/{key}": ownRepo,
 
 	"GET /api/people": owners, "POST /api/people": owners, "PUT /api/people/{id}": owners, "DELETE /api/people/{id}": owners,
@@ -200,6 +209,8 @@ var actionNeeds = map[string]actionNeed{
 	"git_import": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
 	"git_rename": changesRepo, "git_delete": changesRepo, "git_describe": changesRepo, "git_default_branch": changesRepo,
 	"git_protect": changesRepo, "git_branch_delete": changesRepo, "git_tag_delete": changesRepo, "git_ref_restore": changesRepo,
+	"git_tag_create": changesRepo, "git_release_delete": changesRepo, "git_release_restore": changesRepo,
+	"git_release_file_delete": changesRepo, "git_release_file_restore": changesRepo,
 	"git_build_settings": changesRepo,
 	"git_restore": func(s *Server, a people.Access, args map[string]string) bool {
 		return a.At(people.Code, people.All) || a.At(people.Code, people.Own) && s.undoes(a.ID, "git_restore", args["trash"], "")

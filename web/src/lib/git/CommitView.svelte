@@ -5,6 +5,7 @@
   import Badge from '../components/Badge.svelte';
   import BuildBadge from './BuildBadge.svelte';
   import type { BuildRun } from './builds';
+  import { commitRun } from './results';
   import { countWords } from './people';
   import { getCommit } from './api';
   import { gitHref, parsePatch } from './diff';
@@ -12,7 +13,7 @@
 
   let { repo, sha, runs }: { repo: string; sha: string; runs: BuildRun[] } = $props();
   const detail = $derived(getCommit(repo, sha));
-  const run = $derived(runs.find((b) => b.commit === sha));
+  const run = $derived(commitRun(runs, sha));
   const words = { added: 'Added', deleted: 'Deleted', modified: 'Changed', renamed: 'Renamed' };
   const tones = { added: 'ok', deleted: 'bad', modified: 'info', renamed: 'neutral' } as const;
 </script>

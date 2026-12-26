@@ -1,5 +1,6 @@
 // Package assistant talks to an OpenAI-compatible chat API (xAI, OpenAI,
-// Anthropic's compatibility endpoint, Ollama) with a fixed set of tools. Read tools answer from the gateway's cached data; the one
+// Anthropic's compatibility endpoint, Ollama and other local servers) with a
+// fixed set of tools, either all at once (Ask) or as it is written (Stream). Read tools answer from the gateway's cached data; the one
 // action tool only proposes, and the user confirms in the UI (PLAN §3.6).
 package assistant
 
@@ -19,6 +20,39 @@ import (
 type Client struct {
 	Base, Model, Key string
 	HTTP             *http.Client
+	// Local: the model runs on the owner's own network, so server data is
+	// sent with only its secrets masked.
+	Local bool
+	// PlainUser: what the person typed is sent with only its secrets
+	// masked (the chat page); otherwise it is masked like server data.
+	PlainUser bool
+	// FirstWait and Idle bound a streamed answer: how long the first piece
+	// may take (a local model loads first) and the longest silence after.
+	FirstWait, Idle time.Duration
+}
+
+// APIError is an answer from the model's API that was not a success. The
+// body may echo the request, so only the status is kept.
+type APIError struct{ Status int }
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("assistant API: %d %s", e.Status, http.StatusText(e.Status))
+}
+
+// data masks what the gateway itself sends: the system prompt and tool results.
+func (c *Client) data(s string) string {
+	if c.Local {
+		return redact.Secrets(s)
+	}
+	return redact.String(s)
+}
+
+// typed masks what the person wrote.
+func (c *Client) typed(s string) string {
+	if c.PlainUser {
+		return redact.Secrets(s)
+	}
+	return c.data(s)
 }
 
 // Tool is one function the model may call. Run returns plain data; it is JSON
@@ -51,6 +85,8 @@ type Reply struct {
 	Proposal  *Proposal `json:"proposal,omitempty"`
 	TokensIn  int       `json:"-"`
 	TokensOut int       `json:"-"`
+	// NoTools: the model refused the tools, so it answered without them.
+	NoTools bool `json:"-"`
 }
 
 type message struct {
@@ -71,17 +107,17 @@ type toolCall struct {
 
 const maxRounds = 4
 
-// Ask runs the conversation, letting the model call tools for up to maxRounds.
-// Everything sent — system prompt, user turns and tool results — passes
-// through redact.String.
-func (c *Client) Ask(ctx context.Context, system string, turns []Turn, tools []Tool) (Reply, error) {
-	var reply Reply
-	msgs := []message{{Role: "system", Content: redact.String(system)}}
+// prepare builds the opening messages and the tool list. Everything sent
+// is masked: see data and typed.
+func (c *Client) prepare(system string, turns []Turn, tools []Tool) ([]message, map[string]Tool, []map[string]any) {
+	msgs := []message{{Role: "system", Content: c.data(system)}}
 	for _, t := range turns {
-		if t.Role != "user" && t.Role != "assistant" {
-			continue
+		switch t.Role {
+		case "user":
+			msgs = append(msgs, message{Role: t.Role, Content: c.typed(t.Text)})
+		case "assistant":
+			msgs = append(msgs, message{Role: t.Role, Content: c.data(t.Text)})
 		}
-		msgs = append(msgs, message{Role: t.Role, Content: redact.String(t.Text)})
 	}
 	byName := map[string]Tool{}
 	var specs []map[string]any
@@ -96,7 +132,14 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, tools []T
 			"function": map[string]any{"name": t.Name, "description": t.Description, "parameters": params},
 		})
 	}
+	return msgs, byName, specs
+}
 
+// Ask runs the conversation, letting the model call tools for up to
+// maxRounds, and returns the whole answer at once.
+func (c *Client) Ask(ctx context.Context, system string, turns []Turn, tools []Tool) (Reply, error) {
+	var reply Reply
+	msgs, byName, specs := c.prepare(system, turns, tools)
 	for round := 0; round < maxRounds; round++ {
 		res, err := c.complete(ctx, msgs, specs)
 		if err != nil {
@@ -116,11 +159,13 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, tools []T
 		for _, call := range m.ToolCalls {
 			reply.Tools = append(reply.Tools, call.Function.Name)
 			out := c.runTool(byName, call, &reply)
-			msgs = append(msgs, message{Role: "tool", ToolCallID: call.ID, Content: redact.String(out)})
+			msgs = append(msgs, message{Role: "tool", ToolCallID: call.ID, Content: c.data(out)})
 		}
 	}
-	return reply, fmt.Errorf("the assistant used too many tool calls without answering")
+	return reply, errTooManyTools
 }
+
+var errTooManyTools = fmt.Errorf("the assistant used too many tool calls without answering")
 
 func (c *Client) runTool(byName map[string]Tool, call toolCall, reply *Reply) string {
 	t, ok := byName[call.Function.Name]
@@ -165,30 +210,55 @@ type completion struct {
 	} `json:"usage"`
 }
 
+// request builds a chat request. No temperature is sent: some hosted
+// models refuse any but their default.
+func (c *Client) request(ctx context.Context, msgs []message, tools []map[string]any, stream bool) (*http.Request, error) {
+	body := map[string]any{"model": c.Model, "messages": msgs}
+	if len(tools) > 0 {
+		body["tools"] = tools
+	}
+	if stream {
+		body["stream"] = true
+		body["stream_options"] = map[string]any{"include_usage": true}
+	}
+	b, _ := json.Marshal(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.Base, "/")+"/chat/completions", bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	c.sign(req)
+	req.Header.Set("Content-Type", "application/json")
+	return req, nil
+}
+
+func (c *Client) sign(req *http.Request) {
+	if c.Key != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Key)
+	}
+}
+
+// client never follows a redirect: the address is the one the owner gave.
+func (c *Client) client(timeout time.Duration) *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
 func (c *Client) complete(ctx context.Context, msgs []message, tools []map[string]any) (completion, error) {
 	var out completion
-	body, _ := json.Marshal(map[string]any{
-		"model": c.Model, "messages": msgs, "tools": tools, "temperature": 0.2,
-	})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.Base, "/")+"/chat/completions", bytes.NewReader(body))
+	req, err := c.request(ctx, msgs, tools, false)
 	if err != nil {
 		return out, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.Key)
-	req.Header.Set("Content-Type", "application/json")
-	hc := c.HTTP
-	if hc == nil {
-		hc = &http.Client{Timeout: 60 * time.Second}
-	}
-	resp, err := hc.Do(req)
+	resp, err := c.client(60 * time.Second).Do(req)
 	if err != nil {
 		return out, err
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode/100 != 2 {
-		// The error body may echo our request; keep only the status.
-		return out, fmt.Errorf("assistant API: %s", resp.Status)
+		return out, &APIError{Status: resp.StatusCode}
 	}
 	return out, json.Unmarshal(b, &out)
 }
