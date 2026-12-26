@@ -18,7 +18,7 @@
     const at = localMidnight(entry.at).getTime();
     return at === today ? 'today' : at >= today - 25 * 3600_000 && at < today ? 'yesterday' : fmtDay(entry.at);
   });
-  const look = $derived(iconFor(entry.what));
+  const look = $derived(iconFor(entry.what, entry.result));
 
   function undo() {
     if (mode.live && entry.undoAction) confirmUndo(entry.undoAction);
@@ -30,7 +30,7 @@
   {#if full}{@const Icon = look.icon}<IconTile tone={look.tone}><Icon /></IconTile>{/if}
   <div class="c-item">
     <span><CodeText text={entry.what} /></span>
-    <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who)}{full && entry.result ? ` · ${entry.result}` : ''}{full && entry.undo ? ` · to undo: ${entry.undo}` : ''}</span>
+    <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who)}{full && (entry.result || entry.job) ? ` · ${entry.result || 'no end seen yet'}` : ''}{full && entry.undo ? ` · to undo: ${entry.undo}` : ''}</span>
   </div>
   {#if full && mode.live && entry.full && entry.id}<FullCommand id={entry.id} />{/if}
   {#if undoable(entry)}<Button size="sm" title={entry.undo ? `Undo: ${entry.undo}` : undefined} onclick={undo}>{#snippet icon()}<Undo2 />{/snippet}Undo{mode.live ? '…' : ''}</Button>{/if}

@@ -78,6 +78,11 @@ called `report_bug`. This works the same for a model on your own hardware, a
 hosted one, the Ask panel and [connected apps](MCP.md). The answer then has a
 link, **Bug report in Logs**.
 
+**Logs → Model use** lists the last 500 times the panel asked a model
+something: which model, how many tokens, how long it took, and whether it
+failed. What was asked isn't in it, and the Ask panel's questions aren't
+kept anywhere. An action a model suggested says so in Activity.
+
 Read the reports under **Logs → Model reports**. The gateway keeps the last
 200, so they open while the server sleeps too. Each is also a warning in the
 gateway's own log. Under systemd, on the machine the gateway runs on:

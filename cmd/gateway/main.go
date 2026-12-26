@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -68,6 +69,8 @@ func main() {
 		slog.Error("store", "err", err)
 		os.Exit(1)
 	}
+	ownLog := gateway.OpenOwnLog(cfg.DataDir)
+	log.SetOutput(io.MultiWriter(os.Stderr, ownLog)) // slog writes through it
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -82,6 +85,8 @@ func main() {
 	go power.Run(ctx)
 
 	gw := gateway.NewServer(cfg, store, power, web.Dist())
+	gw.OwnLog = ownLog
+	gw.NoteArrivals()
 	go gw.RunDigest(ctx)
 	go gw.RunAlerts(ctx)
 	go gw.RunReleaseCheck(ctx)

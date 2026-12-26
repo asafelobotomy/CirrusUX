@@ -121,6 +121,8 @@ export interface ChangeEntry {
   /** Live mode: all of it can be fetched under this id. */
   id?: string;
   full?: boolean;
+  /** It only started something, whose end is added later. */
+  job?: string;
   undo?: string;
   /** Live mode: the action that reverses this one. */
   undoAction?: { action: string; args?: Record<string, string> };

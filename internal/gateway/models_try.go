@@ -150,12 +150,17 @@ func (s *Server) testModel(w http.ResponseWriter, r *http.Request) {
 	if body.Model != "" {
 		res.Tried, res.Error = true, ""
 		quiet := func(assistant.Event) {}
-		if _, err := c.Stream(ctx, "Reply with the single word OK.", []assistant.Turn{{Role: "user", Text: "Say OK."}}, nil, quiet); err != nil {
+		began := time.Now()
+		reply, err := c.Stream(ctx, "Reply with the single word OK.", []assistant.Turn{{Role: "user", Text: "Say OK."}}, nil, quiet)
+		s.noteModelUse("test", c.Model, conn, began, reply, err)
+		if err != nil {
 			res.Error = why(err)
 		} else {
 			res.Answered = true
 			check := assistant.Tool{Name: "check", Description: "Checks that tools work. Call it once.", Run: func(json.RawMessage) (any, error) { return "ok", nil }}
+			began := time.Now()
 			reply, err := c.Stream(ctx, "Call the check tool once, then reply with the single word done.", []assistant.Turn{{Role: "user", Text: "Go."}}, []assistant.Tool{check}, quiet)
+			s.noteModelUse("test", c.Model, conn, began, reply, err)
 			res.Tools = err == nil && slices.Contains(reply.Tools, "check")
 		}
 	}

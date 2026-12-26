@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -93,11 +94,19 @@ func (a *Agent) nextCommand(ctx context.Context) (*command, error) {
 // gateway restart; the gateway takes late answers for an hour.
 var resultRetries = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 30 * time.Second}
 
+var errRefused = errors.New("gateway refused the result")
+
 func (a *Agent) report(ctx context.Context, res result) {
 	for i := 0; ; i++ {
 		err := a.postResult(ctx, res)
 		if err == nil {
 			return
+		}
+		if errors.Is(err, errRefused) && len(res.Output) > 0 {
+			// Too long or otherwise not to its liking, and no better the next
+			// time. How it ended matters more than what it printed.
+			res.Output = []string{"(the output couldn't be sent)"}
+			continue
 		}
 		if i == len(resultRetries) || ctx.Err() != nil {
 			slog.Error("reporting result failed; the action ran but isn't logged", "action", res.ID, "err", err)
@@ -121,6 +130,9 @@ func (a *Agent) postResult(ctx context.Context, res result) error {
 		return err
 	}
 	resp.Body.Close()
+	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusRequestEntityTooLarge {
+		return fmt.Errorf("%w: %s", errRefused, resp.Status)
+	}
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("gateway: %s", resp.Status)
 	}

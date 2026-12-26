@@ -255,7 +255,9 @@ func (s *Server) awaitJob(ctx context.Context, who string, st *setupStep, save f
 				return nil
 			case "failed":
 				why := cmp.Or(j.Error, "it stopped before the end")
-				s.record(AuditEntry{Who: who, What: st.Label + " (failed)", Result: why})
+				if st.Kind == stepGateway { // the server's reports say it for the others (job_ends.go)
+					s.record(AuditEntry{Who: who, What: st.Label + " (failed)", Result: why})
+				}
 				return errors.New(why)
 			}
 			if d := j.Step; d != st.Detail {

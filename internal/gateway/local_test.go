@@ -94,7 +94,7 @@ func TestLocalSignIn(t *testing.T) {
 	if w := do(h, "POST", "/api/wake", "", post); w.Code != http.StatusAccepted {
 		t.Errorf("wake when signed in: %d %s", w.Code, w.Body)
 	}
-	if got := s.store.RecentAudit(10); len(got) == 0 || !strings.Contains(got[len(got)-1].What+got[0].What, "Signed in on the local address") {
+	if got := whats(s); !strings.Contains(got, "Signed in on the local address") || !strings.Contains(got, "Refused a sign-in with the home network password") {
 		t.Errorf("audit: %+v", got)
 	}
 	// Signing out ends the session and clears what the browser saved.

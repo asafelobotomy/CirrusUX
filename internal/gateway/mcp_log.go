@@ -84,11 +84,7 @@ func (s *Server) logCommandEnd(id string, app MCPApp, err error) {
 		how = err.Error()
 	}
 	how = redact.Secrets(how)
-	if err := s.store.EndAudit(id, how); err != nil {
-		slog.Error("audit", "err", err)
-	}
-	// That file only ever grows, so the end gets a line of its own there.
-	s.appendChangelog(AuditEntry{Who: app.Owner, What: "The command" + by(app) + " ended: " + how})
+	s.endEntry(id, app.Owner, "The command"+by(app)+" ended", how)
 }
 
 var entryID = regexp.MustCompile(`^[0-9a-f]{16}$`)

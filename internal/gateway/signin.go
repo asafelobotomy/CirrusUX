@@ -109,10 +109,16 @@ func (s *Server) signinPost(w http.ResponseWriter, r *http.Request) {
 	}
 	wait, _, good, _ := s.try(r, known, func() (bool, error) { return s.local.check(stored, pw), nil })
 	if wait > 0 {
+		s.refusedLocal(r, shared, known, "too many wrong tries")
 		s.tooMany(w, r, wait, name)
 		return
 	}
 	if !good {
+		if p.Locked {
+			s.refusedLocal(r, shared, known, "the account is locked")
+		} else {
+			s.refusedLocal(r, shared, known, "wrong password")
+		}
 		slog.Warn("wrong password on the local address", "from", from.String())
 		msg := "Wrong name or password."
 		if shared {
@@ -133,6 +139,7 @@ func (s *Server) signinPost(w http.ResponseWriter, r *http.Request) {
 		if s.people.One {
 			offMsg = "This account doesn't open the panel, which is for its owner alone."
 		}
+		s.refusedLocal(r, false, p.ID, "the account may not open the panel")
 		s.signinForm(w, r, http.StatusForbidden, offMsg, name)
 		return
 	}
@@ -276,6 +283,7 @@ func (s *Server) stepPost(w http.ResponseWriter, r *http.Request) {
 	case "code":
 		wait, left, good, err := s.try(r, p.ID, func() (bool, error) { return s.people.UseCode(p.ID, r.PostForm.Get("code")) })
 		if wait > 0 {
+			s.refusedLocal(r, false, p.ID, "too many wrong tries")
 			s.tooMany(w, r, wait, p.ID)
 			return
 		}
@@ -285,6 +293,7 @@ func (s *Server) stepPost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !good {
+			s.refusedLocal(r, false, p.ID, "wrong two-step code")
 			msg := "Wrong or expired code."
 			if left > 0 {
 				msg += fmt.Sprintf(" %s left.", count(left, "try", "tries"))

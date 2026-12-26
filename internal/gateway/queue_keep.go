@@ -135,7 +135,7 @@ func (q *Queue) expire(now time.Time) {
 }
 
 // RunQueue notices commands that nobody answered for, also when nobody is
-// looking.
+// looking, and adds up refused sign-ins.
 func (s *Server) RunQueue(ctx context.Context) {
 	tick := time.NewTicker(queueSweep)
 	defer tick.Stop()
@@ -147,6 +147,7 @@ func (s *Server) RunQueue(ctx context.Context) {
 			s.queue.mu.Lock()
 			s.queue.expire(time.Now())
 			s.queue.unlock()
+			s.countRefused(time.Now())
 		}
 	}
 }
@@ -157,12 +158,15 @@ func (s *Server) recordCommand(c Command) {
 	if c.ReadOnly {
 		return
 	}
-	e := AuditEntry{Who: c.Who, What: c.Label, Area: areaOf(c.Action), UndoAction: c.Undo}
+	e := AuditEntry{ID: c.ID, Who: c.Who, What: c.Label, Area: areaOf(c.Action), UndoAction: c.Undo}
 	if c.Undo != nil {
 		e.Undo = s.label(actionSpecs[c.Undo.Action], c.Undo.Args)
 	}
 	if c.end == endNoAnswer && c.State == "done" {
-		e.Result = "the answer came late"
+		e.Result = cameLate
+	}
+	if c.State == "done" && startsJob[c.Action] {
+		e.Job = c.Action
 	}
 	if c.State == "failed" {
 		e.What += " (" + cmp.Or(c.end, "failed") + ")"

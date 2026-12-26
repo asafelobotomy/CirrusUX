@@ -341,7 +341,8 @@ func TestLogs(t *testing.T) {
 	if c := calls(); len(c) != 1 || c[0] != "journal_cirrusux-backup.service" {
 		t.Errorf("helper calls = %v", c)
 	}
-	if string(demux([]byte("plain tty output\n"))) != "plain tty output\n" {
+	out := tail{max: 100}
+	if err := demux(&out, strings.NewReader("plain tty output\n")); err != nil || string(out.b) != "plain tty output\n" {
 		t.Error("a TTY container's plain output was mangled")
 	}
 }

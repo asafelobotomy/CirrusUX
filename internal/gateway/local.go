@@ -122,6 +122,9 @@ func (s *Server) signout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c, err := r.Cookie(sessionCookie); err == nil {
+		if a, ok := s.signedIn(r); ok {
+			s.record(AuditEntry{Who: a.ID, Area: areaPeople, What: "Signed out on the local address from " + remoteAddr(r).String()})
+		}
 		s.local.signOut(c.Value)
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
