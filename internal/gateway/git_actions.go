@@ -259,7 +259,7 @@ func (s *Server) postLocal(w http.ResponseWriter, r *http.Request, req ActionReq
 		shown.Args[k] = v
 	}
 	c := &Command{ActionReq: shown, Label: s.label(spec, req.Args) + via(r), Who: userOf(r), ReadOnly: spec.readOnly}
-	if strings.HasPrefix(req.Action, "git_pull_") {
+	if strings.HasPrefix(req.Action, "git_pull_") || req.Action == "git_revert" || req.Action == "git_rebase" || req.Action == "git_branch_create" {
 		// Who merges is never taken from the panel: Validate drops "by".
 		if req.Args == nil {
 			req.Args = map[string]string{}

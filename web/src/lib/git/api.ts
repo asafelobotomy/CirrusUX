@@ -87,6 +87,9 @@ export const deleteNoticeAddress = (): Promise<Notices> => api('/api/git/notices
 /** One repository GitHub listed; name is what it would be called here. */
 export interface GitHubRepo { name: string; url: string; private?: boolean; fork?: boolean; archived?: boolean; description?: string; kb: number; here?: boolean; odd?: boolean }
 export const listGitHub = (owner: string): Promise<{ repos: GitHubRepo[]; more: boolean; token: boolean }> => api('/api/git/github/repos' + qs({ owner }));
+/** Commits new contents for one text file on a branch; was is the commit the branch was at when it was opened. */
+export const putFile = (name: string, body: { branch: string; path: string; content: string; message: string; was: string }): Promise<{ commit: string }> =>
+  api(repoPath(name) + '/file', { method: 'PUT', body: JSON.stringify(body) });
 export const getActivity = (): Promise<GitActivity> => (mode.live ? api('/api/git/activity') : demoActivity.getActivity());
 export const putMe = (me: { name: string; emails: string[] }): Promise<unknown> =>
   mode.live ? api('/api/git/me', { method: 'PUT', body: JSON.stringify(me) }) : demoActivity.putMe(me);

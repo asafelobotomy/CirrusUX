@@ -53,7 +53,7 @@ var cliNeeds = func() map[string]int {
 		"DELETE /api/git/repos/{name}/pulls/{number}/notes/{id}", "GET /api/git/repos/{name}/releases/{id}/files/{file}",
 		"POST /api/git/repos/{name}/releases", "PUT /api/git/repos/{name}/releases/{id}", "POST /api/git/repos/{name}/releases/{id}/github",
 		"PUT /api/git/repos/{name}/releases/{id}/files/{file}", "PUT /api/git/me", "DELETE /api/git/tokens/{id}", "PUT /api/git/mirror/token",
-		"PUT /api/git/repos/{name}/mirror/token", "DELETE /api/git/repos/{name}/mirror/token", "GET /api/git/search", "GET /api/git/repos/{name}/blame", "GET /api/git/github/repos",
+		"PUT /api/git/repos/{name}/mirror/token", "DELETE /api/git/repos/{name}/mirror/token", "PUT /api/git/repos/{name}/file", "GET /api/git/search", "GET /api/git/repos/{name}/blame", "GET /api/git/github/repos",
 		"POST /api/git/notices/read", "POST /api/git/notices/test", "PUT /api/git/notices/address", "DELETE /api/git/notices/address",
 		"DELETE /api/git/mirror/token", "POST /api/git/repos/{name}/mirror/copy", "POST /api/git/repos/{name}/mirror/pull", "GET /api/git/builds/{id}/log",
 		"GET /api/git/builds/{id}/artifacts", "POST /api/git/repos/{name}/builds", "POST /api/git/builds/{id}/cancel", "POST /api/git/builds/{id}/again",

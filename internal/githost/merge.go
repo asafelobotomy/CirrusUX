@@ -39,10 +39,10 @@ type MergeCheck struct {
 
 // mergeTree joins two commits and returns the tree of the result, or the
 // files that clash. tree is "" when they share no history.
-func (h *Host) mergeTree(ctx context.Context, name, base, head string) (tree string, clashes []string, err error) {
+func (h *Host) mergeTree(ctx context.Context, name string, commits ...string) (tree string, clashes []string, err error) {
 	var out, stderr limitWriter
 	out.n, stderr.n = 1<<20, 16<<10
-	cmd := exec.CommandContext(ctx, h.git, "merge-tree", "--write-tree", "--name-only", "-z", "--no-messages", base, head)
+	cmd := exec.CommandContext(ctx, h.git, append([]string{"merge-tree", "--write-tree", "--name-only", "-z", "--no-messages"}, commits...)...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = h.path(name), &out, &stderr, h.env()
 	cmd.WaitDelay = 5 * time.Second
 	err = cmd.Run()

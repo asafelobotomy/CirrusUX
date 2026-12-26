@@ -151,6 +151,17 @@ Both are worth keeping on a repository that is copied to GitHub: nothing
 there is ever overwritten, so a branch or tag rewritten here stops being
 copied, and a release would no longer match its tag.
 
+## Changes in the panel
+
+Small changes need no clone. Each is confirmed first, written to Activity, and counts as a push afterwards: builds start, pull requests follow, copies go.
+
+- **New branch**, on the **Branches** tab: a name, and the branch it starts from.
+- **Edit**, on a text file's page while a branch is shown: change the text, say what changed, and it is committed to that branch in your name (your Git profile needs a name and an e-mail address). Text files up to 1 MiB. If the branch got new commits while you were editing, nothing is changed and you are asked to reload (`CG-714`).
+- **Revert**, on a commit's page: adds a commit to the branch you choose that takes back what that commit did. Nothing is lost, and reverting the new commit undoes it. A merge can't be reverted here, nor a commit whose lines were changed again since (`CG-711`).
+- **Rebase**, beside a branch on the **Branches** tab: replays the branch's own commits on top of the default branch, each kept in its author's name, so the branch follows straight on from it. This replaces the branch's commits, so a clone of it must be reset afterwards. Activity keeps the old commit's id and the command that goes back to it. A branch with a merge in it, with more than 200 commits of its own, or that clashes, is left as it was.
+
+They are held to what a push is held to. A default branch set to **Require passing builds** isn't edited or reverted here (`CG-220`): make the change on another branch and merge it. A branch that a push may not rewrite isn't rebased (`CG-201`). Revert and Rebase need git 2.40 on the server. The push rules don't look at commits made here.
+
 ## Push rules
 
 Each repository's **Settings** has **Push rules**. A push that breaks one is refused whole, before anything is kept, and git prints which file and why:
@@ -563,6 +574,9 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Delete for good everything deleted more than 30 days ago | None |
 | Check a repository's health | Nothing to undo |
 | Change the push rules | Puts the old rules back |
+| Make a branch in the panel | Deletes it |
+| Revert a commit | Reverts the new commit |
+| Edit a file, rebase a branch | Nothing to press: revert the commit, or use the id Activity kept |
 
 Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history

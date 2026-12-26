@@ -4,14 +4,16 @@
   import Button from '../components/Button.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Markdown from './Markdown.svelte';
-  import { getBlame, rawUrl, type Blame, type Blob } from './api';
+  import { getBlame, putFile, rawUrl, type Blame, type Blob } from './api';
+  import { reload } from './state.svelte';
+  import { ask, toast } from '../state/ui.svelte';
   import { gitHref } from './diff';
   import { fmtAgo } from '../time.svelte';
   import { mode } from '../api.svelte';
   import { plural } from './people';
   import { Download, History } from '../icons';
 
-  let { repo, ref, blob, href }: { repo: string; ref: string; blob: Blob; href: (path: string) => string } = $props();
+  let { repo, ref, blob, href, tip }: { repo: string; ref: string; blob: Blob; href: (path: string) => string; /** The commit ref is at when it is a branch this person may change: the file can then be edited. */ tip?: string } = $props();
   const lines = $derived(blob.text.replace(/\n$/, '').split('\n'));
   const numbers = $derived(lines.map((_, i) => i + 1).join('\n'));
   const md = $derived(/\.md$/i.test(blob.path) && !blob.binary && !blob.tooLarge);
@@ -39,6 +41,28 @@
     return out;
   });
   const text = $derived(!blob.binary && !blob.tooLarge);
+
+  // Editing: the whole file in a box, committed to the branch being shown.
+  let editing = $state(false);
+  let draft = $state('');
+  let message = $state('');
+  $effect(() => { void blob.path; void ref; editing = false; });
+  function edit() { draft = blob.text; message = `Change ${blob.path.split('/').pop()}`; blame = null; editing = true; }
+  function commit() {
+    const name = blob.path.split('/').pop();
+    ask({
+      title: `Commit ${name} to ${ref}?`,
+      body: `Adds one commit to ${ref} with your change. Builds start as for a push. To take it back later, revert the commit.`,
+      command: `edit_file repo=${repo} branch=${ref} path=${blob.path}`,
+      confirmLabel: 'Commit',
+      changelog: `Changed ${blob.path} on ${ref} of ${repo} in the panel`,
+      undo: 'Revert the commit',
+      run: () => {
+        if (!mode.live) return toast('Committed (demo: nothing changed)', 'info');
+        putFile(repo, { branch: ref, path: blob.path, content: draft, message, was: tip ?? '' }).then(() => { editing = false; toast('Committed', 'ok'); reload(); }, (e) => toast(String(e?.message ?? e), 'warn'));
+      },
+    });
+  }
 </script>
 
 <Card>
@@ -48,11 +72,18 @@
     <div class="c-row">
       {#if md}<Segmented label="Show as" bind:value={as} options={[{ value: 'page', label: 'Page' }, { value: 'text', label: 'Text' }]} />{/if}
       {#if mode.live && text}<Button size="sm" disabled={asking} onclick={() => { as = 'text'; toggleBlame(); }}>{#snippet icon()}<History />{/snippet}{blame ? 'Hide blame' : 'Show blame'}</Button>{/if}
+      {#if mode.live && text && tip && !editing}<Button size="sm" onclick={edit}>Edit</Button>{/if}
       {#if mode.live}<Button size="sm" onclick={() => (location.href = rawUrl(repo, ref, blob.path))}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
     </div>
   </div>
   {#if blameError}<p class="c-warn">{blameError}</p>{/if}
-  {#if blob.binary}
+  {#if editing}
+    <form class="c-stack" onsubmit={(e) => { e.preventDefault(); if (message.trim() && draft !== blob.text) commit(); }}>
+      <textarea class="c-input mono edit" bind:value={draft} rows={Math.min(Math.max(lines.length + 2, 8), 32)} spellcheck="false" aria-label="The file's text"></textarea>
+      <label class="c-field">What changed<input class="c-input" bind:value={message} maxlength="200" /></label>
+      <div class="c-row"><Button type="submit" variant="primary" disabled={!message.trim() || draft === blob.text}>Commit…</Button><Button onclick={() => (editing = false)}>Cancel</Button></div>
+    </form>
+  {:else if blob.binary}
     <p class="muted">Not a text file. Download it to open it.</p>
   {:else if blob.tooLarge}
     <p class="muted">Too large to show (over 1 MB). Download it to open it.</p>
@@ -65,6 +96,7 @@
 </Card>
 
 <style>
+  .edit { width: 100%; font-size: 0.834rem; line-height: 1.55; white-space: pre; overflow-x: auto; tab-size: 4; }
   .code { display: flex; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-family: var(--font-mono); font-size: 0.834rem; line-height: 1.55; }
   pre { margin: 0; padding: 12px; }
   .n { color: var(--text-faint); text-align: right; user-select: none; border-right: 1px solid var(--border); flex: none; }

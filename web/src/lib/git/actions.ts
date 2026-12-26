@@ -88,6 +88,19 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Delete tag ${a.tag}?`, body: `You can undo this in Activity for 30 days.`,
     confirmLabel: 'Delete tag', danger: true, changelog: `Deleted tag ${a.tag} from ${a.name}`, undo: 'Put the tag back',
   }),
+  git_branch_create: (a) => ({
+    title: `Create branch ${a.branch}?`, body: `At the newest commit of ${a.ref || 'the default branch'}.`,
+    confirmLabel: 'Create branch', changelog: `Made branch ${a.branch} in ${a.name}`, undo: 'Delete the branch',
+  }),
+  git_revert: (a) => ({
+    title: `Revert ${a.sha.slice(0, 8)} on ${a.branch}?`, body: `Adds a commit to ${a.branch} that takes back what this one did. No history is lost. Builds start as for a push.`,
+    confirmLabel: 'Revert', changelog: `Took back commit ${a.sha.slice(0, 8)} on ${a.branch} of ${a.name}`, undo: 'Revert the new commit',
+  }),
+  git_rebase: (a) => ({
+    title: `Rebase ${a.branch} onto ${a.ref}?`,
+    body: `Replays the commits of ${a.branch} on top of ${a.ref} and replaces the old ones. Clones of ${a.branch} must then be reset or cloned again. Activity keeps the old commit's id.`,
+    confirmLabel: 'Rebase', danger: true, changelog: `Rebased ${a.branch} of ${a.name} onto ${a.ref}`,
+  }),
   git_tag_create: (a) => ({
     title: `Create tag ${a.tag}?`, body: `At the newest commit of ${a.ref || 'the default branch'}. Pipelines that list it start, if builds on push are on.`,
     confirmLabel: 'Create tag', changelog: `Made the tag ${a.tag} in ${a.name}`, undo: 'Delete the tag',

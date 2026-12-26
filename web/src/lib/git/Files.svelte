@@ -85,7 +85,7 @@
       <p class="muted">Loading…</p>
     {:then v}
       {#if 'file' in v}
-        <FileView repo={repo.name} {ref} blob={v.file} {href} />
+        <FileView repo={repo.name} {ref} blob={v.file} {href} tip={repo.mayChange !== false ? repo.branches.find((b) => b.name === ref)?.commit : undefined} />
       {:else}
         <Card>
           <div class="c-scroll"><table class="c-table" style="--min-table: 0">
