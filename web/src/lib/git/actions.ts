@@ -85,6 +85,20 @@ const COPY: Record<string, (a: Args) => Copy> = {
       undo: 'Put the old setting back',
     };
   },
+  git_pull_merge: (a) => {
+    const how = { merge: 'with a merge commit', squash: 'as one squashed commit', forward: 'by moving the branch forward' }[a.method] ?? '';
+    return {
+      title: `Merge pull request #${a.number} ${how}?`,
+      body: 'The branch it goes into moves now, and whatever a push to that branch starts is started: builds, a release tag, the copy to GitHub.',
+      confirmLabel: 'Merge', changelog: `Merged pull request ${a.number} of ${a.name} ${how}`,
+      undo: 'Put the branch back, while nothing has been pushed on top or copied to GitHub',
+    };
+  },
+  git_pull_unmerge: (a) => ({
+    title: `Undo the merge of pull request #${a.number}?`,
+    body: 'The branch it went into goes back to where it was, and the pull request is open again. This works only while the merge is still the newest commit there and has not been copied to GitHub.',
+    confirmLabel: 'Undo the merge', changelog: `Undid the merge of pull request ${a.number} of ${a.name}`,
+  }),
   git_mirror: (a) => ({
     title: a.url ? `Copy ${a.name} to GitHub?` : `Stop copying ${a.name} to GitHub?`,
     body: a.url

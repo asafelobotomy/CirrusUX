@@ -5,17 +5,18 @@
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
-  import CodeLine from '../components/CodeLine.svelte';
   import BuildBadge from './BuildBadge.svelte';
   import CommitRows from './CommitRows.svelte';
   import FileDiffs from './FileDiffs.svelte';
   import Markdown from './Markdown.svelte';
+  import MergeBox from './MergeBox.svelte';
   import PullEdit from './PullEdit.svelte';
   import PullIcon from './PullIcon.svelte';
   import { changePull, getPull, type Repo } from './api';
   import type { BuildRun } from './builds';
   import { gitHref, type GitRoute } from './diff';
-  import { mergeCommands, standing, STATE_TONE, STATE_WORD, type PullDetail } from './pulls';
+  import { standing, STATE_TONE, STATE_WORD, type PullDetail } from './pulls';
+  import { confirmGit } from './actions';
   import { gitData, reload } from './state.svelte';
   import { mode } from '../api.svelte';
   import { ask, toast } from '../state/ui.svelte';
@@ -101,7 +102,7 @@
   {:else}
     <Card title="What it is for">
       {#if p.body}<Markdown text={p.body} href={(path) => gitHref({ repo: repo.name, tab: 'files', ref: hasBranch ? p!.head : p!.base, path })} />
-      {:else}<p class="muted">No description.{#if mayChange} <button type="button" class="c-link" onclick={() => (editing = true)}>Add one</button>{/if}</p>{/if}
+      {:else}<p class="muted">No description.{#if mayChange}{' '}<button type="button" class="c-link" onclick={() => (editing = true)}>Add one</button>{/if}</p>{/if}
     </Card>
 
     {#if p.state === 'open'}
@@ -117,10 +118,16 @@
           {:else}
             <p class="muted c-small">No build has run on its newest commit, <code>{p.headSha.slice(0, 8)}</code>.</p>
           {/if}
-          <div class="c-tight">
-            <p class="muted c-small">To merge it, run these on your computer. Once <code>{p.base}</code> holds these commits here, this pull request is marked merged by itself.</p>
-            <CodeLine wrap label="Copy the commands" text={mergeCommands(p, mode.server)} />
-          </div>
+          <MergeBox repo={repo.name} pull={p} {mayChange} onmerged={reload} />
+        </div>
+      </Card>
+    {/if}
+
+    {#if p.state === 'merged' && mayChange && repo.branches.some((b) => b.name === p!.head && b.commit === p!.headSha) && p.head !== repo.defaultBranch}
+      <Card title="The branch is still here">
+        <div class="c-between">
+          <p class="muted"><code>{p.head}</code> is merged. Deleting it can be undone from Activity for 30 days.</p>
+          <Button onclick={() => confirmGit({ action: 'git_branch_delete', args: { name: repo.name, branch: p!.head } }, reload)}>Delete the branch…</Button>
         </div>
       </Card>
     {/if}

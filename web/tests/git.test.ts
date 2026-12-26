@@ -5,7 +5,7 @@ import { fmtBytes } from '../src/lib/format.ts';
 import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
-import { MAX_TITLE, mergeCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
+import { MAX_TITLE, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
@@ -210,4 +210,21 @@ test('pull request words', () => {
 
   assert.equal(mergeCommands({ base: 'main', head: 'work' }, 'homeserver'),
     'git fetch homeserver\ngit checkout main\ngit merge homeserver/work\ngit push homeserver main');
+});
+
+test('the ways to merge on offer', () => {
+  assert.deepEqual(mergeWays({ clean: true, forward: true, clashes: [] }), ['merge', 'squash', 'forward']);
+  assert.deepEqual(mergeWays({ clean: true, forward: false, clashes: [] }), ['merge', 'squash']);
+  assert.deepEqual(mergeWays({ clean: false, forward: false, clashes: ['a.txt'] }), []);
+  // An old git on the gateway can only move a branch forward.
+  assert.deepEqual(mergeWays({ clean: true, forward: true, clashes: [], oldGit: true }), ['forward']);
+  assert.deepEqual(mergeWays({ clean: false, forward: false, clashes: [], oldGit: true }), []);
+
+  assert.equal(mergeBlock({ clean: true, forward: false, clashes: [] }, 'main', 'work'), '');
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: ['a.txt'] }, 'main', 'work'), /the same file,/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: ['a', 'b'] }, 'main', 'work'), /the same 2 files/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: [] }, 'main', 'work'), /share no history/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: [], oldGit: true }, 'main', 'work'), /older than 2\.38/);
+  assert.equal(mergeBlock({ clean: true, forward: true, clashes: [], oldGit: true }, 'main', 'work'), '');
+  assert.equal(settleCommands({ base: 'main', head: 'work' }, 'homeserver').split('\n')[2], 'git merge homeserver/main');
 });

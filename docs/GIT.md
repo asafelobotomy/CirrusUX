@@ -16,8 +16,7 @@ one means and what to do.
 
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
-Not there yet: SSH access, issues, merging a pull request from the panel,
-editing files in the browser. The panel has one user for now, its owner
+Not there yet: SSH access, issues, editing files in the browser. The panel has one user for now, its owner
 ([PEOPLE.md](PEOPLE.md)), who can change every repository. An access token
 can be limited to one repository, or to reading.
 
@@ -167,11 +166,7 @@ After that the pull request follows its branch:
 
 - **Push more commits** and it shows them. A rewritten branch
   (`git push --force`) shows its new history, and History says so.
-- **Merge it on your computer and push**, and it is marked merged by
-  itself: a pull request is merged once the branch it goes into holds its
-  commits, however they got there. The page gives the commands. A squash
-  or a rebase made on your computer leaves different commits, so it isn't
-  seen as a merge; close the pull request yourself then.
+- **Merge it** from its page, or on your computer: see below.
 - **Delete the branch**, or the one it was to go into, and it is closed.
   Restore the branch (Activity, for 30 days) and it can be reopened.
 - **Close** it without merging, and **Reopen** it, with the buttons on its
@@ -180,6 +175,49 @@ After that the pull request follows its branch:
 Opening, editing, closing, reopening and merging are each written to
 Activity. Two branches have one open pull request between them at a time.
 
+### Merging
+
+An open pull request's page says whether its two branches join by
+themselves, and **Merge…** does it on the server, once you confirm. There
+are three ways, picked each time:
+
+| Way | What lands on the branch it goes into |
+|---|---|
+| **Merge commit** | The branch's commits, plus one commit that joins them |
+| **Squash** | One new commit that holds all the changes, with the pull request's title and description as its message |
+| **Move forward** | The branch's own commits and nothing new. Only offered while the other branch has no commits this one lacks |
+
+A merge commit and a squashed commit are made in the name and first
+e-mail address on your Git profile. The branch it goes into moves only if
+it is still where the merge started from, so a push that arrives at the
+same moment is never lost: the merge is refused (`CG-714`) and you try
+again.
+
+A merge counts as a push to that branch. It starts what a push starts:
+builds, if the repository builds on push, a release tag when the version
+changed, and the copy to GitHub by the repository's rule. It never
+rewrites history, so branch protection has nothing to refuse.
+
+When both branches changed the same lines, the page names the files and
+gives the commands to settle it on your computer: merge the other branch
+into yours, fix the files, push. The page then offers the merge. Nothing
+can be settled in the panel itself.
+
+**Undo** in Activity puts the branch back where it was and reopens the
+pull request. It works only while the merge is still that branch's newest
+commit and hasn't been copied to GitHub; after that, revert it with a new
+commit (`CG-717`). The pull request's own branch is kept after a merge,
+with a **Delete the branch** button on the page.
+
+You can still merge on your computer and push: a pull request is marked
+merged by itself once the branch it goes into holds its commits, however
+they got there. A squash or a rebase made on your computer leaves
+different commits, so it isn't seen as a merge; close the pull request
+yourself then.
+
+Merging on the server needs git 2.38 or newer on the gateway's machine.
+With an older git only **Move forward** is offered.
+
 A pull request outlives its branch: the server keeps its commits (under
 `refs/cirrus/pr/`, which clones never see), so a merged or closed one can
 still be read in full. The records are files in the repository's own
@@ -187,8 +225,8 @@ folder (`cirrus-pulls/`), so they follow it through a rename, a delete, a
 restore and the backup. They are not copied to GitHub; the merged branch
 is, by the rule the repository has.
 
-Not there yet: merging from the panel, waiting for builds before a merge,
-notes on a pull request, and opening one with a token or from `git push`.
+Not there yet: waiting for builds before a merge, notes on a pull
+request, and opening one with a token or from `git push`.
 Reviews and approvals by other people wait until the panel has more than
 one person.
 
@@ -291,6 +329,7 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Delete | Restore it from Deleted repositories |
 | Description, default branch, protected branches | Set the old one again |
 | Copy to GitHub: a repository's address and rule, the server's rule | Set the old one again. What was already copied stays on GitHub |
+| Merge a pull request | Put the branch back and reopen the pull request, while the merge is its newest commit and hasn't been copied to GitHub |
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 

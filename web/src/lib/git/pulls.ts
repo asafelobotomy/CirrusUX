@@ -19,8 +19,13 @@ export interface Pull {
   baseSha: string;
   headSha: string;
   mergedSha?: string;
+  /** How it was merged from the panel; absent when the merge arrived by a push. */
+  method?: MergeMethod;
   events?: PullEvent[];
 }
+export type MergeMethod = 'merge' | 'squash' | 'forward';
+/** Whether an open pull request can be merged: clean, or the files that clash (none: no shared history). */
+export interface MergeCheck { clean: boolean; forward: boolean; clashes: string[]; oldGit?: boolean }
 /** What one branch has that another lacks. */
 export interface Comparison {
   base: string;
@@ -32,7 +37,7 @@ export interface Comparison {
   files: FileDiff[];
   truncated: boolean;
 }
-export interface PullDetail extends Pull { changes: Comparison }
+export interface PullDetail extends Pull { changes: Comparison; merge?: MergeCheck }
 
 export const STATE_WORD: Record<PullState, string> = { open: 'Open', merged: 'Merged', closed: 'Closed' };
 export const STATE_TONE = { open: 'ok', merged: 'accent', closed: 'neutral' } as const;
@@ -78,3 +83,27 @@ export function openProblem(title: string, body: string, base: string, head: str
 /** The commands that merge it on a computer; pushing the result marks it merged here. */
 export const mergeCommands = (p: Pick<Pull, 'base' | 'head'>, remote: string): string =>
   [`git fetch ${remote}`, `git checkout ${p.base}`, `git merge ${remote}/${p.head}`, `git push ${remote} ${p.base}`].join('\n');
+
+export const MERGE_WAYS: { value: MergeMethod; label: string; lands: string }[] = [
+  { value: 'merge', label: 'Merge commit', lands: "The branch's commits, plus one commit that joins them." },
+  { value: 'squash', label: 'Squash', lands: 'One new commit that holds all the changes.' },
+  { value: 'forward', label: 'Move forward', lands: "The branch's own commits and nothing new." },
+];
+
+/** The ways on offer: moving forward only while the target has nothing new, and only that on an old git. */
+export function mergeWays(c: MergeCheck): MergeMethod[] {
+  if (!c.clean && !c.oldGit) return [];
+  return MERGE_WAYS.map((w) => w.value).filter((w) => (w === 'forward' ? c.forward : !c.oldGit));
+}
+
+/** Why it can't be merged here as it stands, or ''. */
+export function mergeBlock(c: MergeCheck, base: string, head: string): string {
+  if (c.oldGit && !c.forward) return `git on the gateway is older than 2.38, so the panel can only move ${base} forward, and ${base} has commits that ${head} lacks.`;
+  if (c.clean || c.oldGit) return '';
+  if (c.clashes.length === 0) return `${head} and ${base} share no history, so they can't be merged here.`;
+  return `${head} and ${base} both changed ${c.clashes.length === 1 ? 'the same file' : `the same ${c.clashes.length} files`}, so one of you has to settle it.`;
+}
+
+/** The commands that settle a clash on a computer. */
+export const settleCommands = (p: Pick<Pull, 'base' | 'head'>, remote: string): string =>
+  [`git fetch ${remote}`, `git checkout ${p.head}`, `git merge ${remote}/${p.base}`, '# fix the files git names, then:', 'git commit', `git push ${remote} ${p.head}`].join('\n');

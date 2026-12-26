@@ -71,6 +71,9 @@ type Pull struct {
 	HeadSHA string `json:"headSha"`
 	// MergedSHA is the target branch when it was found to hold the head.
 	MergedSHA string `json:"mergedSha,omitempty"`
+	// Method is how it was merged, when that was done from the panel:
+	// merge, squash or forward. Empty for a merge that arrived by a push.
+	Method string `json:"method,omitempty"`
 
 	Events []PullEvent `json:"events,omitempty"`
 }
@@ -92,6 +95,8 @@ func (p *Pull) end(at time.Time, state string) {
 func (h *Host) pullFile(name string, n int) string {
 	return filepath.Join(h.path(name), pullsDir, strconv.Itoa(n)+".json")
 }
+
+func itoa(n int) string { return strconv.Itoa(n) }
 
 func errNoPull(name string, n int) error {
 	return Errf(CodeNoPull, "There's no pull request %d in %s", n, name)

@@ -45,6 +45,8 @@ func (s *Server) pullList(w http.ResponseWriter, r *http.Request) {
 type pullView struct {
 	githost.Pull
 	Changes githost.Comparison `json:"changes"`
+	// Merge says whether an open one can be merged, and how.
+	Merge *githost.MergeCheck `json:"merge,omitempty"`
 }
 
 func pullNumber(r *http.Request) int {
@@ -72,7 +74,16 @@ func (s *Server) pullReply(w http.ResponseWriter, r *http.Request, name string, 
 		gitError(w, err)
 		return
 	}
-	writeJSONStatus(w, status, pullView{Pull: p, Changes: c})
+	v := pullView{Pull: p, Changes: c}
+	if p.State == githost.PullOpen {
+		m, err := s.git.CheckMerge(r.Context(), name, p)
+		if err != nil {
+			gitError(w, err)
+			return
+		}
+		v.Merge = &m
+	}
+	writeJSONStatus(w, status, v)
 }
 
 func pullLabel(repo string, p githost.Pull) string {

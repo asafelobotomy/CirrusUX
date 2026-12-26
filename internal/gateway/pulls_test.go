@@ -154,3 +154,96 @@ func TestPullRequestFollowsPushes(t *testing.T) {
 		t.Errorf("closing a merged one: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestPullRequestMergeAndUndo(t *testing.T) {
+	s, h, work, remote := pullServer(t)
+	const pulls = "/api/git/repos/notes/pulls"
+	var p pullView
+	if code := sendJSON(t, h, "POST", pulls, `{"title":"Add two","head":"work"}`, &p); code != http.StatusCreated {
+		t.Fatalf("open: %d", code)
+	}
+	if p.Merge == nil || !p.Merge.Clean || !p.Merge.Forward {
+		t.Fatalf("merge check: %+v", p.Merge)
+	}
+	merge := func(method string) (int, Command) {
+		return postGit(t, h, ActionReq{Action: "git_pull_merge", Args: map[string]string{"name": "notes", "number": "1", "method": method, "by": "someone-else"}})
+	}
+	if code, c := merge("rebase"); code != http.StatusBadRequest || !strings.Contains(c.Error, "CG-716") {
+		t.Errorf("unknown way: %d %+v", code, c)
+	}
+	if w := do(h, "PUT", "/api/git/me", `{"name":"Sam Smith","emails":["sam@example.com"]}`, actor); w.Code >= 300 {
+		t.Fatalf("profile: %d %s", w.Code, w.Body.String())
+	}
+	base := runGit(t, work, "rev-parse", "main")
+	code, c := merge("merge")
+	if code != http.StatusAccepted || c.State != "done" || c.Undo == nil || c.Undo.Action != "git_pull_unmerge" {
+		t.Fatalf("merge: %d %+v", code, c)
+	}
+	a := lastAudit(s)
+	if a.What != "Merged pull request 1 of notes with a merge commit" || a.UndoAction == nil || a.Who == "someone-else" {
+		t.Errorf("audit: %+v", a)
+	}
+	p = pullView{}
+	if code := getJSON(t, h, pulls+"/1", &p); code != http.StatusOK || p.State != githost.PullMerged || p.Method != githost.MergeCommit || p.Merge != nil {
+		t.Fatalf("merged: %d %+v", code, p.Pull)
+	}
+	// The merge is in the name on the profile, never one the request gave.
+	if ev := p.Events[len(p.Events)-1]; ev.Who == "someone-else" || ev.Kind != "merged" {
+		t.Errorf("event: %+v", ev)
+	}
+	runGit(t, work, "fetch", "-q", remote, "main")
+	if got := runGit(t, work, "log", "-1", "--format=%an <%ae> %s", "FETCH_HEAD"); got != "Sam Smith <sam@example.com> Merge pull request #1: Add two" {
+		t.Errorf("merge commit as cloned: %s", got)
+	}
+
+	// Undo, from what Activity kept.
+	if code, c := postGit(t, h, *a.UndoAction); code != http.StatusAccepted || c.State != "done" {
+		t.Fatalf("undo: %d %+v", code, c)
+	}
+	if got := lastAudit(s).What; got != "Undid the merge of pull request 1 of notes" {
+		t.Errorf("audit: %q", got)
+	}
+	if r, _ := s.git.Refs(t.Context(), "notes"); r["refs/heads/main"] != base {
+		t.Errorf("main after undo: %v", r)
+	}
+	p = pullView{}
+	if code := getJSON(t, h, pulls+"/1", &p); code != http.StatusOK || p.State != githost.PullOpen {
+		t.Fatalf("after undo: %d %+v", code, p.Pull)
+	}
+
+	// Merged again as one commit; once it has been copied to GitHub the
+	// undo is refused.
+	if _, c := merge("squash"); c.State != "done" {
+		t.Fatalf("squash: %+v", c)
+	}
+	r, _ := s.git.Refs(t.Context(), "notes")
+	s.mirror.mu.Lock()
+	s.mirror.f.Repos = map[string]MirrorRepo{"notes": {URL: "https://github.com/sam/notes"}}
+	s.mirror.mu.Unlock()
+	s.mirrorSave("notes", func(m *mirrorState) { m.Pushed = map[string]string{"refs/heads/main": r["refs/heads/main"]} })
+	if _, c := postGit(t, h, ActionReq{Action: "git_pull_unmerge", Args: map[string]string{"name": "notes", "number": "1"}}); c.State != "failed" || !strings.Contains(c.Error, "CG-717") {
+		t.Errorf("undo after a copy: %+v", c)
+	}
+	if _, c := merge("merge"); c.State != "failed" || !strings.Contains(c.Error, "CG-707") {
+		t.Errorf("merging a merged one: %+v", c)
+	}
+}
+
+func TestPullRequestClash(t *testing.T) {
+	_, h, work, remote := pullServer(t)
+	// main changes the file the branch added.
+	runGit(t, work, "checkout", "-q", "main")
+	if err := os.WriteFile(filepath.Join(work, "two"), []byte("another two\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, work, "add", "-A")
+	runGit(t, work, "commit", "-q", "-m", "main adds two as well")
+	runGit(t, work, "push", "-q", remote, "main")
+	var p pullView
+	if code := sendJSON(t, h, "POST", "/api/git/repos/notes/pulls", `{"title":"Add two","head":"work"}`, &p); code != http.StatusCreated {
+		t.Fatalf("open: %d", code)
+	}
+	if p.Merge == nil || p.Merge.Clean || len(p.Merge.Clashes) != 1 || p.Merge.Clashes[0] != "two" {
+		t.Errorf("merge check: %+v", p.Merge)
+	}
+}

@@ -88,6 +88,13 @@ const (
 	CodePullText     Code = "CG-706"
 	CodePullState    Code = "CG-707"
 	CodePullRecords  Code = "CG-708"
+	CodeMergeClash   Code = "CG-711"
+	CodeMergeForward Code = "CG-712"
+	CodeMergeOldGit  Code = "CG-713"
+	CodeMergeMoved   Code = "CG-714"
+	CodeMergeWho     Code = "CG-715"
+	CodeMergeMethod  Code = "CG-716"
+	CodeMergeUndo    Code = "CG-717"
 
 	CodeOff        Code = "CG-901"
 	CodeServerBusy Code = "CG-902"

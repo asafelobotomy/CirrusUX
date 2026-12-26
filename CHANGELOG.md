@@ -14,9 +14,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   a page with all its commits and changes against the branch it should go
   into. A pull request follows its branch as you push, is marked merged by
   itself once the other branch holds its commits, and can still be read
-  after its branch is deleted. Merging from the panel is not there yet
-  (docs/GIT.md).
-- Error codes CG-701 to CG-708 for pull requests (docs/GIT-ERRORS.md).
+  after its branch is deleted (docs/GIT.md).
+- Merging a pull request from the panel: with a merge commit, as one
+  squashed commit, or by moving the branch forward. The page says whether
+  the two branches join by themselves and names the files that clash. A
+  merge starts what a push starts, and Activity can undo it while it is
+  still the branch's newest commit and hasn't been copied to GitHub. It
+  needs git 2.38 or newer on the gateway's machine.
+- Error codes CG-701 to CG-717 for pull requests (docs/GIT-ERRORS.md).
 
 ## [0.14.0] - 2026-12-26
 

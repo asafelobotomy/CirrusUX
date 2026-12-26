@@ -40,7 +40,7 @@ const pulls: Record<string, PullDetail[]> = {
     {
       number: 2, title: 'Redesign the header', base: 'main', head: 'redesign', state: 'open', author: 'you',
       body: 'The header wrapped onto two rows on phones.\n\n- One row at every width\n- Darker blue, so the menu reads better\n- A small logo for narrow screens\n\nLooked at on a phone and on the desktop.',
-      opened: ago(4), updated: ago(3), baseSha: sha(11), headSha: sha(12), changes: header,
+      opened: ago(4), updated: ago(3), baseSha: sha(11), headSha: sha(12), changes: header, merge: { clean: true, forward: true, clashes: [] },
       events: [
         { at: ago(4), who: 'you', kind: 'opened', text: 'Opened, to bring redesign into main' },
         { at: ago(3), who: 'you', kind: 'pushed', text: '1 commit added' },

@@ -430,6 +430,48 @@ The gateway couldn't read or write the records in the repository's cirrus-pulls 
 
 **What to do:** Look in the gateway's log for this code, which names the file and the reason. Free space or fix the owner of the repository's folder, and try again.
 
+### CG-711: The two branches clash
+
+Both branches changed the same lines, or one changed a file the other deleted, so git can't join them by itself. The two may also share no history at all.
+
+**What to do:** Settle it on your computer: check out the pull request's branch, merge the branch it goes into, fix the files git names, commit and push. The pull request's page gives the commands. Then merge again.
+
+### CG-712: The branch can't simply be moved forward
+
+Moving forward only works while the target branch has no commits the pull request's branch lacks. It has some.
+
+**What to do:** Merge with a merge commit or as one squashed commit instead, or rebase the branch onto the target on your computer and push it.
+
+### CG-713: git on the gateway is too old to merge here
+
+Merging without a working copy needs git 2.38 or newer on the machine the gateway runs on. With an older git only moving forward works.
+
+**What to do:** Update git on the gateway machine and restart the gateway, or merge on your computer and push: the pull request is then marked merged by itself.
+
+### CG-714: A branch moved while it was being merged
+
+Someone pushed to one of the pull request's two branches between the check and the merge, or a push was still running.
+
+**What to do:** Reload the pull request, look at what arrived, and merge again.
+
+### CG-715: The merge has no name to be made in
+
+A merge commit or a squashed commit needs an author. Your Git profile has no name or no e-mail address.
+
+**What to do:** Open your Git profile from the Git page, give your name and at least one e-mail address, and merge again.
+
+### CG-716: That isn't a way to merge
+
+The request named a way of merging the server doesn't know. The ways are a merge commit, one squashed commit, and moving forward.
+
+**What to do:** Pick one of the three on the pull request's page.
+
+### CG-717: The merge can no longer be undone
+
+Undoing puts the target branch back where it was, which is only safe while the merge is still its newest commit and hasn't been copied to GitHub. Something was pushed on top, the merge was copied, or the pull request wasn't merged from the panel.
+
+**What to do:** Make a commit that reverts it instead: on your computer, git revert the merge and push.
+
 ## The server
 
 ### CG-901: Git hosting is off

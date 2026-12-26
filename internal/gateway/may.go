@@ -202,7 +202,7 @@ var actionNeeds = map[string]actionNeed{
 	"git_import": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
 	"git_rename": changesRepo, "git_delete": changesRepo, "git_describe": changesRepo, "git_default_branch": changesRepo,
 	"git_protect": changesRepo, "git_branch_delete": changesRepo, "git_tag_delete": changesRepo, "git_ref_restore": changesRepo,
-	"git_build_settings": changesRepo,
+	"git_build_settings": changesRepo, "git_pull_merge": changesRepo, "git_pull_unmerge": changesRepo,
 	"git_restore": func(s *Server, a people.Access, args map[string]string) bool {
 		return a.At(people.Code, people.All) || a.At(people.Code, people.Own) && s.undoes(a.ID, "git_restore", args["trash"], "")
 	},
