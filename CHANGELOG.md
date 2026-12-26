@@ -113,8 +113,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   `CONTAINERS_CONF`, `DOCKER_CONFIG`, `DOCKER_HOST`) let whoever could
   set a secret and start a build run code as root on the server. Secrets
   now reach a step as read-only files that its own shell loads, and
-  nothing from a build enters root's environment. Affects 0.11.0 and
-  0.11.1 with `BUILDS=yes`; upgrade, or set `BUILDS=no` until you can.
+  nothing from a build enters root's environment. No release could be
+  attacked this way: in 0.11.0 and 0.11.1 every build stopped before its
+  first step (fixed below), so the flaw was never reached.
 - Builds: handing a cache folder to the build user no longer follows a
   link that another build of the same repository swaps in mid-way.
 
