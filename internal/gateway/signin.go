@@ -40,7 +40,7 @@ func (s *Server) signinPage(w http.ResponseWriter, r *http.Request) {
 // signinForm is the first page: a name and password, or the shared
 // password alone where nobody has one of their own.
 func (s *Server) signinForm(w http.ResponseWriter, r *http.Request, code int, msg, name string) {
-	v := signView{Page: "signin", Msg: msg, Name: name, Shared: s.local.shared() != "", SharedUser: s.cfg.Local.User, Stay: stayWords(s.people.Rules().StayHours)}
+	v := signView{Page: "signin", Msg: msg, Name: name, Shared: s.local.shared() != "", One: s.people.One, SharedUser: s.cfg.Local.User, Stay: stayWords(s.people.Rules().StayHours)}
 	if s.people.Rules().Password {
 		v.People = slices.ContainsFunc(s.people.People(), func(p people.Person) bool { return p.Password != "" })
 	}
@@ -128,7 +128,7 @@ func (s *Server) signinPost(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	if !p.Active(time.Now()) {
+	if _, ok := s.people.Access(p.ID); !ok {
 		s.signinForm(w, r, http.StatusForbidden, "This account is switched off. An owner can switch it on again.", name)
 		return
 	}
@@ -171,6 +171,7 @@ func (s *Server) wrongTry(r *http.Request, id string) (left int) {
 		slog.Warn("account not locked; it waits an hour instead", "id", id, "err", err)
 		return left
 	}
+	s.local.signOutAll(id, "", "") // or unlocking would bring old sessions back
 	s.record(AuditEntry{Who: id, Area: areaPeople, What: "Locked the account " + id + " after five wrong tries"})
 	return left
 }
@@ -178,8 +179,9 @@ func (s *Server) wrongTry(r *http.Request, id string) (left int) {
 // current is the step's person as they are now, or false when the step no
 // longer counts: the password changed, or the account was switched off.
 func (s *Server) current(st signStep) (people.Person, bool) {
-	p, ok := s.people.Get(st.person)
-	return p, ok && s.people.Rules().Password && p.Active(time.Now()) && !p.Locked && p.Password != "" && passwordTag(p.Password) == st.tag
+	p, _ := s.people.Get(st.person)
+	_, ok := s.people.Access(st.person)
+	return p, ok && s.people.Rules().Password && !p.Locked && p.Password != "" && passwordTag(p.Password) == st.tag
 }
 
 // stage is what a person still has to do.
@@ -285,6 +287,10 @@ func (s *Server) stepPost(w http.ResponseWriter, r *http.Request) {
 		}
 		st.coded = true
 	case "setup":
+		if st.secret == "" { // they never saw the page that makes one
+			bad(http.StatusBadRequest, "Add CirrusUX to your authenticator app first, then type the code it shows.")
+			return
+		}
 		n := people.CheckCode(st.secret, r.PostForm.Get("code"), 0, time.Now())
 		if n == 0 {
 			bad(http.StatusUnauthorized, "That code isn't right. Type the one the app shows now.")

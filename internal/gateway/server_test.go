@@ -47,6 +47,7 @@ func testConfig() Config {
 		ServerName: "atlas", ServerHost: "atlas", GatewayName: "gw", Setup: "split",
 		TZ: time.UTC, TZName: "UTC", Auth: "tailscale", AuthHeader: "Remote-User",
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Wake: "none",
+		ManyPeople: true,
 		// httptest asks for example.com.
 		Hosts: []string{"example.com"},
 	}

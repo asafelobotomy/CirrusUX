@@ -215,7 +215,7 @@ func TestCodes(t *testing.T) {
 			t.Error("a code worked twice, or late")
 		}
 	}
-	if CheckCode("not base32!", "", 0, time.Now()) != 0 || CheckCode("", "123456", 0, time.Now()) > 0 && codeAt("", 0) == "" {
+	if CheckCode("not base32!", "", 0, time.Now()) != 0 || codeAt("", 0) != "" || codeAt(b32.EncodeToString(make([]byte, leastSecret-1)), 0) != "" {
 		t.Error("a bad secret passes")
 	}
 }

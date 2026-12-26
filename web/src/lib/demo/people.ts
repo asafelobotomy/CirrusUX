@@ -1,5 +1,5 @@
 // Sample people for demo mode, and changes that last until a reload.
-import { ApiError } from '../api.svelte';
+import { ApiError, mode } from '../api.svelte';
 import { now } from '../time.svelte';
 import { STARTS, type PeopleInfo, type Perms, type Person, type PersonEdit, type Role, type RolePerms, type Rules } from '../people/people';
 import type { MySignIn } from '../people/api';
@@ -36,7 +36,7 @@ function keepOwner(change: () => void): void {
   change();
   if (!info.people.some((p) => p.role === 'owner' && !p.off && (p.tailscale || p.password))) {
     info.people = before;
-    throw new ApiError(409, 'Somebody has to be able to sign in as an owner. Make another owner first, with a way to sign in that works');
+    throw new ApiError(409, 'Nobody could sign in as the owner any more. Set up another way to sign in first, and check that it works');
   }
 }
 
@@ -47,7 +47,11 @@ function apply(p: Person, e: PersonEdit): void {
   if (password) Object.assign(p, { password: true, mustChange: true, invited: null });
 }
 
-export async function load(): Promise<PeopleInfo> { return copy(info); }
+export async function load(): Promise<PeopleInfo> {
+  // The panel is for its owner alone, for now. The others are kept to show
+  // the page for several people, when that is switched on again.
+  return mode.onePerson ? { ...copy(info), onePerson: true, people: copy(info.people.filter((p) => p.role === 'owner')), requests: [] } : copy(info);
+}
 export async function add(e: PersonEdit): Promise<Person> {
   const p = person({ id: e.id!, name: e.name ?? '', role: e.role ?? 'member', created: ago(0) });
   apply(p, e);
@@ -75,7 +79,7 @@ export async function putRoles(r: Partial<Record<Role, Perms>>): Promise<RolePer
 export async function putShared(on: boolean): Promise<void> { info.shared = on ? 'on' : 'off'; }
 export async function dropRequest(login: string): Promise<void> { info.requests = info.requests.filter((r) => r.login !== login); }
 
-const me: MySignIn = { account: true, password: false, twoStep: false, recoveryLeft: 0, tailscale: 'alice@example.com', needsCode: true, passwords: true };
+const me: MySignIn = { account: true, canMake: false, password: false, twoStep: false, recoveryLeft: 0, tailscale: 'alice@example.com', needsCode: true, passwords: true };
 const CODES = ['7kq2-m4xp-c3vt', 'p9d3-vw8n-h7ru', 'h2r6-ty5c-k8mb', 'x4b8-jn3s-w6qe', 'q6m7-zc7f-d2ha', 'w3t9-kd2h-n5gy', 'n8v5-rg4b-s9jp', 'e4y7-ps6m-u3xc'];
 const QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33"><path fill="#fff" d="M0 0h33v33H0z"/><text x="16.5" y="18" font-size="4" text-anchor="middle" font-family="sans-serif">Sample</text></svg>';
 export async function mySignIn(): Promise<MySignIn> { return copy(me); }

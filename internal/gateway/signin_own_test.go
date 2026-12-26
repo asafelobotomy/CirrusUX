@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"cirrusux/internal/people"
 )
@@ -88,5 +90,35 @@ func TestAskingToBeLetIn(t *testing.T) {
 	// Nobody can take the last owner away.
 	if w := do(h, "DELETE", "/api/people/owner@example.com", "", actor); w.Code != http.StatusConflict {
 		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+// Codes can't be set up with a secret nobody was shown, or one anyone could
+// guess: the page that makes it has to come first.
+func TestCodesNeedARealSecret(t *testing.T) {
+	s, h := localServer(t, true)
+	person(t, s, "sam", nil)
+	b := newBrowser(t, h)
+	form := map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Origin": "http://example.com"}
+	b.do("POST", "/signin", "username=sam&password="+url.QueryEscape(samPassword), form)
+	// Straight to the answer, without the page.
+	w := b.do("POST", "/signin/next", "code="+codeOf(nil, time.Now()), form)
+	if p, _ := s.people.Get("sam"); w.Code == http.StatusSeeOther || p.TOTP != nil {
+		t.Fatalf("an empty secret was accepted: %d %+v", w.Code, p.TOTP)
+	}
+	// The page it answers with works as usual.
+	secret := strings.ReplaceAll(secretRe.FindStringSubmatch(w.Body.String())[1], " ", "")
+	if _, got := b.post("/signin/next", "code", codeNow(t, secret, 0)); !strings.Contains(got, "recovery codes") {
+		t.Error(got)
+	}
+
+	// The same from the panel.
+	setRules(t, s, func(r *people.Rules) { r.TwoStep = "optional" })
+	person(t, s, "kim", nil)
+	b = newBrowser(t, h)
+	b.post("/signin", "username", "kim", "password", samPassword)
+	b.api("PUT", "/api/me/totp", `{"secret":"","code":"`+codeOf(nil, time.Now())+`","password":"`+samPassword+`"}`)
+	if p, _ := s.people.Get("kim"); p.TOTP != nil {
+		t.Error("an empty secret was accepted from the panel")
 	}
 }

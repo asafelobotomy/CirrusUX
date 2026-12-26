@@ -24,7 +24,7 @@ func (st *Store) Ask(login, name string) (added bool, err error) {
 		name = ""
 	}
 	err = st.change(func(d *doc) error {
-		if !d.Rules.AskNew || slices.ContainsFunc(d.Requests, func(r Request) bool { return r.Login == login }) {
+		if st.One || !d.Rules.AskNew || slices.ContainsFunc(d.Requests, func(r Request) bool { return r.Login == login }) {
 			return nil
 		}
 		if len(d.Requests) >= maxRequests {

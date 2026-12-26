@@ -224,6 +224,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"terminal":  c.Terminal.On,
 		// Signed in with the local address's password: the panel offers to sign out.
 		"local": viaLocal(r),
+		// The panel is for one person, so nothing about others is offered.
+		"onePerson": s.people.One,
 	})
 }
 

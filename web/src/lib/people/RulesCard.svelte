@@ -9,13 +9,15 @@
   import { names, strongRules, type Person, type Rules } from './people';
   import { Clock, House, KeyRound, Network, ShieldAlert, ShieldCheck, Smartphone } from '../icons';
 
-  let { rules, people, change, local = true, shared = false, header = false }: {
+  let { rules, people, change, local = true, shared = false, header = false, one = false }: {
     rules: Rules; people: Person[]; change: (r: Rules) => void;
     /** The panel has the address where passwords work. */
     local?: boolean;
     shared?: boolean;
     /** A reverse proxy signs people in, not Tailscale. */
     header?: boolean;
+    /** The panel is for one person. */
+    one?: boolean;
   } = $props();
 
   const set = <K extends keyof Rules>(k: K, v: Rules[K]) => { if (rules[k] !== v) change({ ...rules, [k]: v }); };
@@ -23,7 +25,7 @@
   const front = $derived(header ? 'Your sign-in service' : 'Tailscale');
 </script>
 
-<Card title="Sign-in rules" subtitle="These apply to everyone.">
+<Card title="Sign-in rules" subtitle={one ? 'How you can sign in.' : 'These apply to everyone.'}>
   {#snippet actions()}{#if strong}<Badge tone="ok">{#snippet icon()}<ShieldCheck size={12} />{/snippet}Strong setup</Badge>{/if}{/snippet}
   <h3 class="c-eyebrow">Ways to sign in</h3>
   <div class="c-grid" style:--min="240px">
@@ -40,18 +42,18 @@
     </div>
   </div>
 
-  <h3 class="c-eyebrow">When someone uses a password</h3>
+  <h3 class="c-eyebrow">When {one ? 'you use' : 'someone uses'} a password</h3>
   <div class="c-grid" style:--min="400px">
     <div class="tile"><Smartphone size={17} /><div><strong>Ask for a 6-digit code as well</strong><p>From an authenticator app. {front} brings its own second step.</p>
-      <Segmented label="Ask for a code" bind:value={() => rules.twoStep, (v) => set('twoStep', v)} options={[{ value: 'everyone', label: 'Everyone' }, { value: 'admins', label: 'Owners and admins' }, { value: 'optional', label: 'Optional' }]} /></div></div>
+      <Segmented label="Ask for a code" bind:value={() => rules.twoStep, (v) => set('twoStep', v)} options={one ? [{ value: rules.twoStep === 'admins' ? 'admins' : 'everyone', label: 'Always' }, { value: 'optional', label: 'Optional' }] : [{ value: 'everyone', label: 'Everyone' }, { value: 'admins', label: 'Owners and admins' }, { value: 'optional', label: 'Optional' }]} /></div></div>
     <div class="tile"><House size={17} /><div><strong>Where a password works</strong><p>Anywhere else, only {front} gets in.</p>
       <Segmented label="Where a password works" bind:value={() => rules.where, (v) => set('where', v)} options={[{ value: 'home', label: 'Home network' }, { value: 'tailnet', label: 'Home and tailnet' }]} /></div></div>
-    <div class="tile"><ShieldAlert size={17} /><div><strong>After 5 wrong tries</strong><p>{rules.wrong === 'lock' ? 'An owner has to unlock the account. The only owner waits an hour instead.' : 'The account waits before it can try again.'}</p>
-      <Segmented label="After 5 wrong tries" bind:value={() => rules.wrong, (v) => set('wrong', v)} options={[{ value: '5min', label: '5 min wait' }, { value: '1h', label: '1 hour wait' }, { value: 'lock', label: 'Lock' }]} /></div></div>
-    <div class="tile"><Clock size={17} /><div><strong>Stay signed in for</strong><p>On a device they chose to trust. Others last 12 hours at most.</p>
+    <div class="tile"><ShieldAlert size={17} /><div><strong>After 5 wrong tries</strong><p>{rules.wrong === 'lock' ? 'The account is signed out until an owner unlocks it. The only owner waits an hour instead.' : 'The account waits before it can try again.'}</p>
+      <Segmented label="After 5 wrong tries" bind:value={() => rules.wrong, (v) => set('wrong', v)} options={[{ value: '5min', label: '5 min wait' }, { value: '1h', label: '1 hour wait' }, ...(one && rules.wrong !== 'lock' ? [] : [{ value: 'lock' as const, label: 'Lock' }])]} /></div></div>
+    <div class="tile"><Clock size={17} /><div><strong>Stay signed in for</strong><p>On a device {one ? 'you' : 'they'} chose to trust. Others last 12 hours at most.</p>
       <Segmented label="Stay signed in for" bind:value={() => rules.stayHours, (v) => set('stayHours', v)} options={[{ value: 12, label: '12 hours' }, { value: 168, label: '7 days' }, { value: 720, label: '30 days' }]} /></div></div>
   </div>
-  <div class="ask"><Toggle label="When someone new {header ? 'comes through your sign-in service' : 'on my tailnet opens the panel'}, ask me" hint="They see a page saying you have been asked. Say yes and you choose their role." bind:checked={() => rules.askNew, (v) => set('askNew', v)} /></div>
+  {#if !one}<div class="ask"><Toggle label="When someone new {header ? 'comes through your sign-in service' : 'on my tailnet opens the panel'}, ask me" hint="They see a page saying you have been asked. Say yes and you choose their role." bind:checked={() => rules.askNew, (v) => set('askNew', v)} /></div>{/if}
 </Card>
 
 <style>

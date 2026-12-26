@@ -6,7 +6,10 @@
   import Button from '../components/Button.svelte';
   import CodeLine from '../components/CodeLine.svelte';
   import Badge from '../components/Badge.svelte';
+  import MakeMine from './MakeMine.svelte';
+  import OwnLogin from './OwnLogin.svelte';
   import Meter from '../components/Meter.svelte';
+  import { mode } from '../api.svelte';
   import { toast } from '../state/ui.svelte';
   import { myPassword, mySignIn, newRecovery, signOutElsewhere, startCodes, turnOffCodes, turnOnCodes, type MySignIn } from './api';
   import { strength } from './people';
@@ -83,7 +86,8 @@
 
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 {#if my && !my.account}
-  <Card title="You're using the shared password"><p class="muted">It has no codes or recovery codes of its own. Make yourself an account on the People page to have a sign-in that is only yours.</p><div><a class="c-link" href="#/people">Open People</a></div></Card>
+  {#if my.canMake && my.passwords}<MakeMine />
+  {:else}<Card title="You're using the shared password"><p class="muted">It has no codes of its own. {my.canMake ? 'Passwords are off in your sign-in rules, so you can\'t make an account of your own yet.' : 'Sign in with your own account to change its password or codes.'}</p></Card>{/if}
 {:else if my && !my.passwords}
   <Card title="Nothing to set up here"><p class="muted">Passwords and codes are for the panel's own address in your home, which is off or takes no passwords. Your sign-in{my.tailscale ? `, ${my.tailscale},` : ''} is looked after by the service in front of the panel.</p></Card>
 {:else if my}
@@ -136,6 +140,7 @@
     </Card>
   {/if}
 
+  {#if mode.local && mode.onePerson}<OwnLogin login={my.tailscale} onsaved={load} />{/if}
   {#if my.password}
     <Card title="Signed in somewhere else?" subtitle="Ends every sign-in with your password, except on this device.">
       {#snippet actions()}<Button disabled={busy} onclick={() => run(signOutElsewhere, 'Signed out everywhere else')}>Sign out elsewhere</Button>{/snippet}

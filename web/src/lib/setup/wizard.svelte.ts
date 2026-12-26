@@ -147,7 +147,7 @@ export function review(): Group[] {
   const assistant = { off: 'Assistant off', summaries: 'Assistant on, with summaries only', logs: 'Assistant on, and it may read log lines you select' }[a.assistant];
   return [
     { step: 'preferences', title: 'Preferences', lines: [{ text: 'Your theme, text size and clock are saved already', change: false }, { text: assistant, change: 'assistant' in panel }] },
-    { step: 'people', title: 'Your sign-in', lines: [{ text: 'Saved already, as you set it up', change: false }] },
+    { step: 'people', title: 'Your sign-in', lines: [{ text: 'Your account, password and codes are saved as you set them', change: false }] },
     { step: 'server', title: 'Server', lines: serverLines(a, v, when) },
     { step: 'pages', title: 'Pages and apps', lines: pageLines(a, v, chosenApps()) },
   ];

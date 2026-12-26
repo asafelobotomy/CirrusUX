@@ -23,13 +23,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   (`SEC_AV_SCHEDULE=off`, with a **Scan now** button on Security), and a
   server can be set to never sleep by itself (`SLEEP_IDLE_MIN=0`).
 - A 12 or 24 hour clock, in Settings.
-- **People** (Server → People): everyone gets an account of their own, with
-  a role (viewer, member, admin, owner) and exceptions per area: apps,
-  files, code, server and terminal. The gateway checks it on every request.
-  People sign in with Tailscale, or with a password and a 6-digit code on
-  the local address, and you set the rules for all of them. Invite links,
-  recovery codes, and a page that lets someone new on your tailnet ask to be
-  let in. See docs/PEOPLE.md.
+- **People** (Server → People): an account of the panel's own for its one
+  user, the owner. Sign in with Tailscale, or with a password and a 6-digit
+  code on the local address, with recovery codes and rules you choose. The
+  panel is for one person for now, and the gateway refuses anyone else. See
+  docs/PEOPLE.md.
 - **File manager** (Data → Storage), off by default: browse every drive the
   server is set up with, upload, download, rename, move, delete with undo,
   and set permissions. `files` in `CIRRUS_FEATURES`, or `FILES=yes`
@@ -38,8 +36,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   the week and who reaches which folder.
 - **Builds** across all repositories: what is running and waiting, every
   pipeline with its next time, and the history.
-- Repositories show a year of commits as a heatmap, and each person has a
-  Git profile of their own. A repository's settings open from the list.
+- Repositories show a year of commits as a heatmap, and you have a Git
+  profile. A repository's settings open from the list.
 - **Put to sleep now**, on a server that sleeps. It waits for a running job.
 - Search (Ctrl K) also finds actions, apps, repositories and past activity.
 - Activity can be filtered, searched and downloaded.
@@ -68,12 +66,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   is **Activity**, and the theme editor is in Settings.
 - Every page opens with a sentence that says how things stand, and Home
   starts with what needs you.
-- Each person has their own Home page, theme and wallpaper.
-- Logins in `CIRRUS_ALLOWED_USERS` become owners, so nobody loses access on
-  upgrading. The shared password of the local address works until an owner
-  switches it off. An unknown login can now ask to be let in, where it got
-  only a 403.
-- The panel's logs need full access to the server's area, not just a look.
+- Logins in `CIRRUS_ALLOWED_USERS` become owner accounts, so you keep your
+  way in on upgrading. If there are several, each keeps working and the
+  People page lists them, so you can remove the ones that aren't yours.
+  The shared password of the local address works until you switch it off.
+- Home page, theme and wallpaper are kept per login.
 
 - Git hosting: a refused push says in your terminal why and what to do,
   where git showed only its own short reason. A clone or push that fails

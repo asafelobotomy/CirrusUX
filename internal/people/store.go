@@ -43,13 +43,15 @@ type Store struct {
 	// shared local password that works, which counts as an owner.
 	WayIn    func(p Person, r Rules) bool
 	SharedOn func(off string) bool
-	Now      func() time.Time
+	// One: the panel is for one person, its owner (one.go).
+	One bool
+	Now func() time.Time
 }
 
 const maxPeople, maxRequests = 200, 50
 
 // ErrLastOwner is a change that would leave nobody in charge.
-var ErrLastOwner = errors.New("somebody has to be able to sign in as an owner. Make another owner first, with a way to sign in that works")
+var ErrLastOwner = errors.New("nobody could sign in as the owner any more. Set up another way to sign in first, and check that it works")
 
 var ErrNoPerson = errors.New("there's no such person")
 
@@ -175,6 +177,9 @@ func (st *Store) check(d *doc) error {
 			return err
 		}
 	}
+	if err := st.checkOne(d); err != nil {
+		return err
+	}
 	if st.owners(d) == 0 && st.owners(&st.d) > 0 {
 		return ErrLastOwner
 	}
@@ -249,7 +254,7 @@ func (st *Store) Access(id string) (a Access, ok bool) {
 }
 
 func (st *Store) access(p *Person) (Access, bool) {
-	if !p.Active(st.Now()) {
+	if !p.Active(st.Now()) || st.One && p.Role != Owner {
 		return Access{}, false
 	}
 	a := Access{ID: p.ID, Name: p.Name, Role: p.Role, Perms: st.starts(p.Role), Folders: slices.Clone(p.Folders)}
@@ -278,45 +283,46 @@ func (st *Store) ByLogin(login string) (Access, bool) {
 
 // ---- changing ----
 
-func (st *Store) Add(p Person) error {
-	return st.change(func(d *doc) error { return st.add(d, p) })
+func (st *Store) Add(p Person) error { return st.add(p, false) }
+
+func (st *Store) add(p Person, first bool) error {
+	return st.change(func(d *doc) error {
+		if first && len(d.People) > 0 {
+			return errors.New("the owner has an account already")
+		}
+		if !NewIDRe.MatchString(p.ID) {
+			return errors.New("a sign-in name starts with a letter, then lower-case letters, digits and dashes, up to 32")
+		}
+		if slices.ContainsFunc(d.People, func(x Person) bool { return x.ID == p.ID }) {
+			return fmt.Errorf("there is already someone called %s", p.ID)
+		}
+		p.Created = st.Now().UTC()
+		d.People = append(d.People, p)
+		d.Requests = slices.DeleteFunc(d.Requests, func(r Request) bool { return r.Login == p.Tailscale })
+		return nil
+	})
 }
 
 func (st *Store) Update(id string, f func(p *Person) error) error {
-	return st.change(func(d *doc) error { return d.update(id, f) })
-}
-
-func (st *Store) add(d *doc, p Person) error {
-	if !NewIDRe.MatchString(p.ID) {
-		return errors.New("a sign-in name starts with a letter, then lower-case letters, digits and dashes, up to 32")
-	}
-	if slices.ContainsFunc(d.People, func(x Person) bool { return x.ID == p.ID }) {
-		return fmt.Errorf("there is already someone called %s", p.ID)
-	}
-	p.Created = st.Now().UTC()
-	d.People = append(d.People, p)
-	d.Requests = slices.DeleteFunc(d.Requests, func(r Request) bool { return r.Login == p.Tailscale })
-	return nil
-}
-
-func (d *doc) update(id string, f func(p *Person) error) error {
-	i := slices.IndexFunc(d.People, func(p Person) bool { return p.ID == id })
-	if i < 0 {
-		return ErrNoPerson
-	}
-	login := d.People[i].Tailscale
-	if err := f(&d.People[i]); err != nil {
-		return err
-	}
-	p := &d.People[i]
-	if p.ID != id {
-		return errors.New("a sign-in name can't be changed")
-	}
-	if p.Tailscale != login {
-		p.FromConfig = false
-		d.Requests = slices.DeleteFunc(d.Requests, func(r Request) bool { return r.Login == p.Tailscale })
-	}
-	return nil
+	return st.change(func(d *doc) error {
+		i := slices.IndexFunc(d.People, func(p Person) bool { return p.ID == id })
+		if i < 0 {
+			return ErrNoPerson
+		}
+		login := d.People[i].Tailscale
+		if err := f(&d.People[i]); err != nil {
+			return err
+		}
+		p := &d.People[i]
+		if p.ID != id {
+			return errors.New("a sign-in name can't be changed")
+		}
+		if p.Tailscale != login {
+			p.FromConfig = false
+			d.Requests = slices.DeleteFunc(d.Requests, func(r Request) bool { return r.Login == p.Tailscale })
+		}
+		return nil
+	})
 }
 
 func (st *Store) Remove(id string) error {

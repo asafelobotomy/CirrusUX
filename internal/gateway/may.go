@@ -118,8 +118,13 @@ var routeNeeds = map[string]need{
 	"GET /api/setup": owners, "PUT /api/setup/draft": owners, "POST /api/setup/leave": owners, "POST /api/setup/apply": owners, "POST /api/setup/retry": owners,
 	"GET /api/setup/tailscale": owners, "POST /api/setup/tailscale": owners,
 	// Their own sign-in.
-	"GET /api/me/signin": anyone, "PUT /api/me/password": anyone, "POST /api/me/totp": anyone, "PUT /api/me/totp": anyone,
+	"GET /api/me/signin": anyone, "POST /api/me/account": owners, "PUT /api/me/password": anyone, "POST /api/me/totp": anyone, "PUT /api/me/totp": anyone,
 	"DELETE /api/me/totp": anyone, "POST /api/me/recovery": anyone, "POST /api/me/signout": anyone,
+}
+
+// manyOnly are the routes that are only for a panel with several people.
+var manyOnly = map[string]bool{
+	"POST /api/people": true, "POST /api/people/{id}/invite": true, "PUT /api/people/roles": true, "DELETE /api/people/requests/{login}": true,
 }
 
 const mayNot = "Your account can't do that. An owner can change it on the People page."
@@ -138,6 +143,10 @@ func (g routes) HandleFunc(pattern string, h http.HandlerFunc) {
 	g.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		if !n(g.s, accessOf(r), r) {
 			http.Error(w, mayNot, http.StatusForbidden)
+			return
+		}
+		if g.s.people.One && manyOnly[pattern] {
+			http.Error(w, sentence(people.ErrOne.Error()), http.StatusForbidden)
 			return
 		}
 		h(w, r)

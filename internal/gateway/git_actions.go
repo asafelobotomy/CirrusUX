@@ -236,9 +236,8 @@ func (s *Server) postLocal(w http.ResponseWriter, r *http.Request, req ActionReq
 }
 
 // runLocal runs a local action and records its result. c is the command as
-// it was queued; if it has dropped out of the queue by the time the
-// action ends, the result is recorded from this copy so the change is
-// still logged.
+// it was queued; it may have dropped out of the queue by the time the
+// action ends, so the result is recorded from this copy.
 func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 	limit := spec.localTimeout
 	if limit == 0 {
@@ -259,18 +258,15 @@ func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 			slog.Info("git action failed", "action", c.Action, "code", e.Code, "msg", e.Msg)
 		}
 	}
-	done, ok := s.queue.CompleteLocal(c.ID, err == nil, out, msg, undo)
-	if !ok {
-		done = c
-		done.Output, done.Error, done.Undo, done.State = out, msg, undo, "done"
-		if err != nil {
-			done.State = "failed"
-		}
-	}
-	if err == nil {
+	c.Output, c.Error, c.Undo, c.State = out, msg, undo, "done"
+	if err != nil {
+		c.State = "failed"
+	} else {
 		s.keepRepoOwner(c.Who, c.Action, args)
 	}
-	s.recordCommand(done)
+	// Written down first: whoever is told it's done finds it in Activity.
+	s.recordCommand(c)
+	s.queue.CompleteLocal(c.ID, err == nil, out, msg, undo)
 }
 
 // keepRepoOwner notes who made a repository, for people who may only

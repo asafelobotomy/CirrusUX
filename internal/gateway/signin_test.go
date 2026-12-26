@@ -1,7 +1,12 @@
 package gateway
 
 import (
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base32"
+	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -105,17 +110,19 @@ var secretRe = regexp.MustCompile(`<code>([A-Z2-7 ]+)</code>`)
 // codeNow is what an authenticator app shows for a secret, now or later.
 func codeNow(t *testing.T, secret string, later time.Duration) string {
 	t.Helper()
-	for n := range 1_000_000 {
-		c := []byte("000000")
-		for i, x := 5, n; i >= 0; i, x = i-1, x/10 {
-			c[i] = byte('0' + x%10)
-		}
-		if people.CheckCode(secret, string(c), time.Now().Add(later).Unix()/30-1, time.Now().Add(later)) == time.Now().Add(later).Unix()/30 {
-			return string(c)
-		}
+	key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(secret)
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Fatal("no code")
-	return ""
+	return codeOf(key, time.Now().Add(later))
+}
+
+// codeOf is RFC 6238 worked out apart from the code it tests.
+func codeOf(key []byte, at time.Time) string {
+	m := hmac.New(sha1.New, key)
+	_ = binary.Write(m, binary.BigEndian, at.Unix()/30)
+	sum := m.Sum(nil)
+	return fmt.Sprintf("%06d", binary.BigEndian.Uint32(sum[sum[19]&0xf:])&0x7fffffff%1_000_000)
 }
 
 // From an owner's link to a session: a password, an app, recovery codes.
@@ -275,6 +282,11 @@ func TestWrongTries(t *testing.T) {
 	person(t, s, "sam", nil)
 	boss := newBrowser(t, h)
 	boss.post("/signin", "password", testPassword)
+	open := newBrowser(t, h)
+	open.post("/signin", "username", "sam", "password", samPassword)
+	if code, _ := open.api("GET", "/api/me", ""); code != 200 {
+		t.Fatal(code)
+	}
 	// From five places, so it is the account that is counted.
 	for i := range failsFree {
 		b := newBrowser(t, h)
@@ -286,12 +298,18 @@ func TestWrongTries(t *testing.T) {
 	if p, _ := s.people.Get("sam"); !p.Locked {
 		t.Fatal("not locked")
 	}
+	if code, _ := open.api("GET", "/api/me", ""); code != http.StatusUnauthorized {
+		t.Errorf("a locked account stayed signed in: %d", code)
+	}
 	b := newBrowser(t, h)
 	if code, _ := b.post("/signin", "username", "sam", "password", samPassword); code == 200 {
 		t.Error("a locked account let someone in")
 	}
 	if code, _ := boss.api("POST", "/api/people/sam/reset", `{}`); code != 200 {
 		t.Fatal(code)
+	}
+	if code, _ := open.api("GET", "/api/me", ""); code != http.StatusUnauthorized {
+		t.Errorf("unlocking brought an old session back: %d", code)
 	}
 	if _, got := b.post("/signin", "username", "sam", "password", samPassword); got != "signed in" {
 		t.Errorf("after unlocking: %s", got)

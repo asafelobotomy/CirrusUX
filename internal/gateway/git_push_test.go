@@ -26,9 +26,9 @@ func tryGit(t *testing.T, dir string, args ...string) (string, bool) {
 
 // pushedRepo is a served repository with two commits on main and a clone
 // of it to push from.
-func pushedRepo(t *testing.T) (s *Server, work, remote string) {
+func pushedRepo(t *testing.T, tweak ...func(*Config)) (s *Server, work, remote string) {
 	t.Helper()
-	s, h := newGitServer(t, func(c *Config) { c.Dev = true })
+	s, h := newGitServer(t, append(tweak, func(c *Config) { c.Dev = true })...)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	if err := s.git.Create(t.Context(), "notes", ""); err != nil {

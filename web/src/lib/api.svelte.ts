@@ -35,6 +35,8 @@ export const mode = $state({
   offline: false,
   /** Signed in with the password of the gateway's local address, which can sign out. */
   local: false,
+  /** The panel is for one person, its owner: nobody can be added. */
+  onePerson: true,
   /** What the signed-in person is called, and what they may do. The gateway
    *  decides; the panel only leaves out what would be refused. */
   name: '',
@@ -78,6 +80,7 @@ interface Me {
   git?: boolean;
   terminal?: boolean;
   local?: boolean;
+  onePerson?: boolean;
   name?: string;
   role?: Role;
   may?: Perms;
@@ -96,7 +99,7 @@ export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: 
     Object.assign(mode, {
       live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost,
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
-      features: [], git: me.git ?? false, terminal: me.terminal ?? false, local: me.local ?? false,
+      features: [], git: me.git ?? false, terminal: me.terminal ?? false, local: me.local ?? false, onePerson: me.onePerson ?? true,
       name: me.name ?? '', role: me.role ?? 'owner', may: me.may ?? { ...FULL }, folders: me.folders ?? [], cannot: me.cannot ?? [],
     });
     return 'live';

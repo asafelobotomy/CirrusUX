@@ -32,7 +32,7 @@ func (s *Server) mySignin(w http.ResponseWriter, r *http.Request) {
 		left = len(p.TOTP.Recovery)
 	}
 	writeJSON(w, map[string]any{
-		"account": ok, "password": p.Password != "", "twoStep": p.TOTP != nil, "recoveryLeft": left, "tailscale": p.Tailscale,
+		"account": ok, "canMake": s.canMakeOwn(r), "password": p.Password != "", "twoStep": p.TOTP != nil, "recoveryLeft": left, "tailscale": p.Tailscale,
 		"needsCode": rules.NeedsCode(p.Role), "passwords": s.local != nil && rules.Password,
 	})
 }
