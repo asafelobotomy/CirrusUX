@@ -222,8 +222,10 @@ func TestSetupResumesAfterRestart(t *testing.T) {
 	next.ResumeSetup()
 	reportSetup(t, next, snapshot.Job{ID: c.ID, State: "done"})
 	eventually(t, "done", func() bool { return next.setupView().State == "done" })
-	if len(next.queue.cmds) != 0 {
-		t.Errorf("started again: %+v", next.queue.cmds[0])
+	for _, q := range next.queue.cmds {
+		if q.State == "pending" || q.ID != c.ID {
+			t.Errorf("started again: %+v", q)
+		}
 	}
 }
 

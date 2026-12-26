@@ -100,9 +100,21 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - Background moved into tips: an ⓘ after a title opens on hover, tap or
   keyboard focus. A button that can't be pressed says why the same way.
 - docs/WORDING.md has the rules for text in the panel.
+- Activity shows how things ended: why an action failed, and a connected
+  app's command with its exit code, or that it was stopped or never started.
 
 ### Fixed
 
+- An action always gets an entry in Activity. One the server never picked up,
+  one it didn't answer for within four minutes and one cut off by a gateway
+  restart used to leave nothing. An answer that comes up to an hour late is
+  added, also after a restart. The unfinished ones are kept in `queue.json`
+  in the gateway's data folder; nothing is run again from it.
+- A connected app's command can't hide behind its first 300 characters:
+  Activity says when there is more or when the app gave it input, and
+  **Show all…** has everything. Passwords in it are masked as before.
+- Activity no longer looks nearly empty after its file is archived at 5 MB
+  and the gateway restarts.
 - A newer app definition no longer fails to install over choices it has
   dropped, asks for a folder it adds, checks the ports it adds, and never
   moves an app back to an older version than the one it runs.

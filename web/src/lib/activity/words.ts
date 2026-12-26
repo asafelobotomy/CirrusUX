@@ -9,7 +9,7 @@ type Entry = (typeof live.changelog)[number];
 export interface Look { icon: Component; tone: 'accent' | 'ok' | 'warn' | 'bad' | 'sleep' | 'info' | 'neutral' }
 
 const LOOKS: [RegExp, Component, Look['tone']][] = [
-  [/fail/i, I.TriangleAlert, 'bad'],
+  [/fail|\((no answer|interrupted)\)$/i, I.TriangleAlert, 'bad'],
   [/\b(woke|wake|awake)\b/i, I.Sun, 'ok'],
   [/\bsleep/i, I.Moon, 'sleep'],
   [/\bbackup/i, I.Archive, 'accent'],
