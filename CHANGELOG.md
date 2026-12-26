@@ -110,6 +110,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Security
 
+- Builds: a `root: true` step (only with `BUILD_ROOT=yes`) could leave a
+  set-user-ID program in its workspace that another account on the server
+  could start while the build ran, and become root. The workspace is now in
+  a folder only root can enter. Affects 0.12.0 to 0.15.0.
 - App definitions are checked more strictly. Text must be one plain line,
   and paths plain paths, so a signed definition can't add settings of its
   own to the file the container runtime reads. Only someone holding a
