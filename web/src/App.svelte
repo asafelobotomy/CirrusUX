@@ -30,6 +30,7 @@
   import MySignIn from './pages/MySignIn.svelte';
   import Accounts from './pages/Accounts.svelte';
   import Network from './pages/Network.svelte';
+  import FileManager from './pages/FileManager.svelte';
   import FileTransfer from './pages/FileTransfer.svelte';
   import Terminal from './pages/Terminal.svelte';
   import { fullScreen } from './lib/shell/full.svelte';
@@ -58,7 +59,7 @@
     if (ui.route !== 'home') ui.editLayout = false;
   });
 
-  const PAGES = { installed: Installed, apps: Store, updates: Updates, logs: Logs, storage: Storage, git: Git, 'git-profile': GitProfile, builds: Builds, backups: Backups, activity: Activity, security: Security, people: People, 'my-sign-in': MySignIn, accounts: Accounts, network: Network, files: FileTransfer, terminal: Terminal, settings: Settings, 'theme-editor': ThemeEditor, gallery: Gallery };
+  const PAGES = { installed: Installed, apps: Store, updates: Updates, logs: Logs, storage: Storage, git: Git, 'git-profile': GitProfile, builds: Builds, backups: Backups, activity: Activity, security: Security, people: People, 'my-sign-in': MySignIn, accounts: Accounts, network: Network, files: FileTransfer, 'file-manager': FileManager, terminal: Terminal, settings: Settings, 'theme-editor': ThemeEditor, gallery: Gallery };
   const Page = $derived(PAGES[ui.route as keyof typeof PAGES] ?? NotFound);
   const Full = $derived(fullScreen());
 </script>

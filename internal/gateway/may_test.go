@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -306,5 +307,21 @@ func TestSettingsArePersonal(t *testing.T) {
 	}
 	if b := do(h, "GET", "/api/ui", "", vic).Body.String(); !strings.Contains(b, "vic's") {
 		t.Errorf("vic got %s", b)
+	}
+}
+
+func TestPanelHearsWhatItCannotDo(t *testing.T) {
+	s, _ := newTestServer(t)
+	of := func(role string, change people.Perms) []string {
+		return s.refusedTo(people.Access{ID: "x", Role: role, Perms: change})
+	}
+	if got := of(people.Owner, nil); len(got) != 0 {
+		t.Errorf("an owner is refused %v", got)
+	}
+	got := of(people.Member, people.Perms{people.Apps: people.Use, people.Server: people.Look})
+	for a, want := range map[string]bool{"container_restart": false, "app_install": true, "os_upgrade": true, "stay_awake": false, "git_create": false} {
+		if slices.Contains(got, a) != want {
+			t.Errorf("a member's list has %s: %v, want %v", a, !want, want)
+		}
 	}
 }

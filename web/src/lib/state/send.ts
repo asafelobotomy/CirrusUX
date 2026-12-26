@@ -2,7 +2,7 @@
 import { toast } from './ui.svelte';
 import { api, mode, sleeps } from '../api.svelte';
 import { loadChangelog, refreshSoon } from '../sync.svelte';
-import { agentCan, UPDATE_HINT } from './live.svelte';
+import { agentCan, needsAgent, NOT_ALLOWED, UPDATE_HINT } from './live.svelte';
 import { pollCommand, type Command } from './poll';
 
 export type { Command };
@@ -19,6 +19,10 @@ export function offline(action?: string): boolean {
     toast("You're offline. Actions need the gateway.", 'warn');
     return true;
   }
+  if (mode.live && action && mode.cannot.includes(action)) {
+    toast(`${NOT_ALLOWED}.`, 'warn');
+    return true;
+  }
   if (mode.live && action && !agentCan(action)) {
     toast(`${UPDATE_HINT}: upgrade it on the Updates page, or run sudo cirrusux-setup upgrade there.`, 'warn');
     return true;
@@ -30,7 +34,7 @@ export function offline(action?: string): boolean {
 export async function sendAction(req: ActionReq, label: string, quiet = false, opts: { where?: string; waitMs?: number } = {}): Promise<Command | null> {
   if (mode.live && !agentCan(req.action) && !req.action.startsWith('git_') && !req.action.startsWith('gateway_')) {
     // The gateway refuses it too; this saves the round trip and says why.
-    toast(`${label}: ${UPDATE_HINT}.`, 'warn');
+    toast(`${label}: ${needsAgent(req.action)}.`, 'warn');
     return null;
   }
   try {

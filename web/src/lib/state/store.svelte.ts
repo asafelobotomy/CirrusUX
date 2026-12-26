@@ -51,9 +51,6 @@ export const store = $state({
   installed: [] as InstalledApp[],
   jobs: [] as Job[],
   host: null as AppsHost | null,
-  /** The app whose page is open, and the source it's from (null: whichever offers it). */
-  open: null as string | null,
-  openSource: null as string | null,
   /** CirrusStore's sources and when they were last fetched (gateway, on request). */
   sources: { fetched: null as Date | null, list: [] as StoreSource[] },
   /** The last measurement and the archive, from the server (storage module). */
