@@ -40,14 +40,14 @@ var fileClient = &http.Client{
 var fileOps = map[string]string{
 	"files_places": files.OpPlaces, "files_list": files.OpList, "files_folder": files.OpFolder, "files_move": files.OpMove,
 	"files_permit": files.OpPermit, "files_delete": files.OpDelete, "files_restore": files.OpRestore, "files_purge": files.OpPurge,
-	"files_get": files.OpGet, "files_put": files.OpPut, "files_part": files.OpPart, "files_thumb": files.OpPart, "files_sizes": files.OpSizes,
+	"files_copy": files.OpCopy, "files_get": files.OpGet, "files_put": files.OpPut, "files_part": files.OpPart, "files_thumb": files.OpPart, "files_sizes": files.OpSizes,
 }
 
 func fileRequest(c command) files.Request {
 	num := func(k string) int64 { n, _ := strconv.ParseInt(c.Args[k], 10, 64); return n }
 	return files.Request{Job: c.ID, Op: fileOps[c.Action], Path: c.Args["file"], To: c.Args["to"], Match: c.Args["match"],
 		Was: c.Args["was"], Mode: c.Args["mode"], Trash: c.Args["trash"], Confirm: c.Args["confirm"],
-		By: c.Args["by"], Size: num("size"), From: num("from"), Length: num("length")}
+		By: c.Args["by"], Move: c.Args["move"] == "1", Size: num("size"), From: num("from"), Length: num("length")}
 }
 
 // leaveFileRequest writes the request where the helper reads it, and
@@ -68,7 +68,7 @@ func leaveFileRequest(c command) (func(), error) {
 }
 
 func (a *Agent) fileAction(ctx context.Context, c command, helper func(string, ...string) ([]string, error)) ([]string, error) {
-	if c.Action == "files_get" || c.Action == "files_put" || quietActions[c.Action] {
+	if c.Action == "files_get" || c.Action == "files_put" || c.Action == "files_copy" || quietActions[c.Action] {
 		if !helperapi.JobRe.MatchString(c.ID) {
 			return nil, fmt.Errorf("bad job %q", c.ID)
 		}
@@ -155,9 +155,12 @@ func (a *Agent) moveFile(ctx context.Context, c command) error {
 	cmd.WaitDelay = 10 * time.Second
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
-	if sub == helperapi.CmdFilesGet {
+	switch {
+	case c.Action == "files_copy":
+		err = a.copyThere(ctx, c, cmd)
+	case sub == helperapi.CmdFilesGet:
 		err = a.sendFromHelper(ctx, c, cmd)
-	} else {
+	default:
 		err = a.fetchToHelper(ctx, c.ID, cmd)
 	}
 	if said := strings.TrimSpace(stderr.String()); said != "" && err != nil {

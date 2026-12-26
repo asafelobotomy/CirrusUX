@@ -1,5 +1,6 @@
 // What the file manager shows and does: the folder that is open, what is
-// ticked, and the changes, each confirmed first.
+// ticked, and the changes that are confirmed first. Copying, moving and
+// renaming are in moves.svelte.ts.
 import { mode, can } from '../api.svelte';
 import { fmtBytes } from '../format';
 import { d3, offline } from '../state/send';
@@ -8,7 +9,7 @@ import { loadChangelog } from '../sync.svelte';
 import * as api from './api';
 import { baseOf, dirOf, join, mayChangeAt, rwx, toSub, type Deleted, type Entry, type Listing, type Places, type Sizes } from './files';
 
-export interface Sending { name: string; to: string; size: number; sent: number; state: 'waiting' | 'going' | 'done' | 'failed'; error?: string; stop: AbortController }
+export interface Sending { name: string; to: string; size: number; sent: number; state: 'waiting' | 'going' | 'done' | 'failed'; what: 'upload' | 'copy' | 'move'; error?: string; stop: AbortController }
 
 export const fm = $state({
   places: null as Places | null,
@@ -122,25 +123,6 @@ export function makeFolder(name: string): void {
   if (!offline('files_folder')) void run([{ action: 'files_folder', args: { file } }], `Created ${name}`);
 }
 
-export function move(list: Entry[], to: string): void {
-  if (offline('files_move')) return;
-  ask({
-    title: `Move ${things(list)}?`, body: `To ${to}. Nothing is overwritten: if a name is taken, that one stays put.${d3()}`,
-    will: list.length > 1 ? list.slice(0, 6).map((e) => e.name).concat(list.length > 6 ? [`and ${list.length - 6} more`] : []) : undefined,
-    command: `${fm.list!.path} → ${to}`, undo: 'Move it back', undoNote: 'Undo it in Activity, or move it back here.', confirmLabel: 'Move', changelog: `Moved ${things(list)} to ${to}`,
-    run: () => void run(list.map((e) => ({ action: 'files_move', args: { file: here(e.name), to: join(to, e.name) } })), `Moved ${things(list)}`),
-  });
-}
-
-export function rename(e: Entry, name: string): void {
-  if (offline('files_move')) return;
-  ask({
-    title: `Rename ${e.name}?`, body: `To ${name}. Apps that use the old name won't find it.${d3()}`, command: `${here(e.name)} → ${name}`,
-    undo: 'Rename it back', undoNote: 'Undo it in Activity.', confirmLabel: 'Rename', changelog: `Renamed ${e.name} to ${name}`,
-    run: () => void run([{ action: 'files_move', args: { file: here(e.name), to: here(name) } }], `Renamed to ${name}`),
-  });
-}
-
 export function remove(list: Entry[]): void {
   if (offline('files_delete')) return;
   ask({
@@ -189,7 +171,7 @@ export async function send(files: File[]): Promise<void> {
   if (!files.length || offline('files_put')) return;
   const dir = fm.list!.path;
   const from = fm.sending.length;
-  fm.sending.push(...files.map((f): Sending => ({ name: f.name, to: join(dir, f.name), size: f.size, sent: 0, state: 'waiting', stop: new AbortController() })));
+  fm.sending.push(...files.map((f): Sending => ({ name: f.name, to: join(dir, f.name), size: f.size, sent: 0, state: 'waiting', what: 'upload', stop: new AbortController() })));
   for (const [i, f] of files.entries()) {
     const s = fm.sending[from + i];
     if (s.stop.signal.aborted) { s.state = 'failed'; s.error = 'Stopped'; continue; }

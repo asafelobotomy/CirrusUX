@@ -43,6 +43,8 @@ the tip that shows on hover, with the keyboard, or by holding a finger on it.
 | `Trash2` (variant `danger`) | Delete, remove, forget; always asks first if it can't be undone |
 | `Download` | Download |
 | `Copy` | Copy |
+| `Scissors`, `ClipboardPaste` | Cut, paste |
+| `PanelRight` | Show or hide the sidebar |
 | `RefreshCw` | Refresh, check now; `busy` turns it |
 | `Undo2` | Undo |
 | `Play`, `Square` | Start or run, stop or cancel |

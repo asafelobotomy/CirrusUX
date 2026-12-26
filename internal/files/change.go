@@ -51,7 +51,7 @@ func like(dir *os.Root, f *os.File, mask fs.FileMode) error {
 	if mask&0o111 != 0 {
 		mode |= fi.Mode() & fs.ModeSetgid
 	}
-	return f.Chmod(mode)
+	return chmod(f, mode)
 }
 
 // MakeFolder makes a folder.
@@ -195,14 +195,8 @@ func (r Rules) Save(p, job string, size int64, from io.Reader) (err error) {
 	if _, err := s.dir.Lstat(s.name); err == nil {
 		return plain(fs.ErrExist, s.name)
 	}
-	d, err := s.dir.Open(".")
-	if err != nil {
+	if err := room(s.dir, size); err != nil {
 		return err
-	}
-	defer d.Close()
-	var st syscall.Statfs_t
-	if err := syscall.Fstatfs(int(d.Fd()), &st); err == nil && uint64(size)+spareBytes > st.Bavail*uint64(st.Bsize) {
-		return errors.New("there isn't enough room on that disk")
 	}
 	tmp := ".cirrusux-upload-" + job
 	f, err := s.dir.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)

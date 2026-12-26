@@ -43,6 +43,7 @@ type moving struct {
 	// agent's body, once it calls.
 	upload   io.Reader
 	size     int64
+	stream   bool              // the agent doesn't know how long its answer is
 	args     map[string]string // more for the agent, such as which part
 	download chan incoming
 	taken    bool
@@ -94,6 +95,7 @@ func (s *Server) fileRoutes(mux *http.ServeMux, api routes) {
 	api.HandleFunc("GET /api/files/transfers", s.fileTransfers)
 	api.HandleFunc("GET /api/files/download", s.fileDownload)
 	api.HandleFunc("PUT /api/files/upload", s.fileUpload)
+	api.HandleFunc("POST /api/files/copy", s.fileCopy)
 	api.HandleFunc("GET /api/files/view", s.fileView)
 	api.HandleFunc("GET /api/files/thumb", s.fileThumb)
 	api.HandleFunc("GET /api/files/sizes", s.fileSizes)
@@ -307,12 +309,17 @@ func (s *Server) agentFileGet(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) agentFilePost(w http.ResponseWriter, r *http.Request) {
 	m := s.files.take(r.PathValue("id"), false)
-	if m == nil || r.ContentLength < 0 {
+	if m == nil || r.ContentLength < 0 && !m.stream {
 		http.Error(w, "no such transfer", http.StatusNotFound)
 		return
 	}
 	in := incoming{body: r.Body, size: r.ContentLength, done: make(chan struct{})}
 	in.whole, _ = strconv.ParseInt(r.Header.Get(files.WholeHeader), 10, 64)
+	if m.stream {
+		// Otherwise the answer waits for more of the stream, and the agent
+		// never hears that the copy was stopped.
+		_ = http.NewResponseController(w).EnableFullDuplex()
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), agentWait)
 	defer cancel()
 	select {
