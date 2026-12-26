@@ -3,7 +3,7 @@
 import type { Component } from 'svelte';
 import * as I from '../icons';
 import type { Route } from '../state/ui.svelte';
-import { has, mode } from '../api.svelte';
+import { can, has, isOwner, mode } from '../api.svelte';
 
 export interface NavItem {
   route: Route;
@@ -16,6 +16,9 @@ export interface NavItem {
 
 export interface NavGroup { title: string; items: NavItem[] }
 
+/** The drives as a whole, not only a person's own folders. */
+const seesFiles = (): boolean => can('files', 'look') && mode.may.files !== 'own';
+
 const HOME: NavItem = { route: 'home', label: 'Home', icon: I.House };
 
 export const NAV: NavGroup[] = [
@@ -23,35 +26,36 @@ export const NAV: NavGroup[] = [
   {
     title: 'Apps',
     items: [
-      { route: 'installed', label: 'Installed', icon: I.Package },
-      { route: 'apps', label: 'CirrusStore', icon: I.Store, available: () => has('apps') },
+      { route: 'installed', label: 'Installed', icon: I.Package, available: () => can('apps', 'open') },
+      { route: 'apps', label: 'CirrusStore', icon: I.Store, available: () => has('apps') && can('apps', 'open') },
     ],
   },
   {
     title: 'Data',
     items: [
-      { route: 'backups', label: 'Backups', icon: I.Archive, available: () => has('backup') },
-      { route: 'storage', label: 'Storage', icon: I.HardDrive, available: () => has('storage') },
-      { route: 'file-manager', label: 'File manager', icon: I.Folder, available: () => has('storage') || has('files'), sub: true },
-      { route: 'files', label: 'File transfer', icon: I.ArrowLeftRight, available: () => has('access') },
+      { route: 'backups', label: 'Backups', icon: I.Archive, available: () => has('backup') && seesFiles() },
+      { route: 'storage', label: 'Storage', icon: I.HardDrive, available: () => has('storage') && seesFiles() },
+      { route: 'file-manager', label: 'File manager', icon: I.Folder, available: () => (has('storage') || has('files')) && can('files', 'look'), sub: true },
+      { route: 'files', label: 'File transfer', icon: I.ArrowLeftRight, available: () => has('access') && seesFiles() },
     ],
   },
   {
     title: 'Code',
     items: [
-      { route: 'git', label: 'Repositories', icon: I.GitBranch, available: () => mode.git },
-      { route: 'builds', label: 'Builds', icon: I.Hammer, available: () => mode.git },
+      { route: 'git', label: 'Repositories', icon: I.GitBranch, available: () => mode.git && can('code', 'look') },
+      { route: 'builds', label: 'Builds', icon: I.Hammer, available: () => mode.git && can('code', 'look') },
     ],
   },
   {
     title: 'Server',
     items: [
-      { route: 'security', label: 'Security', icon: I.ShieldCheck, available: () => has('security') || has('av') || has('egress') },
-      { route: 'accounts', label: 'Accounts', icon: I.Users, available: () => has('access') },
-      { route: 'network', label: 'Network', icon: I.Network },
-      { route: 'terminal', label: 'Terminal', icon: I.SquareTerminal, available: () => mode.terminal },
-      { route: 'updates', label: 'Updates', icon: I.RefreshCw },
-      { route: 'logs', label: 'Logs', icon: I.ScrollText },
+      { route: 'security', label: 'Security', icon: I.ShieldCheck, available: () => (has('security') || has('av') || has('egress')) && can('server', 'look') },
+      { route: 'people', label: 'People', icon: I.Users, available: isOwner },
+      { route: 'accounts', label: 'Accounts', icon: I.UserLock, available: () => has('access') && can('server', 'look') },
+      { route: 'network', label: 'Network', icon: I.Network, available: () => can('server', 'look') },
+      { route: 'terminal', label: 'Terminal', icon: I.SquareTerminal, available: () => mode.terminal && can('terminal', 'allowed') },
+      { route: 'updates', label: 'Updates', icon: I.RefreshCw, available: () => can('apps', 'open') || can('server', 'look') },
+      { route: 'logs', label: 'Logs', icon: I.ScrollText, available: () => can('server', 'all') },
     ],
   },
   {
@@ -65,7 +69,8 @@ export const NAV: NavGroup[] = [
 
 /** Pages reached from another page: the breadcrumbs name their parent. */
 const INNER: (NavItem & { parent: Route })[] = [
-  { route: 'git-profile', label: 'Your Git profile', icon: I.User, parent: 'git', available: () => mode.git },
+  { route: 'git-profile', label: 'Your Git profile', icon: I.User, parent: 'git', available: () => mode.git && can('code', 'look') },
+  { route: 'my-sign-in', label: 'Your own sign-in', icon: I.KeyRound, parent: 'settings' },
   { route: 'theme-editor', label: 'Theme editor', icon: I.Palette, parent: 'settings' },
   { route: 'gallery', label: 'Components', icon: I.Component, parent: 'settings' },
 ];

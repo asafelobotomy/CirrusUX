@@ -1,5 +1,6 @@
 // Gateway API client. Every state-changing call carries X-Cirrus-Request,
 // which the gateway requires as CSRF protection.
+import { FULL, reaches, type Area, type Perms, type PersonFolder, type Role } from './people/people';
 import { gatewayAfterFailure, offlineFromResponse, parseBody, requestHeaders } from './apiCore';
 
 export const mode = $state({
@@ -33,7 +34,17 @@ export const mode = $state({
   offline: false,
   /** Signed in with the password of the gateway's local address, which can sign out. */
   local: false,
+  /** What the signed-in person is called, and what they may do. The gateway
+   *  decides; the panel only leaves out what would be refused. */
+  name: '',
+  role: 'owner' as Role,
+  may: { ...FULL } as Perms,
+  folders: [] as PersonFolder[],
 });
+
+/** Whether the signed-in person has at least a level in an area. */
+export const can = (area: Area, level: string): boolean => reaches(area, mode.may[area], level);
+export const isOwner = (): boolean => mode.role === 'owner';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -64,6 +75,10 @@ interface Me {
   git?: boolean;
   terminal?: boolean;
   local?: boolean;
+  name?: string;
+  role?: Role;
+  may?: Perms;
+  folders?: PersonFolder[] | null;
 }
 
 /**
@@ -78,6 +93,7 @@ export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: 
       live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost,
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
       features: [], git: me.git ?? false, terminal: me.terminal ?? false, local: me.local ?? false,
+      name: me.name ?? '', role: me.role ?? 'owner', may: me.may ?? { ...FULL }, folders: me.folders ?? [],
     });
     return 'live';
   } catch (err) {

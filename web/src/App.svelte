@@ -26,10 +26,13 @@
   import Git from './pages/Git.svelte';
   import GitProfile from './pages/GitProfile.svelte';
   import Builds from './pages/Builds.svelte';
+  import People from './pages/People.svelte';
+  import MySignIn from './pages/MySignIn.svelte';
   import Accounts from './pages/Accounts.svelte';
   import Network from './pages/Network.svelte';
   import FileTransfer from './pages/FileTransfer.svelte';
   import Terminal from './pages/Terminal.svelte';
+  import { fullScreen } from './lib/shell/full.svelte';
   import { ui, assistantModal } from './lib/state/ui.svelte';
   import { applyTheme, settings } from './lib/state/settings.svelte';
   import { activeBoard } from './lib/state/layout.svelte';
@@ -55,11 +58,13 @@
     if (ui.route !== 'home') ui.editLayout = false;
   });
 
-  const PAGES = { installed: Installed, apps: Store, updates: Updates, logs: Logs, storage: Storage, git: Git, 'git-profile': GitProfile, builds: Builds, backups: Backups, activity: Activity, security: Security, accounts: Accounts, network: Network, files: FileTransfer, terminal: Terminal, settings: Settings, 'theme-editor': ThemeEditor, gallery: Gallery };
+  const PAGES = { installed: Installed, apps: Store, updates: Updates, logs: Logs, storage: Storage, git: Git, 'git-profile': GitProfile, builds: Builds, backups: Backups, activity: Activity, security: Security, people: People, 'my-sign-in': MySignIn, accounts: Accounts, network: Network, files: FileTransfer, terminal: Terminal, settings: Settings, 'theme-editor': ThemeEditor, gallery: Gallery };
   const Page = $derived(PAGES[ui.route as keyof typeof PAGES] ?? NotFound);
+  const Full = $derived(fullScreen());
 </script>
 
 <Wallpaper />
+{#if Full}<Full />{:else}
 <!-- Everything the assistant panel covers is inert while it is a modal. The panel,
      confirmation dialog, palette and toasts are outside this wrapper so they stay usable. -->
 <div class="behind" inert={assistantModal()}>
@@ -84,6 +89,7 @@
 </div>
 <AssistantPanel />
 <CommandPalette />
+{/if}
 <ConfirmDialog />
 <WidgetPicker bind:open={pickerOpen} />
 <Toasts />
