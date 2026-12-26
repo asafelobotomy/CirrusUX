@@ -19,7 +19,10 @@ func ParseConfig(text string) (Config, error) {
 		var err error
 		switch k {
 		case "IDLE_MIN":
-			cfg.IdleMin, err = positive(v)
+			cfg.IdleMin, err = strconv.Atoi(v)
+			if err == nil && cfg.IdleMin < 0 {
+				err = fmt.Errorf("must be 0 (never) or more")
+			}
 		case "GRACE_MIN":
 			cfg.GraceMin, err = strconv.Atoi(v)
 		case "WATCH_PORTS":
@@ -57,12 +60,4 @@ func ParseConfig(text string) (Config, error) {
 		}
 	}
 	return cfg, nil
-}
-
-func positive(s string) (int, error) {
-	n, err := strconv.Atoi(s)
-	if err == nil && n < 1 {
-		err = fmt.Errorf("must be at least 1")
-	}
-	return n, err
 }

@@ -10,7 +10,7 @@
 #   SEC_FAIL2BAN_MAXRETRY=5          failures before a ban
 #   SEC_AV=yes                       weekly virus scan
 #   SEC_AV_PATHS="/home /srv /usr/local /tmp /var/tmp"
-#   SEC_AV_SCHEDULE="Sun *-*-* 04:00"
+#   SEC_AV_SCHEDULE="Sun *-*-* 04:00"   off: only when you ask in the panel
 #
 # The scan updates its signatures just before it runs, instead of a
 # freshclam daemon checking all day: nothing runs in the background, and a
@@ -64,7 +64,7 @@ EOF
 		else
 			ok "no freshclam daemon"
 		fi
-		local units_before=$CHANGES
+		local units_before=$CHANGES when=${SEC_AV_SCHEDULE:-Sun *-*-* 04:00}
 		put_file /etc/systemd/system/cirrusux-av-scan.service 644 root:root <<EOF
 # Written by cirrusux-setup (security module).
 [Unit]
@@ -82,13 +82,13 @@ SuccessExitStatus=1
 Nice=19
 IOSchedulingClass=idle
 EOF
-		put_file /etc/systemd/system/cirrusux-av-scan.timer 644 root:root <<EOF
+		[ "$when" = off ] || put_file /etc/systemd/system/cirrusux-av-scan.timer 644 root:root <<EOF
 # Written by cirrusux-setup (security module).
 [Unit]
 Description=CirrusUX weekly virus scan, on a schedule
 
 [Timer]
-OnCalendar=${SEC_AV_SCHEDULE:-Sun *-*-* 04:00}
+OnCalendar=$when
 Persistent=yes
 WakeSystem=yes
 
@@ -96,7 +96,14 @@ WakeSystem=yes
 WantedBy=timers.target
 EOF
 		[ $((CHANGES - units_before)) -eq 0 ] || change "reload systemd units" "—" systemctl daemon-reload
-		start_unit cirrusux-av-scan.timer
+		if [ "$when" != off ]; then
+			_restart_timer cirrusux-av-scan.timer "$units_before"
+		elif unit_enabled cirrusux-av-scan.timer; then
+			change "stop the scan's timer (SEC_AV_SCHEDULE=off)" "systemctl enable --now cirrusux-av-scan.timer" \
+				systemctl disable --now cirrusux-av-scan.timer
+		else
+			ok "no scan on a schedule"
+		fi
 		helper_module av <<'EOF'
 # Written by cirrusux-setup (security module).
 AV_LOG=/var/log/cirrusux/av-scan.log

@@ -7,7 +7,8 @@
 #   BACKUP_DIR=/srv/backups      where archives go
 #   BACKUP_PATHS="/etc /root /home /usr/local /var/lib/cirrusux /var/lib/cirrusux-gateway /srv/cirrusux"
 #   BACKUP_EXCLUDE=""            paths or patterns to leave out
-#   BACKUP_SCHEDULE="*-*-* 03:30"   systemd OnCalendar
+#   BACKUP_SCHEDULE="*-*-* 03:30"   systemd OnCalendar; several are joined by
+#                                "; ", e.g. "*-*-* 03:30; *-*-* 15:30"
 #   BACKUP_KEEP=7                newest archives to keep; 0 keeps all (e.g. 14
 #                                for two weeks of nightly backups)
 #   BACKUP_REQUIRE_MOUNT=""      a mount point BACKUP_DIR must be on, e.g. an
@@ -50,6 +51,13 @@ BACKUP_KEEP=$keep
 BACKUP_REQUIRE_MOUNT="$mount"
 EOF
 
+	local when="" one
+	while IFS= read -r -d ';' one; do
+		one=$(xargs <<<"$one")
+		[ -z "$one" ] || when+="OnCalendar=$one"$'\n'
+	done <<<"${BACKUP_SCHEDULE:-*-*-* 03:30};"
+	[ -n "$when" ] || die "BACKUP_SCHEDULE is empty: say when backups run"
+
 	local units_before=$CHANGES
 	# RequiresMountsFor mounts whatever BACKUP_DIR is on (from fstab) first;
 	# the script still checks, for a disk that isn't in fstab.
@@ -72,7 +80,7 @@ EOF
 Description=CirrusUX system backup, on a schedule
 
 [Timer]
-OnCalendar=${BACKUP_SCHEDULE:-*-*-* 03:30}
+${when%$'\n'}
 Persistent=yes
 WakeSystem=yes
 
@@ -80,7 +88,7 @@ WakeSystem=yes
 WantedBy=timers.target
 EOF
 	[ $((CHANGES - units_before)) -eq 0 ] || change "reload systemd units" "—" systemctl daemon-reload
-	start_unit cirrusux-backup.timer
+	_restart_timer cirrusux-backup.timer "$units_before"
 
 	# Tell the panel's helper where to look.
 	helper_module backup <<EOF

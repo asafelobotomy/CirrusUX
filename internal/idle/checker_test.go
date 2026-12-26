@@ -260,7 +260,7 @@ func TestParseConfig(t *testing.T) {
 		cfg.IgnorePlayMB != 5 || cfg.IgnoreWakeGraceMin != 5 {
 		t.Errorf("%+v %v", cfg, err)
 	}
-	for _, bad := range []string{"IDLE_MIN=0", "WATCH_PORTS=ssh", "SHELL=/bin/sh", "nonsense", "IGNORE_CLIENTS_PLAY_MB=-1", "IGNORE_WAKE_GRACE_MIN=x"} {
+	for _, bad := range []string{"IDLE_MIN=-1", "IDLE_MIN=x", "WATCH_PORTS=ssh", "SHELL=/bin/sh", "nonsense", "IGNORE_CLIENTS_PLAY_MB=-1", "IGNORE_WAKE_GRACE_MIN=x"} {
 		if _, err := ParseConfig(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}

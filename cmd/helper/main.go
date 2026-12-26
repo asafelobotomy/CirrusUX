@@ -56,9 +56,13 @@ var argChecks = map[string]func(a []string) bool{
 		}
 		return a[0] == "upgrade" && selfupgrade.VersionRe.MatchString(a[2]) || a[0] == "rollback" && a[2] == "-"
 	},
-	helperapi.CmdBuildJob:    func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
-	helperapi.CmdBuildCancel: func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
-	helperapi.CmdBuildRun:    func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdBuildJob:        func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdBuildCancel:     func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdBuildRun:        func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdSetupApply:      setupArgs,
+	helperapi.CmdSetupRun:        setupArgs,
+	helperapi.CmdTailscaleSignin: func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdTailscaleRun:    func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdStorageRun: func(a []string) bool {
 		return len(a) == 3 && (a[0] == "scan" || a[0] == "delete") && helperapi.JobRe.MatchString(a[1]) && entryRe.MatchString(a[2])
 	},
@@ -169,6 +173,11 @@ func main() {
 		out, err = selfJob(ctx, "rollback", "-")
 	case helperapi.CmdSelfRun:
 		out, err = selfRun(os.Args[2], os.Args[3], os.Args[4])
+	case helperapi.CmdSetupStatus, helperapi.CmdSetupApply, helperapi.CmdSetupRun, helperapi.CmdTailscaleSignin, helperapi.CmdTailscaleRun:
+		out, err = setupCommand(ctx, sub, os.Args[2:])
+	case helperapi.CmdAVRun:
+		need(helperapi.ModAV)
+		out, err = run(ctx, "systemctl", "start", "--no-block", "cirrusux-av-scan.service")
 	case helperapi.CmdStorageScan:
 		need(helperapi.ModStorage)
 		out, err = startJob(ctx, "scan", "-")

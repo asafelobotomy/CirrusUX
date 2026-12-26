@@ -66,3 +66,14 @@ func TestDecide(t *testing.T) {
 		}
 	}
 }
+
+// IDLE_MIN=0 is never: not after any quiet time, nor after a TV's wake.
+func TestDecideNeverSleeps(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.IdleMin, cfg.IgnoreWakeGraceMin = 0, 5
+	now := time.Now()
+	st := State{LastWake: now.Add(-10 * time.Hour), LastIgnored: now.Add(-time.Hour)}
+	if d := Decide(now, cfg, st, now.Add(-20*time.Hour), nil, Hold{}); d.Verdict != Idle || !d.SleepsAt.IsZero() {
+		t.Errorf("got %+v", d)
+	}
+}

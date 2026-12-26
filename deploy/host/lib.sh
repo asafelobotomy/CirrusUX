@@ -221,6 +221,16 @@ start_unit() {
 		change "start $what" "$(disable_how "$1")" enable_unit "$1"
 	fi
 }
+# _restart_timer UNIT BEFORE: start a timer, or start it again when its file
+# changed (CHANGES has moved on from BEFORE): a running timer keeps to its
+# old times until then.
+_restart_timer() {
+	if [ "$CHANGES" -ne "$2" ] && unit_enabled "$1"; then
+		change "restart $1 (new times)" "—" systemctl restart "$1"
+	else
+		start_unit "$1"
+	fi
+}
 unit_active() {
 	if is_runit; then
 		sv status "$ROOT$SV_LINKS/$(sv_name "$1")" 2>/dev/null | grep -q '^run:'

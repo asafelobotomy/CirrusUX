@@ -23,7 +23,8 @@ Cmnd_Alias CIRRUS_READ = /usr/local/sbin/cirrusux-helper features, \
                          /usr/local/sbin/cirrusux-helper egress-report, \
                          /usr/local/sbin/cirrusux-helper access-status, \
                          /usr/local/sbin/cirrusux-helper net-status, \
-                         /usr/local/sbin/cirrusux-helper transfers
+                         /usr/local/sbin/cirrusux-helper transfers, \
+                         /usr/local/sbin/cirrusux-helper setup-status
 
 # Phase 2: the actions you confirm in the panel. Leave this alias out to
 # keep the panel read-only.
@@ -34,6 +35,7 @@ Cmnd_Alias CIRRUS_ACT = /usr/local/sbin/cirrusux-helper stay-awake 30, \
                         /usr/local/sbin/cirrusux-helper nudge-awake, \
                         /usr/local/sbin/cirrusux-helper sleep-now, \
                         /usr/local/sbin/cirrusux-helper backup-run, \
+                        /usr/local/sbin/cirrusux-helper av-run, \
                         /usr/local/sbin/cirrusux-helper app-job *, \
                         /usr/local/sbin/cirrusux-helper os-check, \
                         /usr/local/sbin/cirrusux-helper os-upgrade, \
@@ -70,4 +72,12 @@ Cmnd_Alias CIRRUS_FILES = /usr/local/sbin/cirrusux-helper files-do *, \
                           /usr/local/sbin/cirrusux-helper files-get *, \
                           /usr/local/sbin/cirrusux-helper files-put *
 
-cirrusux ALL=(root) NOPASSWD: CIRRUS_READ, CIRRUS_ACT, CIRRUS_ACCOUNTS, CIRRUS_NETWORK, CIRRUS_FILES
+# The panel's setup: sleep, backup and scan times from fixed choices, and
+# optional pages. The helper checks every value, and only switches a page
+# on, or signs this machine in to Tailscale, while the setup window is open:
+# root opens it, at install or with `cirrusux-setup panel-setup`
+# (docs/SETUP.md). Leave this alias out to keep all of it to the terminal.
+Cmnd_Alias CIRRUS_SETUP = /usr/local/sbin/cirrusux-helper setup-apply *, \
+                          /usr/local/sbin/cirrusux-helper tailscale-signin *
+
+cirrusux ALL=(root) NOPASSWD: CIRRUS_READ, CIRRUS_ACT, CIRRUS_ACCOUNTS, CIRRUS_NETWORK, CIRRUS_FILES, CIRRUS_SETUP
