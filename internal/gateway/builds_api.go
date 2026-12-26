@@ -175,33 +175,11 @@ func (s *Server) buildStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
-	if msg, code := s.canBuild("build_run", s.store.Snapshot()); msg != "" {
+	run, msg, code := s.startBuild(r.Context(), name, body.Ref, body.Pipeline, userOf(r), via(r.Context()), false)
+	if msg != "" {
 		http.Error(w, msg, code)
 		return
 	}
-	c, p, ref, err := s.prepareBuild(r.Context(), name, body.Ref, body.Pipeline)
-	if err != nil {
-		var bp *buildProblem
-		errors.As(err, &bp)
-		http.Error(w, bp.msg, bp.code)
-		return
-	}
-	if _, err := s.secretsFor(name, p, false); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	run := newRun(name, ref, c, p, userOf(r))
-	if body.Pipeline != "" && body.Pipeline != "build" {
-		run.File = body.Pipeline
-	}
-	if refs, err := s.git.Refs(r.Context(), name); err == nil {
-		_, run.Tag = refs[tagsPrefix+body.Ref] // as git reads a name that is both: the tag
-	}
-	if err := s.builds.add(run); err != nil {
-		http.Error(w, "saving the build failed", http.StatusInternalServerError)
-		return
-	}
-	s.queueBuild(run, via(r.Context()))
 	writeJSONStatus(w, http.StatusAccepted, run.view())
 }
 
@@ -385,6 +363,7 @@ func (s *Server) agentBuildProgress(w http.ResponseWriter, r *http.Request) {
 	if build.Finished(b.State) {
 		go s.pullWaitsSoon(b.Repo) // a pull request may be waiting for it
 		s.noticeBuilds()
+		s.hookBuilds()
 	}
 	size := b.LogSize
 	if p.From >= 0 {

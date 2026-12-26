@@ -77,7 +77,8 @@ type Server struct {
 	buildSettings *buildSettingsStore
 	mirror        *mirrorStore // copies to GitHub (mirror.go)
 	notices       *noticeStore // what went wrong (notices.go)
-	gitHooks      string       // the folder of the push rules' hook; empty when it couldn't be written
+	webhooks      *webhookStore
+	gitHooks      string // the folder of the push rules' hook; empty when it couldn't be written
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore
 	// ctx lives as long as the server; Close cancels it, and with it any
@@ -179,6 +180,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
 			s.notices = openNotices(filepath.Join(cfg.DataDir, "git-notices.json"))
+			s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
 		}
 	}
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {

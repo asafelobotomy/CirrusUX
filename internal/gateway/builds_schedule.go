@@ -35,6 +35,7 @@ func (s *Server) RunTimers(ctx context.Context) {
 			s.scheduledBuilds(ctx, prev, now)
 			s.mirrorDue(ctx, now)
 			s.noticeBuilds()
+			s.hookBuilds()
 			s.pullWaitsDue(ctx, false)
 			prev = now
 		}

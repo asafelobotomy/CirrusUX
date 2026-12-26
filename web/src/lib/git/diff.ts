@@ -45,7 +45,7 @@ export function pathTrail(path: string): { name: string; path: string }[] {
   return parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join('/') }));
 }
 
-export type GitTab = 'files' | 'commits' | 'commit' | 'builds' | 'build' | 'pulls' | 'pull' | 'pull-new' | 'branches' | 'tags' | 'releases' | 'settings';
+export type GitTab = 'files' | 'commits' | 'commit' | 'builds' | 'build' | 'pulls' | 'pull' | 'pull-new' | 'todo' | 'branches' | 'tags' | 'releases' | 'settings';
 
 export interface GitRoute {
   repo?: string;
@@ -91,6 +91,8 @@ export function parseGitRoute(sub: string): GitRoute {
     case 'build':
       if (!parts[2]) return { repo, tab: 'builds' };
       return { repo, tab: 'build', build: dec(parts[2]) };
+    case 'todo':
+      return { repo, tab: 'todo' };
     case 'pulls':
       // pulls/new/<branch> opens the form with that branch picked.
       if (parts[2] !== 'new') return { repo, tab: 'pulls' };

@@ -121,6 +121,25 @@ export const addNote = (name: string, n: number, body: string): Promise<PullDeta
   api(`${repoPath(name)}/pulls/${n}/notes`, { method: 'POST', body: JSON.stringify({ body }) });
 export const deleteNote = (name: string, n: number, id: number): Promise<PullDetail> => api(`${repoPath(name)}/pulls/${n}/notes/${id}`, { method: 'DELETE' });
 
+// A repository's to-do list. Each call answers with the whole list.
+export interface Todo { id: number; text: string; done: boolean; created: string; closed?: string }
+const todos = (p: Promise<{ list: Todo[] }>) => p.then((v) => v.list);
+export const listTodos = (name: string): Promise<Todo[]> => (mode.live ? todos(api(repoPath(name) + '/todo')) : Promise.resolve([]));
+export const addTodo = (name: string, text: string): Promise<Todo[]> => todos(api(repoPath(name) + '/todo', { method: 'POST', body: JSON.stringify({ text }) }));
+export const setTodo = (name: string, id: number, change: { text?: string; done?: boolean }): Promise<Todo[]> =>
+  todos(api(`${repoPath(name)}/todo/${id}`, { method: 'PUT', body: JSON.stringify(change) }));
+/** id 'done' clears every to-do that is ticked. */
+export const deleteTodo = (name: string, id: number | 'done'): Promise<Todo[]> => todos(api(`${repoPath(name)}/todo/${id}`, { method: 'DELETE' }));
+
+// Webhooks. An address can hold a key, so only its host comes back.
+export interface Webhook { id: string; host: string; signed: boolean; lastAt?: string; lastEvent?: string; lastError?: string }
+const hooks = (p: Promise<{ list: Webhook[] }>) => p.then((v) => v.list);
+export const listWebhooks = (name: string): Promise<Webhook[]> => (mode.live ? hooks(api(repoPath(name) + '/webhooks')) : Promise.resolve([]));
+export const addWebhook = (name: string, url: string, secret: string): Promise<Webhook[]> =>
+  hooks(api(repoPath(name) + '/webhooks', { method: 'POST', body: JSON.stringify({ url, secret }) }));
+export const deleteWebhook = (name: string, id: string): Promise<Webhook[]> => hooks(api(`${repoPath(name)}/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+export const testWebhook = (name: string, id: string): Promise<Webhook[]> => hooks(api(`${repoPath(name)}/webhooks/${encodeURIComponent(id)}/test`, { method: 'POST' }));
+
 // Builds (docs/BUILDS.md). Starting and cancelling are confirmed first;
 // demo mode shows sample builds and starts nothing.
 export const listAllBuilds = (): Promise<BuildRun[]> => (mode.live ? api('/api/git/builds') : demoBuilds.listAllBuilds());
