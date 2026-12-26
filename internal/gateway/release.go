@@ -119,6 +119,9 @@ func (s *Server) checkRelease(ctx context.Context) (Release, error) {
 	defer s.checkingRelease.Unlock()
 	prev := s.store.Release()
 	r, err := s.fetchRelease(ctx)
+	if err != nil && ctx.Err() != nil {
+		return prev, err // the gateway is stopping, or nobody waits: not GitHub's fault, so ask again
+	}
 	if err != nil {
 		r = prev
 		r.Error = err.Error()

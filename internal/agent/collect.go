@@ -44,6 +44,7 @@ type Collector struct {
 	// RoutePath and NetSysPath default to /proc/net/route and
 	// /sys/class/net; tests point them at fakes.
 	RoutePath, NetSysPath string
+	JobsDir               string // defaults to helperapi.JobsDir
 	DockerSocket          string // the filtered socket, /run/cirrusux/docker.sock
 	// Helper is the argv prefix for the root helper, e.g.
 	// ["sudo", "-n", "/usr/local/sbin/cirrusux-helper"]. Empty skips it.
@@ -75,6 +76,11 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 	s.BootAt = bootTime()
 	s.WakeIface, s.WakeMAC = sysinfo.WakeNIC(c.WakeIface, cmp.Or(c.RoutePath, sysinfo.RoutePath), cmp.Or(c.NetSysPath, sysinfo.NetSysPath))
 	s.Power = snapshot.Power{Since: s.BootAt, Reasons: []string{}, NextWakes: []snapshot.Wake{}}
+
+	// Jobs before anything a job can change: a report that says one is done
+	// then also has what it did. Read last, setup's "done" came with the old
+	// list of pages, and the next report was minutes away.
+	jobs := recentJobs(cmp.Or(c.JobsDir, helperapi.JobsDir), now)
 
 	// Which modules the helper has set up; without a helper, none.
 	if len(c.Helper) > 0 {
@@ -176,7 +182,7 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 		}
 	}
 	if has(helperapi.ModApps) || has(helperapi.ModOS) || has(helperapi.ModStorage) || inst.Managed || s.Setup != nil && s.Setup.Managed {
-		s.Jobs = recentJobs(helperapi.JobsDir, now)
+		s.Jobs = jobs
 	}
 	if has(helperapi.ModStorage) {
 		s.Storage = storage.Read(helperapi.StorageFile)

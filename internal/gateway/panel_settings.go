@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -77,6 +78,18 @@ func (s *Server) panelSettings() PanelSettings {
 		return *p
 	}
 	return PanelSettings{}
+}
+
+// startAssistantLow has a machine without an assistant start at summaries
+// when it gets one: log lines are then a choice. One that has an assistant
+// already keeps what it could do before setup existed.
+func (s *Server) startAssistantLow() {
+	if s.cfg.AssistantEnabled() || s.panelSettings().Assistant != "" {
+		return
+	}
+	if err := s.savePanelSettings(PanelSettings{Assistant: "summaries"}); err != nil {
+		slog.Error("save the assistant's level", "err", err)
+	}
 }
 
 // serverName is what the panel calls the server.

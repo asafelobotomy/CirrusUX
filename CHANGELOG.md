@@ -81,6 +81,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - Git hosting: version tags of every repository, old or new, can no
   longer be moved or deleted by a push unless its Settings allow it.
 
+### Fixed
+
+- Updates no longer says it couldn't reach GitHub when the gateway was only
+  restarted during its check, as setup does on a new machine.
+- A release's own copy of the guides (`docs/`) was missing some that the panel
+  points to.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

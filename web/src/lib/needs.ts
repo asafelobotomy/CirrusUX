@@ -11,7 +11,7 @@ import { release } from './state/release.svelte';
 import { pendingUpdates, store } from './state/store.svelte';
 import { go, type Route } from './state/ui.svelte';
 import { wizard } from './setup/wizard.svelte';
-import { fmtAgo } from './time.svelte';
+import { fmtAgo, fmtDayTime } from './time.svelte';
 
 export interface Need {
   id: string;
@@ -113,7 +113,8 @@ function networkNeeds(): Need[] {
 
 function setupNeed(): Need[] {
   if (wizard.view?.state !== 'left') return [];
-  return [{ id: 'setup', tone: 'accent', icon: I.WandSparkles, title: 'Setup isn\'t finished', detail: 'Your answers so far are kept. Nothing changes until its last step.', action: 'Go on', short: 'the rest of setup', route: 'setup' }];
+  const until = wizard.view.server?.window;
+  return [{ id: 'setup', tone: 'accent', icon: I.WandSparkles, title: 'Setup isn\'t finished', detail: `Your answers so far are kept.${until ? ` Optional pages can be switched on until ${fmtDayTime(new Date(until))}, then it takes a command in the terminal.` : ' Nothing changes until its last step.'}`, action: 'Go on', short: 'the rest of setup', route: 'setup' }];
 }
 
 const RANK = { bad: 0, accent: 1, warn: 2 };
