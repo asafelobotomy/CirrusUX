@@ -154,6 +154,29 @@ Both are worth keeping on a repository that is copied to GitHub: nothing
 there is ever overwritten, so a branch or tag rewritten here stops being
 copied, and a release would no longer match its tag.
 
+## Changes in the panel
+
+Small changes need no clone. Each is confirmed first, written to Activity, and counts as a push afterwards: builds start, pull requests follow, copies go.
+
+- **New branch**, on the **Branches** tab: a name, and the branch it starts from.
+- **Edit**, on a text file's page while a branch is shown: change the text, say what changed, and it is committed to that branch in your name (your Git profile needs a name and an e-mail address). Text files up to 1 MiB. If the branch got new commits while you were editing, nothing is changed and you are asked to reload (`CG-714`).
+- **Revert**, on a commit's page: adds a commit to the branch you choose that takes back what that commit did. Nothing is lost, and reverting the new commit undoes it. A merge can't be reverted here, nor a commit whose lines were changed again since (`CG-711`).
+- **Rebase**, beside a branch on the **Branches** tab: replays the branch's own commits on top of the default branch, each kept in its author's name, so the branch follows straight on from it. This replaces the branch's commits, so a clone of it must be reset afterwards. Activity keeps the old commit's id and the command that goes back to it. A branch with a merge in it, with more than 200 commits of its own, or that clashes, is left as it was.
+
+They are held to what a push is held to. A default branch set to **Require passing builds** isn't edited or reverted here (`CG-220`): make the change on another branch and merge it. A branch that a push may not rewrite isn't rebased (`CG-201`). Revert and Rebase need git 2.40 on the server. The push rules don't look at commits made here.
+
+## Push rules
+
+Each repository's **Settings** has **Push rules**. A push that breaks one is refused whole, before anything is kept, and git prints which file and why:
+
+- **Refuse keys and tokens** (on unless you turn it off). Files the push adds are read for private keys and for access tokens of common services: GitHub, GitLab, AWS, Google, Slack, Stripe, Anthropic, OpenAI, npm and CirrusUX's own. Only shapes that are hardly ever anything else are looked for, so a password in a config file isn't caught. The message names the file and line, never the secret (`CG-212`). If it isn't a secret, push with `git push -o allow-secrets`.
+- **Largest file**, in MiB (`CG-213`). 0 is no limit.
+- **Blocked file names**, such as `.env *.pem`, in any folder (`CG-214`).
+
+What is checked is what the push adds: files no branch or tag here has yet. Files over 1 MiB and binary files aren't read for secrets. Imports, bring-ins from elsewhere and merges made in the panel aren't checked. If the check itself can't run, the push is let through with a line saying so, so a fault in it never locks you out.
+
+A secret that reached the server in an earlier push stays in the history until you rewrite it; treat it as known and replace it.
+
 ## Tags and releases
 
 **New tag** on the Tags tab names a commit: the newest of a branch, or any
@@ -399,6 +422,17 @@ whoever clones, are refused (`CG-429`). Afterwards, point your clones at the new
 git remote set-url origin https://homeserver.example.ts.net/git/project.git
 ```
 
+### Moving a whole account from GitHub
+
+**Import**, then **Many from GitHub…**, lists the repositories of a GitHub account. Tick the ones you want and they are imported one after another, each under its GitHub name in lower case, each its own line in Activity with its own undo.
+
+- With no GitHub token set, type the account's name: its public repositories are listed. GitHub answers only so many such questions an hour.
+- With the GitHub token set (under **Copy elsewhere** in any repository's Settings), leave the name empty to list your own, private ones included. The token needs read access to their contents. It signs the imports in too, and is never written into Activity.
+- Forks and archived repositories are listed but not ticked. One whose name is already used here, or can't be used here, is skipped.
+- **Keep copying each to GitHub** sets each one's GitHub address as its copy, with the default rule, so GitHub goes on as a copy of what is now kept here.
+
+Branches and tags come over. Issues, pull requests, releases and Actions settings stay on GitHub. Up to 500 repositories are listed.
+
 ## Copying to GitHub
 
 The gateway can push a repository on to GitHub, so GitHub stays a copy of
@@ -410,7 +444,7 @@ and written to Activity:
    read and write access to *Contents* of only the repositories you copy
    is enough. It is typed once, kept on the gateway in a file only its
    user can read, never shown again, and sent only to `github.com`.
-2. **The repository's GitHub address**, under **Copy to GitHub** on its
+2. **The repository's GitHub address**, under **Copy elsewhere** on its
    Settings tab: `https://github.com/owner/repository`. The repository has
    to exist there already.
 3. **When to copy**, for the repository or for every repository that has
@@ -460,6 +494,45 @@ This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),
 and it only happens for repositories you set it for.
 
+### Another Git server
+
+The address doesn't have to be on GitHub. Any Git server reached over HTTPS works: GitLab, Codeberg, a Forgejo or Gitea of your own, a second CirrusUX. Write it as `https://host/owner/repository`, with no name or password in it.
+
+- **A token for this repository.** Under the address, type a token for that server, and a sign-in name if the server wants one (most take any name with a token as the password; Bitbucket wants `x-token-auth`). The server's GitHub token is never sent to another host, so nothing is copied there until this token is set. A repository on GitHub can have its own token as well, which is then used in place of the shared one: handy for a token that can write to that one repository only.
+- **The token stays with its host.** It is sent only to the host of the address it was set for, and a redirect to another address isn't followed. Saving an address on another host deletes it.
+- **Addresses inside your own network** are refused unless `CIRRUS_GIT_IMPORT_PRIVATE=1` is set, as for importing.
+- **Releases** are published on GitHub only. On another server the tag is copied, and the release stays on CirrusUX.
+- The error codes that speak of GitHub (`CG-411` to `CG-415`, `CG-521` to `CG-530`) are the same for another server; the message names the host.
+
+### Bringing in by the clock
+
+**Hours between bring-ins** makes the gateway look at the other place every so many hours and bring in what it has and this server lacks, just as **Bring in** does when pressed: only forwards, nothing here overwritten or deleted. Set it to 0 to bring in only when you ask. Builds start for what comes in, as for a push. Activity gets a line when something came in, and one when it starts failing (not one every round); the repository's Settings show the last failure.
+
+With this and a copy rule, a repository can follow one that lives elsewhere, or be the place two machines both push to while GitHub keeps a copy.
+
+## Notices
+
+The Repositories page has a **Notices** card. It lists what went wrong while nobody was looking:
+
+- a build that failed (one you cancelled isn't listed),
+- a copy elsewhere, or a timed bring-in, that stopped working (said once, not at every try),
+- a health check that found damage.
+
+Each links to the page that shows more. The last 100 are kept.
+
+**Posting them to an address.** Nothing leaves the server until you type an address in the card. With one set, each notice is also posted there as it happens: its title, a line of what went wrong and the repository's name, never code or a token.
+
+- **ntfy** sends plain text with a title, as [ntfy](https://ntfy.sh) takes it: use `https://ntfy.sh/a-long-name-you-make-up`, or a topic on an ntfy of your own, and subscribe to it on your phone. Anyone who knows a topic on ntfy.sh can read it, so make the name long.
+- **JSON** posts `{"id", "time", "kind", "repo", "title", "text", "link"}` to any address that takes it. `kind` is `build`, `copy`, `pull` or `health`.
+
+The address is kept in the gateway's data folder and only its host is shown again. **Send a test** posts one notice to it. When a post fails, the card says so (`CG-532`) and the notice is still listed.
+
+## Search and blame
+
+The Repositories page has a search box. It looks for the words you type, in any case, in the files of every repository's default branch, and in file names. It reads the files as they are at that moment, so nothing is kept on the side and nothing needs rebuilding. Each repository shows up to 40 matches, and a search stops after 20 seconds and says so. Binary files are left out.
+
+A text file's page has **Show blame**. It puts beside each line the person who last changed it and when, and links to that commit. Files over 1 MiB have no blame.
+
 ## Health check
 
 The gateway checks every repository once a week: git reads every object
@@ -503,6 +576,10 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 | Delete for good everything deleted more than 30 days ago | None |
 | Check a repository's health | Nothing to undo |
+| Change the push rules | Puts the old rules back |
+| Make a branch in the panel | Deletes it |
+| Revert a commit | Reverts the new commit |
+| Edit a file, rebase a branch | Nothing to press: revert the commit, or use the id Activity kept |
 
 Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history

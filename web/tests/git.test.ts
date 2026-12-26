@@ -6,7 +6,7 @@ import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, 
 import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../src/lib/git/results.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
-import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
+import { place, ruleArgs, ruleWords, validHours, validRemoteURL } from '../src/lib/git/mirror.ts';
 import { MAX_NOTE, MAX_TITLE, noteProblem, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
@@ -118,10 +118,15 @@ test('the push setting is one choice of three', () => {
 });
 
 test('copies to GitHub: addresses, hours and words', () => {
-  assert.ok(validGitHubURL('https://github.com/me/notes'));
-  for (const bad of ['http://github.com/me/notes', 'https://github.com/me', 'https://example.com/me/notes', 'https://github.com/me/notes/x', 'https://token@github.com/me/notes']) {
-    assert.ok(!validGitHubURL(bad), bad);
+  for (const good of ['https://github.com/me/notes', 'https://example.com/me/notes', 'https://git.example.org:3000/me/notes.git', 'https://codeberg.org/me/group/notes']) {
+    assert.ok(validRemoteURL(good), good);
   }
+  for (const bad of ['http://github.com/me/notes', 'https://github.com/me', 'http://example.com/me/notes', 'https://github.com/me/notes/x', 'https://token@github.com/me/notes',
+    'https://me:pw@example.com/me/notes', 'https://example.com/', 'https://example.com/a/../b', 'https://example.com/a?x=1', 'https://example.com/a#b', 'ssh://example.com/a', 'https://example.com/a//b', 'https://example.com/-x']) {
+    assert.ok(!validRemoteURL(bad), bad);
+  }
+  assert.equal(place('https://github.com/me/notes'), 'GitHub');
+  assert.equal(place('https://git.example.org:3000/me/notes'), 'git.example.org:3000');
   assert.ok(validHours(1) && validHours(720) && !validHours(0) && !validHours(1.5) && !validHours(721));
   assert.deepEqual(ruleArgs('timer', 6), { mode: 'timer', hours: '6' });
   assert.deepEqual(ruleArgs('green', 6), { mode: 'green', hours: '' });

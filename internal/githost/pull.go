@@ -3,7 +3,6 @@ package githost
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"sort"
 	"strings"
@@ -27,14 +26,15 @@ type Pulled struct {
 // compared. It is under refs/cirrus, which clients never see.
 const pullRefs = "refs/cirrus/pull/"
 
-// PullIn fetches a repository's GitHub copy and moves this one forward to
+// PullIn fetches a repository's copy at url and moves this one forward to
 // it. token may be empty for a public repository.
-func (h *Host) PullIn(ctx context.Context, name, url, token string) (Pulled, error) {
+func (h *Host) PullIn(ctx context.Context, name, url, user, token string) (Pulled, error) {
 	var got Pulled
 	if err := h.need(name); err != nil {
 		return got, err
 	}
-	if err := CheckGitHubURL(url); err != nil {
+	to, conf, env, err := h.remote(ctx, url, user, token)
+	if err != nil {
 		return got, err
 	}
 	unlock, err := h.lock(name)
@@ -50,21 +50,12 @@ func (h *Host) PullIn(ctx context.Context, name, url, token string) (Pulled, err
 
 	// What comes in is checked like a push, and a redirect isn't
 	// followed: the token would go along.
-	conf := append([]string{"credential.helper", "", "http.followRedirects", "false"}, checkIncoming...)
-	if token != "" {
-		auth := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
-		conf = append(conf, "http.https://github.com/.extraHeader", "Authorization: Basic "+auth)
-	}
-	env := []string{"GIT_CONFIG_PARAMETERS=" + configParams(conf...)}
-	if h.GitHubBase != "" { // a test's stand-in for github.com
-		url = h.GitHubBase + strings.TrimPrefix(url, "https://github.com/")
-	} else {
-		env = append(env, "GIT_ALLOW_PROTOCOL=https")
-	}
-	err = h.exec(ctx, p, &limitWriter{n: 64 << 10}, env, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--", url,
+	conf = append(conf, "http.followRedirects", "false")
+	env = append(env, "GIT_CONFIG_PARAMETERS="+configParams(append(conf, checkIncoming...)...))
+	err = h.exec(ctx, p, &limitWriter{n: 64 << 10}, env, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--", to,
 		"+refs/heads/*:"+pullRefs+"heads/*", "+refs/tags/*:"+pullRefs+"tags/*")
 	if err != nil {
-		return got, pullError(err)
+		return got, pullError(err, Place(url))
 	}
 
 	out, err := h.run(ctx, p, refsLimit, "for-each-ref", "--format=%(refname)%00%(objectname)", "refs/heads", "refs/tags", strings.TrimSuffix(pullRefs, "/"))
@@ -126,20 +117,20 @@ func (h *Host) dropPullRefs(ctx context.Context, p string) error {
 	return h.execIn(ctx, p, &script, &limitWriter{n: 4096}, nil, "update-ref", "--stdin")
 }
 
-func pullError(err error) error {
+func pullError(err error, place string) error {
 	var e *Error
 	if !errors.As(err, &e) || e.Kind != Failed {
 		return err
 	}
 	switch low := strings.ToLower(e.stderr); {
-	case strings.Contains(low, "authentication failed") || strings.Contains(low, "invalid username") || strings.Contains(low, "403") || strings.Contains(low, "permission"):
-		return Errf(CodePullDenied, "GitHub refused the token: it needs read access to this repository's contents")
-	case strings.Contains(low, "not found"):
-		return Errf(CodePullNoRepo, "GitHub has no such repository, or the token can't see it")
+	case strings.Contains(low, "authentication failed") || strings.Contains(low, "invalid username") || strings.Contains(low, "could not read username") || strings.Contains(low, "403") || strings.Contains(low, "permission"):
+		return Errf(CodePullDenied, "%s refused the token: it needs read access to this repository's contents", place)
+	case strings.Contains(low, "not found") || strings.Contains(low, "404"):
+		return Errf(CodePullNoRepo, "%s has no such repository, or the token can't see it", place)
 	case strings.Contains(low, "could not resolve") || strings.Contains(low, "failed to connect") || strings.Contains(low, "timed out"):
-		return Errf(CodePullReach, "GitHub couldn't be reached")
+		return Errf(CodePullReach, "%s couldn't be reached", place)
 	case strings.Contains(low, "fsck") || strings.Contains(low, "bad object"):
-		return Errf(CodePullDamaged, "What GitHub sent didn't pass git's checks, so nothing was brought in")
+		return Errf(CodePullDamaged, "What %s sent didn't pass git's checks, so nothing was brought in", place)
 	}
-	return Errf(CodePull, "git couldn't fetch from GitHub (the gateway's log has git's words)")
+	return Errf(CodePull, "git couldn't fetch from %s (the gateway's log has git's words)", place)
 }

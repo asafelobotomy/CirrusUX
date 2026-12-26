@@ -80,6 +80,7 @@ var actionAbouts = map[string]actionAbout{
 	"files_purge":   {About: "Delete a deleted file for good", Args: "trash file", Final: func(a map[string]string) string { return path.Base(a["file"]) }},
 
 	"git_create":         {About: "Make an empty repository", Args: "name [description]", Undo: true},
+	"git_import_github":  {About: "Copy a repository from GitHub, once, signing in with the GitHub token set for copies if there is one. copy=on also sets it as the place the repository is copied to", Args: "name url [copy]", Undo: true},
 	"git_import":         {About: "Copy a repository from an address, once", Args: "name url", Undo: true},
 	"git_rename":         {About: "Rename a repository. Clones need its new address", Args: "name to", Undo: true},
 	"git_delete":         {About: "Delete a repository. It is kept in Deleted repositories", Args: "name", Undo: true},
@@ -89,7 +90,11 @@ var actionAbouts = map[string]actionAbout{
 	"git_check":          {About: "Read a repository whole, to see that nothing in it is damaged", Args: "name"},
 	"git_describe":       {About: "Change a repository's description", Args: "name [description]", Undo: true},
 	"git_default_branch": {About: "Choose a repository's default branch", Args: "name branch", Undo: true},
+	"git_push_rules":     {About: "Say what a push may bring. secrets is on or off; max_file is the largest file in MiB, 0 for no limit; blocked is file names such as .env *.pem", Args: "name secrets max_file [blocked]", Undo: true},
 	"git_protect":        {About: "Say what a push may not rewrite. mode is default, all or off; tags is versions, all or off", Args: "name mode [tags]", Undo: true},
+	"git_branch_create":  {About: "Make a branch at a branch, tag or commit; the default branch if ref is left out", Args: "name branch [ref]", Undo: true},
+	"git_revert":         {About: "Add a commit to a branch that takes back what one of its commits did", Args: "name branch sha", Undo: true},
+	"git_rebase":         {About: "Replay a branch's own commits on top of another branch, tag or commit. Its old commits are replaced", Args: "name branch ref"},
 	"git_branch_delete":  {About: "Delete a branch. Its commits are kept for 30 days", Args: "name branch", Undo: true},
 	"git_tag_create":     {About: "Make a tag, of the default branch if ref is left out. It can start builds", Args: "name tag [ref] [message]", Undo: true},
 	"git_tag_delete":     {About: "Delete a tag. Its commit is kept for 30 days", Args: "name tag", Undo: true},
@@ -106,7 +111,7 @@ var actionAbouts = map[string]actionAbout{
 	"git_release_file_restore": {About: "Put back a deleted file of a release", Args: "name id tag file"},
 
 	"git_build_settings": {About: "Say when a repository's builds run by themselves, yes or no to each. What is left out is off", Args: "name on_push wake [on_schedule] [tag_from] [require]", Undo: true},
-	"git_mirror":         {About: "Copy a repository to GitHub. mode is green, always, timer or off. No url stops it", Args: "name [url] [mode] [hours]", Undo: true},
+	"git_mirror":         {About: "Copy a repository to GitHub or another Git server. mode is green, always, timer or off; pull is hours between bring-ins. No url stops it", Args: "name [url] [mode] [hours] [pull]", Undo: true},
 	"git_mirror_default": {About: "Say when repositories are copied to GitHub, unless one says otherwise", Args: "mode [hours]", Undo: true},
 }
 

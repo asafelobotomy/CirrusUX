@@ -18,11 +18,16 @@ import (
 	"time"
 
 	"cirrusux/internal/gateway"
+	"cirrusux/internal/githost"
 	"cirrusux/internal/version"
 	"cirrusux/web"
 )
 
 func main() {
+	// git runs this program as the hook that checks a push (githost/prereceive.go).
+	if hook, ok := githost.IsHookCall(os.Args); ok {
+		os.Exit(githost.RunHook(hook))
+	}
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	envFile := flag.String("env", "", "read settings from this NAME=value file, as systemd's EnvironmentFile= would (for runit and other init systems)")
 	setPassword := flag.Bool("set-password", false, "read a new password for the local address (CIRRUS_LOCAL_LISTEN) from standard input, one line, and store its hash in CIRRUS_DATA_DIR; run as the gateway's user")

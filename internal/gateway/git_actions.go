@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -176,6 +177,26 @@ var gitActionSpecs = map[string]actionSpec{
 			return gitUndo("git_protect", undo), nil, err
 		},
 	},
+	"git_push_rules": {
+		label: func(a gitArgs) string { return "Push rules in " + a["name"] + ": " + rulesWords(rulesOf(a)) },
+		check: func(a gitArgs, _ *snapshot.Snapshot) error {
+			if err := githost.ValidName(a["name"]); err != nil {
+				return err
+			}
+			if _, err := strconv.Atoi(a["max_file"]); a["max_file"] != "" && err != nil || a["secrets"] != "on" && a["secrets"] != "off" {
+				return githost.Errf(githost.CodeSetting, "secrets is on or off, and max_file a whole number of MiB")
+			}
+			return githost.ValidPushRules(rulesOf(a))
+		},
+		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
+			old, err := s.git.SetPushRules(ctx, a["name"], rulesOf(a))
+			secrets := "on"
+			if !old.Secrets {
+				secrets = "off"
+			}
+			return gitUndo("git_push_rules", gitArgs{"name": a["name"], "secrets": secrets, "max_file": strconv.Itoa(old.MaxFileMB), "blocked": strings.Join(old.Blocked, " ")}), nil, err
+		},
+	},
 	"git_branch_delete": {
 		label: func(a gitArgs) string { return "Deleted branch " + a["branch"] + " from " + a["name"] },
 		check: checkGitRef("branch"),
@@ -238,7 +259,7 @@ func (s *Server) postLocal(w http.ResponseWriter, r *http.Request, req ActionReq
 		shown.Args[k] = v
 	}
 	c := &Command{ActionReq: shown, Label: s.label(spec, req.Args) + via(r.Context()), Who: userOf(r), ReadOnly: spec.readOnly}
-	if strings.HasPrefix(req.Action, "git_pull_") {
+	if strings.HasPrefix(req.Action, "git_pull_") || req.Action == "git_revert" || req.Action == "git_rebase" || req.Action == "git_branch_create" {
 		// Who merges is never taken from the panel: Validate drops "by".
 		if req.Args == nil {
 			req.Args = map[string]string{}
@@ -289,7 +310,7 @@ func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 func (s *Server) keepRepoOwner(who, action string, args gitArgs) {
 	var err error
 	switch action {
-	case "git_create", "git_import":
+	case "git_create", "git_import", "git_import_github":
 		err = s.people.MadeRepo(who, args["name"])
 	case "git_rename":
 		err = s.people.RenamedRepo(args["name"], args["to"])

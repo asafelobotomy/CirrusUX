@@ -124,6 +124,9 @@ func (s *Server) healthDue(ctx context.Context, now time.Time) {
 		slog.Info("health check", "repo", name, "ok", v.OK, "seconds", v.Seconds)
 		if !v.OK {
 			s.record(AuditEntry{Who: healthWho, Area: people.Code, What: errDamaged(name, v).Error()})
+			if was == nil || was.OK {
+				s.notice(NoticeHealth, name, "The health check of "+name+" found damage", v.Problems[0], repoLink(name, "settings"))
+			}
 		} else if was != nil && !was.OK {
 			s.record(AuditEntry{Who: healthWho, Area: people.Code, What: "The health check of " + name + " finds no damage any more"})
 		}
