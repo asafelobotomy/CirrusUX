@@ -20,7 +20,7 @@
   const TERMINAL = 'Set in the terminal';
   const rows = $derived(h?.managed ? [
     { name: 'Time zone', value: h.tz || mode.tz, mono: true, on: true },
-    { name: 'Who may open this panel', value: v.tailscale.on ? 'People you let in, through Tailscale' : 'Your home network, with a password', on: true },
+    { name: 'Who may open this panel', value: v.tailscale.on ? 'You, through Tailscale' : 'Your home network, with a password', on: true },
     h.backups ? { name: 'Backups are encrypted', value: h.keyEnd ? `With your age key ending …${h.keyEnd}` : 'With your age key', on: true } : { name: 'Backups', value: 'Not set up. They need a key to encrypt with, made in the terminal.', on: false },
     h.firewall ? { name: 'Firewall', value: `Only your home network${v.tailscale.on ? ' and your tailnet' : ''} can reach ${mode.server}`, on: true } : { name: 'Firewall', value: 'Not set up', on: false },
     ...(h.mediaRoots?.length ? [{ name: h.mediaRoots.length > 1 ? 'Media folders' : 'Media folder', value: h.mediaRoots.join(', '), mono: true, on: true }] : []),
@@ -28,7 +28,7 @@
 
   const LEFT = [
     { icon: Palette, name: 'Preferences.', text: 'How the panel looks and what the assistant may see.' },
-    { icon: Users, name: 'People.', text: 'Accounts for the others, what each may do, and how they sign in.' },
+    { icon: Users, name: 'Your sign-in.', text: 'Tailscale, a password and two-step codes, for you alone.' },
     { icon: Server, name: 'Server.', text: 'When it sleeps, backs up and checks for updates.' },
     { icon: LayoutGrid, name: 'Pages and apps.', text: 'Which parts of CirrusUX to turn on, and a first app or two.' },
   ];
@@ -43,7 +43,7 @@
 
 {#if h && !h.managed}
   <Note title="{mode.server} wasn't set up with cirrusux-setup init" tone="warn">
-    <span>Its schedules and optional pages are changed in the terminal. Your preferences, people and apps can be set up here.</span>
+    <span>Its schedules and optional pages are changed in the terminal. Your preferences, sign-in and apps can be set up here.</span>
   </Note>
 {/if}
 {#if rows.length}

@@ -319,35 +319,16 @@ func TestAssistantLevel(t *testing.T) {
 	}
 }
 
-// Accounts are made together or not at all, and a first password is never
-// written into the saved run.
-func TestSetupPeople(t *testing.T) {
+// Setup makes and changes no accounts, whatever it is sent.
+func TestSetupMakesNoAccounts(t *testing.T) {
 	s, h := setupServer(t, true)
-	bad := `{"people":{"add":[{"id":"sam","role":"member"},{"id":"Not OK"}]}}`
-	if w := do(h, "POST", "/api/setup/apply", bad, ownerPost); w.Code != http.StatusBadRequest {
-		t.Fatalf("a bad name: %d %s", w.Code, w.Body)
+	before := len(s.people.People())
+	body := `{"people":{"add":[{"id":"sam","role":"owner"}]},"panel":{"updateCheck":"off"}}`
+	if w := do(h, "POST", "/api/setup/apply", body, ownerPost); w.Code != http.StatusBadRequest {
+		t.Fatalf("a plan with people: %d %s", w.Code, w.Body)
 	}
-	if _, ok := s.people.Get("sam"); ok || s.setup.get().Run != nil {
-		t.Fatal("half of a refused plan was carried out")
-	}
-	good := `{"people":{"add":[{"id":"sam","role":"member","password":"correct horse battery"},{"id":"morgan","role":"viewer"}],
-		"rules":{"tailscale":true,"password":true,"twoStep":"admins","where":"home","wrong":"1h","stayHours":12,"askNew":false}},"panel":{"updateCheck":"off"}}`
-	if w := do(h, "POST", "/api/setup/apply", good, ownerPost); w.Code != http.StatusAccepted {
-		t.Fatalf("apply: %d %s", w.Code, w.Body)
-	}
-	if p, ok := s.people.Get("sam"); !ok || p.Password == "" || !p.MustChange || s.people.Rules().Wrong != "1h" {
-		t.Errorf("sam %+v, rules %+v", p, s.people.Rules())
-	}
-	c := nextCommand(t, s)
-	b, _ := os.ReadFile(s.setup.path)
-	if strings.Contains(string(b), "correct horse") {
-		t.Error("the password was saved with the run")
-	}
-	s.queue.Complete(c.ID, true, nil, "")
-	reportSetup(t, s, snapshot.Job{ID: c.ID, State: "done"})
-	eventually(t, "done", func() bool { return view(t, h).State == "done" })
-	if n := len(view(t, h).Run.Steps); n != 4 { // accounts, rules, panel, close the window
-		t.Errorf("%d steps", n)
+	if len(s.people.People()) != before || s.setup.get().Run != nil {
+		t.Error("the refused plan was carried out")
 	}
 }
 

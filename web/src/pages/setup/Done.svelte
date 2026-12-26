@@ -1,7 +1,6 @@
 <script lang="ts">
   import Head from './Head.svelte';
   import Note from './Note.svelte';
-  import Invites from './Invites.svelte';
   import Card from '../../lib/components/Card.svelte';
   import Button from '../../lib/components/Button.svelte';
   import IconTile from '../../lib/components/IconTile.svelte';
@@ -50,7 +49,6 @@
 {/if}
 
 {#if ready}
-  <Invites />
   <div class="c-tight">
     <span class="c-eyebrow">Good next steps</span>
     <div class="c-grid" style="--min: 320px">

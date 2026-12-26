@@ -33,7 +33,7 @@ export interface PanelSetup { name: string; updateCheck: boolean; assistant: Ass
 
 export interface Signin { on: boolean; can: boolean; state?: '' | 'starting' | 'waiting' | 'done' | 'failed'; step?: string; link?: string; qr?: string; error?: string }
 
-export interface SetupStep { kind: 'people' | 'panel' | 'server' | 'gateway' | 'app'; label: string; state: 'waiting' | 'running' | 'done' | 'failed'; detail?: string; error?: string }
+export interface SetupStep { kind: 'panel' | 'server' | 'gateway' | 'app'; label: string; state: 'waiting' | 'running' | 'done' | 'failed'; detail?: string; error?: string }
 
 export interface SetupRun { who: string; started: string; finished?: string; failed?: boolean; steps: SetupStep[] }
 
@@ -71,7 +71,7 @@ export type StepId = 'welcome' | 'preferences' | 'people' | 'server' | 'pages' |
 export const STEPS: { id: StepId; label: string }[] = [
   { id: 'welcome', label: 'Welcome' },
   { id: 'preferences', label: 'Preferences' },
-  { id: 'people', label: 'People' },
+  { id: 'people', label: 'Your sign-in' },
   { id: 'server', label: 'Server' },
   { id: 'pages', label: 'Pages and apps' },
   { id: 'review', label: 'Review' },

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clockText, current, featureBlocked, fromDraft, hostChanges, howOften, nameError, nextRun, ordinal, pageLines, panelChanges, scheduleError, scheduleText, serverLines, toDraft, wallClock, withFeature } from '../src/lib/setup/plan.ts';
-import { asPlanned, noPeople, peopleLines, readPeople, withEdit, withoutPasswords } from '../src/lib/setup/people.ts';
 import type { SetupView } from '../src/lib/setup/types.ts';
 
 const view = (): SetupView => ({
@@ -11,7 +10,6 @@ const view = (): SetupView => ({
   panel: { name: 'homeserver', updateCheck: true, assistant: 'off', assistantReady: true, assistantName: 'Assistant' },
   tailscale: { on: true, can: true },
 });
-const draft = (id: string, more = {}) => ({ name: id, id, role: 'member' as const, perms: {}, folders: [], tailscale: '', useTailscale: false, usePassword: true, how: 'link' as const, password: '', ends: '', ...more });
 
 test('schedules in words', () => {
   assert.equal(scheduleText({ every: 'day', times: ['03:30'] }), 'every day at 03:30');
@@ -97,30 +95,4 @@ test('builds need Git hosting, and pages need an open window', () => {
 test('the server’s name follows the gateway’s rule', () => {
   for (const ok of ['homeserver', "Ana's box", 'höme 2']) assert.equal(nameError(ok), '', ok);
   for (const bad of ['', ' ', '-x', '<b>', 'x'.repeat(41)]) assert.notEqual(nameError(bad), '', bad);
-});
-
-test('people: a password never reaches the stored draft', () => {
-  const d = { ...noPeople(), add: [draft('sam', { how: 'temporary', password: 'correct horse battery' })], edit: { alice: { password: 'x', name: 'A' } } };
-  const kept = withoutPasswords(d as never);
-  assert.equal(JSON.stringify(kept).includes('correct horse'), false);
-  assert.deepEqual(kept.edit, { alice: { name: 'A' } });
-  assert.equal(kept.add[0].how, 'link');
-  assert.deepEqual(readPeople(JSON.parse(JSON.stringify(kept))), kept);
-  assert.deepEqual(readPeople({ add: [null] }), noPeople());
-});
-
-test('people: an edit that puts everything back is dropped', () => {
-  const alice = { id: 'alice', name: 'Alice', role: 'member', perms: {}, folders: [] } as never;
-  const one = withEdit(noPeople(), alice, { role: 'admin', perms: {} });
-  assert.deepEqual(one.edit, { alice: { role: 'admin' } });
-  assert.deepEqual(withEdit(one, alice, { role: 'member' }).edit, {});
-  assert.equal(asPlanned([alice], one, '2027-01-01T00:00:00Z')[0].role, 'admin');
-});
-
-test('people: the review says who becomes an owner', () => {
-  const list = (x: string[]) => x.join(' and ');
-  const lines = peopleLines({ ...noPeople(), add: [draft('sam', { role: 'owner' })] as never }, list);
-  assert.equal(lines[0].text, 'Make an account for sam (an Owner)');
-  assert.match(lines[1].text, /sam can then do everything/);
-  assert.equal(peopleLines(noPeople(), list)[0].change, false);
 });

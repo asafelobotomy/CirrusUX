@@ -8,8 +8,8 @@ short steps asks the rest:
 1. **Welcome** shows what the terminal has set already.
 2. **Preferences**: theme, density, text size, clock, and what the assistant
    may see.
-3. **People**: accounts for others, what each may do, and the sign-in rules.
-   If the panel's machine isn't on your tailnet yet, you can sign it in to
+3. **Your sign-in**: Tailscale, a password and two-step codes, for you, the
+   owner. CirrusUX has one user for now. If the panel's machine isn't on your tailnet yet, you can sign it in to
    Tailscale here, with a link or a QR code.
 4. **Server**: when it sleeps, backs up, scans for viruses and checks for a
    new CirrusUX, and the name the panel calls it.
@@ -18,20 +18,19 @@ short steps asks the rest:
 6. **Review** lists every change before any is made.
 
 Every step can be skipped. **Leave and finish later** keeps your answers on
-the gateway, and Home reminds you. Passwords you typed for others aren't kept:
-those people get a link instead. **Run setup again** is in Settings.
+the gateway, and Home reminds you. **Run setup again** is in Settings.
 
 ## What happens when
 
 Nothing on the server changes before you press **Apply** on the last step,
 except for two things that have to be done where they are asked: signing in to
-Tailscale, and your own password and codes. Your theme, text size and clock
+Tailscale, and your own account, password and codes. Your theme, text size and clock
 are saved as you choose them.
 
-After Apply, accounts are made first, all or none. The other steps run one
-after another, and one that fails doesn't stop the rest: the last screen says
-which failed and why, and can try those again. It carries on if you close the
-page, and after the gateway restarts, which switching pages on makes it do.
+After Apply, the steps run one after another, and one that fails doesn't stop
+the rest: the last screen says which failed and why, and can try those again.
+It carries on if you close the page, and after the gateway restarts, which
+switching pages on makes it do.
 Each step is written down in Activity.
 
 ## Who can open it

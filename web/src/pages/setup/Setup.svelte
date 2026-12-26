@@ -15,12 +15,11 @@
   import { mode } from '../../lib/api.svelte';
   import { power } from '../../lib/state/power.svelte';
   import { Check, ChevronRight } from '../../lib/icons';
-  import { applySetup, goStep, inner, keepDraft, leaveSetup, problem, review, stepAfter, stepNow, wizard } from '../../lib/setup/wizard.svelte';
+  import { applySetup, goStep, keepDraft, leaveSetup, problem, review, stepAfter, stepNow, wizard } from '../../lib/setup/wizard.svelte';
   import { STEPS, type StepId } from '../../lib/setup/types';
 
   const SCREENS: Record<StepId | 'done', Component> = { welcome: Welcome, preferences: Preferences, people: People, server: ServerStep, pages: Pages, review: Review, done: Done };
   const step = $derived(stepNow());
-  const screen = $derived(`${step}/${inner()}`);
   const Screen = $derived(SCREENS[step]);
   const at = $derived(step === 'done' ? STEPS.length : STEPS.findIndex((s) => s.id === step));
   const middle = $derived(at > 0 && at < STEPS.length - 1);
@@ -33,11 +32,11 @@
   let main: HTMLElement | undefined = $state();
   let shown = '';
   $effect(() => {
-    if (shown && shown !== screen) {
+    if (shown && shown !== step) {
       window.scrollTo(0, 0);
       main?.querySelector('h1')?.focus({ preventScroll: true });
     }
-    shown = screen;
+    shown = step;
   });
 
   function forward() {
@@ -67,9 +66,9 @@
     </div>
   </aside>
 
-  <main id="main" bind:this={main} class:wide={step === 'people'}>
+  <main id="main" bind:this={main}>
     {#key step}<div class="screen"><Screen /></div>{/key}
-    {#if step !== 'done' && !inner()}
+    {#if step !== 'done'}
       <span class="push"></span>
       {#if wizard.error}<p class="err" role="alert">{wizard.error}</p>{/if}
       <footer>
@@ -102,7 +101,6 @@
   .who { margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 0.867rem; color: var(--text-muted); overflow-wrap: anywhere; }
   .srv { display: inline-flex; gap: 8px; align-items: center; color: var(--text); font-weight: 600; }
   main { flex: 1; min-width: 0; max-width: 900px; padding: 48px 40px 40px; display: flex; flex-direction: column; gap: 28px; }
-  main.wide { max-width: 990px; }
   .screen { display: flex; flex-direction: column; gap: 24px; animation: enter var(--dur-3) var(--ease); }
   @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
   .push { flex: 1; }

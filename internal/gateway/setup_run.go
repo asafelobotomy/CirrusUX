@@ -22,7 +22,6 @@ import (
 
 // Kinds of step.
 const (
-	stepPeople  = "people"  // accounts and sign-in rules; done before the run starts
 	stepPanel   = "panel"   // the gateway's own settings, at once
 	stepServer  = "server"  // a setup job on the server, through the agent
 	stepGateway = "gateway" // a setup job on this machine (split setup)
@@ -82,15 +81,7 @@ func (s *Server) applySetup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, setupBusy, http.StatusConflict)
 		return
 	}
-	// Accounts first, all or none, and now rather than as a saved step: the
-	// plan may hold someone's first password, which is never written down.
-	made, err := s.applyPeople(userOf(r), plan.People)
-	if err != nil {
-		s.setup.release()
-		peopleError(w, err)
-		return
-	}
-	s.beginSetup(w, &setupRun{Who: userOf(r), Started: time.Now(), Steps: append(made, steps...)})
+	s.beginSetup(w, &setupRun{Who: userOf(r), Started: time.Now(), Steps: steps})
 }
 
 // retrySetup runs the last run's failed steps again.

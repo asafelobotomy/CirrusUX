@@ -122,7 +122,7 @@
   </Card>
 
   {#if wizard.view}
-    <Card title={wizard.view.state === 'left' ? 'Finish setting up' : 'Run setup again'} subtitle="{mode.server}'s schedules, people, optional pages and a first app, a step at a time. Every answer starts from how things are now, and the server changes only at the last step.">
+    <Card title={wizard.view.state === 'left' ? 'Finish setting up' : 'Run setup again'} subtitle="{mode.server}'s schedules, your sign-in, optional pages and a first app, a step at a time. Every answer starts from how things are now, and the server changes only at the last step.">
       {#snippet actions()}<Button size="sm" onclick={() => void openSetup()}>{#snippet icon()}<WandSparkles />{/snippet}{wizard.view?.state === 'left' ? 'Go on' : 'Run setup'}</Button>{/snippet}
     </Card>
   {/if}

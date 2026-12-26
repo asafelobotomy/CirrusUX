@@ -202,6 +202,15 @@ func (s *Server) AddPerson(who string, e PersonEdit) (PersonView, error) {
 	return viewPerson(p), nil
 }
 
+// newPerson is the account e describes, not yet made.
+func (s *Server) newPerson(e PersonEdit) (people.Person, error) {
+	p := people.Person{ID: strings.TrimSpace(e.ID), Role: people.Member}
+	if p.ID == s.cfg.Local.User || p.ID == devUser {
+		return p, errors.New("that name is taken by the panel itself")
+	}
+	return p, e.apply(&p, s.zone)
+}
+
 func (s *Server) personAdd(w http.ResponseWriter, r *http.Request) {
 	var e PersonEdit
 	if !readBody(w, r, &e) {

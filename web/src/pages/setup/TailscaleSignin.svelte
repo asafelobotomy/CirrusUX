@@ -29,17 +29,17 @@
     { title: 'Come back here', text: 'This page notices by itself.' },
   ]);
   const AFTER = [
-    'The panel gets its own address on your tailnet, and people sign in with their own Tailscale account.',
+    'The panel gets its own address on your tailnet, and you sign in with your own Tailscale account.',
     'To open the panel away from home, each device also needs the Tailscale app, signed in to the same tailnet.',
     'Your password keeps working until you turn passwords off.',
   ];
 </script>
 
 <Note title="{where} isn't signed in to Tailscale" tone="warn">
-  <span>So the panel works only at home. Signing in to Tailscale lets each person in under their own name, from anywhere.</span>
+  <span>So the panel works only at home. Signing in to Tailscale lets you in from anywhere.</span>
 </Note>
 
-<Card title="Sign in to Tailscale" subtitle="It takes about a minute. This is the one thing setup does straight away, as people's sign-ins depend on it.">
+<Card title="Sign in to Tailscale" subtitle="It takes about a minute. This is the one thing setup does straight away, as your way in depends on it.">
   {#if !t.can}
     <Note title="This needs your go-ahead in the terminal" tone="warn">
       <span>Joining a network is a big step, so someone who can sign in to {where} has to allow it first. Run this there, then come back:</span>

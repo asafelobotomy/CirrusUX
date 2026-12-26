@@ -10,7 +10,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 ### Added
 
 - A first-launch setup in the panel: on a machine `cirrusux-setup init` has
-  just set up, six short steps cover how the panel looks, people, when the
+  just set up, six short steps cover how the panel looks, your sign-in, when the
   server sleeps, backs up and scans, the optional pages and a first app.
   Nothing on the server changes before the last step, which lists every
   change. It can be left and finished later, and run again from Settings. A
