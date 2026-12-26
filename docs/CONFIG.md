@@ -158,6 +158,12 @@ create an account (`useradd`, with a home folder, no password and no key,
 marked "CirrusUX panel" in its comment) and remove one it made (`userdel`,
 home folder kept), never the last admin who can log in.
 
+The agent's service can't see home folders or write to `/etc`, and neither
+can what it starts. So the helper runs these commands, and the ones that
+change DNS, in a short systemd service of their own
+(`cirrusux-helper-<id>.service`) that opens only what each one needs.
+There's no need to loosen `cirrusux-agent.service` for them.
+
 ### Network changes
 
 With `NETWORK_EDIT=yes` the helper can set DNS servers (a drop-in,
