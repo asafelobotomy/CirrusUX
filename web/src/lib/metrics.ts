@@ -53,6 +53,16 @@ export const METRICS: Metric[] = [
     read: () => (live.disk ? { text: `${Math.round((live.disk.usedGb / live.disk.totalGb) * 100)}%`, warn: live.disk.usedGb / live.disk.totalGb > 0.85 } : null),
   },
   {
+    id: 'cpu',
+    label: 'Processor',
+    read: () => (live.usage?.cpu === undefined ? null : { text: `${Math.round(live.usage.cpu)}%`, warn: live.usage.cpu > 90 }),
+  },
+  {
+    id: 'memory',
+    label: 'Memory used',
+    read: () => (live.usage ? { text: `${fmtBytes(live.usage.memUsed, true)} of ${fmtBytes(live.usage.memTotal, true)}`, warn: live.usage.memUsed / live.usage.memTotal > 0.9 } : null),
+  },
+  {
     id: 'cpu-temp',
     label: 'CPU temperature',
     read: () => {

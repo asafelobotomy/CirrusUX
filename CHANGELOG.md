@@ -9,12 +9,37 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Generated secrets for apps: a definition can use `{{secret:name}}` for a
+  password the server makes at install, such as the one between an app and
+  its database. It stays the same through updates and changed settings, is
+  kept where only root reads it, and never reaches the panel. Such a
+  definition needs `minVersion` 0.16.0. Guide: docs/APPS.md.
 - **Copies to any Git server.** A repository's copy address can be on GitLab, Codeberg, Forgejo, Gitea or any other Git server reached over HTTPS, not only GitHub. Each repository can have its own token, which is sent to that host alone (docs/GIT.md "Another Git server").
 - **Bring in by the clock.** A repository can bring in what its copy elsewhere has every so many hours, only ever forwards, in place of pressing **Bring in**.
 - **Changes in the panel.** Make a branch, edit a text file, revert a commit and rebase a branch without a clone. Each is confirmed, logged, and starts builds as a push does (docs/GIT.md "Changes in the panel").
 - **Move from GitHub.** **Import → Many from GitHub…** lists an account's repositories, private ones too when the GitHub token is set, and imports the ticked ones one after another. Each can keep GitHub as its copy (docs/GIT.md "Moving a whole account from GitHub").
 - **Push rules.** A push that adds a private key or an access token is refused, with the file and line named; `git push -o allow-secrets` lets one through. A repository can also set a largest file size and blocked file names (docs/GIT.md "Push rules", `CG-212` to `CG-214`).
-- **Notices.** The Repositories page lists builds that failed, copies and timed bring-ins that stopped, and damage a health check found. They can also be posted to an ntfy topic or any address that takes JSON; nothing is sent until an address is set (docs/GIT.md "Notices").
+- **Notices**, for the whole server. A page lists what went wrong while you
+  were away: a server that stopped reporting, a failed or missed backup, an
+  app that is down, a full or ailing disk, a virus found, a missing firewall
+  rule, and failed builds and repository copies. Each kind can be turned
+  off. They can also be posted to an ntfy topic, so they reach a phone, or
+  to a webhook; nothing is sent until you save an address (docs/NOTICES.md).
+- **Resources**: a page with processor, memory and network use over the last
+  day or week, for the server and for each app. The Home page has cards for
+  processor and memory. The history stays on the gateway for 7 days.
+- **Backup copies in a second place.** Each encrypted backup can also be
+  sent to another machine over SFTP, or to an S3 bucket, with its own number
+  of copies to keep. Off until you choose a place (docs/BACKUPS.md).
+- **Check and restore backups in the panel.** With your key, the Backups page
+  checks that a backup opens and is whole, or puts one app's files back. The
+  files it had are kept, and come back if the app doesn't start. The key is
+  used once and never saved.
+- **Disk health** on the Storage page: what each disk says about its own
+  state (SMART), its temperature and hours. It is read every six hours, and
+  never wakes a disk that has spun down. New setups have it; on one you
+  already have, add `disks` to `HOST_MODULES` in host.env and run
+  `sudo cirrusux-setup apply disks`.
 - **Search across repositories.** The Repositories page has a search box that looks for words in the files of every repository's default branch, and in file names. Each match links to its file (docs/GIT.md "Search and blame").
 - **Blame.** A file's page has "Show blame", which puts beside each line who last changed it and when, linked to that commit.
 - **Settings** on an installed app's page: change its ports, folders and
@@ -57,6 +82,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Changed
 
+- Apps from CirrusStore are paused while a backup reads their files, so
+  databases are copied whole. They don't answer meanwhile, usually for a few
+  minutes. `BACKUP_PAUSE_APPS=no` leaves them running. On a server you
+  already have, `sudo cirrusux-setup apply backup` brings this and the two
+  new backup features.
 - An app update stops the app while its settings and data are copied, so
   the copy can be relied on. It is refused first if the disk has no room.
 - The update check offers one major version at a time, since some apps
@@ -90,6 +120,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   moves an app back to an older version than the one it runs.
 - Apps no catalogue lists any more (an expired or removed catalogue) are
   still checked for updates.
+- The Installed page shows how much memory each app uses. The column was
+  always empty on a real server.
 - An installed app's page shows the ports and folders it really uses.
 - Git access tokens made while signed in with the home network password are
   deleted when that password is switched off. They used to work again once a

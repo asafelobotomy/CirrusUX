@@ -9,6 +9,7 @@
   import NeedsServer from '../lib/components/NeedsServer.svelte';
   import PageHead from '../lib/components/PageHead.svelte';
   import Dialog from '../lib/components/Dialog.svelte';
+  import DiskHealth from '../lib/storage/DiskHealth.svelte';
   import Meter from '../lib/components/Meter.svelte';
   import JobList from '../lib/store/JobList.svelte';
   import { has, mode } from '../lib/api.svelte';
@@ -77,6 +78,8 @@
       </ul>
     </Card>
   {/each}
+
+  <DiskHealth />
 
   {#if s}
     <Card title="Archive" subtitle="{s.archive.length === 1 ? '1 item' : `${s.archive.length} items`}, {size(archiveTotal)}. Kept until you delete them." info="What CirrusUX set aside instead of deleting: removed apps' folders, and settings from before an update.">

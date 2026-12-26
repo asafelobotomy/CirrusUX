@@ -88,13 +88,15 @@ var routeNeeds = map[string]need{
 	"GET /api/changelog/{id}": owners, // a connected app's whole command
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own
-	"GET /api/digest":         seeServer,
+	"GET /api/digest":         seeServer, "GET /api/usage": seeServer,
 	"GET /api/model-reports":  allServer, // as the logs
 	"GET /api/catalogue":      seeApps,
 	"GET /api/store":          seeApps,
 	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps,
 	"GET /api/updates":        anyOf(seeApps, seeServer),
 	"POST /api/updates/check": anyOf(allApps, allServer),
+	"GET /api/notices":        owners, "POST /api/notices/read": owners, "POST /api/notices/test": owners,
+	"PUT /api/notices/address": owners, "DELETE /api/notices/address": owners, "PUT /api/notices/kinds": owners,
 	"GET /api/release":        seeServer,
 	"POST /api/release/check": allServer,
 
@@ -124,8 +126,7 @@ var routeNeeds = map[string]need{
 	"PUT /api/git/me": seeCode, "GET /api/git/tokens": seeCode, "POST /api/git/tokens": seeCode, "DELETE /api/git/tokens/{id}": seeCode,
 	"GET /api/git/mirror": seeCode, "GET /api/git/repos/{name}/mirror": seeCode,
 	"PUT /api/git/mirror/token": allCode, "DELETE /api/git/mirror/token": allCode,
-	"GET /api/git/github/repos": allCode, "GET /api/git/notices": seeCode, "POST /api/git/notices/read": seeCode, "POST /api/git/notices/test": allCode,
-	"PUT /api/git/notices/address": allCode, "DELETE /api/git/notices/address": allCode,
+	"GET /api/git/github/repos":              allCode,
 	"PUT /api/git/repos/{name}/mirror/token": allCode, "DELETE /api/git/repos/{name}/mirror/token": allCode,
 	"POST /api/git/repos/{name}/mirror/copy": ownRepo, "POST /api/git/repos/{name}/mirror/pull": ownRepo,
 
@@ -212,7 +213,8 @@ var actionNeeds = map[string]actionNeed{
 	"stay_awake": act(anyOf(runApps, allServer)), "allow_sleep": act(anyOf(runApps, allServer)), "sleep_now": act(allServer),
 	"container_start": act(runApps), "container_stop": act(runApps), "container_restart": act(runApps),
 	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps),
-	"backup_run": allFiles, "av_run": act(allServer), "storage_scan": allFiles, "archive_delete": allFiles,
+	"backup_run": allFiles, "backup_check": allFiles, "backup_copy_now": allFiles, "backup_copy_set": act(allServer), "backup_copy_off": act(allServer),
+	"app_restore": act(allApps), "av_run": act(allServer), "storage_scan": allFiles, "archive_delete": allFiles,
 	"os_check": act(allServer), "os_upgrade": act(allServer),
 	// Logs can hold a password an app printed, so looking isn't enough.
 	"logs": act(allServer), "egress_report": act(allServer),
@@ -294,7 +296,7 @@ func (s *Server) undoes(who, action, trash, file string) bool {
 // areaOf is which part of the panel an action belongs to, for the log.
 func areaOf(action string) string {
 	switch {
-	case strings.HasPrefix(action, "files_"), action == "archive_delete", action == "backup_run":
+	case strings.HasPrefix(action, "files_"), action == "archive_delete", strings.HasPrefix(action, "backup_"):
 		return people.Files
 	case strings.HasPrefix(action, "git_"), strings.HasPrefix(action, "build_"):
 		return people.Code

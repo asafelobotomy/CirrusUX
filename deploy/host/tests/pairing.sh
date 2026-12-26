@@ -53,7 +53,7 @@ echo "1 init writes the gateway's host.env from the answers and what it detects"
 use srv
 mkdir -p $ROOT/sys/class/net/enp3s0; echo aa:bb:cc:dd:ee:ff > $ROOT/sys/class/net/enp3s0/address
 printf '2\n\ny\n\nn\n\n\nnone\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init server"; }
-for l in 'CIRRUS_ROLE=server' 'NET_WOL_IFACE=enp3s0' 'HOST_MODULES="base cirrusux network apps store sleep"'; do
+for l in 'CIRRUS_ROLE=server' 'NET_WOL_IFACE=enp3s0' 'HOST_MODULES="base cirrusux network disks apps store sleep"'; do
 	grep -qxF "$l" $CONFIG || fail "server host.env lacks $l: $(cat $CONFIG)"
 done
 grep -q CIRRUS_ALLOWED_USERS $CONFIG && fail "a server has no sign-in"

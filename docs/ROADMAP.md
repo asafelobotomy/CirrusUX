@@ -47,7 +47,7 @@ What carries forward:
 | 1.0 | The first stable release | Not started; what is left is in §5 |
 
 Later, not started: `.deb` packages, passkeys (D11), a wake-on-LAN
-proxy on an always-on LAN device, offsite backup status, an AVI re-encode
+proxy on an always-on LAN device, an AVI re-encode
 queue, and multi-container apps (for example Immich).
 
 ## 2. Phases

@@ -83,6 +83,7 @@ func main() {
 
 	gw := gateway.NewServer(cfg, store, power, web.Dist())
 	go gw.RunDigest(ctx)
+	go gw.RunAlerts(ctx)
 	go gw.RunReleaseCheck(ctx)
 	go gw.RunTimers(ctx)
 	go gw.RunQueue(ctx)

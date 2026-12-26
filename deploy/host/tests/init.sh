@@ -115,7 +115,7 @@ grep -q "change(s) to make" $T/plan || fail "the list of changes has no end"
 echo "1 no Tailscale: installed from its repository, the links shown, a failed login tried again"
 
 for l in 'CIRRUS_ALLOWED_USERS="me@example.com"' 'CIRRUS_TAILSCALE_SERVE=yes' 'CIRRUS_FEATURES="git builds terminal"' 'FIREWALL_TAILSCALE=yes' \
-	'FIREWALL_ALLOW="192.168.7.0/24 fe80::/10"' 'HOST_MODULES="base cirrusux network backup apps store features firewall"' \
+	'FIREWALL_ALLOW="192.168.7.0/24 fe80::/10"' 'HOST_MODULES="base cirrusux network backup disks apps store features firewall"' \
 	'BACKUP_AGE_RECIPIENT=age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'; do
 	grep -qxF "$l" $CONFIG || fail "host.env lacks $l: $(cat $CONFIG)"
 done
@@ -169,7 +169,7 @@ Your local network =>
 Did that work? => n
 A
 grep -q "tailscale up" $T/calls && fail "Tailscale was logged in without asking"
-grep -qx "HOST_MODULES=\"base cirrusux network\"" $CONFIG && grep -qx "NET_TAILSCALE=no" $CONFIG && ! grep -q "FIREWALL\|BACKUP" $CONFIG || fail "host.env: $(cat $CONFIG)"
+grep -qx "HOST_MODULES=\"base cirrusux network disks\"" $CONFIG && grep -qx "NET_TAILSCALE=no" $CONFIG && ! grep -q "FIREWALL\|BACKUP" $CONFIG || fail "host.env: $(cat $CONFIG)"
 nft list table inet cirrusux >/dev/null 2>&1 && fail "the firewall is still loaded"
 grep -q "^Open https://.*:8443/ from a device on your local network" $T/out || fail "no address at the end: $(tail -5 $T/out)"
 sed '/Apply these changes/q' $T/out | grep -q "^network:" || fail "with the local address, the list of changes is cut short"

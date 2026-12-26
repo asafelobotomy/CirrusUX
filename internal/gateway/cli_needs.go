@@ -36,9 +36,10 @@ var cliNeeds = func() map[string]int {
 		"GET /api/actions", "POST /api/actions/check", "POST /api/actions", "GET /api/actions/{id}", // cliMayAct decides
 		"GET /api/git/repos", "GET /api/git/repos/{name}", "GET /api/git/repos/{name}/commits", "GET /api/git/repos/{name}/last", "GET /api/git/activity",
 		"GET /api/git/repos/{name}/pulls", "GET /api/git/repos/{name}/pulls/{number}", "GET /api/git/trash", "GET /api/git/tokens",
-		"GET /api/git/repos/{name}/releases", "GET /api/git/repos/{name}/release-notes", "GET /api/git/mirror", "GET /api/git/repos/{name}/mirror", "GET /api/git/notices",
+		"GET /api/git/repos/{name}/releases", "GET /api/git/repos/{name}/release-notes", "GET /api/git/mirror", "GET /api/git/repos/{name}/mirror",
 		"GET /api/git/repos/{name}/builds", "GET /api/git/repos/{name}/build-settings", "GET /api/git/builds", "GET /api/git/pipelines", "GET /api/git/builds/{id}",
 		"GET /api/git/builds/{id}/record", "GET /api/git/builds/{id}/record/{part}", "GET /api/git/build-key", "GET /api/git/repos/{name}/starter",
+		"GET /api/usage", "GET /api/notices", // only the host of the address is told
 		"GET /api/git/repos/{name}/secrets") // their names; the values are never told
 	add(cliFull,
 		"POST /api/cli/git",
@@ -55,9 +56,9 @@ var cliNeeds = func() map[string]int {
 		"POST /api/git/repos/{name}/releases", "PUT /api/git/repos/{name}/releases/{id}", "POST /api/git/repos/{name}/releases/{id}/github",
 		"PUT /api/git/repos/{name}/releases/{id}/files/{file}", "PUT /api/git/me", "DELETE /api/git/tokens/{id}", "PUT /api/git/mirror/token",
 		"PUT /api/git/repos/{name}/mirror/token", "DELETE /api/git/repos/{name}/mirror/token", "PUT /api/git/repos/{name}/file", "GET /api/git/search", "GET /api/git/repos/{name}/blame", "GET /api/git/github/repos",
-		"POST /api/git/notices/read", "POST /api/git/notices/test", "PUT /api/git/notices/address", "DELETE /api/git/notices/address",
 		"DELETE /api/git/mirror/token", "POST /api/git/repos/{name}/mirror/copy", "POST /api/git/repos/{name}/mirror/pull", "GET /api/git/builds/{id}/log",
 		"GET /api/git/builds/{id}/artifacts", "POST /api/git/repos/{name}/builds", "POST /api/git/builds/{id}/cancel", "POST /api/git/builds/{id}/again",
+		"POST /api/notices/read", "POST /api/notices/test", "PUT /api/notices/address", "DELETE /api/notices/address", "PUT /api/notices/kinds",
 		"PUT /api/git/repos/{name}/secrets/{key}", "DELETE /api/git/repos/{name}/secrets/{key}")
 	return m
 }()

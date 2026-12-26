@@ -131,10 +131,12 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | sleep | `IDLE_STATE_DIR`, `IDLE_LOG` | Sleep countdown, activity reasons, the sleep timeline |
 | stay-awake | `STAY_AWAKE_FILE`, `STAY_AWAKE_BIN`, `ALLOW_SLEEP_BIN` | Stay awake / Allow sleep; actions keep the server up 10 minutes (D3) |
 | backup | `BACKUP_UNIT`, `BACKUP_DIR`, `BACKUP_PREFIX` | Backups page and widget, Back up now |
+| backup-copy, restore | none: on with the backup module when `rclone` and `age` are installed | Copies in a second place, and checking and restoring backups ([BACKUPS.md](BACKUPS.md)) |
 | av | `AV_LOG` | Virus-scan result |
 | security | `FAIL2BAN_JAIL`, `FIREWALL_CHECKS` | fail2ban bans; firewall rule checks: `CHAIN:pattern` passes when `iptables -S CHAIN` contains the pattern, `family/table/chain:pattern` when `nft list chain …` does (e.g. `inet/cirrusux/input:drop` for the firewall module) |
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |
 | storage | any of the folders above, `STORAGE_ROOTS` | The Storage page: folder sizes on request, and archive review |
+| disks | none: on when `smartctl` is installed | Disk health on the Storage page, and a notice when a disk starts to fail |
 | apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_BIND`) | CirrusStore: installs and removals as background jobs |
 | builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_MAX_PARALLEL`, `BUILD_SUBNET`, `BUILD_CACHE_MB`, `BUILD_ARTIFACTS_MB`, `BUILD_ROOT`, `BUILD_PRIVILEGED`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
 | store | `STORE_OFFICIAL` (`yes`), and the sources in `/etc/cirrusux/store.d/` | CirrusStore's online catalogues: the keys every app from one is checked against before it runs |
@@ -215,7 +217,8 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `BACKUP_PATHS` | `/etc /root /home /usr/local /var/lib/cirrusux /var/lib/cirrusux-gateway /srv/cirrusux` (one default, in `deploy/host/lib.sh`) | backup: what goes in |
 | `BACKUP_EXCLUDE` | — | backup: what stays out |
 | `BACKUP_SCHEDULE` | `*-*-* 03:30` | backup: systemd `OnCalendar`, or several joined with `; `; the timer wakes a sleeping server |
-| `BACKUP_KEEP` | `7` | backup: newest archives kept, e.g. `14` for two weeks of nightly backups; `0` keeps all (the only automatic deletion) |
+| `BACKUP_KEEP` | `7` | backup: newest archives kept, e.g. `14` for two weeks of nightly backups; `0` keeps all (nothing else on the server is deleted by itself) |
+| `BACKUP_PAUSE_APPS` | `yes` | backup: pause CirrusStore apps while their files are read, so databases are copied whole ([BACKUPS.md](BACKUPS.md)) |
 | `BACKUP_REQUIRE_MOUNT` | — | backup: a mount point `BACKUP_DIR` must be on (an external disk's `/mnt/media`). Without the disk mounted, the backup fails instead of filling the system disk. The unit also gets `RequiresMountsFor=` on `BACKUP_DIR`, so systemd mounts it first when it's in fstab |
 | `SEC_FAIL2BAN` | `yes` | security: fail2ban `sshd` jail, reading the journal, banning through nftables |
 | `SEC_FAIL2BAN_IGNOREIP` | `127.0.0.1/8 ::1` | security: addresses and networks never banned, e.g. add the tailnet, `100.64.0.0/10` |
@@ -282,7 +285,7 @@ settings above. `cirrusux-idle` reads it every minute, and the agent reads
 | `IGNORE_CLIENTS` | — | Addresses or networks whose connections don't count |
 | `IGNORE_CLIENTS_PLAY_MB` | `0` (off) | An ignored client that was sent more than this many MB (millions of bytes) a minute counts as "playback by ignored client" |
 | `IGNORE_WAKE_GRACE_MIN` | `0` (off) | When an ignored client was connected since the last wake and nothing else counted, it sleeps this many minutes after the wake, instead of waiting for `IDLE_MIN` and `GRACE_MIN` |
-| `BUSY_UNITS` | `cirrusux-backup.service cirrusux-av-scan.service cirrusux-job-*` | Units that keep it awake while active; globs allowed. The module doesn't set it, and the next `apply sleep` replaces a hand edit, so the default is what runs |
+| `BUSY_UNITS` | `cirrusux-backup.service cirrusux-backup-copy.service cirrusux-av-scan.service cirrusux-job-*` | Units that keep it awake while active; globs allowed. The module doesn't set it, and the next `apply sleep` replaces a hand edit, so the default is what runs |
 | `MAX_LOAD` | `0` (off) | A 5-minute load above this counts as activity |
 | `COUNT_LOGINS` | `yes` | `no`: logged-in sessions don't count |
 | `WAKE_TIMERS` | `cirrusux-backup.timer cirrusux-av-scan.timer` | Timers that wake it, shown as the next wake |

@@ -130,6 +130,7 @@ func (q *Queue) Next(ctx context.Context) *Command {
 			if c.State == "pending" {
 				c.State, c.sent = "sent", time.Now()
 				cc := *c
+				c.secret = "" // the agent has it now
 				if !c.ReadOnly {
 					q.save()
 				}

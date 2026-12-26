@@ -2,11 +2,11 @@
   // Four answers at a glance, each opening its page. Only what this server reports.
   import type { Component } from 'svelte';
   import Meter from '../components/Meter.svelte';
-  import { Archive, ChevronRight, HardDrive, ShieldCheck, Thermometer } from '../icons';
-  import { has } from '../api.svelte';
+  import { Archive, ChevronRight, Gauge, HardDrive, ShieldCheck, Thermometer } from '../icons';
+  import { can, has } from '../api.svelte';
   import { live } from '../state/live.svelte';
   import { fmtAgo } from '../time.svelte';
-  import { fmtGb } from '../format';
+  import { fmtBytes, fmtGb } from '../format';
   import { ui } from '../state/ui.svelte';
 
   interface Stat { id: string; icon: Component; label: string; href?: string; value: string; detail: string; bad?: boolean; fill?: number }
@@ -33,6 +33,9 @@
     }
     if (live.disk)
       out.push({ id: 'storage', icon: HardDrive, label: 'Storage', href: has('storage') ? '#/storage' : undefined, value: `${fmtGb(live.disk.totalGb - live.disk.usedGb)} free`, detail: `of ${fmtGb(live.disk.totalGb)}`, fill: live.disk.usedGb / live.disk.totalGb });
+    const u = live.usage;
+    if (u && can('server', 'look'))
+      out.push({ id: 'usage', icon: Gauge, label: 'Memory', href: '#/resources', value: `${fmtBytes(u.memTotal - u.memUsed, true)} free`, detail: `of ${fmtBytes(u.memTotal, true)}${u.cpu === undefined ? '' : ` · processor ${Math.round(u.cpu)}%`}`, fill: u.memUsed / u.memTotal });
     const t = live.temps.at(-1);
     if (t !== undefined)
       out.push({ id: 'temp', icon: Thermometer, label: 'Temperature', value: `${Math.round(t)}°C`, detail: `Peak ${Math.round(Math.max(...live.temps))}°C lately`, bad: t >= 80 });
@@ -48,14 +51,14 @@
         <span class="top"><Icon size={16} /><span class="c-eyebrow">{s.label}</span>{#if s.href}<span class="chev"><ChevronRight size={15} /></span>{/if}</span>
         <strong class="num" class:c-bad={s.bad}>{s.value}</strong>
         <span class="d">{s.detail}</span>
-        {#if s.fill !== undefined}<Meter value={s.fill} tone={s.fill > 0.9 ? 'warn' : 'accent'} label="Disk used" />{/if}
+        {#if s.fill !== undefined}<Meter value={s.fill} tone={s.fill > 0.9 ? 'warn' : 'accent'} label="{s.label} used" />{/if}
       </svelte:element>
     {/each}
   </div>
 {/if}
 
 <style>
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(172px, 100%), 1fr)); gap: 16px; }
   @media (max-width: 639px) { .grid { grid-template-columns: 1fr 1fr; gap: 12px; } }
   .stat { display: flex; flex-direction: column; gap: 7px; padding: 18px; min-width: 0; border-radius: var(--radius-lg); background: var(--card-bg, var(--surface)); border: 1px solid var(--border); color: var(--text); }
   a.stat:hover { text-decoration: none; border-color: var(--border-strong); }

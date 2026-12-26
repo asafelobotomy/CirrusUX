@@ -282,8 +282,10 @@ func rootOnly(f *os.File) error {
 }
 
 // hasApt: OS updates need Debian's apt; tests replace it.
-var hasApt = func() bool {
-	_, err := exec.LookPath("apt-get")
+var hasApt = func() bool { return hasTool("apt-get") }
+
+var hasTool = func(name string) bool {
+	_, err := exec.LookPath(name)
 	return err == nil
 }
 
@@ -298,12 +300,15 @@ func (c conf) features() helperapi.Features {
 	add(c.IdleStateDir != "" || c.IdleLog != "", helperapi.ModSleep)
 	add(c.StayAwakeBin != "" && c.AllowSleepBin != "" && c.StayAwakeFile != "", helperapi.ModStayAwake)
 	add(c.BackupUnit != "", helperapi.ModBackup)
+	add(c.BackupUnit != "" && hasTool("rclone"), helperapi.ModCopy)
+	add(c.BackupUnit != "" && hasTool("age"), helperapi.ModRestore)
 	add(c.AVLog != "", helperapi.ModAV)
 	add(c.Fail2banJail != "" || len(c.FirewallChecks) > 0, helperapi.ModSecurity)
 	add(c.EgressReport != "", helperapi.ModEgress)
 	add(c.ContainerRuntime != "" && c.AppsDir != "" && c.AppsUser != "", helperapi.ModApps)
 	add(hasApt(), helperapi.ModOS)
 	add(len(c.places().Roots) > 0, helperapi.ModStorage)
+	add(hasTool("smartctl"), helperapi.ModDisks)
 	add(c.Access, helperapi.ModAccess)
 	add(c.NetEdit, helperapi.ModNetEdit)
 	add(c.filesOn(), helperapi.ModFiles)

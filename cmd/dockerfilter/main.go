@@ -40,6 +40,9 @@ const maxTail = 5000
 
 var allowedLogs = regexp.MustCompile(`^(/v[0-9.]+)?/containers/[A-Za-z0-9_.-]+/logs$`)
 
+// What a container uses, once: a stream would never end.
+var allowedStats = regexp.MustCompile(`^(/v[0-9.]+)?/containers/[A-Za-z0-9_.-]+/stats$`)
+
 var allowedPost = regexp.MustCompile(`^(/v[0-9.]+)?/containers/[A-Za-z0-9_.-]+/(start|stop|restart)$`)
 
 var apiVersion = regexp.MustCompile(`^/v1\.([0-9]+)/`)
@@ -62,6 +65,9 @@ func allow(r *http.Request) bool {
 			f := strings.ToLower(q.Get("follow"))
 			n, err := strconv.Atoi(q.Get("tail"))
 			return (f == "" || f == "0" || f == "false") && err == nil && n >= 0 && n <= maxTail
+		}
+		if allowedStats.MatchString(r.URL.Path) {
+			return r.URL.Query().Get("stream") == "false"
 		}
 		for _, re := range allowedGet {
 			if re.MatchString(r.URL.Path) {

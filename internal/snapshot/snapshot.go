@@ -8,9 +8,11 @@ import (
 
 	"cirrusux/internal/access"
 	"cirrusux/internal/catalogue"
+	"cirrusux/internal/disks"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/netinfo"
+	"cirrusux/internal/offsite"
 	"cirrusux/internal/osupdate"
 	"cirrusux/internal/selfupgrade"
 	"cirrusux/internal/storage"
@@ -50,9 +52,13 @@ type Snapshot struct {
 	Backups    Backups     `json:"backups"`
 	Disk       *Disk       `json:"disk,omitempty"`
 	// CPU temperature samples in °C, oldest first, one per sample interval.
-	Temps    []float64 `json:"temps"`
-	Security *Security `json:"security,omitempty"`
-	Timeline []Segment `json:"timeline"`
+	Temps []float64 `json:"temps"`
+	// Usage is what the machine uses, averaged since the last report.
+	Usage *Usage `json:"usage,omitempty"`
+	// Disks is each disk's own health reading (disks module).
+	Disks    []disks.Disk `json:"disks,omitempty"`
+	Security *Security    `json:"security,omitempty"`
+	Timeline []Segment    `json:"timeline"`
 	// Apps installed by the app store, and its recent jobs (apps module).
 	Apps []App `json:"apps,omitempty"`
 	Jobs []Job `json:"jobs,omitempty"`
@@ -101,10 +107,29 @@ type Container struct {
 	Image   string     `json:"image"`
 	Tag     string     `json:"tag"`
 	State   string     `json:"state"`  // running, exited, …
-	Health  string     `json:"health"` // healthy, unhealthy, starting, running, exited
+	Health  string     `json:"health"` // healthy, unhealthy, starting, running, paused, exited
 	Status  string     `json:"status"` // Docker's own text, e.g. "Up 20 minutes (healthy)"
 	Ports   []int      `json:"ports"`
 	UpSince *time.Time `json:"upSince,omitempty"`
+	// What it uses: processor in percent of the whole machine and network in
+	// bytes a second, since the last report; nil when not known yet.
+	CPU      *float64 `json:"cpu,omitempty"`
+	MemBytes uint64   `json:"memBytes,omitempty"`
+	NetIn    *float64 `json:"netIn,omitempty"`
+	NetOut   *float64 `json:"netOut,omitempty"`
+}
+
+// Usage is what the whole machine uses. CPU is in percent of all its
+// processors, the network in bytes a second.
+type Usage struct {
+	CPU       *float64 `json:"cpu,omitempty"`
+	CPUs      int      `json:"cpus"`
+	MemTotal  uint64   `json:"memTotal"`
+	MemUsed   uint64   `json:"memUsed"`
+	SwapTotal uint64   `json:"swapTotal,omitempty"`
+	SwapUsed  uint64   `json:"swapUsed,omitempty"`
+	NetIn     *float64 `json:"netIn,omitempty"`
+	NetOut    *float64 `json:"netOut,omitempty"`
 }
 
 type Backups struct {
@@ -112,6 +137,8 @@ type Backups struct {
 	LastRun *BackupRun   `json:"lastRun,omitempty"`
 	// NextRun is when the backup unit's timer fires next.
 	NextRun *time.Time `json:"nextRun,omitempty"`
+	// Copy is the second place backups are copied to; nil when that is off.
+	Copy *offsite.Status `json:"copy,omitempty"`
 }
 
 type BackupFile struct {

@@ -22,19 +22,20 @@ const (
 const queueSweep = 30 * time.Second
 
 // keptCommand is an unfinished command in the file. Its arguments aren't
-// needed once it can't be run again, except which build it was for.
+// needed once it can't be run again, except where its answer is acted on
+// (agentResults). A key typed for it is never kept.
 type keptCommand struct {
-	ID      string     `json:"id"`
-	Action  string     `json:"action"`
-	Run     string     `json:"run,omitempty"`
-	Label   string     `json:"label"`
-	Who     string     `json:"who"`
-	Created time.Time  `json:"created"`
-	Sent    time.Time  `json:"sent"`
-	State   string     `json:"state"`
-	Error   string     `json:"error,omitempty"`
-	Undo    *ActionReq `json:"undo,omitempty"`
-	Local   bool       `json:"local,omitempty"`
+	ID      string            `json:"id"`
+	Action  string            `json:"action"`
+	Args    map[string]string `json:"args,omitempty"`
+	Label   string            `json:"label"`
+	Who     string            `json:"who"`
+	Created time.Time         `json:"created"`
+	Sent    time.Time         `json:"sent"`
+	State   string            `json:"state"`
+	Error   string            `json:"error,omitempty"`
+	Undo    *ActionReq        `json:"undo,omitempty"`
+	Local   bool              `json:"local,omitempty"`
 }
 
 // save writes the unfinished commands down. The caller holds q.mu, so the
@@ -50,8 +51,8 @@ func (q *Queue) save() {
 		}
 		k := keptCommand{ID: c.ID, Action: c.Action, Label: c.Label, Who: c.Who, Created: c.Created, Sent: c.sent,
 			State: c.State, Error: c.Error, Undo: c.Undo, Local: c.local}
-		if c.Action == "build_run" {
-			k.Run = c.Args["run"]
+		if c.Action == "build_run" || c.Action == "container_stop" {
+			k.Args = c.Args
 		}
 		list = append(list, k)
 	}
@@ -70,11 +71,8 @@ func (q *Queue) open(path string, lapsed func(Command)) {
 	_ = readFileJSON(path, &list) // none yet
 	now := time.Now()
 	for _, k := range list {
-		c := &Command{ID: k.ID, ActionReq: ActionReq{Action: k.Action, Args: map[string]string{}}, Label: k.Label, Who: k.Who,
+		c := &Command{ID: k.ID, ActionReq: ActionReq{Action: k.Action, Args: k.Args}, Label: k.Label, Who: k.Who,
 			Created: k.Created, State: k.State, Error: k.Error, Undo: k.Undo, sent: k.Sent}
-		if k.Run != "" {
-			c.Args["run"] = k.Run
-		}
 		switch {
 		case k.State == "pending":
 			c.State, c.Error = "failed", "the gateway restarted before the server picked it up, so it didn't run"
@@ -115,6 +113,7 @@ func (q *Queue) expire(now time.Time) {
 	for _, c := range q.cmds {
 		switch {
 		case c.State == "pending" && now.Sub(c.Created) > pendingMax:
+			c.secret = ""
 			c.State, c.Error = "failed", "the server didn't pick it up (asleep, or the agent isn't running)"
 		case c.State == "sent" && !c.local && now.Sub(c.sent) > sentMax:
 			c.State, c.Error = "failed", "the server took it but didn't report back"

@@ -27,7 +27,7 @@ func viewFor(a people.Access, full *snapshot.Snapshot) *snapshot.Snapshot {
 		v.Install, v.WakeIface, v.WakeMAC = full.Install, full.WakeIface, full.WakeMAC
 		v.Temps, v.Security, v.Timeline = full.Temps, full.Security, full.Timeline
 		v.OSUpdates, v.Access, v.NetEdit, v.Network, v.Errors = full.OSUpdates, full.Access, full.NetEdit, full.Network, full.Errors
-		v.Disk = full.Disk
+		v.Disk, v.Disks, v.Usage = full.Disk, full.Disks, full.Usage
 	} else {
 		v.Power.Reasons = nil // names who is logged in
 	}

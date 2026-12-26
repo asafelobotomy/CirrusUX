@@ -136,6 +136,7 @@ setup_init() {
 	local mods="base cirrusux network"
 	[ -z "$age" ] || mods="$mods backup"
 	[ "$security" = no ] || mods="$mods security"
+	[ "$role" = gateway ] || mods="$mods disks"
 	[ "$apps" = no ] || mods="$mods apps store" # store: the official catalogue
 	[ "$role" != server ] || mods="$mods sleep"
 	[ -z "$features" ] || mods="$mods features"

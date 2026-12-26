@@ -76,7 +76,7 @@ const jobUnits = "cirrusux-job-*"
 // say so. It doesn't sleep on a running job or backup. Timers that wake the server
 // still do: systemd sets their alarm as it suspends.
 func sleepNow(ctx context.Context, c conf) (helperapi.Result, error) {
-	units := []string{"list-units", "--no-legend", "--plain", "--state=active,activating", jobUnits}
+	units := []string{"list-units", "--no-legend", "--plain", "--state=active,activating", jobUnits, helperapi.CopyUnit}
 	if u := c.BackupUnit; u != "" {
 		if !strings.Contains(u, ".") {
 			u += ".service"
