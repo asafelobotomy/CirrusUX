@@ -7,8 +7,23 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-26
+
 ### Added
 
+- `cirrusux-setup init` now does what the guide left to you. It installs
+  Tailscale from its own package repository, shows the login link (and a QR
+  code) and waits until the machine has joined, then publishes the panel
+  and shows the link that allows HTTPS in your tailnet if it's needed. It
+  can make the backup key and show you the private half once, ask for your
+  media folder, switch on optional pages, print or take the join code of a
+  split setup, and turn on the firewall, which undoes itself unless you say
+  you still get in. A wrong answer is asked again instead of stopping.
+- `cirrusux-setup tailscale` does the Tailscale part on a machine that is
+  already set up: installs it, logs in, and publishes the panel.
+- A `features` module and `CIRRUS_FEATURES` in host.env switch Git hosting,
+  Builds, Terminal, Accounts and Network changes on or off, without editing
+  gateway.env or helper.env.
 - The panel can be opened straight from the local network, without
   Tailscale or a reverse proxy: `CIRRUS_LOCAL=yes` in host.env (or the
   new question in `cirrusux-setup init`) serves it over HTTPS on port 8443
@@ -19,6 +34,35 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   certificate and logs its fingerprint unless you give it your own
   (`CIRRUS_LOCAL_TLS_CERT`, `_KEY`). Accounts has a Sign out button there
   (docs/INSTALL.md, "Sign-in").
+- Git hosting: protected branches. A repository's Settings tab says
+  whether a forced push may replace the history of no branch, any branch,
+  or any but the default one (docs/GIT.md).
+- Git hosting: partial clones (`git clone --filter=blob:none`) work.
+- Git hosting: `git push -o ci.skip` starts no builds for that push.
+- Git hosting: the Changelog says what a push changed (branches, new
+  tags, deletes, rewritten history, refused changes), not only that one
+  happened.
+
+### Changed
+
+- The apps module makes `/srv/media` when it's missing and you haven't
+  named another folder.
+- Git hosting: the default branch of every repository, old or new, can no
+  longer be rewritten by a forced push unless its Settings allow it.
+  Before, any branch could.
+- Git hosting: a push is checked before it is kept, and one that brings
+  damaged objects, or file names and `.gitmodules` that attack a clone,
+  is refused.
+
+### Fixed
+
+- `cirrusux-setup check` counts every change. It could end with "Nothing to
+  change" after listing one, and on a new machine that publishes the panel
+  the list shown before the question stopped early.
+- In a tailnet without HTTPS certificates, setup waited for ever at
+  `tailscale serve` and hid the link that switches them on. It shows the
+  link, stops waiting after a while, and says so if the panel isn't
+  published.
 
 ## [0.12.0] - 2026-12-26
 

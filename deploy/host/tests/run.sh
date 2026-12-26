@@ -3,7 +3,7 @@
 # namespace (and network namespace for the firewall), never as real root.
 set -eu
 cd "$(dirname "$0")/.."
-shellcheck -x -s bash cirrusux-setup lib.sh init.sh pair.sh release.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
+shellcheck -x -s bash cirrusux-setup lib.sh init.sh init-next.sh tailscale.sh pair.sh release.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
 shellcheck ../gateway/cirrusux-router-check ../gateway/runit/run ../gateway/runit/log/run
 echo "shellcheck: ok"
 # Needs no namespace: it runs as you, with a scratch ssh-agent.
@@ -31,6 +31,10 @@ if [ "${CIRRUS_CONTAINER_TESTS:-}" = 1 ] && command -v podman >/dev/null; then
 	bash tests/runit-container.sh || failed runit-container $?
 fi
 if command -v nft >/dev/null; then
+	if command -v python3 >/dev/null; then
+		echo "init at a terminal:"
+		unshare -rn bash tests/init.sh || failed init $?
+	fi
 	echo "firewall:"
 	unshare -rn bash tests/firewall.sh || failed firewall $?
 else

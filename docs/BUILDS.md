@@ -15,6 +15,10 @@ when someone pushes to it. Every build is in the Changelog.
 
 ## Turning it on
 
+`cirrusux-setup init` asks for them, along with Git hosting. Later, add
+`git builds` to `CIRRUS_FEATURES` and `features` to `HOST_MODULES` (after
+`apps`) in host.env, and run `sudo cirrusux-setup apply`. By hand:
+
 Builds need Git hosting on the gateway, and the app store's container
 runtime on the server (`CONTAINER_RUNTIME`, Docker or Podman), plus
 nftables (`nft`) for the firewall rules below. In the server's
@@ -356,6 +360,9 @@ tab, **Builds by themselves**, and choose:
   thing that wakes the server for a build.
 
 Both are confirmed once, logged, and can be undone from the Changelog.
+
+To push without starting builds, say so with the push:
+`git push -o ci.skip`. The Changelog notes that it asked.
 
 What a push builds:
 

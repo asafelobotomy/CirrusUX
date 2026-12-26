@@ -133,7 +133,7 @@ func (h *Host) Info(ctx context.Context, name string) (Repo, error) {
 	if err != nil {
 		return Repo{}, err
 	}
-	r := Repo{Summary: s, Branches: []Branch{}, Tags: []Tag{}}
+	r := Repo{Summary: s, Branches: []Branch{}, Tags: []Tag{}, Protect: h.protect(ctx, h.path(name))}
 	out, err := h.run(ctx, h.path(name), refsLimit, "for-each-ref", "--sort=-committerdate",
 		"--format=%(refname:short)%00%(objectname)%00%(committerdate:unix)%00%(subject)", "refs/heads")
 	if err != nil {

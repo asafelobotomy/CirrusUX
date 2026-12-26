@@ -45,6 +45,20 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Make ${a.branch} the default branch of ${a.name}?`, body: 'New clones check it out, and the panel shows it first.',
     confirmLabel: 'Make default', changelog: `Made ${a.branch} the default branch of ${a.name}`, undo: 'Make the old one the default again',
   }),
+  git_protect: (a) => {
+    const what = a.mode === 'all' ? 'any branch' : 'the default branch';
+    return a.mode === 'off'
+      ? {
+          title: `Let pushes rewrite every branch of ${a.name}?`,
+          body: 'A forced push can then replace the history of any branch, the default one too. If the repository is copied to GitHub, a rewritten branch stops being copied, since nothing there is overwritten.',
+          confirmLabel: 'Allow', changelog: `Let pushes rewrite every branch in ${a.name}`, undo: 'Put the old protection back',
+        }
+      : {
+          title: `Stop pushes from rewriting ${what} of ${a.name}?`,
+          body: `A forced push that would replace the history of ${what} is refused. Ordinary pushes work as before.`,
+          confirmLabel: 'Protect', changelog: `Stopped pushes from rewriting ${what} in ${a.name}`, undo: 'Put the old protection back',
+        };
+  },
   git_branch_delete: (a) => ({
     title: `Delete branch ${a.branch}?`, body: `Its commits stay in ${a.name} for at least 30 days, so this can be undone from the Changelog.`,
     confirmLabel: 'Delete branch', danger: true, changelog: `Deleted branch ${a.branch} from ${a.name}`, undo: 'Put the branch back',

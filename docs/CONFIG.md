@@ -192,14 +192,15 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `CIRRUS_TAILSCALE_SERVE` | `no` | cirrusux: `yes` publishes the panel on the tailnet with `tailscale serve --https=443` (single and gateway roles) |
 | `CIRRUS_LOCAL` | `no` | cirrusux: `yes` opens the panel straight from the local network with its own password: adds `CIRRUS_LOCAL_LISTEN` to gateway.env once. Then `sudo cirrusux-setup panel-passwd` sets the password |
 | `CIRRUS_LOCAL_PORT` | `8443` | cirrusux: the local address's port (1024 to 65535) |
+| `CIRRUS_FEATURES` | — | features: optional pages to switch on, from `git`, `builds`, `terminal`, `accounts` and `network` (space-separated). Installs what each needs and writes the settings: `CIRRUS_GIT` and `CIRRUS_TERMINAL` in gateway.env, `BUILDS`, `ACCESS` and `NETWORK_EDIT` in `helper.d/features.env`. Taking a name away switches it off again; a line you set by hand in gateway.env stays. In a split setup, name git and terminal on the gateway and the rest on the server |
 | `CIRRUS_PAIR_URL` | `https://<this machine's Tailscale name>/agent/snapshot` | `pair`: the address the server's agent reports to |
-| `CIRRUS_INIT` | `systemd` when it's running, else `runit` | `runit`: a gateway machine without systemd; only base, cirrusux (`CIRRUS_ROLE=gateway`) and network run (see INSTALL.md) |
+| `CIRRUS_INIT` | `systemd` when it's running, else `runit` | `runit`: a gateway machine without systemd; only base, cirrusux (`CIRRUS_ROLE=gateway`), network and features run (see INSTALL.md) |
 | `FIREWALL_ALLOW` | — | firewall: networks allowed in (IPv4 and IPv6) |
 | `FIREWALL_TAILSCALE` | `yes` | firewall: also allow the tailnet |
 | `FIREWALL_PUBLIC_TCP` | — | firewall: TCP ports open to everyone, for services on the host and for containers' published ports alike |
 | `FIREWALL_CONFIRM_SECONDS` | `120` | firewall: time to confirm before rollback |
 | `NET_WOL_IFACE` | — | network: wired interface to keep Wake-on-LAN on |
-| `NET_TAILSCALE` | `yes` | network: check tailscaled starts at boot and is logged in |
+| `NET_TAILSCALE` | `yes` | network: check tailscaled starts at boot and is logged in. `cirrusux-setup tailscale` installs it and logs in; `no` if you don't use Tailscale |
 | `NET_TAILSCALE_SET` | — | network: preferences applied with `tailscale set`, e.g. `--accept-dns=false --accept-routes`. Only `--flag` and `--flag=value` words. Applied when it changes; the preferences before the first change are kept in `/var/lib/cirrusux/tailscale-prefs.before` for the undo |
 | `NET_TAILSCALED_FLAGS` | — | network: tailscaled's own flags, e.g. `--no-logs-no-support`, written to `FLAGS=` in `/etc/default/tailscaled`, followed by a logged restart of tailscaled (Tailscale connections drop for a moment). Not used without systemd |
 | `BACKUP_AGE_RECIPIENT` | — (required) | backup: age public key(s); the private key stays elsewhere |

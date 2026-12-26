@@ -165,7 +165,11 @@ func TestMirrorTimerAndNoOverwrite(t *testing.T) {
 		t.Fatalf("after six hours: %q", got)
 	}
 
-	// History rewritten here is not forced onto GitHub.
+	// History rewritten here (which the repository first has to allow)
+	// is not forced onto GitHub.
+	if _, err := p.s.git.SetProtect(t.Context(), "notes", "off"); err != nil {
+		t.Fatal(err)
+	}
 	runGit(t, p.work, "reset", "-q", "--hard", first)
 	writeFile(t, p.work+"/a.txt", "other")
 	runGit(t, p.work, "commit", "-q", "-am", "another way")

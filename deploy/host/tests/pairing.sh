@@ -22,7 +22,7 @@ cat > $T/stub/tailscale <<'S'
 #!/bin/sh
 echo "tailscale $*" >> "$STUBDIR/calls"
 case "$1 $2" in
-"status --json") printf '{\n "Self": {\n  "DNSName": "gw.example.ts.net.",\n  "UserID": 1\n },\n "User": {\n  "1": {\n   "LoginName": "me@example.com"\n  }\n }\n}\n' ;;
+"status --json") printf '{\n "BackendState": "Running",\n "Self": {\n  "DNSName": "gw.example.ts.net.",\n  "UserID": 1\n },\n "User": {\n  "1": {\n   "LoginName": "me@example.com"\n  }\n }\n}\n' ;;
 "serve status") [ -f "$STUBDIR/served" ] && echo "|-- / proxy http://127.0.0.1:8064" ;;
 "serve --bg") touch "$STUBDIR/served" ;;
 esac
@@ -39,10 +39,10 @@ fail() { echo "FAIL: $*"; exit 1; }
 use() { export ROOT=$T/$1 CONFIG=$T/$1/etc/cirrusux/host.env; mkdir -p $ROOT/etc/cirrusux $ROOT/usr/share/zoneinfo/Europe; touch $ROOT/usr/share/zoneinfo/Europe/Paris; }
 
 # The gateway of a split setup: role 3, the detected login, serve on, no
-# local address, a server name; then no to applying (it's applied below, a
+# local address, a server name, no optional pages; then no to applying (it's applied below, a
 # module at a time).
 use gw
-printf '3\n\n\n\n\nhomeserver\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init gateway"; }
+printf '3\n\n\n\n\nhomeserver\n\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init gateway"; }
 for l in 'CIRRUS_ROLE=gateway' 'HOST_TZ=Europe/Paris' 'CIRRUS_ALLOWED_USERS="me@example.com"' 'CIRRUS_SERVER_NAME=homeserver' \
 	'CIRRUS_TAILSCALE_SERVE=yes' 'HOST_MODULES="base cirrusux network"'; do
 	grep -qxF "$l" $CONFIG || fail "gateway host.env lacks $l: $(cat $CONFIG)"
@@ -52,7 +52,7 @@ echo "1 init writes the gateway's host.env from the answers and what it detects"
 
 use srv
 mkdir -p $ROOT/sys/class/net/enp3s0; echo aa:bb:cc:dd:ee:ff > $ROOT/sys/class/net/enp3s0/address
-printf '2\n\ny\nn\n\n\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init server"; }
+printf '2\n\ny\n\nn\n\n\nnone\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init server"; }
 for l in 'CIRRUS_ROLE=server' 'NET_WOL_IFACE=enp3s0' 'HOST_MODULES="base cirrusux network apps store sleep"'; do
 	grep -qxF "$l" $CONFIG || fail "server host.env lacks $l: $(cat $CONFIG)"
 done
@@ -100,6 +100,6 @@ echo "5 join fills agent.env from the code, once"
 
 # The local address: asked for after Tailscale, written as CIRRUS_LOCAL=yes.
 use loc
-printf '1\n\n\n\ny\nn\nn\n\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init with the local address"; }
+printf '1\n\n\n\ny\nn\nn\n\n\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init with the local address"; }
 grep -qx "CIRRUS_LOCAL=yes" $CONFIG && grep -qx "CIRRUS_TAILSCALE_SERVE=yes" $CONFIG || fail "local host.env: $(cat $CONFIG)"
 echo "6 init can open the panel on the local network as well"
