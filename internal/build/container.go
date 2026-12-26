@@ -104,8 +104,10 @@ func userArgs(s Step, modules string) []string {
 	switch {
 	case s.Privileged:
 		// A container runtime inside needs storage that isn't the image's
-		// own layered files; modprobe needs the host's modules.
-		args := []string{"--privileged", "--user", "0:0", "--volume", "/var/lib/docker", "--volume", "/var/lib/containers"}
+		// own layered files; modprobe needs the host's modules, and the
+		// host's /dev shows the devices a module makes once it is loaded.
+		args := []string{"--privileged", "--user", "0:0", "--volume", "/dev:/dev",
+			"--volume", "/var/lib/docker", "--volume", "/var/lib/containers"}
 		if modules != "" {
 			args = append(args, "--mount", "type=bind,src="+modules+",dst=/lib/modules,readonly")
 		}

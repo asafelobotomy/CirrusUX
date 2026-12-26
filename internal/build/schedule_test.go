@@ -57,7 +57,7 @@ func TestPrivilegedStep(t *testing.T) {
 	}
 	r := Request{Job: "b0123456789abcdef", Repo: "x", Pipeline: p}
 	args := strings.Join(RunArgs(r, 0, "/w", "", Limits{MemoryMB: 256, CPUs: 1, Pids: 10, Modules: "/lib/modules"}), " ")
-	for _, want := range []string{"--privileged", "--user 0:0", "--network " + Network, "--memory 256m", "src=/lib/modules,dst=/lib/modules,readonly"} {
+	for _, want := range []string{"--privileged", "--user 0:0", "--volume /dev:/dev", "--network " + Network, "--memory 256m", "src=/lib/modules,dst=/lib/modules,readonly"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("no %q in %s", want, args)
 		}

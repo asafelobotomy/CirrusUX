@@ -253,7 +253,8 @@ steps:
       - ./scripts/gui-test.sh
 ```
 
-Such a step is root with every device and every kernel call, the host's
+Such a step is root with every kernel call, the host's `/dev` (so a
+device a module makes shows up as soon as it is loaded), the host's
 `/lib/modules` (read-only, so `modprobe` works), and room at
 `/var/lib/docker` and `/var/lib/containers` for a container runtime of its
 own. Start that runtime in the step (`dockerd &` in an image that has
