@@ -26,6 +26,9 @@ const (
 	Workspace = "/workspace"
 	// CacheMount is where a pipeline's cache folder is, in each step.
 	CacheMount = "/cache"
+	// SecretsMount is where a step's secrets are, one read-only file each,
+	// until the step's script has put them in its environment.
+	SecretsMount = "/run/cirrus-secrets"
 	// Home is the steps' home folder, inside the workspace so that caches
 	// (Go's, npm's) carry on to later steps.
 	Home = Workspace + "/.cirrus-home"
@@ -48,8 +51,14 @@ func ContainerName(job string, step int) string {
 
 // RunArgs is the argument list for `docker run` or `podman run` (the same
 // for both) for step i of a build, with the source at workspace on the
-// host.
-func RunArgs(r Request, i int, workspace, cache string, lim Limits) []string {
+// host. secrets is the host folder holding the step's secrets as files, or
+// "" when it has none.
+//
+// Nothing a pipeline or a secret names ever reaches the runtime client's
+// own environment: the client runs as root on the host, and a name like
+// LD_PRELOAD or CONTAINERS_CONF there would be root's to obey. Secrets go
+// in as files, and the step's own shell turns them into variables.
+func RunArgs(r Request, i int, workspace, cache, secrets string, lim Limits) []string {
 	s := r.Pipeline.Steps[i]
 	mem := strconv.Itoa(lim.MemoryMB) + "m"
 	args := []string{"run", "--rm", "--name", ContainerName(r.Job, i), "--network", Network}
@@ -65,6 +74,9 @@ func RunArgs(r Request, i int, workspace, cache string, lim Limits) []string {
 	if cache != "" {
 		args = append(args, "--mount", "type=bind,src="+cache+",dst="+CacheMount)
 	}
+	if secrets != "" {
+		args = append(args, "--mount", "type=bind,src="+secrets+",dst="+SecretsMount+",readonly")
+	}
 	args = append(args,
 		"--label", "cirrusux.build="+r.Job)
 	env := map[string]string{
@@ -79,12 +91,7 @@ func RunArgs(r Request, i int, workspace, cache string, lim Limits) []string {
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		args = append(args, "--env", k+"="+env[k])
 	}
-	// A secret is named, not given: the runtime takes its value from its own
-	// environment (SecretEnv), so it never shows in a process listing.
-	for _, n := range slices.Sorted(slices.Values(s.Secrets)) {
-		args = append(args, "--env", n)
-	}
-	return append(args, "--entrypoint", "/bin/sh", s.Image, "-c", Script(s.Commands))
+	return append(args, "--entrypoint", "/bin/sh", s.Image, "-c", Script(s.Commands, s.Secrets...))
 }
 
 // rootCaps are what a step that runs as root (root: true) may do: own and
@@ -124,10 +131,12 @@ func userArgs(s Step, modules string) []string {
 }
 
 // Script runs commands in order and stops at the first that fails, showing
-// each before it runs.
-func Script(cmds []string) string {
+// each before it runs. The step's secrets are read from their files into
+// its environment first; their values appear nowhere in the script.
+func Script(cmds []string, secrets ...string) string {
 	var b strings.Builder
 	b.WriteString("set -e\n")
+	b.WriteString(secretLines(SecretsMount, secrets))
 	for _, c := range cmds {
 		b.WriteString("printf '%s\\n' " + shellQuote("$ "+firstLine(c)) + "\n")
 		b.WriteString(c + "\n")
@@ -185,14 +194,15 @@ table inet cirrusux_build {
 `
 }
 
-// SecretEnv is the environment the runtime is started with so that it can
-// pass a step's secrets on by name.
-func SecretEnv(r Request, step int) []string {
-	var env []string
-	for _, n := range slices.Sorted(slices.Values(r.Pipeline.Steps[step].Secrets)) {
-		env = append(env, n+"="+r.Secrets[n])
+// secretLines is the shell that exports each named secret from its file
+// in dir. Names are checked (SecretNameRe) before they get here, so they
+// are safe as file and variable names.
+func secretLines(dir string, names []string) string {
+	var b strings.Builder
+	for _, n := range slices.Sorted(slices.Values(names)) {
+		b.WriteString(n + `="$(cat ` + shellQuote(dir+"/"+n) + `)"; export ` + n + "\n")
 	}
-	return env
+	return b.String()
 }
 
 // CacheDir is a cache folder under root.

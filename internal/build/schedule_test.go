@@ -56,7 +56,7 @@ func TestPrivilegedStep(t *testing.T) {
 		t.Fatal(p, err)
 	}
 	r := Request{Job: "b0123456789abcdef", Repo: "x", Pipeline: p}
-	args := strings.Join(RunArgs(r, 0, "/w", "", Limits{MemoryMB: 256, CPUs: 1, Pids: 10, Modules: "/lib/modules"}), " ")
+	args := strings.Join(RunArgs(r, 0, "/w", "", "", Limits{MemoryMB: 256, CPUs: 1, Pids: 10, Modules: "/lib/modules"}), " ")
 	for _, want := range []string{"--privileged", "--user 0:0", "--volume /dev:/dev", "--network " + Network, "--memory 256m", "src=/lib/modules,dst=/lib/modules,readonly"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("no %q in %s", want, args)
@@ -68,7 +68,7 @@ func TestPrivilegedStep(t *testing.T) {
 		}
 	}
 	p.Steps[0].Privileged = false
-	if args := strings.Join(RunArgs(Request{Job: r.Job, Pipeline: p}, 0, "/w", "", Limits{}), " "); strings.Contains(args, "--privileged") || !strings.Contains(args, "--cap-drop ALL") {
+	if args := strings.Join(RunArgs(Request{Job: r.Job, Pipeline: p}, 0, "/w", "", "", Limits{}), " "); strings.Contains(args, "--privileged") || !strings.Contains(args, "--cap-drop ALL") {
 		t.Error(args)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -24,12 +25,13 @@ const maxBuildLog = 4 << 20
 // buildCmd runs a command with its output going to out, and returns its
 // exit code; err is set only when it couldn't run or was stopped. Tests
 // replace it.
-var buildCmd = func(ctx context.Context, out io.Writer, env []string, name string, args ...string) (int, error) {
+//
+// It takes no environment on purpose: these commands run as root, and
+// nothing from a build (a secret's name least of all) belongs in root's
+// environment. Secrets reach a step as files (stepSecrets).
+var buildCmd = func(ctx context.Context, out io.Writer, name string, args ...string) (int, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdout, cmd.Stderr = out, out
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
 	cmd.WaitDelay = 10 * time.Second
 	err := cmd.Run()
 	var exit *exec.ExitError
@@ -126,7 +128,44 @@ func (b *builder) logf(format string, a ...any) { fmt.Fprintf(b.log, format, a..
 func (b *builder) workspace() string            { return filepath.Join(b.dir, "workspace") }
 func (b *builder) rt() string                   { return b.c.ContainerRuntime }
 func (b *builder) cmd(ctx context.Context, args ...string) (int, error) {
-	return buildCmd(ctx, b.log, nil, b.rt(), args...)
+	return buildCmd(ctx, b.log, b.rt(), args...)
+}
+
+func (b *builder) secretsDir(i int) string {
+	return filepath.Join(b.dir, "secrets-"+strconv.Itoa(i+1))
+}
+
+func (b *builder) dropSecrets(i int) {
+	_ = os.Chmod(b.secretsDir(i), 0o700)
+	_ = os.RemoveAll(b.secretsDir(i))
+}
+
+// stepSecrets writes the secrets step i names as files only the build
+// user can read, in a folder of the build's own that the step mounts
+// read-only; "" when the step names none. The folder goes when the step
+// ends. Values are never on a command line or in root's environment.
+func (b *builder) stepSecrets(i int) (string, error) {
+	names := b.req.Pipeline.Steps[i].Secrets
+	if len(names) == 0 {
+		return "", nil
+	}
+	dir := b.secretsDir(i)
+	b.dropSecrets(i)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return "", err
+	}
+	for _, n := range names {
+		if !build.SecretNameRe.MatchString(n) {
+			return "", fmt.Errorf("%q isn't a secret's name", n)
+		}
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(b.req.Secrets[n]), 0o400); err != nil {
+			return "", err
+		}
+	}
+	if err := chownTree(dir, build.UID, build.UID); err != nil {
+		return "", err
+	}
+	return dir, os.Chmod(dir, 0o500)
 }
 
 // takeSecrets reads the build's secrets and removes their file, so they
@@ -189,10 +228,10 @@ func (b *builder) prepare(ctx context.Context) error {
 	if err := os.WriteFile(rules, []byte(build.Firewall()), 0o600); err != nil {
 		return err
 	}
-	if code, err := buildCmd(ctx, b.log, nil, "nft", "-f", rules); err != nil || code != 0 {
+	if code, err := buildCmd(ctx, b.log, "nft", "-f", rules); err != nil || code != 0 {
 		return errors.New("couldn't load the firewall rules that keep builds off your network (is nftables installed?), so nothing ran")
 	}
-	if code, _ := buildCmd(ctx, io.Discard, nil, b.rt(), "network", "inspect", build.Network); code != 0 {
+	if code, _ := buildCmd(ctx, io.Discard, b.rt(), "network", "inspect", build.Network); code != 0 {
 		if code, err := b.cmd(ctx, build.NetworkArgs(b.rt(), b.c.Build.subnet())...); err != nil || code != 0 {
 			return fmt.Errorf("couldn't create the %s network", build.Network)
 		}
@@ -232,9 +271,12 @@ func (b *builder) step(ctx context.Context, i int, s build.Step) error {
 		}
 		return b.stepFailed(i, -1, fmt.Sprintf("Step %s: couldn't pull %s", s.Name, s.Image))
 	}
-	// The runtime gets a step's secrets in its environment, by name on the
-	// command line, so they can't be read from a process listing.
-	code, err := buildCmd(ctx, b.log, build.SecretEnv(b.req, i), b.rt(), build.RunArgs(b.req, i, b.workspace(), b.cache, b.c.Build.limits())...)
+	secrets, err := b.stepSecrets(i)
+	defer b.dropSecrets(i)
+	if err != nil {
+		return b.stepFailed(i, -1, fmt.Sprintf("Step %s: couldn't hand over its secrets: %v", s.Name, err))
+	}
+	code, err := b.cmd(ctx, build.RunArgs(b.req, i, b.workspace(), b.cache, secrets, b.c.Build.limits())...)
 	if s.Root {
 		// What a root step made is root's; later steps, which aren't, get it back.
 		if cerr := b.reown(); cerr != nil && err == nil && ctx.Err() == nil {
@@ -244,7 +286,7 @@ func (b *builder) step(ctx context.Context, i int, s build.Step) error {
 	if ctx.Err() != nil || err != nil {
 		// The runtime keeps a container going when its client is stopped.
 		rm, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		buildCmd(rm, io.Discard, nil, b.rt(), "rm", "-f", build.ContainerName(b.req.Job, i))
+		buildCmd(rm, io.Discard, b.rt(), "rm", "-f", build.ContainerName(b.req.Job, i))
 		cancel()
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -275,6 +317,9 @@ func (b *builder) stepFailed(i, code int, msg string) error {
 // week (pruneBuilds).
 func (b *builder) cleanup() {
 	os.RemoveAll(b.workspace())
+	for i := range b.req.Pipeline.Steps {
+		b.dropSecrets(i)
+	}
 	os.Remove(filepath.Join(b.dir, "source.tar.gz"))
 }
 

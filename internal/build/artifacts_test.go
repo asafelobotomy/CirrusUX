@@ -37,8 +37,8 @@ func TestRootStepArgs(t *testing.T) {
 			{Name: "deps", Image: "archlinux:latest", Commands: []string{"id"}, Root: true},
 			{Name: "test", Image: "archlinux:latest", Commands: []string{"id"}},
 		}}}
-	root := strings.Join(RunArgs(r, 0, "/ws", "", Limits{MemoryMB: 512, CPUs: 1, Pids: 64}), " ")
-	plain := strings.Join(RunArgs(r, 1, "/ws", "", Limits{MemoryMB: 512, CPUs: 1, Pids: 64}), " ")
+	root := strings.Join(RunArgs(r, 0, "/ws", "", "", Limits{MemoryMB: 512, CPUs: 1, Pids: 64}), " ")
+	plain := strings.Join(RunArgs(r, 1, "/ws", "", "", Limits{MemoryMB: 512, CPUs: 1, Pids: 64}), " ")
 	for _, want := range []string{"--user 0:0", "--cap-drop ALL", "--cap-add CHOWN", "--security-opt no-new-privileges", "--network " + Network} {
 		if !strings.Contains(root, want) {
 			t.Errorf("root step: missing %q in %s", want, root)

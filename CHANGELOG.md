@@ -105,6 +105,19 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   `STORAGE_ROOTS`, `FTPS_UID`, `FTPS_GID`) are up to date; the Git
   hosting design and plan moved to `docs/history/`.
 
+### Security
+
+- Builds: a secret's name could reach the environment of the container
+  runtime's client, which the helper runs as root. A secret named after
+  a setting that client or its loader obeys (`LD_PRELOAD`,
+  `CONTAINERS_CONF`, `DOCKER_CONFIG`, `DOCKER_HOST`) let whoever could
+  set a secret and start a build run code as root on the server. Secrets
+  now reach a step as read-only files that its own shell loads, and
+  nothing from a build enters root's environment. Affects 0.11.0 and
+  0.11.1 with `BUILDS=yes`; upgrade, or set `BUILDS=no` until you can.
+- Builds: handing a cache folder to the build user no longer follows a
+  link that another build of the same repository swaps in mid-way.
+
 ### Fixed
 
 - Builds never ran: the server took every command that worked as one that

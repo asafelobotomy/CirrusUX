@@ -93,13 +93,13 @@ func TestBuildRootStepAndKeptFiles(t *testing.T) {
 // can't start is an error.
 func TestBuildCmdExitCodes(t *testing.T) {
 	var out bytes.Buffer
-	if code, err := buildCmd(t.Context(), &out, nil, "sh", "-c", "echo hello"); code != 0 || err != nil || out.String() != "hello\n" {
+	if code, err := buildCmd(t.Context(), &out, "sh", "-c", "echo hello"); code != 0 || err != nil || out.String() != "hello\n" {
 		t.Errorf("a command that works: %d %v %q", code, err, out.String())
 	}
-	if code, err := buildCmd(t.Context(), &out, []string{"CODE=3"}, "sh", "-c", "exit $CODE"); code != 3 || err != nil {
+	if code, err := buildCmd(t.Context(), &out, "sh", "-c", "exit 3"); code != 3 || err != nil {
 		t.Errorf("a command that fails: %d %v", code, err)
 	}
-	if code, err := buildCmd(t.Context(), &out, nil, "/nonexistent/cirrusux-test"); code != -1 || err == nil {
+	if code, err := buildCmd(t.Context(), &out, "/nonexistent/cirrusux-test"); code != -1 || err == nil {
 		t.Errorf("a command that can't start: %d %v", code, err)
 	}
 }

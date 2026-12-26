@@ -1,6 +1,9 @@
 package build
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -127,7 +130,7 @@ func TestRequest(t *testing.T) {
 func TestRunArgsFixed(t *testing.T) {
 	p, _ := Parse([]byte(example))
 	r := Request{Job: "0123456789abcdef", Repo: "notes", Ref: "main", Commit: strings.Repeat("a", 40), Pipeline: p}
-	args := RunArgs(r, 0, "/var/lib/cirrusux/builds/0123456789abcdef/workspace", "", Limits{MemoryMB: 2048, CPUs: 2, Pids: 1024})
+	args := RunArgs(r, 0, "/var/lib/cirrusux/builds/0123456789abcdef/workspace", "", "", Limits{MemoryMB: 2048, CPUs: 2, Pids: 1024})
 	s := strings.Join(args, " ")
 	for _, want := range []string{"--network cirrusux-build", "--cap-drop ALL", "--security-opt no-new-privileges",
 		"--user 65532:65532", "--read-only", "--memory 2048m", "--pids-limit 1024", "--env CGO_ENABLED=0", "--env CI=true",
@@ -273,17 +276,50 @@ func TestRunArgsNeverHoldSecretValues(t *testing.T) {
 	p, _ := Parse([]byte(withSecrets))
 	r := Request{Job: "0123456789abcdef", Repo: "notes", Ref: "main", Commit: strings.Repeat("a", 40), Pipeline: p,
 		Secrets: map[string]string{"DEPLOY_TOKEN": "tok-12345678", "SSH_KEY": "abcdefghij"}, CacheKey: "push-v2"}
-	args := RunArgs(r, 0, "/w", "/var/lib/cirrusux/build-cache/notes/push-v2", Limits{MemoryMB: 512, CPUs: 1, Pids: 64})
+	args := RunArgs(r, 0, "/w", "/var/lib/cirrusux/build-cache/notes/push-v2", "/b/secrets-1", Limits{MemoryMB: 512, CPUs: 1, Pids: 64})
 	all := strings.Join(args, "\n")
 	if strings.Contains(all, "tok-12345678") || strings.Contains(all, "abcdefghij") {
 		t.Fatalf("a secret's value is on the command line:\n%s", all)
 	}
-	for _, want := range []string{"--env\nDEPLOY_TOKEN\n", "--env\nSSH_KEY\n", "dst=/cache", "CIRRUS_CACHE=/cache"} {
+	for _, want := range []string{"type=bind,src=/b/secrets-1,dst=/run/cirrus-secrets,readonly", "dst=/cache", "CIRRUS_CACHE=/cache",
+		`DEPLOY_TOKEN="$(cat '/run/cirrus-secrets/DEPLOY_TOKEN')"; export DEPLOY_TOKEN`} {
 		if !strings.Contains(all+"\n", want) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	if env := SecretEnv(r, 0); !reflect.DeepEqual(env, []string{"DEPLOY_TOKEN=tok-12345678", "SSH_KEY=abcdefghij"}) {
-		t.Fatalf("%q", env)
+	// A secret is never handed to the runtime as an --env of its own: that
+	// would need its name in the root client's environment.
+	for i, a := range args {
+		if a == "--env" && !strings.Contains(args[i+1], "=") {
+			t.Errorf("--env %s takes its value from the client's environment", args[i+1])
+		}
+	}
+	r.Pipeline.Steps[0].Secrets = nil
+	if none := RunArgs(r, 0, "/w", "", "", Limits{MemoryMB: 512, CPUs: 1, Pids: 64}); strings.Contains(strings.Join(none, " "), "cirrus-secrets") {
+		t.Errorf("a step without secrets mounts them: %v", none)
+	}
+}
+
+// The script's own shell turns secret files into variables, whatever the
+// value holds and whatever the secret is called.
+func TestSecretLinesExport(t *testing.T) {
+	dir := t.TempDir()
+	vals := map[string]string{"SSH_KEY": "line one\nline two", "LD_PRELOAD": "/cache/evil.so", "QUOTED": `a'b"c $HOME`}
+	var names []string
+	for n, v := range vals {
+		names = append(names, n)
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(v), 0o400); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := "set -e\n" + secretLines(dir, names) + `printf '%s|%s|%s' "$SSH_KEY" "$LD_PRELOAD" "$QUOTED"` + "\n"
+	cmd := exec.Command("/bin/sh", "-c", script)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=/nowhere"}
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := vals["SSH_KEY"] + "|" + vals["LD_PRELOAD"] + "|" + vals["QUOTED"]; string(out) != want {
+		t.Errorf("got %q, want %q", out, want)
 	}
 }

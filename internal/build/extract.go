@@ -142,12 +142,23 @@ func isDir(p string) bool {
 }
 
 // ChownTree gives everything under dir (dir included) to uid:gid, without
-// following links.
+// following links. The tree may be one a build is changing as we go (two
+// builds can share a cache), so every lookup is made inside an os.Root: a
+// folder swapped for a link mid-walk can't lead the chown anywhere else.
+// What vanishes during the walk is skipped.
 func ChownTree(dir string, uid, gid int) error {
-	return filepath.WalkDir(dir, func(p string, _ fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return fs.WalkDir(root.FS(), ".", func(p string, _ fs.DirEntry, err error) error {
+		if err == nil {
+			err = root.Lchown(p, uid, gid)
 		}
-		return os.Lchown(p, uid, gid)
+		if errors.Is(err, fs.ErrNotExist) && p != "." {
+			return nil
+		}
+		return err
 	})
 }

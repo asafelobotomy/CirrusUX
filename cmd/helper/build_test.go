@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -59,12 +60,9 @@ func fakeBuild(t *testing.T, exit func(args []string) int) (dir string, calls *[
 	old, oldChown := buildCmd, chownTree
 	t.Cleanup(func() { buildCmd, chownTree = old, oldChown })
 	chownTree = func(string, int, int) error { return nil }
-	buildCmd = func(ctx context.Context, out io.Writer, env []string, name string, args ...string) (int, error) {
+	buildCmd = func(ctx context.Context, out io.Writer, name string, args ...string) (int, error) {
 		line := append([]string{name}, args...)
 		list = append(list, strings.Join(line, " "))
-		if len(env) > 0 {
-			list = append(list, "ENV "+strings.Join(env, " "))
-		}
 		fmt.Fprintf(out, "ran %s\n", name)
 		return exit(line), nil
 	}
@@ -242,14 +240,26 @@ func TestBuildSecretsAreForTheirStepOnly(t *testing.T) {
 		}
 		return 0
 	})
-	// What the step prints is hidden in the log; the fake step echoes it.
+	// What the step prints is hidden in the log; the fake step reads its
+	// secret as a real one would, from the folder mounted for it, and
+	// echoes it.
 	old := buildCmd
-	buildCmd = func(ctx context.Context, out io.Writer, env []string, name string, args ...string) (int, error) {
-		if len(env) > 0 {
-			fmt.Fprintf(out, "deploying with %s\n", strings.TrimPrefix(env[0], "DEPLOY_TOKEN="))
+	secrets := filepath.Join(dir, "secrets-2")
+	var modes []string
+	buildCmd = func(ctx context.Context, out io.Writer, name string, args ...string) (int, error) {
+		if slices.Contains(args, "type=bind,src="+secrets+",dst=/run/cirrus-secrets,readonly") {
+			v, err := os.ReadFile(filepath.Join(secrets, "DEPLOY_TOKEN"))
+			if err != nil {
+				t.Errorf("the step's secret: %v", err)
+			}
+			fmt.Fprintf(out, "deploying with %s\n", v)
+			di, _ := os.Stat(secrets)
+			fi, _ := os.Stat(filepath.Join(secrets, "DEPLOY_TOKEN"))
+			modes = append(modes, di.Mode().Perm().String()+" "+fi.Mode().Perm().String())
 		}
-		return old(ctx, out, env, name, args...)
+		return old(ctx, out, name, args...)
 	}
+	env := os.Environ()
 	if _, err := buildRun(testConf, testJob); err != nil {
 		t.Fatal(err)
 	}
@@ -257,11 +267,20 @@ func TestBuildSecretsAreForTheirStepOnly(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 	all := strings.Join(*calls, "\n")
-	if n := strings.Count(all, "ENV DEPLOY_TOKEN=tok-abcdef123456"); n != 1 {
-		t.Fatalf("the secret reached %d steps, want 1:\n%s", n, all)
+	if n := strings.Count(all, "dst=/run/cirrus-secrets"); n != 1 {
+		t.Fatalf("secrets reached %d steps, want 1:\n%s", n, all)
 	}
-	if strings.Index(all, "ENV DEPLOY_TOKEN") < strings.Index(all, "alpine:3 -c") {
+	if strings.Index(all, "dst=/run/cirrus-secrets") < strings.Index(all, "golang:1.25 -c") {
 		t.Errorf("the secret went to the wrong step:\n%s", all)
+	}
+	if !slices.Equal(modes, []string{"-r-x------ -r--------"}) {
+		t.Errorf("the secrets folder and file modes: %v", modes)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "secrets-*")); len(left) != 0 {
+		t.Errorf("secrets left on disk after the build: %v", left)
+	}
+	if !slices.Equal(env, os.Environ()) {
+		t.Error("the build changed the helper's own environment")
 	}
 	log, _ := os.ReadFile(filepath.Join(dir, "log"))
 	if strings.Contains(string(log), "tok-abcdef123456") || !strings.Contains(string(log), "deploying with ***") {

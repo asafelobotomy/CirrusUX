@@ -110,9 +110,12 @@ characters to 8 KB. Up to 20 a step and 50 a repository.
   change the pipeline and print them. A pipeline with secrets that a push
   starts shows as a failed build that says so; press Run build to run it.
 - The value is never on a command line, in the audit log, in the stored
-  request or in an API answer. The runtime gets it through its environment
-  by name, and the file that carries it to the server is deleted when the
-  build starts.
+  request or in an API answer. The file that carries it to the server is
+  deleted when the build starts. For the step that names it, the helper
+  writes it to a file only the build user can read, mounted read-only in
+  that step's container, and the step's own shell puts it in the
+  environment; the file goes when the step ends. Nothing a secret is
+  called or holds reaches the environment of anything running as root.
 - Output that holds a secret has it replaced with `***`. That's
   best-effort: a step that encodes or splits a value can still reveal it.
 - The gateway keeps secrets in plain text in its data folder (mode 0600),

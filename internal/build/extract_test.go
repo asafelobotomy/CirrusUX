@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -82,5 +83,44 @@ func TestExtractRefuses(t *testing.T) {
 	}
 	if ents, _ := os.ReadDir(outside); len(ents) != 0 {
 		t.Fatalf("wrote outside: %v", ents)
+	}
+}
+
+// ChownTree changes links themselves, never what they point at, and never
+// anything outside the tree.
+func TestChownTreeStaysInside(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(outside, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "a", "b"), 0o755)
+	os.WriteFile(filepath.Join(dir, "a", "b", "f"), nil, 0o644)
+	os.Symlink(outside, filepath.Join(dir, "a", "link"))
+	os.Symlink(filepath.Dir(outside), filepath.Join(dir, "a", "dirlink"))
+	uid, gid := os.Getuid(), os.Getgid()
+	if uid == 0 {
+		uid, gid = 4242, 4242 // only root can give files away
+	}
+	if err := ChownTree(dir, uid, gid); err != nil {
+		t.Fatal(err)
+	}
+	owner := func(p string) int {
+		fi, err := os.Lstat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return int(fi.Sys().(*syscall.Stat_t).Uid)
+	}
+	for _, p := range []string{dir, filepath.Join(dir, "a", "b", "f"), filepath.Join(dir, "a", "link"), filepath.Join(dir, "a", "dirlink")} {
+		if owner(p) != uid {
+			t.Errorf("%s wasn't handed over", p)
+		}
+	}
+	if os.Getuid() == 0 && owner(outside) != 0 {
+		t.Error("a file outside the tree changed owner through a link")
+	}
+	if err := ChownTree(filepath.Join(dir, "missing"), uid, gid); err == nil {
+		t.Error("a missing folder isn't an error")
 	}
 }
