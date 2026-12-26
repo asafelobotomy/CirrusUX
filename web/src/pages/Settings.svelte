@@ -10,12 +10,13 @@
   import { go, toast } from '../lib/state/ui.svelte';
   import { api, mode } from '../lib/api.svelte';
   import { live } from '../lib/state/live.svelte';
+  import { openSetup, wizard } from '../lib/setup/wizard.svelte';
 
   const uiVersion = __CIRRUSUX_VERSION__;
   // What matters is the protocol the gateway and agent speak (the banner at the top
   // says so); a different version number alone is only worth a note.
   const mismatch = $derived(mode.live && !live.agentTooOld && !live.gatewayTooOld && ((mode.version && !mode.version.startsWith(uiVersion)) || (live.agentVersion && !live.agentVersion.startsWith(uiVersion))));
-  import { Check, Download, Image, Palette, RotateCcw, TriangleAlert, Upload } from '../lib/icons';
+  import { Check, Download, Image, Palette, RotateCcw, TriangleAlert, Upload, WandSparkles } from '../lib/icons';
 
   const SWATCHES = ['#7c9cff', '#4fe0c4', '#3ecf8e', '#f0a868', '#ff7a90', '#c084fc', '#f5d04a', '#5ec8f2'];
   const acc = $derived(effectiveAccent());
@@ -114,8 +115,15 @@
   <Card title="Density and text">
     <div class="field"><span>Density</span><Segmented label="Density" bind:value={settings.density} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} /></div>
     <div class="field"><span>Text size</span><Segmented label="Text size" bind:value={settings.textScale} options={[{ value: 0.9, label: 'S' }, { value: 1, label: 'M' }, { value: 1.12, label: 'L' }, { value: 1.25, label: 'XL' }]} /></div>
+    <div class="field"><span>Clock</span><Segmented label="Clock" bind:value={settings.clock} options={[{ value: '24', label: '24 hour' }, { value: '12', label: '12 hour' }]} /></div>
     <p class="faint small">Times are shown in {mode.tz}, labelled {tzLabel()}. The gateway sets the zone (CIRRUS_TZ).</p>
   </Card>
+
+  {#if wizard.view}
+    <Card title={wizard.view.state === 'left' ? 'Finish setting up' : 'Run setup again'} subtitle="{mode.server}'s schedules, people, optional pages and a first app, a step at a time. Every answer starts from how things are now, and nothing changes until the last step.">
+      {#snippet actions()}<Button size="sm" onclick={() => void openSetup()}>{#snippet icon()}<WandSparkles />{/snippet}{wizard.view?.state === 'left' ? 'Go on' : 'Run setup'}</Button>{/snippet}
+    </Card>
+  {/if}
 
   <Card title="Wallpaper" subtitle="Cards turn glassy so it shows through, dimmed for readability.">
     <div class="wps">
@@ -164,10 +172,10 @@
     {/if}
   </Card>
 
-  <Card title={mode.assistant.name} subtitle="What may be sent to the assistant's API (decision D2 in the plan).">
+  <Card title={mode.assistant.name} subtitle={`What may be sent to the assistant's API. ${mode.assistant.enabled ? 'Change it by running setup again.' : 'It is off.'}`}>
     <ul class="pol">
-      <li class="on"><Check size={15} /> Summaries only, with IPs, MACs and paths masked</li>
-      <li><span class="b"></span> Raw log lines, only when you ask for one</li>
+      <li class:on={mode.assistant.enabled}>{#if mode.assistant.enabled}<Check size={15} />{:else}<span class="b"></span>{/if} Summaries only, with IPs, MACs and paths masked</li>
+      <li class:on={mode.assistant.enabled && mode.assistant.logs}>{#if mode.assistant.enabled && mode.assistant.logs}<Check size={15} />{:else}<span class="b"></span>{/if} Log lines, only the ones you select</li>
       <li class="never"><TriangleAlert size={15} /> Never: secrets, .env files, file contents</li>
     </ul>
   </Card>

@@ -3,6 +3,8 @@
   import { clearAll } from '../demo/store';
   import { FlaskConical } from '../icons';
 
+  import { openSetup } from '../setup/wizard.svelte';
+
   let open = $state(false);
 
   function toggleActivity() {
@@ -26,6 +28,7 @@
       </div>
       <div class="row">
         <button class:on={power.reasons.length > 0} onclick={toggleActivity}>Activity: streaming</button>
+        <button onclick={() => void openSetup()}>First launch</button>
         <button onclick={reset}>Reset all settings</button>
       </div>
       <p class="faint small">Sample data from the 1 Nov brief. No server is contacted.</p>

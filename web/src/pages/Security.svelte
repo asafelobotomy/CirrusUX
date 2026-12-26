@@ -2,9 +2,9 @@
   import Card from '../lib/components/Card.svelte';
   import Badge from '../lib/components/Badge.svelte';
   import Button from '../lib/components/Button.svelte';
-  import { live } from '../lib/state/live.svelte';
+  import { agentCan, live, needsAgent } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
-  import { sendAction } from '../lib/state/actions';
+  import { confirmScan, sendAction } from '../lib/state/actions';
   import { has, mode } from '../lib/api.svelte';
   import { security as sample } from '../lib/demo/data';
   import { fmtAgo, fmtDayTime } from '../lib/time.svelte';
@@ -41,6 +41,7 @@
             {:else}
               <p class="muted">No scan summary found.</p>
             {/if}
+            {#if has('av')}<div class="scan"><Button size="sm" disabled={!agentCan('av_run') || (mode.live && power.state !== 'awake')} title={needsAgent('av_run')} onclick={() => confirmScan()}>Scan now</Button></div>{/if}
           </div>
         </div>
       </Card>
@@ -101,6 +102,7 @@
   .stat { display: flex; gap: var(--space-3); align-items: flex-start; }
   .stat h3 { font-size: 1rem; margin-bottom: 4px; }
   .stat p { font-size: 0.86rem; margin-bottom: 8px; }
+  .scan { margin-top: 10px; }
   .ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); flex: none; }
   pre { margin: 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font-size: 0.82rem; max-height: 420px; }
   .note { font-size: 0.8rem; }

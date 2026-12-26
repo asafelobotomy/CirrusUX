@@ -95,6 +95,8 @@
           </div>
           <span class="faint small">No activity · sleeps after {live.idle.idleMin} min idle</span>
         </div>
+      {:else if sleeps() && !live.idle.idleMin}
+        <p class="line"><Coffee size={16} /> Set to never sleep by itself</p>
       {/if}
     </div>
     {#if sleeps() && has('stay-awake')}

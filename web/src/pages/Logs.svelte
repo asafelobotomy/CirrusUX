@@ -124,7 +124,7 @@
         {#snippet icon()}{#if followUntil}<Square />{:else}<Play />{/if}{/snippet}{followUntil ? 'Stop' : 'Follow'}
       </Button>
       <span class="spacer"></span>
-      <Button size="sm" variant="ghost" disabled={!lines.length || !mode.assistant.enabled && mode.live} onclick={explain}>
+      <Button size="sm" variant="ghost" disabled={!lines.length || mode.live && !(mode.assistant.enabled && mode.assistant.logs)} title={mode.live && !mode.assistant.logs ? 'The assistant may not read log lines. Run setup again from Settings to allow it.' : undefined} onclick={explain}>
         {#snippet icon()}<Sparkles />{/snippet}Explain {picked.size ? `${picked.size} line${picked.size === 1 ? '' : 's'}` : 'the last lines'}
       </Button>
     </div>
