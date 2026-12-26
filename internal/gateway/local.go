@@ -179,7 +179,7 @@ func (s *Server) renderSignin(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.WriteHeader(code)
 	_ = signinTmpl.Execute(w, map[string]any{
-		"Server": s.cfg.ServerName, "User": s.cfg.Local.User, "Msg": msg, "NoPassword": !s.local.HasPassword(),
+		"Server": s.serverName(), "User": s.cfg.Local.User, "Msg": msg, "NoPassword": !s.local.HasPassword(),
 	})
 }
 

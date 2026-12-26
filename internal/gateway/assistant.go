@@ -18,7 +18,7 @@ import (
 // description comes from CIRRUS_SERVER_ABOUT.
 func (s *Server) systemPrompt() string {
 	c := s.cfg
-	name := c.ServerName
+	name := s.serverName()
 	var b strings.Builder
 	fmt.Fprintf(&b, "You are the assistant inside CirrusUX, the web panel for the server %q.", name)
 	if c.ServerAbout != "" {
@@ -46,6 +46,10 @@ func (s *Server) systemPrompt() string {
 func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 	if s.assistant == nil {
 		http.Error(w, "The assistant is not set up on the gateway (ASSISTANT_MODEL and, for hosted providers, ASSISTANT_API_KEY)", http.StatusServiceUnavailable)
+		return
+	}
+	if s.assistantLevel() == "off" {
+		http.Error(w, s.cfg.Assistant.Name+" is switched off for this panel (Settings)", http.StatusForbidden)
 		return
 	}
 	var body struct {

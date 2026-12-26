@@ -203,7 +203,7 @@ func (s *Server) pumpTerminal(sess *termSession) {
 	sess.mu.Lock()
 	why := sess.why
 	sess.mu.Unlock()
-	what := fmt.Sprintf("Closed %s to %s as %s after %s", kindName(sess.kind), s.cfg.ServerName, sess.user, time.Since(sess.started).Round(time.Second))
+	what := fmt.Sprintf("Closed %s to %s as %s after %s", kindName(sess.kind), s.serverName(), sess.user, time.Since(sess.started).Round(time.Second))
 	if why != "" {
 		what += " (" + why + ")"
 	}

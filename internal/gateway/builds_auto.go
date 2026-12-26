@@ -244,9 +244,9 @@ func (s *Server) wakeForBuilds(repo, who string) {
 		return
 	}
 	failed := func(err error) {
-		s.record(AuditEntry{Who: who, What: "Wake of " + s.cfg.ServerName + " for a build of " + repo + " (failed)", Result: err.Error()})
+		s.record(AuditEntry{Who: who, What: "Wake of " + s.serverName() + " for a build of " + repo + " (failed)", Result: err.Error()})
 	}
 	if s.power.Wake(failed) {
-		s.record(AuditEntry{Who: who, What: "Sent a wake to " + s.cfg.ServerName + " for a build of " + repo})
+		s.record(AuditEntry{Who: who, What: "Sent a wake to " + s.serverName() + " for a build of " + repo})
 	}
 }

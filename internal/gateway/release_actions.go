@@ -83,7 +83,7 @@ func (s *Server) checkSelf(q ActionReq, snap *snapshot.Snapshot) error {
 	running := false
 	switch q.Action {
 	case "self_upgrade", "self_rollback":
-		where = s.cfg.ServerName
+		where = s.serverName()
 		if snap != nil && snap.Install != nil {
 			inst = *snap.Install
 		}
@@ -93,7 +93,7 @@ func (s *Server) checkSelf(q ActionReq, snap *snapshot.Snapshot) error {
 	case "gateway_upgrade", "gateway_rollback":
 		where = s.cfg.GatewayName
 		if !s.cfg.Split() {
-			return errors.New("the gateway runs on " + s.cfg.ServerName + " here: upgrading " + s.cfg.ServerName + " upgrades it too")
+			return errors.New("the gateway runs on " + s.serverName() + " here: upgrading " + s.serverName() + " upgrades it too")
 		}
 		v := s.releaseView().Gateway
 		inst = v.Info

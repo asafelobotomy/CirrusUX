@@ -123,7 +123,7 @@ func (s *Server) signRecord(run BuildRun) bool {
 	if run.State != build.Passed || !run.ArtifactsReady || run.Finished == nil {
 		return false
 	}
-	rec := buildRecord{Version: 1, Server: s.cfg.ServerName, Repo: run.Repo, Ref: run.Ref, Tag: run.Tag, Commit: run.Commit,
+	rec := buildRecord{Version: 1, Server: s.serverName(), Repo: run.Repo, Ref: run.Ref, Tag: run.Tag, Commit: run.Commit,
 		Pipeline: ".cirrus/build.yml", Build: run.ID, StartedBy: "hand", Finished: run.Finished.UTC().Truncate(time.Second)}
 	if run.File != "" {
 		rec.Pipeline = ".cirrus/" + run.File + ".yml"
