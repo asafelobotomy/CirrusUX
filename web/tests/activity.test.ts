@@ -15,3 +15,8 @@ test('the file has one line for each change, whatever the text holds', () => {
   const t = asText([e('2026-11-01T20:00:00Z', 'Moved\nnotes', 'move it back')], (d) => d.toISOString().slice(0, 10));
   assert.equal(t, '2026-11-01\tyou\tMoved notes (to undo: move it back)\n');
 });
+
+test('the file says how a change ended', () => {
+  const t = asText([{ ...e('2026-11-01T20:00:00Z', 'Ran a command'), result: 'exit code 3' }], () => 'then');
+  assert.equal(t, 'then\tyou\tRan a command (exit code 3)\n');
+});

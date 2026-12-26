@@ -76,8 +76,12 @@ on. Long output loses its middle.
 
 ## What is kept and what is sent
 
-- Each action and command is in **Activity** with the app's name, commands
-  before they run. Looking isn't written down.
+- Each action and command is in **Activity** with the app's name. Commands
+  are saved there before they run, and then how they ended: the exit code,
+  that they were stopped, or that they never started. Looking isn't saved.
+- Activity shows the first 300 characters of a command and says when there
+  is more. **Show all…** has the rest, with any input the app gave it. These
+  are kept in `commands/` in the gateway's data folder.
 - Passwords, keys and tokens that are recognised are masked in what an app
   gets. With full access, names, addresses, logs and file contents are not.
   An app with a hosted model sends all it reads to that company.

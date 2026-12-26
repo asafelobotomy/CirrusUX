@@ -12,6 +12,7 @@ const (
 	pollWait    = 25 * time.Second
 	pendingMax  = 2 * time.Minute // agent never asked: server asleep or agent down
 	sentMax     = 4 * time.Minute // agent took it but didn't report (egress report: up to 3 min)
+	lateMax     = time.Hour       // how long a late answer is still taken
 	keepHistory = 50
 )
 
@@ -31,14 +32,29 @@ type Command struct {
 	// local commands run on the gateway itself (Git hosting); the agent
 	// never sees them.
 	local bool
+	// late: given up on after it was sent, but an answer still counts.
+	late bool
+	// end is how it was given up on (queue_keep.go), empty if it never was.
+	end string
 }
 
-// Queue holds commands in memory. A gateway restart drops pending ones,
-// which then show as failed in the UI; nothing runs twice.
+// finished says that nothing more can come of it.
+func (c *Command) finished() bool {
+	return !c.late && (c.State == "done" || c.State == "failed")
+}
+
+// Queue holds commands in memory, and the unfinished ones in a file as well
+// (queue_keep.go). After a gateway restart, pending ones have failed and sent
+// ones may still answer; nothing runs twice.
 type Queue struct {
 	mu     sync.Mutex
 	cmds   []*Command
 	notify chan struct{}
+	path   string // empty: no file
+	// gone are commands just given up on, for lapsed to hear of once the
+	// queue is let go.
+	gone   []Command
+	lapsed func(Command)
 }
 
 func NewQueue() *Queue { return &Queue{notify: make(chan struct{}, 1)} }
@@ -61,7 +77,10 @@ func (q *Queue) add(c *Command, state string, local bool) {
 	q.cmds = append(q.cmds, c)
 	q.expire(now)
 	q.trim()
-	q.mu.Unlock()
+	if !c.ReadOnly {
+		q.save()
+	}
+	q.unlock()
 	if !local {
 		select {
 		case q.notify <- struct{}{}:
@@ -75,7 +94,7 @@ func (q *Queue) add(c *Command, state string, local bool) {
 // nowhere to go.
 func (q *Queue) trim() {
 	for i := 0; len(q.cmds) > keepHistory && i < len(q.cmds); {
-		if s := q.cmds[i].State; s == "done" || s == "failed" {
+		if q.cmds[i].finished() {
 			q.cmds = append(q.cmds[:i], q.cmds[i+1:]...)
 		} else {
 			i++
@@ -90,7 +109,7 @@ func (q *Queue) CompleteLocal(id string, ok bool, output []string, errMsg string
 
 func (q *Queue) Get(id string) (Command, bool) {
 	q.mu.Lock()
-	defer q.mu.Unlock()
+	defer q.unlock()
 	q.expire(time.Now())
 	for _, c := range q.cmds {
 		if c.ID == id {
@@ -111,11 +130,14 @@ func (q *Queue) Next(ctx context.Context) *Command {
 			if c.State == "pending" {
 				c.State, c.sent = "sent", time.Now()
 				cc := *c
-				q.mu.Unlock()
+				if !c.ReadOnly {
+					q.save()
+				}
+				q.unlock()
 				return &cc
 			}
 		}
-		q.mu.Unlock()
+		q.unlock()
 		select {
 		case <-ctx.Done():
 			return nil
@@ -127,7 +149,7 @@ func (q *Queue) Next(ctx context.Context) *Command {
 }
 
 // Complete records the agent's result. It returns the finished command, or
-// false if it was unknown or had already expired.
+// false if it was unknown, had already ended, or was given up on too long ago.
 func (q *Queue) Complete(id string, ok bool, output []string, errMsg string) (Command, bool) {
 	return q.finish(id, false, ok, output, errMsg, nil)
 }
@@ -136,7 +158,7 @@ func (q *Queue) finish(id string, local, ok bool, output []string, errMsg string
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for _, c := range q.cmds {
-		if c.ID == id && c.State == "sent" && c.local == local {
+		if c.ID == id && (c.State == "sent" || c.late) && c.local == local {
 			c.Output, c.Error = output, errMsg
 			if undo != nil {
 				c.Undo = undo
@@ -145,19 +167,18 @@ func (q *Queue) finish(id string, local, ok bool, output []string, errMsg string
 			if !ok {
 				c.State = "failed"
 			}
-			return *c, true
+			cc := *c
+			if c.late {
+				c.late = false
+				if !ok {
+					cc.end = "" // it has its own reason now
+				}
+			}
+			if !c.ReadOnly {
+				q.save()
+			}
+			return cc, true
 		}
 	}
 	return Command{}, false
-}
-
-func (q *Queue) expire(now time.Time) {
-	for _, c := range q.cmds {
-		switch {
-		case c.State == "pending" && now.Sub(c.Created) > pendingMax:
-			c.State, c.Error = "failed", "the server didn't pick it up (asleep, or the agent isn't running)"
-		case c.State == "sent" && !c.local && now.Sub(c.sent) > sentMax:
-			c.State, c.Error = "failed", "the server took it but didn't report back"
-		}
-	}
 }

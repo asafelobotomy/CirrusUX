@@ -144,6 +144,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 		s.zone = cfg.TZ
 		store.zone = cfg.TZ
 	}
+	s.queue.open(filepath.Join(store.dir, "queue.json"), s.recordCommand)
 	s.openPeople()
 	if !cfg.Dev {
 		s.tailscaleStatus = tailscaleStatus
@@ -184,6 +185,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/ui", s.getUI)
 	api.HandleFunc("PUT /api/ui", s.putUI)
 	api.HandleFunc("GET /api/changelog", s.changelog)
+	api.HandleFunc("GET /api/changelog/{id}", s.getFullCommand)
 	api.HandleFunc("POST /api/actions", s.postAction)
 	api.HandleFunc("GET /api/actions/{id}", s.getAction)
 	api.HandleFunc("GET /api/digest", s.getDigest)
@@ -295,10 +297,16 @@ func (s *Server) record(e AuditEntry) {
 	if err := s.store.Audit(e); err != nil {
 		slog.Error("audit", "err", err)
 	}
-	if s.cfg.Changelog != "" {
-		if err := appendChangelog(s.zone, s.cfg.Changelog, e); err != nil {
-			slog.Error("changelog", "err", err)
-		}
+	s.appendChangelog(e)
+}
+
+func (s *Server) appendChangelog(e AuditEntry) {
+	if s.cfg.Changelog == "" {
+		return
+	}
+	e.At = time.Now()
+	if err := appendChangelog(s.zone, s.cfg.Changelog, e); err != nil {
+		slog.Error("changelog", "err", err)
 	}
 }
 

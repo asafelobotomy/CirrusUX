@@ -1,7 +1,7 @@
 // Changes grouped by day, and written out as a text file. No imports, so
 // the unit tests run it.
 
-interface Change { at: Date; who: string; what: string; undo?: string }
+interface Change { at: Date; who: string; what: string; undo?: string; result?: string }
 
 /** Groups changes, newest first, by the day `midnight` puts them in. */
 export function byDay<T extends Change>(list: T[], midnight: (d: Date) => number): { day: number; list: T[] }[] {
@@ -17,4 +17,4 @@ export function byDay<T extends Change>(list: T[], midnight: (d: Date) => number
 
 /** One line for each change. */
 export const asText = (list: Change[], when: (d: Date) => string): string =>
-  list.map((e) => [when(e.at), e.who, e.what.replace(/\s+/g, ' ') + (e.undo ? ` (to undo: ${e.undo})` : '')].join('\t')).join('\n') + '\n';
+  list.map((e) => [when(e.at), e.who, (e.what + (e.result ? ` (${e.result})` : '')).replace(/\s+/g, ' ') + (e.undo ? ` (to undo: ${e.undo})` : '')].join('\t')).join('\n') + '\n';

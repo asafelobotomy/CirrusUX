@@ -81,6 +81,7 @@ var routeNeeds = map[string]need{
 	"GET /api/mcp": owners, "PUT /api/mcp": owners, "POST /api/mcp/check": owners, "POST /api/mcp/apps": owners,
 	"PUT /api/mcp/apps/{id}": owners, "DELETE /api/mcp/apps/{id}": owners,
 	"GET /api/changelog":      anyone, // cut down
+	"GET /api/changelog/{id}": owners, // a connected app's whole command
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own
 	"GET /api/digest":         seeServer,
