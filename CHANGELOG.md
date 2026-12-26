@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-26
+
 ### Added
 
 - A first-launch setup in the panel: on a machine `cirrusux-setup init` has
@@ -53,7 +55,6 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Put to sleep now**, on a server that sleeps. It waits for a running job.
 - Search (Ctrl K) also finds actions, apps, repositories and past activity.
 - Activity can be filtered, searched and downloaded.
-
 - Git hosting: every failure has a code, such as `CG-301`, that stays the
   same between releases. It ends the message in the panel, in git's own
   output, in Activity and in the gateway's log. The panel links each
@@ -85,7 +86,6 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   People page lists them, so you can remove the ones that aren't yours.
   The shared password of the local address works until you switch it off.
 - Home page, theme and wallpaper are kept per login.
-
 - Git hosting: a refused push says in your terminal why and what to do,
   where git showed only its own short reason. A clone or push that fails
   after it has started says why too, instead of an HTTP status number.
@@ -102,6 +102,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   The agent's service hides home folders and makes `/etc` read-only, and that
   also stopped the helper it calls. Those commands now run in a short service
   of their own; the agent's own protection is unchanged.
+- Creating an account again under a removed one's name says that the SSH
+  keys in its kept home folder can log in. It said nobody could.
 - Updates no longer says it couldn't reach GitHub when the gateway was only
   restarted during its check, as setup does on a new machine.
 - A release's own copy of the guides (`docs/`) was missing some that the panel

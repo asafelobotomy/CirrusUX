@@ -16,7 +16,8 @@ import (
 )
 
 // accountCreate makes a login account with no password and no key: it
-// can't be used until a key is added. The comment marks it as the panel's,
+// can't be used until a key is added, unless a removed account of the same
+// name left its home folder with keys in it. The comment marks it as the panel's,
 // so only such accounts are ever removed from the panel.
 func accountCreate(ctx context.Context, name, role string) (helperapi.Result, error) {
 	passwd, _ := os.ReadFile(rootFile("etc/passwd"))
@@ -45,14 +46,30 @@ func accountCreate(ctx context.Context, name, role string) (helperapi.Result, er
 		}
 		args = append(args, "--groups", g)
 	}
+	kept := keptKeys(rootFile("home"), name)
 	if res, err := run(ctx, "useradd", append(args, "--", name)...); err != nil {
 		return res, err
 	}
-	out := []string{"created " + name + " (" + role + "): no password and no key yet, so nobody can log in as it until a key is added"}
+	out := []string{"created " + name + " (" + role + "): " + createdNote(kept)}
 	if role == "admin" {
 		out = append(out, "sudo asks for a password and "+name+" has none: set one on the server with `sudo passwd "+name+"` before it can run commands as root")
 	}
 	return helperapi.Result{Output: out}, nil
+}
+
+// keptKeys says whether a home folder that a removed account of this name
+// left behind still holds SSH keys. The new account gets that folder back,
+// and those keys log in at once.
+func keptKeys(homeDir, name string) bool {
+	fi, err := os.Lstat(filepath.Join(homeDir, name, ".ssh", "authorized_keys"))
+	return err == nil && fi.Size() > 0
+}
+
+func createdNote(kept bool) string {
+	if kept {
+		return "no password, but the home folder kept from before still has SSH keys, and they can log in now; check them on the Accounts page and remove any that shouldn't"
+	}
+	return "no password and no key yet, so nobody can log in as it until a key is added"
 }
 
 // newAccountUID picks the new account's number, so that files a removed
