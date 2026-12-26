@@ -43,6 +43,28 @@ func TestNewAccountUID(t *testing.T) {
 	}
 }
 
+// An account made again under a removed one's name gets its old keys back,
+// so the panel mustn't say that nobody can log in.
+func TestKeptKeys(t *testing.T) {
+	home := t.TempDir()
+	for name, text := range map[string]string{"back": "ssh-ed25519 AAAA back\n", "empty": ""} {
+		if err := os.MkdirAll(filepath.Join(home, name, ".ssh"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, name, ".ssh", "authorized_keys"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]bool{"back": true, "empty": false, "new": false} {
+		if got := keptKeys(home, name); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	if s := createdNote(true); strings.Contains(s, "nobody can log in") {
+		t.Errorf("kept keys can log in: %q", s)
+	}
+}
+
 func TestKeysFileRefusal(t *testing.T) {
 	for _, ok := range []string{"", ".ssh/authorized_keys", ".ssh/authorized_keys .ssh/authorized_keys2"} {
 		if err := keysFileRefusal(access.SSH{KeysFile: ok}); err != nil {

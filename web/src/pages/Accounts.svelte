@@ -89,7 +89,7 @@
       <p class="c-note"><Info />Accounts with no login shell can't use SSH: {others.slice(0, 12).map((u) => u.name).join(', ')}{others.length > 12 ? ` and ${others.length - 12} more` : ''}.</p>
     {/if}
 
-    <Card title="Add an account" subtitle="A new person who can log in over SSH and SFTP. It starts with no password and no key, so nobody can log in until you add a key.">
+    <Card title="Add an account" subtitle="A new person who can log in over SSH and SFTP. It starts with no password and no key, so nobody can log in until you add a key. A removed account's name gets its old home folder and keys back.">
       <form class="c-stack" onsubmit={(e) => { e.preventDefault(); create(); }}>
         <div class="new">
           <label class="c-field">Login name

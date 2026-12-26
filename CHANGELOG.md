@@ -90,6 +90,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   The agent's service hides home folders and makes `/etc` read-only, and that
   also stopped the helper it calls. Those commands now run in a short service
   of their own; the agent's own protection is unchanged.
+- Creating an account again under a removed one's name says that the SSH
+  keys in its kept home folder can log in. It said nobody could.
 - Updates no longer says it couldn't reach GitHub when the gateway was only
   restarted during its check, as setup does on a new machine.
 - A release's own copy of the guides (`docs/`) was missing some that the panel
