@@ -8,6 +8,7 @@
   import Dialog from '../components/Dialog.svelte';
   import { createToken, listRepos, listTokens, revokeToken, type GitToken } from './api';
   import { gitData } from './state.svelte';
+  import { mode } from '../api.svelte';
   import { ask, toast } from '../state/ui.svelte';
   import { fmtAgo, fmtDay } from '../time.svelte';
   import { Plus } from '../icons';
@@ -70,7 +71,7 @@
           <tbody>
             {#each list as t (t.id)}
               <tr>
-                <th scope="row">{t.name}{#if t.expires}<small class:c-warn={ended(t)}>{ended(t) ? 'Ended' : 'Works until'} {fmtDay(new Date(t.expires))}</small>{/if}</th>
+                <th scope="row">{t.name}{#if mode.live && t.owner !== mode.user}<small>Made as {t.owner}</small>{/if}{#if t.expires}<small class:c-warn={ended(t)}>{ended(t) ? 'Ended' : 'Works until'} {fmtDay(new Date(t.expires))}</small>{/if}</th>
                 <td><Badge tone={t.scope === 'read' ? 'neutral' : 'accent'}>{t.scope === 'read' ? 'Read only' : 'Read and write'}</Badge></td>
                 <td>{#if t.repo}<code>{t.repo}</code>{:else}All repositories{/if}</td>
                 <td title="Made {fmtDay(new Date(t.created))}">{t.lastUsed ? fmtAgo(new Date(t.lastUsed)) : 'Never'}</td>
