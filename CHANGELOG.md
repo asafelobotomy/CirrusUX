@@ -9,6 +9,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- The **App sources** card shows until when each catalogue is signed, and
+  warns from 30 days before it ends. The daily digest says so too.
+- A second address for the official CirrusStore catalogue, read when the
+  first gives nothing usable, and `CIRRUS_STORE_MIRRORS` for more. Every
+  file is checked against the official key wherever it came from.
+- `cirrusstore newest DEF.json…` for catalogue publishers: the releases
+  after each pinned image, by the rule the panel's update check uses.
+  `-write` puts the newest tag and digest in the file.
 - Generated secrets for apps: a definition can use `{{secret:name}}` for a
   password the server makes at install, such as the one between an app and
   its database. It stays the same through updates and changed settings, is

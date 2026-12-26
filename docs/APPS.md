@@ -17,6 +17,18 @@ signature, and caches them. When an app is installed, the root helper on
 the server checks the signature again against keys only root can change,
 so neither the panel nor the gateway can slip in an app or a source.
 
+A signed catalogue is valid until a date its publisher set. The **App
+sources** card shows it ("Signed until 18 May 2027"), warns from 30 days
+before, and the daily digest gets a line then too. **Check for new apps**
+fetches a fresh copy; an expired one offers no apps until then.
+
+The official catalogue has a second address, the branch its site is
+published from, which is read when the first gives nothing usable. More
+can be added with `CIRRUS_STORE_MIRRORS` (docs/CONFIG.md). A copy is as
+good as the original, because every file is checked against the same key
+and is never older than one already seen. The card says when a second
+address was used.
+
 The definition format is the same everywhere; this page describes it first,
 then how to sign and publish a catalogue.
 
@@ -333,6 +345,7 @@ or `bin/cirrusstore` in a release):
 | `cirrusstore index -key NAME.key` | Lists `apps/` in a new signed `index.json`, one serial up |
 | `cirrusstore fromssh -name NAME KEY.pub` | Prints the CirrusStore public key for an OpenSSH Ed25519 public key |
 | `cirrusstore verify -pub NAME.pub DIR` | Checks a folder the way a server will, including that the index and the envelopes agree |
+| `cirrusstore newest [-write] DEF.json…` | Asks each definition's registry for the releases after its pin, by the rule the panel's update check uses, and prints the steps and the newest one's digest. `-write` puts that tag and digest in the file; try the new version before you sign it |
 
 `-source` names the source (default: the key's name), `-days` sets the
 expiry (default 180), and `-dir` the catalogue folder (default `.`).
