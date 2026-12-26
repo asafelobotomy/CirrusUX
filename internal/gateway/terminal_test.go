@@ -123,7 +123,7 @@ func TestTerminalSession(t *testing.T) {
 		t.Error("output reaching the page didn't count as use")
 	}
 	// A second reader is turned away while the first is open.
-	if res := call(t, ts, "GET", "/api/terminal/"+opened.ID+"/output", "", actor); res.StatusCode != http.StatusConflict {
+	if res := call(t, ts, "GET", "/api/terminal/"+opened.ID+"/output?view=other", "", actor); res.StatusCode != http.StatusConflict {
 		t.Errorf("second reader: %d", res.StatusCode)
 	}
 	if res := call(t, ts, "POST", "/api/terminal/"+opened.ID+"/input", "hello there\n", actor); res.StatusCode != http.StatusNoContent {

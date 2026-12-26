@@ -99,10 +99,19 @@ codes, security keys. Nothing on the server changes to allow it.
   type `yes`. It is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
 - Every terminal call needs the panel's sign-in and the panel's own request
   header, reads included, so another site can't open or read a session.
-  A session belongs to whoever opened it, closes after 30 minutes with
-  nothing typed and no output reaching an open page (12 hours at most,
-  whatever it's doing), and at most 4 are open at once. Opening and
-  closing go in the audit log; what is typed doesn't.
+  A session belongs to whoever opened it. It goes on when the page is
+  reloaded, left or cut off, and the page shows it again with its newest
+  output (up to 512 KB, kept in the gateway's memory only). It closes after
+  30 minutes with nothing typed and no output reaching an open page (12
+  hours at most, whatever it's doing), and at most 4 are open at once.
+  Opening and closing go in the audit log; what is typed doesn't.
+- Colors, text size, copying and pasting, shortcuts and saved commands are
+  under **Terminal settings** and **Saved commands** on the page, saved with
+  your other panel settings. Every key that isn't a shortcut there goes to
+  the shell. Browsers keep Ctrl+W, Ctrl+T and Ctrl+N; in Chrome and Edge the
+  shell gets those too in full screen.
+- Programs are told the page shows every color (`COLORTERM=truecolor`) if
+  the server's sshd accepts it: `AcceptEnv COLORTERM` in sshd_config.
 - The panel's key gives whoever can sign in to the panel a shell as that
   account.
 

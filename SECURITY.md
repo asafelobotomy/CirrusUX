@@ -74,7 +74,12 @@ turn it on, and each can be left out for good:
   accepts it (on the Accounts page) can be logged in to by anyone who can
   use the panel, without a password, so accept it only for accounts you'd
   give those people anyway. Everything typed passes through the gateway,
-  so a compromised gateway could read a session while it is open.
+  so a compromised gateway could read a session while it is open. A
+  session goes on for up to 30 idle minutes after its page is closed, and
+  the same person can open it again from any device they sign in on; end it
+  to close it at once. Text pasted into it loses its escape codes, so it
+  can't run by itself in a shell that waits for Enter, and programs can't
+  read the browser's clipboard.
 - **Builds** (`BUILDS=yes`). Anyone who can push to a repository with
   builds on, or start one, runs their own commands on the server, inside
   a container with no root, no capabilities and a firewalled network

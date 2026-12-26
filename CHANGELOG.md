@@ -9,6 +9,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **A better terminal.** Up to four in tabs; nine color schemes, one of them
+  the panel's own theme; text size, cursor and scroll-back; find; copy and
+  paste with Ctrl+C and Ctrl+V; shortcuts you can change; saved commands;
+  links you can open; full screen; and a row with Esc, Tab, Ctrl and arrows
+  on phones. A paste that would run several lines at once asks first.
+- **Terminals that stay open.** Reloading, leaving the page or losing the
+  connection no longer ends a session or its output. It is there when you
+  come back, on another device too, until it has been idle for 30 minutes.
 - **Signed commits.** A commit's page says whether it is signed, and by one of the keys you list under **Signing keys**. SSH signatures with Ed25519 keys are checked on the server (docs/GIT.md "Signed commits").
 - **Links in messages.** `#12` in a commit message or a to-do links to pull request 12, and a repository can add rules such as `TICKET-` for a tracker elsewhere (docs/GIT.md "Links in messages").
 - **Dependency check.** A repository's Settings tab can look up its Go, npm, Python and Rust packages in osv.dev for known vulnerabilities. It runs only when you press Check, and sends only names and versions (docs/GIT.md "Dependency check").
@@ -143,6 +151,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- Reloading the Terminal page left its session running out of sight for 30
+  minutes. After four reloads no terminal could be opened.
+- Text pasted into the terminal could hide codes that make the shell run it
+  at once. They are taken out.
 - An action always gets an entry in Activity. One the server never picked up,
   one it didn't answer for within four minutes and one cut off by a gateway
   restart used to leave nothing. An answer that comes up to an hour late is
