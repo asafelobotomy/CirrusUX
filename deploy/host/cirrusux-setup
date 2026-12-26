@@ -11,6 +11,7 @@
 #   cirrusux-setup ftps-passwd         set the FTPS user's password (the ftps module)
 #   cirrusux-setup panel-passwd        set the password for the panel's local address (CIRRUS_LOCAL)
 #   cirrusux-setup init                answer a few questions to write host.env, then apply
+#   cirrusux-setup tailscale           install Tailscale, log in, and publish the panel on your tailnet
 #   cirrusux-setup pair                on a split setup's gateway: print a join code
 #   cirrusux-setup join                on its server: enter that code to connect the two
 #   cirrusux-setup upgrade [VERSION] [-y]   download a release, check it, apply it
@@ -56,7 +57,7 @@ list)
 	;;
 check | apply) MODE=$cmd ;;
 firewall-confirm | firewall-rollback | ssh-confirm | ssh-rollback | ftps-passwd | panel-passwd) ;;
-init | pair | join | upgrade | rollback) ;;
+init | tailscale | pair | join | upgrade | rollback) ;;
 -h | --help | help | "")
 	usage
 	exit 0
@@ -74,12 +75,22 @@ fi
 if [ "$cmd" = init ]; then
 	# shellcheck source=init.sh
 	. "$HERE/init.sh"
+	# shellcheck source=init-next.sh
+	. "$HERE/init-next.sh"
 	setup_init "$@"
 	exit 0
 fi
 load_config "$CONFIG"
 
 case "$cmd" in
+tailscale)
+	MODULE=tailscale
+	MODE=apply
+	# shellcheck source=tailscale.sh
+	. "$HERE/tailscale.sh"
+	setup_tailscale "$@"
+	exit 0
+	;;
 pair | join)
 	MODULE=$cmd
 	MODE=apply
@@ -119,7 +130,7 @@ for m in "${modules[@]}"; do
 	# Without systemd only the gateway's side is supported: the rest uses
 	# its timers, sockets and sleep hooks.
 	if is_runit; then
-		case "$m" in base | cirrusux | network) ;; *) die "the $m module needs systemd; without it (runit), only base, cirrusux (CIRRUS_ROLE=gateway) and network run" ;; esac
+		case "$m" in base | cirrusux | network | features) ;; *) die "the $m module needs systemd; without it (runit), only base, cirrusux (CIRRUS_ROLE=gateway), network and features run" ;; esac
 	fi
 done
 

@@ -17,6 +17,10 @@ repository.
 
 ## Turning it on
 
+`cirrusux-setup init` asks for it. Later, add `git` to `CIRRUS_FEATURES` and
+`features` to `HOST_MODULES` in host.env, and run `sudo cirrusux-setup apply`.
+By hand:
+
 The gateway needs `git` 2.30 or newer (`apt install git` on Debian). In
 `gateway.env`:
 

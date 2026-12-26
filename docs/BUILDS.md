@@ -15,6 +15,10 @@ when someone pushes to it. Every build is in the Changelog.
 
 ## Turning it on
 
+`cirrusux-setup init` asks for them, along with Git hosting. Later, add
+`git builds` to `CIRRUS_FEATURES` and `features` to `HOST_MODULES` (after
+`apps`) in host.env, and run `sudo cirrusux-setup apply`. By hand:
+
 Builds need Git hosting on the gateway, and the app store's container
 runtime on the server (`CONTAINER_RUNTIME`, Docker or Podman), plus
 nftables (`nft`) for the firewall rules below. In the server's

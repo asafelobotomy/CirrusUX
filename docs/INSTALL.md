@@ -24,8 +24,8 @@ fetches actions over its own outbound connection.
 - **Split setup:** an always-on Linux machine for the gateway, on the same
   LAN as the server if it should wake it with a magic packet, and
   Wake-on-LAN switched on in the server's BIOS.
-- **Sign-in:** any of [Tailscale](https://tailscale.com) on the gateway
-  machine, a reverse proxy that signs people in (Authelia, Authentik,
+- **Sign-in:** any of [Tailscale](https://tailscale.com) (setup installs it
+  and shows you the login link; an account is free), a reverse proxy that signs people in (Authelia, Authentik,
   oauth2-proxy), or the panel's own local address: HTTPS on your local
   network with a password of its own, no Tailscale needed. The panel is
   never opened to the internet.
@@ -49,26 +49,48 @@ It picks the release for this CPU (amd64 or arm64) and checks it against the
 release's `SHA256SUMS`. It unpacks the release to
 `/opt/cirrusux/releases/vX.Y.Z`, which belongs to root, and points
 `/opt/cirrusux/current` at it. Then it starts `cirrusux-setup init`, which
-asks a few questions. Its answers come from the machine where it can: the
-time zone, your Tailscale login, the wired network card. It writes
-`/etc/cirrusux/host.env`, shows what it would change, and applies it once
-you agree. Nothing changes before that.
+asks a few questions, most with an answer already filled in from the
+machine: the time zone, your Tailscale login, the wired network card. It
+writes `/etc/cirrusux/host.env`, shows what it would change, and applies it
+once you agree. Two answers act at once, because the next questions need
+them: yes to Tailscale, and `new` for a backup key.
 
-- **Single setup:** answer `1`. With Tailscale installed and logged in,
-  setup publishes the panel on your tailnet (`CIRRUS_TAILSCALE_SERVE=yes`).
-  Say yes to opening the panel straight from your local network (the
-  default without Tailscale) and setup asks for its password at the end.
-  Open the address it prints.
-- **Split setup:** answer `3` on the gateway machine and `2` on the server.
-  Then connect the two:
-  1. On the gateway, run `sudo cirrusux-setup pair`. It makes the shared
-     token, wakes the server by magic packet unless you've set another way,
-     and prints a join code.
-  2. On the server, run `sudo cirrusux-setup join` and paste the code.
+1. **Which setup:** `1` for single. For split, `3` on the gateway machine
+   first, then `2` on the server.
+2. **Tailscale:** yes installs it from Tailscale's own package repository
+   and shows a link. Open it on any device and sign in, or make an account;
+   setup carries on once the machine has joined. Skip it to use only your
+   local network or a reverse proxy.
+3. **Who may sign in, and from where:** your tailnet, your local network
+   with a password of its own, or both.
+4. **Apps, media folder, fail2ban and the virus scan.**
+5. **Backups:** `new` makes an encryption key and shows its private half
+   once. Save it in your password manager, away from this machine: backups
+   can't be opened without it, and setup keeps no copy. Or paste a public
+   key you made elsewhere (`age-keygen`), so the private half never touches
+   the server.
+6. **Optional pages:** Git hosting, builds, the terminal, accounts and
+   network changes, all off unless you name them.
 
-  The server reports its MAC address, so the gateway can wake it with
-  nothing more to copy over. The code holds the token, so don't post it
-  anywhere.
+After applying, setup finishes the rest:
+
+- If your tailnet doesn't allow HTTPS certificates yet, it shows a link that
+  switches them on, and waits.
+- It asks for the local address's password.
+- In a split setup, the gateway prints a join code, and the server asks for
+  it. The code holds the token the two share, so don't post it anywhere. The
+  server reports its MAC address, so the gateway can wake it with nothing
+  more to copy over.
+- It offers the firewall. Open the panel or a new SSH session from another
+  device before you say it works: anything but yes, or two minutes without
+  an answer, puts everything back.
+
+Each part can be run later on its own: `sudo cirrusux-setup tailscale`,
+`panel-passwd`, `pair`, `join`, or `apply` after a change to `host.env`.
+
+What setup can't do for you: switch on Wake-on-LAN in the server's BIOS, and
+switch off [key expiry](https://login.tailscale.com/admin/machines) for the
+machine in Tailscale, which otherwise logs it out after some months.
 
 No internet on the machine? Download the `.tar.gz` for its CPU and
 `SHA256SUMS` from the release page into one folder, then run
@@ -78,9 +100,8 @@ built, run
 Releases from 0.8.0 on carry these attestations; 0.7.1 was built while the
 repository was private and has only `SHA256SUMS`.
 
-Add `firewall` to `HOST_MODULES` once everything works (see "The firewall"
-below). Everything else is in the rest of this guide: every module, every
-setting, and the manual steps.
+The rest of this guide has every module, every setting, and the manual
+steps.
 
 ## From source
 
@@ -229,16 +250,19 @@ The modules:
   upgrades off (updates run when you ask, from the panel).
 - **cirrusux:** the binaries, units, sudoers rule and config files.
 - **network:** Wake-on-LAN that survives reboots, and a check that
-  Tailscale starts at boot.
+  Tailscale starts at boot and is logged in.
+- **features:** the optional pages named in `CIRRUS_FEATURES`: `git`,
+  `builds`, `terminal`, `accounts`, `network`.
 - **backup:** age-encrypted system backups on a timer that wakes a sleeping
-  server. Make the key pair on another machine (`age-keygen -o key.txt`)
-  and put only the public key (`age1…`) in `BACKUP_AGE_RECIPIENT`: the
+  server. `init` can make the key pair for you; or make it on another
+  machine (`age-keygen -o key.txt`) and put only the public key (`age1…`) in `BACKUP_AGE_RECIPIENT`: the
   server can write backups but never read them. Keep the private key safe
   and off the server, or the backups can't be restored.
 - **security:** fail2ban for SSH, and a weekly virus scan.
 - **apps:** CirrusStore, the app store: Podman (or Docker), the apps' folders and user,
   and, with Podman, the Docker filter pointed at Podman's API socket.
-  Media folders you give apps must exist first, inside `APPS_MEDIA_ROOTS`;
+  `/srv/media` is made for you. Other media folders you give apps must
+  exist first, inside `APPS_MEDIA_ROOTS`;
   one an app writes to (a sync or download folder) must belong to the
   apps' user: `sudo install -d -o cirrusux-apps -g cirrusux-apps
   /srv/media/sync`.
@@ -258,7 +282,8 @@ in `CONFIG.md`.
 
 ### The firewall
 
-The **firewall** module (add it to `HOST_MODULES` when ready) writes an
+The **firewall** module (`init` offers it at the end; or add it to
+`HOST_MODULES` when ready, with your network in `FIREWALL_ALLOW`) writes an
 nftables table of its own: LAN and tailnet only, and containers' published
 ports closed to everything else. A new ruleset rolls back after two minutes
 unless you run `sudo cirrusux-setup firewall-confirm`, and setup refuses a
@@ -309,7 +334,8 @@ Put a front end before the gateway, which signs people in, or use the
 gateway's own local address (below):
 
 - **Tailscale** (`CIRRUS_AUTH=tailscale`): with `CIRRUS_TAILSCALE_SERVE=yes`,
-  setup does this for you. By hand, set
+  setup does this for you, and `sudo cirrusux-setup tailscale` does it all,
+  installing Tailscale and logging in included. By hand, set
   `CIRRUS_SOCKET=/run/cirrusux-gateway/gateway.sock` in `gateway.env`,
   restart the gateway, and run
   `sudo tailscale serve --bg --https=443 unix:/run/cirrusux-gateway/gateway.sock`;

@@ -73,6 +73,11 @@ EOF2
 			change "create $r" "rmdir $r" mkdir -p -m 755 "$ROOT$r"
 		fi
 	done
+	# The default media folder is made here, for the apps' user. One you name
+	# must exist: it may be on a disk that isn't mounted right now.
+	if [ -z "${APPS_MEDIA_ROOTS:-}" ] && [ ! -d "$ROOT/srv/media" ]; then
+		change "create /srv/media (for apps' media)" "rmdir /srv/media" _apps_media /srv/media
+	fi
 	for r in $roots; do
 		[ -d "$ROOT$r" ] || warn "media folder $r doesn't exist yet"
 	done
@@ -119,6 +124,11 @@ _apps_user() {
 		change "create system user cirrusux-apps (apps run as it)" "userdel cirrusux-apps" \
 			useradd --system --no-create-home --shell /usr/sbin/nologin cirrusux-apps
 	fi
+}
+
+_apps_media() {
+	mkdir -p "$ROOT$1"
+	[ -n "${NO_CHOWN:-}" ] || chown cirrusux-apps: "$ROOT$1"
 }
 
 _apps_drop_podman() {

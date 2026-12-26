@@ -5,7 +5,7 @@ an app store, accounts and SSH keys, file transfer, network settings, a
 terminal in the browser, Git hosting with builds, and an assistant. It runs on the server itself, or beside a server that
 sleeps to save power, answering from the last report while it does.
 
-To install, on a Debian or Ubuntu server (Tailscale is optional: the panel can also be opened straight from your local network with a password of its own):
+To install, on a Debian or Ubuntu server (setup can install Tailscale and log it in for you; without it, the panel opens straight from your local network with a password of its own):
 
 ```bash
 curl -fsSLO https://github.com/asafelobotomy/CirrusUX/releases/latest/download/install.sh
@@ -35,7 +35,7 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `internal/githost` — Git repositories, smart HTTP and access tokens
 - `internal/build` — builds of those repositories: the pipeline file, and the locked-down container each step runs in
 - `internal/access` — the Accounts and File transfer pages: login accounts, SSH keys and sshd's settings, as read on the server
-- `deploy/host` — `cirrusux-setup`: re-runnable host modules (apps, backup, base, cirrusux, firewall, ftps, network, security, sleep, ssh, store) with a check mode
+- `deploy/host` — `cirrusux-setup`: re-runnable host modules (apps, backup, base, cirrusux, features, firewall, ftps, network, security, sleep, ssh, store) with a check mode
 - `deploy/profiles` — your own server's settings; only an example is tracked
 - `deploy/dev` — the demo snapshot for local runs
 - `scripts/bump-version.sh` — used by `make bump`

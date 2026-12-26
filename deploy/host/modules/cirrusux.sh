@@ -243,7 +243,7 @@ _cx_restart() {
 _cx_serve() {
 	local env=$ROOT/etc/cirrusux/gateway.env listen sock target
 	if ! command -v tailscale >/dev/null; then
-		warn "CIRRUS_TAILSCALE_SERVE=yes, but Tailscale isn't installed: see https://tailscale.com/download/linux"
+		warn "CIRRUS_TAILSCALE_SERVE=yes, but Tailscale isn't installed: run 'sudo cirrusux-setup tailscale'"
 		return 0
 	fi
 	sock=$(sed -n 's/^CIRRUS_SOCKET=//p' "$env" 2>/dev/null | tail -1)
@@ -281,9 +281,19 @@ _cx_socket_on() {
 	fi
 }
 
+# _cx_serve_on TARGET: the first time in a tailnet without HTTPS
+# certificates, tailscale prints a link that switches them on and waits, so
+# its output is shown, and the wait has an end. It can also print the link
+# and leave with success, so what counts is the status afterwards.
 _cx_serve_on() {
-	tailscale serve --bg --yes --https=443 "$1" >/dev/null 2>&1 ||
-		warn "tailscale serve failed: log in to Tailscale (tailscale up) and switch on HTTPS certificates in the tailnet's admin console, then apply again"
+	local wait=${CIRRUS_SERVE_WAIT:-20}
+	if [ -t 1 ]; then
+		wait=${CIRRUS_SERVE_WAIT:-600}
+		say "    If a link appears below, open it to allow HTTPS in your tailnet. Setup waits for it."
+	fi
+	timeout --foreground "$wait" tailscale serve --bg --yes --https=443 "$1" </dev/null 2>&1 | sed 's/^/    | /' || true
+	tailscale serve status 2>/dev/null | grep -qF "${1#unix:}" ||
+		warn "the panel isn't on the tailnet yet: log in to Tailscale (sudo cirrusux-setup tailscale), switch on HTTPS certificates at https://login.tailscale.com/admin/dns, then run 'sudo cirrusux-setup apply cirrusux'"
 }
 
 # _cx_local opens the panel on the local network (CIRRUS_LOCAL=yes): the

@@ -9,7 +9,8 @@
 #   NET_TAILSCALED_FLAGS=""      tailscaled's flags, e.g. "--no-logs-no-support"
 #                                (FLAGS= in /etc/default/tailscaled; restarts it)
 #
-# Logging in to Tailscale needs a browser, so setup only reports it. Without
+# Installing Tailscale and logging in is `cirrusux-setup tailscale` (init runs
+# it for you): this module only reports what's missing. Without
 # systemd (runit), tailscaled is never started or restarted, and
 # Wake-on-LAN is skipped.
 
@@ -48,7 +49,7 @@ EOF2
 
 	if [ "${NET_TAILSCALE:-yes}" = yes ]; then
 		if ! command -v tailscale >/dev/null; then
-			warn "Tailscale isn't installed: see https://tailscale.com/download/linux"
+			warn "Tailscale isn't installed: 'sudo cirrusux-setup tailscale' installs it and logs in (NET_TAILSCALE=no if you don't want it)"
 			return 0
 		fi
 		if is_runit; then
@@ -64,7 +65,7 @@ EOF2
 		if tailscale status --json 2>/dev/null | grep -q '"BackendState": *"Running"'; then
 			ok "Tailscale logged in"
 		else
-			warn "Tailscale isn't logged in: run 'sudo tailscale up' once"
+			warn "Tailscale isn't logged in: run 'sudo cirrusux-setup tailscale' once"
 		fi
 		_net_tailscale_set
 		_net_tailscaled_flags

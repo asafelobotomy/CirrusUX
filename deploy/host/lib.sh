@@ -328,3 +328,53 @@ ts_status() {
 }
 ts_self_dns() { ts_status | sed -n 's/.*"DNSName": *"\([^"]*\)".*/\1/p' | head -1 | sed 's/\.$//'; }
 ts_login() { ts_status | sed -n 's/.*"LoginName": *"\([^"]*\)".*/\1/p' | head -1; }
+# ts_state: Running, NeedsLogin, Stopped…, or nothing without Tailscale.
+ts_state() { ts_status | sed -n 's/.*"BackendState": *"\([^"]*\)".*/\1/p' | head -1; }
+
+# ts_serving: whether this machine publishes anything with tailscale serve.
+ts_serving() { tailscale serve status 2>/dev/null | grep -q proxy; }
+
+# _env_set FILE KEY VALUE: set KEY in an env file, in place (keeping its
+# owner and mode), uncommenting `#KEY=` or appending when it isn't there.
+# Done in the shell, so the value never shows in the process list.
+_env_set() {
+	local f=$1 key=$2 val=$3 line done=no tmp
+	tmp=$(mktemp)
+	while IFS= read -r line || [ -n "$line" ]; do
+		if [ "$done" = no ] && { [[ $line == "$key="* ]] || [[ $line == "#$key="* ]]; }; then
+			line="$key=$val"
+			done=yes
+		fi
+		printf '%s\n' "$line"
+	done <"$f" >"$tmp"
+	[ "$done" = yes ] || printf '%s=%s\n' "$key" "$val" >>"$tmp"
+	cat "$tmp" >"$f"
+	rm -f "$tmp"
+}
+
+# _env_get FILE KEY: KEY's value, or nothing.
+_env_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1; }
+
+# _env_change FILE WHAT KEY=VALUE...: one logged change, backed up first.
+_env_change() {
+	local f=$1 what=$2
+	shift 2
+	change "$what" "restore $f.bak-$STAMP" _env_apply "$f" "$@"
+}
+
+_env_apply() {
+	local f=$1 kv
+	shift
+	backup "$f"
+	for kv; do _env_set "$f" "${kv%%=*}" "${kv#*=}"; done
+}
+
+# _restart_or_start UNIT: restart a running unit for its new settings, or
+# apply the cirrusux module, which starts it once nothing is left to fill in.
+_restart_or_start() {
+	if unit_active "$1"; then
+		change "restart $1 (new settings)" "—" restart_unit "$1"
+	else
+		"$HERE/cirrusux-setup" apply cirrusux
+	fi
+}
