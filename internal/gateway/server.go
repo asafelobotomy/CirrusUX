@@ -225,6 +225,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/store/refresh", s.refreshStore)
 	api.HandleFunc("POST /api/store/preview", s.previewSource)
 	api.HandleFunc("POST /api/apps/preview", s.previewApp)
+	api.HandleFunc("POST /api/apps/pin", s.pinImage)
 	api.HandleFunc("GET /api/updates", s.getUpdates)
 	api.HandleFunc("POST /api/updates/check", s.checkUpdates)
 	api.HandleFunc("GET /api/release", s.getRelease)

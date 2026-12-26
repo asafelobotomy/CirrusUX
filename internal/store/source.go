@@ -18,6 +18,9 @@ const (
 	// BuiltIn names the apps compiled into the binaries: always there, and
 	// trusted without a signature.
 	BuiltIn = "built-in"
+	// Own names the apps the owner described themselves, on a server whose
+	// root allows it (APPS_OWN). Nobody signed them.
+	Own = "own"
 	// SourcesDir holds the third-party sources the server trusts, one
 	// <name>.source file each, written by cirrusux-setup's store module.
 	SourcesDir = "/etc/cirrusux/store.d"
@@ -69,6 +72,9 @@ func OfficialSource() Source {
 	return s
 }
 
+// Reserved reports a name no third-party source may take.
+func Reserved(name string) bool { return name == Official || name == BuiltIn || name == Own }
+
 // ParseSource reads a store.d/<name>.source file:
 //
 //	url=https://example.org/catalogue/
@@ -76,7 +82,7 @@ func OfficialSource() Source {
 //
 // key may be given more than once, for a key being replaced.
 func ParseSource(name string, b []byte) (Source, error) {
-	if !ValidName(name) || name == Official || name == BuiltIn {
+	if !ValidName(name) || Reserved(name) {
 		return Source{}, fmt.Errorf("source name %q: lowercase letters, digits and -, and not %s", name, Official)
 	}
 	s := Source{Name: name}
@@ -156,7 +162,7 @@ func (s Source) Info() Info {
 // ignores the snapshot's URL and keys and uses the embedded ones; with none
 // embedded yet it has no keys and so can't be fetched.
 func FromInfo(in Info) (Source, error) {
-	if !ValidName(in.Name) {
+	if !ValidName(in.Name) || in.Name == Own {
 		return Source{}, fmt.Errorf("source name %q", in.Name)
 	}
 	// The official source is the one built into this binary: its URL and

@@ -1,6 +1,7 @@
 package appjob
 
 import (
+	"errors"
 	"fmt"
 
 	"cirrusux/internal/catalogue"
@@ -25,6 +26,12 @@ func (e *Env) resolve(r Request) (catalogue.App, origin, error) {
 	rec, err := e.record(r.App)
 	hasRec := err == nil
 	if r.Definition != nil {
+		if r.Source == store.Own {
+			return e.ownApp(r, rec, hasRec)
+		}
+		if hasRec && rec.Source == store.Own {
+			return catalogue.App{}, origin{}, fmt.Errorf("%s is an app of your own: remove it before installing another in its place", rec.Name)
+		}
 		src, ok := e.source(r.Source)
 		if !ok {
 			return catalogue.App{}, origin{}, fmt.Errorf("%s isn't a CirrusStore source this server trusts", r.Source)
@@ -49,6 +56,30 @@ func (e *Env) resolve(r Request) (catalogue.App, origin, error) {
 		return e.recorded(r.App, rec.PreviousSource, rec.PreviousSerial, rec.PreviousDefinition)
 	}
 	return e.recorded(r.App, rec.Source, rec.Serial, rec.Definition)
+}
+
+// ownApp is a definition the owner wrote: taken only when root allows it,
+// and never in the place of an app from a catalogue.
+func (e *Env) ownApp(r Request, rec Record, hasRec bool) (catalogue.App, origin, error) {
+	none := func(err error) (catalogue.App, origin, error) { return catalogue.App{}, origin{}, err }
+	if !e.OwnApps {
+		return none(errors.New("this server doesn't take apps of your own: root turns them on with APPS_OWN=yes (docs/APPS.md)"))
+	}
+	if b, ok := e.find(r.App); ok {
+		return none(fmt.Errorf("CirrusUX has an app with the id %s already (%s): pick another name", b.ID, b.Name))
+	}
+	var min int64
+	if hasRec {
+		if rec.Source != store.Own {
+			return none(fmt.Errorf("%s came from a catalogue: its definition can't be replaced with one of your own", rec.Name))
+		}
+		min = rec.Serial
+	}
+	a, err := store.OpenOwn(r.App, *r.Definition, min)
+	if err != nil {
+		return none(err)
+	}
+	return a.Def, origin{Source: store.Own, Serial: a.Serial, Signed: r.Definition}, nil
 }
 
 // recorded is a definition a record kept, or the built-in one if it kept

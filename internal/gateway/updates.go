@@ -92,6 +92,9 @@ func (s *Server) checkApp(ctx context.Context, a snapshot.App) AppUpdate {
 		res.Error = "not in CirrusStore's catalogue"
 		return res
 	}
+	if len(a.Services) > 0 {
+		return res // its containers move together, with a newer definition
+	}
 	tags, err := s.registry.Tags(ctx, image)
 	if err != nil {
 		res.Error = err.Error()

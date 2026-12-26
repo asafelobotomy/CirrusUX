@@ -76,6 +76,7 @@ export { default as SquareTerminal } from '@lucide/svelte/icons/square-terminal'
 export { default as Network } from '@lucide/svelte/icons/network';
 export { default as Users } from '@lucide/svelte/icons/users';
 export { default as KeyRound } from '@lucide/svelte/icons/key-round';
+export { default as ArrowLeft } from '@lucide/svelte/icons/arrow-left';
 export { default as ArrowLeftRight } from '@lucide/svelte/icons/arrow-left-right';
 export { default as UserLock } from '@lucide/svelte/icons/user-lock';
 export { default as Globe } from '@lucide/svelte/icons/globe';

@@ -56,7 +56,7 @@ func previewSourceInput(req SourcePreviewRequest) (store.Source, error) {
 	if !store.ValidName(name) {
 		return store.Source{}, errors.New("the name: 2 to 31 lowercase letters, digits and -, starting with a letter")
 	}
-	if name == store.Official || name == store.BuiltIn {
+	if store.Reserved(name) {
 		return store.Source{}, fmt.Errorf("%q is CirrusUX's own; pick another name", name)
 	}
 	u, err := store.CheckURL(strings.TrimSpace(req.URL))

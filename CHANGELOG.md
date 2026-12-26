@@ -39,6 +39,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Resources**: a page with processor, memory and network use over the last
   day or week, for the server and for each app. The Home page has cards for
   processor and memory. The history stays on the gateway for 7 days.
+- **Apps with several containers.** A definition can list a database and
+  other helpers in `services`, on a network of their own, installed, backed
+  up, updated and removed as one app. docs/examples/immich.json is one.
+  Such a definition needs `minVersion` 0.16.0 (docs/APPS.md).
+- **Your own images.** CirrusStore can run an image no catalogue has, from a
+  form or a definition you paste, with the same limits as every app. Off
+  until root sets `APPS_OWN=yes` (docs/APPS.md "Your own images").
 - **Backup copies in a second place.** Each encrypted backup can also be
   sent to another machine over SFTP, or to an S3 bucket, with its own number
   of copies to keep. Off until you choose a place (docs/BACKUPS.md).

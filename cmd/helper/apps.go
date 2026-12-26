@@ -48,7 +48,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 	archive := c.archiveDir()
 	sources, _ := storeSources(c)
 	return &appjob.Env{
-		Runtime: rt, Catalogue: cat, Sources: sources, Now: time.Now,
+		Runtime: rt, Catalogue: cat, Sources: sources, OwnApps: c.OwnApps, Now: time.Now,
 		Host: catalogue.Host{
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
 			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, BindAddress: c.AppsBind,
@@ -84,7 +84,7 @@ func appsInfo(c conf) (helperapi.AppsInfo, error) {
 		}
 	}
 	_, sources := storeSources(c)
-	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: groups, Sources: sources}, nil
+	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: groups, Sources: sources, OwnApps: c.OwnApps}, nil
 }
 
 // appJob takes the oldest request the agent left, checks it in full, and

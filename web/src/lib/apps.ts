@@ -50,6 +50,19 @@ export function appName(container: string): string {
   return KNOWN[base]?.name ?? base.charAt(0).toUpperCase() + base.slice(1);
 }
 
+/** The installed app a container belongs to: "immich.database" is Immich's.
+ *  An app's id has no dot. */
+export function ownerOf<T extends { id: string }>(container: string, installed: T[]): T | undefined {
+  const dot = container.indexOf('.');
+  return dot > 0 ? installed.find((a) => a.id === container.slice(0, dot)) : undefined;
+}
+
+/** A container's name for people, with its app's. */
+export function containerLabel(container: string, installed: { id: string; name: string }[]): string {
+  const a = ownerOf(container, installed);
+  return a ? `${a.name}: ${container.slice(a.id.length + 1)}` : appName(container);
+}
+
 function hash(s: string): number {
   let h = 0;
   for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -72,7 +85,7 @@ export function tilesFor(
     };
   });
   const others = containers
-    .filter((c) => c.port && !installed.some((a) => a.id === c.name))
+    .filter((c) => c.port && !installed.some((a) => a.id === c.name) && !ownerOf(c.name, installed))
     .map((c) => {
       const k = KNOWN[baseName(c.name)];
       return {

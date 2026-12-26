@@ -13,7 +13,9 @@ const everyField = `{"id":"demo","name":"Demo","description":"d","group":"Apps",
 "volumes":[{"name":"data","path":"/data","kind":"data"},{"name":"media","path":"/media","kind":"media","label":"Films"}],
 "devices":[{"path":"/dev/dri","why":"Video","hostGroups":["render"],"optional":true}],
 "env":[{"name":"A","value":"x"},{"name":"B","choices":["one","two"],"default":"one","label":"Pick"}],
-"check":{"port":"web","path":"/health"},"minVersion":"0.1.0"}`
+"check":{"port":"web","path":"/health"},"minVersion":"0.16.0",
+	"services":[{"name":"db","image":"docker.io/library/db","tag":"1.0.0","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000",
+		"command":["serve"],"env":[{"name":"A","value":"b"}],"volumes":[{"name":"db","path":"/var/db","kind":"data","label":"Database"}]}]}`
 
 // inject returns one copy of v per string in it, each with that string
 // changed by f, and the path to it.
@@ -91,6 +93,8 @@ func TestRenderersKeepToOneLine(t *testing.T) {
 	a.Name = "Demo\n[Service]\nExecStartPre=/bin/true"
 	a.Env[1].Choices = []string{"one\nPodmanArgs=--privileged"}
 	a.Env[1].Default = a.Env[1].Choices[0]
+	a.Services[0].Command = []string{"x\nExecStartPre=/bin/true"}
+	a.Services[0].Env[0].Value = "x\nPodmanArgs=--privileged"
 	p, err := Resolve(a, Options{Media: map[string]string{"media": "/srv/media/films"}}, host)
 	if err != nil {
 		t.Fatal(err)
@@ -99,14 +103,14 @@ func TestRenderersKeepToOneLine(t *testing.T) {
 		services := 0
 		for _, line := range strings.Split(out, "\n") {
 			l := strings.TrimSpace(line)
-			if strings.HasPrefix(l, "PodmanArgs") || strings.HasPrefix(l, "ExecStartPre") {
+			if strings.HasPrefix(l, "PodmanArgs") && !strings.HasPrefix(l, "PodmanArgs=--network-alias=") || strings.HasPrefix(l, "ExecStartPre") {
 				t.Errorf("%s: a definition added the line %q", name, l)
 			}
 			if l == "[Service]" {
 				services++
 			}
 		}
-		if name == "unit" && services != 1 {
+		if name == "unit" && services != len(a.Services)+1 {
 			t.Errorf("unit has %d [Service] sections", services)
 		}
 	}

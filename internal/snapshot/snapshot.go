@@ -184,6 +184,11 @@ type App struct {
 	// Image is the image its recorded definition names, so updates can be
 	// looked for when no catalogue lists the app any more.
 	Image string `json:"image,omitempty"`
+	// Services are the containers it runs beside its main one, by name.
+	Services []string `json:"services,omitempty"`
+	// Own is the definition of an app the owner described themselves: no
+	// catalogue has it.
+	Own *catalogue.App `json:"own,omitempty"`
 	// Options are the owner's choices it runs with; Change settings starts
 	// from them.
 	Options *catalogue.Options `json:"options,omitempty"`

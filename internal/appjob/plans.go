@@ -112,7 +112,7 @@ func (e *Env) newNeeds(oldPlan, newPlan catalogue.Plan) error {
 
 // ownFolders creates and hands over the plan's folders inside the app's own.
 func (e *Env) ownFolders(p catalogue.Plan, appDir string) error {
-	for _, m := range p.Mounts {
+	for _, m := range p.AllMounts() {
 		if !strings.HasPrefix(m.Host, appDir+"/") {
 			continue // the owner's media folders: never created or changed
 		}

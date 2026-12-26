@@ -4,7 +4,8 @@ import { now } from '../time.svelte';
 import { mode } from '../api.svelte';
 import { refreshSoon } from '../sync.svelte';
 import { BUILT_IN, cleanOptions, newFolders, sourceLabel, type AppOptions, type CatalogueApp } from '../catalogue';
-import { demoConfigure, demoJob, store, type ArchiveEntry } from './store.svelte';
+import { definitionOf } from '../store/own';
+import { demoConfigure, demoJob, demoOwn, store, type ArchiveEntry } from './store.svelte';
 import { d3, offline, sendAction } from './send';
 
 
@@ -27,6 +28,30 @@ export function confirmInstall(app: CatalogueApp, options: AppOptions, preview: 
       void sendAction({ action: 'app_install', args: { app: app.id, store: app.source || BUILT_IN, options: JSON.stringify(cleanOptions(app, options)) } }, `Started installing ${app.name}`).then(() =>
         refreshSoon(),
       );
+    },
+  });
+}
+
+/** Installs an app of the owner's own, or puts a changed definition in the
+ *  place of the one it runs with. */
+export function confirmOwn(app: CatalogueApp, options: AppOptions, change: boolean, preview: { file: string; content: string } | null): void {
+  if (offline()) return;
+  const all = app.services?.length ? `${app.services.length + 1} images` : `${app.image}:${app.tag}`;
+  ask({
+    title: change ? `Change ${app.name}?` : `Install ${app.name}?`,
+    body: change
+      ? `Downloads ${all}, stops ${app.name} to back up its settings and data, then starts it with the file below. If that fails, what runs now comes back.${d3()}`
+      : `Nobody has checked this app: only run images you trust. Downloads ${all}, writes the file below and starts it.${d3()}`,
+    command: `cirrusux-helper app-job (${change ? 'update' : 'install'} ${app.id})`,
+    undo: change ? undefined : `Remove ${app.name}; its folder is archived`,
+    confirmLabel: change ? 'Change' : 'Install',
+    changelog: `Started ${change ? 'changing' : 'installing'} ${app.name}`,
+    preview: preview ?? undefined,
+    run: () => {
+      if (!mode.live) return demoOwn(app, change);
+      // A change sends every choice: one left out would stay as it was.
+      const sent = change ? options : cleanOptions(app, options);
+      void sendAction({ action: 'app_own', args: { app: app.id, definition: JSON.stringify(definitionOf(app)), options: JSON.stringify(sent) } }, `Started ${change ? 'changing' : 'installing'} ${app.name}`).then(() => refreshSoon());
     },
   });
 }

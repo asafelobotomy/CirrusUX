@@ -38,6 +38,9 @@ const upgradeCmd = "sudo cirrusux-setup upgrade"
 
 // agentRefuses says why an action can't go to the agent, or "" if it can.
 func (s *Server) agentRefuses(action string, snap *snapshot.Snapshot) string {
+	if action == "app_own" {
+		action = "app_install" // what the agent gets (own.go)
+	}
 	c := compatOf(s.protocol, snap)
 	if isSelfAction(action) {
 		// Upgrading is the way out of a mismatch, so it isn't held back by
