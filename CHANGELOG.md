@@ -18,7 +18,6 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   and can delete for good everything deleted more than 30 days ago.
 - Git hosting: the Branches tab lists refs a push made that are neither
   branches nor tags, such as `refs/notes/commits`.
-
 - Git hosting: **releases** kept on this server. A tag gets a title, notes
   and files to download, on the repository's new Releases tab, with drafts,
   pre-releases and notes written from the commits. A pipeline's `release:`
