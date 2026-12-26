@@ -1,7 +1,7 @@
 // Sample builds for demo mode, shaped like the gateway's answers.
 import { ApiError } from '../api.svelte';
 import { now } from '../time.svelte';
-import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo } from '../git/builds';
+import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo, Starter } from '../git/builds';
 
 const min = 60_000;
 const at = (minsAgo: number) => new Date(now().getTime() - minsAgo * min).toISOString();
@@ -18,6 +18,14 @@ function runs(): BuildRun[] {
         { name: 'test', image: 'node:24', state: 'failed', started: at(41), finished: at(39), exit: 1 },
         { name: 'build', image: 'node:24', state: 'skipped' },
       ],
+      reports: {
+        tests: { total: 42, failed: 2, skipped: 1, seconds: 8.4, failures: [
+          { suite: 'header', name: 'colours meet the contrast check', seconds: 0.2, message: 'expected 3.9 to be at least 4.5\n    at tests/header.test.js:18:12' },
+          { suite: 'gallery', name: 'loads the next page of photos', seconds: 5.1, message: 'timed out after 5000 ms' },
+        ], slowest: [{ suite: 'gallery', name: 'loads the next page of photos', seconds: 5.1 }, { suite: 'gallery', name: 'shows every photo', seconds: 1.3 }] },
+        coverage: { covered: 812, total: 1004, min: 75 },
+      },
+      compared: { builds: 10, failedBefore: [0, 3], coverage: 82.1, coverageRef: 'main' },
     },
     {
       id: 'b000000000000001', repo: 'website', ref: 'main', commit: sha(11), subject: 'Update the photo gallery',
@@ -28,6 +36,7 @@ function runs(): BuildRun[] {
         { name: 'build', image: 'node:24', state: 'passed', started: at(60 * 26 - 3), finished: at(60 * 26 - 4), exit: 0 },
       ],
       artifacts: { files: 1, bytes: 41_200_000 }, artifactsReady: true, record: true,
+      reports: { tests: { total: 41, failed: 0, skipped: 1, seconds: 7.9 }, coverage: { covered: 820, total: 999 } },
     },
     ...older,
   ];
@@ -136,6 +145,10 @@ export async function getBuildLog(id: string, from: number): Promise<BuildLog> {
 const withSize = (r: BuildRun): BuildRun => ({ ...r, logSize: (LOGS[r.id] ?? '').length });
 
 export const getBuildSettings = async (_repo: string): Promise<BuildSettings> => ({ onPush: true, wake: false, onSchedule: true });
+
+export const getStarter = async (_repo: string): Promise<Starter> => ({
+  kind: 'node', file: '.cirrus/build.yml', text: 'steps:\n  - name: test\n    image: node:24\n    commands:\n      - npm ci\n      - npm test\n',
+});
 
 export const listSecrets = async (_repo: string): Promise<SecretInfo[]> => [
   { name: 'DEPLOY_TOKEN', updated: new Date(Date.now() - 3 * 86_400_000).toISOString() },

@@ -40,6 +40,8 @@ type Host struct {
 	sizes map[string]sizeEntry
 	// history is each repository's commits, as last counted (history.go).
 	history map[string]historyEntry
+	// releaseMu lets one change to any release be written at a time.
+	releaseMu sync.Mutex
 
 	// mergesTrees: git can merge without a working copy (2.38 or newer),
 	// which merging a pull request needs (merge.go).

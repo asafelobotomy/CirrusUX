@@ -1,20 +1,11 @@
 package githost
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
-
-func codeOf(err error) Code {
-	var e *Error
-	if errors.As(err, &e) {
-		return e.Code
-	}
-	return ""
-}
 
 // pullRepo is a repository with main and a branch "work" two commits ahead.
 func pullRepo(t *testing.T) (*Host, string) {

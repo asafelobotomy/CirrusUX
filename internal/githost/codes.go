@@ -39,6 +39,9 @@ const (
 	CodeTagProtected  Code = "CG-210"
 	CodeTagsUnread    Code = "CG-211"
 
+	CodeBuildRequired Code = "CG-220"
+	CodeBuildsUnread  Code = "CG-221"
+
 	CodeNoRepo       Code = "CG-301"
 	CodeRepoName     Code = "CG-302"
 	CodeRepoExists   Code = "CG-303"
@@ -53,6 +56,16 @@ const (
 	CodeEmpty        Code = "CG-312"
 	CodeNoTrash      Code = "CG-313"
 	CodePurgeConfirm Code = "CG-314"
+
+	CodeNoRelease         Code = "CG-321"
+	CodeReleaseExists     Code = "CG-322"
+	CodeReleaseText       Code = "CG-323"
+	CodeReleaseFileName   Code = "CG-324"
+	CodeReleaseFileExists Code = "CG-325"
+	CodeNoReleaseFile     Code = "CG-326"
+	CodeReleaseFull       Code = "CG-327"
+	CodeReleaseUpload     Code = "CG-328"
+	CodeReleaseTagHere    Code = "CG-329"
 
 	CodePullDenied  Code = "CG-411"
 	CodePullNoRepo  Code = "CG-412"

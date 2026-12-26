@@ -203,6 +203,14 @@ var gitActionSpecs = map[string]actionSpec{
 	},
 }
 
+// whoKey holds who asked for a local action, for one that needs to know.
+type whoKey struct{}
+
+func whoAsked(ctx context.Context) string {
+	who, _ := ctx.Value(whoKey{}).(string)
+	return who
+}
+
 func deleteRef(s *Server, ctx context.Context, name, ref string) (*ActionReq, []string, error) {
 	sha, err := s.git.DeleteRef(ctx, name, ref)
 	return gitUndo("git_ref_restore", gitArgs{"name": name, "ref": ref, "sha": sha}), nil, err
@@ -252,7 +260,7 @@ func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 	}
 	ctx, cancel := context.WithTimeout(s.baseContext(), limit)
 	defer cancel()
-	undo, out, err := spec.local(s, ctx, args)
+	undo, out, err := spec.local(s, context.WithValue(ctx, whoKey{}, c.Who), args)
 	msg := ""
 	if err != nil {
 		undo = nil

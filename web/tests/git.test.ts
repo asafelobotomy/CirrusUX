@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '../src/lib/git/diff.ts';
 import { fmtBytes } from '../src/lib/format.ts';
 import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
+import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../src/lib/git/results.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
+import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
 import { MAX_TITLE, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
@@ -58,6 +60,7 @@ test('git routes round-trip', () => {
     ['notes/commit/abc123', { repo: 'notes', tab: 'commit', sha: 'abc123' }],
     ['notes/branches', { repo: 'notes', tab: 'branches' }],
     ['notes/tags', { repo: 'notes', tab: 'tags' }],
+    ['notes/releases', { repo: 'notes', tab: 'releases' }],
     ['notes/settings', { repo: 'notes', tab: 'settings' }],
   ];
   for (const [sub, route] of cases) {
@@ -150,6 +153,30 @@ test('the panel follows a build until its log and kept files are here', () => {
   assert.equal(stillChanging({ ...kept, finished: '2026-01-01T11:40:00Z' }, 10, at), false);
 });
 
+test('test results and coverage read plainly', () => {
+  const t = { total: 42, failed: 0, skipped: 0, seconds: 1 };
+  assert.equal(testsLine(t), 'All 42 tests passed');
+  assert.equal(testsLine({ ...t, failed: 2, skipped: 1 }), '2 of 41 tests failed, 1 skipped');
+  assert.equal(testsLine({ ...t, total: 1 }), '1 test passed');
+  assert.equal(testsLine({ ...t, total: 3, skipped: 3 }), 'Every test was skipped (3)');
+  assert.equal(testsLine({ ...t, total: 0 }), 'No tests ran');
+  assert.equal(percent({ covered: 9999, total: 10000 }), 99.9);
+  assert.equal(percent({ covered: 0, total: 0 }), 0);
+  assert.equal(coverageMove({ covered: 80, total: 100 }, { builds: 0, coverage: 79, coverageRef: 'main' }), '1 point more than main');
+  assert.equal(coverageMove({ covered: 80, total: 100 }, { builds: 0, coverage: 82.5, coverageRef: 'main' }), '2.5 points less than main');
+  assert.equal(coverageMove({ covered: 80, total: 100 }, undefined), '');
+  assert.deepEqual(failedBefore(0, { builds: 10, failedBefore: [0, 3] }), { text: "New: it didn't fail in the last 10 builds", fresh: true });
+  assert.equal(failedBefore(1, { builds: 10, failedBefore: [0, 3] })!.fresh, false);
+  assert.equal(failedBefore(0, { builds: 0 }), null);
+});
+
+test('a commit shows the worst of its newest builds', () => {
+  const run = (id: string, state: string, file?: string) => ({ id, state, file, commit: 'a' }) as BuildRun;
+  assert.equal(commitRun([run('3', 'passed'), run('2', 'failed'), run('1', 'passed', 'nightly')], 'a')!.id, '3');
+  assert.equal(commitRun([run('3', 'passed'), run('1', 'failed', 'nightly')], 'a')!.id, '1');
+  assert.equal(commitRun([run('3', 'passed')], 'b'), undefined);
+});
+
 test('an error code is found in a message and linked', () => {
   assert.deepEqual(splitCode("There's no repository called notes (CG-301)"), { before: "There's no repository called notes (", code: 'CG-301', after: ')' });
   assert.deepEqual(splitCode('Pushed to notes: main (refused, CG-201), side'), { before: 'Pushed to notes: main (refused, ', code: 'CG-201', after: '), side' });
@@ -227,4 +254,13 @@ test('the ways to merge on offer', () => {
   assert.match(mergeBlock({ clean: false, forward: false, clashes: [], oldGit: true }, 'main', 'work'), /older than 2\.38/);
   assert.equal(mergeBlock({ clean: true, forward: true, clashes: [], oldGit: true }, 'main', 'work'), '');
   assert.equal(settleCommands({ base: 'main', head: 'work' }, 'homeserver').split('\n')[2], 'git merge homeserver/main');
+});
+
+test('tag names', () => {
+  for (const ok of ['v1.0.0', 'app/v1', '1.0-rc.1', 'a@b']) assert.ok(validRefName(ok), ok);
+  for (const no of ['', '-x', 'a b', 'a..b', '/a', 'a/', 'a.', 'a.lock', 'a//b', 'a@{b', 'a~1', 'a^', 'a:b', 'a?', 'a*', 'a[', 'a\\b', 'a\nb']) assert.ok(!validRefName(no), no);
+  assert.ok(isPrerelease('v1.2.0-rc.1') && !isPrerelease('v1.2.0') && !isPrerelease('app-1.0'));
+  assert.equal(nextTag(['v1.9.0', 'v1.10.2', 'nightly', 'v2.0.0-rc.1']), 'v1.10.3');
+  assert.equal(nextTag(['1.4', '1.3']), '1.5');
+  assert.equal(nextTag(['nightly']), '');
 });

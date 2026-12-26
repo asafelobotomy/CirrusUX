@@ -143,20 +143,27 @@ func (h *Host) Info(ctx context.Context, name string) (Repo, error) {
 		t, _ := unixTime(f[2])
 		r.Branches = append(r.Branches, Branch{Name: f[0], Commit: f[1], Time: t, Subject: f[3]})
 	}
-	out, err = h.run(ctx, h.path(name), refsLimit, "for-each-ref", "--sort=-creatordate",
-		"--format=%(refname:short)%00%(objectname)%00%(*objectname)%00%(creatordate:unix)", "refs/tags")
+	r.Tags, err = h.tags(ctx, name)
+	return r, err
+}
+
+// tags is a repository's tags, newest first.
+func (h *Host) tags(ctx context.Context, name string) ([]Tag, error) {
+	list := []Tag{}
+	out, err := h.run(ctx, h.path(name), refsLimit, "for-each-ref", "--sort=-creatordate",
+		"--format=%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(creatordate:unix)%00%(taggername)%00%(if)%(contents:signature)%(then)1%(end)%00%(contents:subject)", "refs/tags")
 	if err != nil {
-		return r, err
+		return list, err
 	}
-	for _, f := range records(out, 4) {
+	for _, f := range records(out, 7) {
 		t, _ := unixTime(f[3])
-		commit := f[1]
+		tag := Tag{Name: f[0], Commit: f[1], Time: t}
 		if f[2] != "" { // an annotated tag: the commit it points at
-			commit = f[2]
+			tag.Commit, tag.Annotated, tag.Tagger, tag.Signed, tag.Subject = f[2], true, f[4], f[5] != "", f[6]
 		}
-		r.Tags = append(r.Tags, Tag{Name: f[0], Commit: commit, Time: t})
+		list = append(list, tag)
 	}
-	return r, nil
+	return list, nil
 }
 
 // records splits git's output into lines of n NUL-separated fields.

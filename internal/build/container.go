@@ -61,7 +61,11 @@ func ContainerName(job string, step int) string {
 func RunArgs(r Request, i int, workspace, cache, secrets string, lim Limits) []string {
 	s := r.Pipeline.Steps[i]
 	mem := strconv.Itoa(lim.MemoryMB) + "m"
-	args := []string{"run", "--rm", "--name", ContainerName(r.Job, i), "--network", Network}
+	network := Network
+	if len(s.Services) > 0 {
+		network = "container:" + ServiceName(r.Job, i, 0)
+	}
+	args := []string{"run", "--rm", "--name", ContainerName(r.Job, i), "--network", network}
 	args = append(args, userArgs(s, lim.Modules)...)
 	args = append(args,
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g",

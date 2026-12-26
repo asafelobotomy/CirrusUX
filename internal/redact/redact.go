@@ -10,7 +10,7 @@ type rule struct {
 }
 
 // Order matters: secrets first, so a token that contains a path-like or
-// IP-like fragment is masked as a whole.
+// IP-like fragment is masked as a whole. rules are the secrets.
 var rules = []rule{
 	{regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+`), "Bearer [secret]"},
 	// key=value / key: value pairs whose key looks secret
@@ -19,6 +19,14 @@ var rules = []rule{
 	{regexp.MustCompile(`\bAGE-SECRET-KEY-[A-Z0-9]+`), "[secret]"},
 	{regexp.MustCompile(`\btskey-[A-Za-z0-9-]+`), "[secret]"},
 	{regexp.MustCompile(`\bxai-[A-Za-z0-9]{20,}`), "[secret]"},
+	{regexp.MustCompile(`\b(?:sk|pk|rk)-[A-Za-z0-9_-]{20,}`), "[secret]"},
+	{regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abprs])[-_][A-Za-z0-9_-]{16,}`), "[secret]"},
+	{regexp.MustCompile(`\bAKIA[A-Z0-9]{16}\b`), "[secret]"},
+}
+
+// The rest masks what identifies the server or could be a secret of a
+// shape not known above.
+var wide = []rule{
 	// long opaque tokens (hex or base64-ish, 32+ chars)
 	{regexp.MustCompile(`\b[A-Fa-f0-9]{32,}\b`), "[token]"},
 	{regexp.MustCompile(`\b[A-Za-z0-9+/_-]{40,}={0,2}`), "[token]"},
@@ -38,6 +46,18 @@ var rules = []rule{
 
 // String masks secrets, addresses and paths in s.
 func String(s string) string {
+	s = Secrets(s)
+	for _, r := range wide {
+		s = r.re.ReplaceAllString(s, r.with)
+	}
+	return s
+}
+
+// Secrets masks only what is a secret by its shape or its name: keys,
+// tokens, passwords and private keys. Addresses, paths and long strings
+// such as commit hashes are left as written. It is for what a person types
+// into the chat, and for server data sent to a model on their own network.
+func Secrets(s string) string {
 	for _, r := range rules {
 		s = r.re.ReplaceAllString(s, r.with)
 	}

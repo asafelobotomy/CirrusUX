@@ -38,11 +38,13 @@
   let push = $state<PushMode>('off');
   let schedNow = $state<PushMode>('off');
   let sched = $state<PushMode>('off');
+  let requireNow = $state(false);
+  let require = $state(false);
   let tagNow = $state('');
   let tagFrom = $state('');
   $effect(() => {
     void gitData.v;
-    getBuildSettings(repo.name).then((s) => { pushNow = push = pushMode(s); schedNow = sched = scheduleMode(s); tagNow = tagFrom = s.tagFrom ?? ''; }, () => {});
+    getBuildSettings(repo.name).then((s) => { pushNow = push = pushMode(s); schedNow = sched = scheduleMode(s); tagNow = tagFrom = s.tagFrom ?? ''; requireNow = require = !!s.require; }, () => {});
   });
 
   const dflt = $derived(repo.defaultBranch || 'The default branch');
@@ -53,6 +55,8 @@
     ...(wakes ? [{ v: 'wake' as PushMode, push: 'On every push, waking the server if it sleeps', sched: 'At those times, waking the server if it sleeps' }] : []),
   ]);
   const saveBuilds = () => confirmGit({ action: 'git_build_settings', args: { name: repo.name, ...settingsArgs(push, sched, tagFrom) } }, reload);
+  // Only this setting changes: the others go as they are saved.
+  const saveRequire = () => confirmGit({ action: 'git_build_settings', args: { name: repo.name, ...settingsArgs(pushNow, schedNow, tagNow), require: require ? 'yes' : 'no' } }, reload);
   const saveProtect = (m: string, t: string) => confirmGit({ action: 'git_protect', args: { name: repo.name, mode: m, ...(repo.protectTags ? { tags: t } : {}) } }, reload);
   const builds = $derived(has('builds') || !mode.live);
 </script>
@@ -96,6 +100,16 @@
         </div>
         <p class="muted c-small">A push builds the branches its pipeline file names, or every branch if it names none.</p>
         <div><Button type="submit" variant="primary" disabled={push === pushNow && sched === schedNow}>Save…</Button></div>
+      </form>
+    </Card>
+    <Card title="Tests before the default branch" subtitle="Work goes to another branch first, builds there, and reaches {dflt} once every build of that commit has passed.">
+      <form class="c-stack" onsubmit={(e) => { e.preventDefault(); saveRequire(); }}>
+        <div class="opts">
+          <label><input type="radio" bind:group={require} value={false} /><span><code>{dflt}</code> takes any commit</span></label>
+          <label><input type="radio" bind:group={require} value={true} /><span><code>{dflt}</code> only takes commits that passed their builds</span></label>
+        </div>
+        {#if require && pushNow === 'off'}<p class="c-note"><Info />Builds on push are off, so each commit has to be built by hand before it can go to {dflt}.</p>{/if}
+        <div><Button type="submit" variant="primary" disabled={require === requireNow}>Save…</Button></div>
       </form>
     </Card>
     {#if mayChange}<Secrets {repo} />{/if}

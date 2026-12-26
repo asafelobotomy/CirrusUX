@@ -64,11 +64,41 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Delete tag ${a.tag}?`, body: `Its commit stays in ${a.name} for at least 30 days, so this can be undone from Activity.`,
     confirmLabel: 'Delete tag', danger: true, changelog: `Deleted tag ${a.tag} from ${a.name}`, undo: 'Put the tag back',
   }),
+  git_tag_create: (a) => ({
+    title: `Make the tag ${a.tag}?`, body: `It names the commit ${a.ref || 'the default branch'} is at now, in ${a.name}. Pipelines that list it under tags: build it, if builds on push are on.`,
+    confirmLabel: 'Make the tag', changelog: `Made the tag ${a.tag} in ${a.name}`, undo: 'Delete the tag',
+  }),
+  git_release_delete: (a) => ({
+    title: `Delete the release ${a.tag}?`, body: `Its notes and files go; the tag stays, and so does a copy on GitHub. This can be undone from Activity for 30 days.`,
+    confirmLabel: 'Delete the release', danger: true, changelog: `Deleted the release ${a.tag} of ${a.name}`, undo: 'Put the release back',
+  }),
+  git_release_restore: (a) => ({
+    title: `Put back the release ${a.tag}?`, body: `It comes back to ${a.name} with its files.`, confirmLabel: 'Put back',
+    changelog: `Put back the release ${a.tag} of ${a.name}`, undo: 'Delete it again',
+  }),
+  git_release_file_delete: (a) => ({
+    title: `Delete ${a.file}?`, body: `It goes from the release ${a.tag}. This can be undone from Activity for 30 days.`,
+    confirmLabel: 'Delete the file', danger: true, changelog: `Deleted ${a.file} from the release ${a.tag} of ${a.name}`, undo: 'Put the file back',
+  }),
+  git_release_file_restore: (a) => ({
+    title: `Put back ${a.file}?`, body: `It comes back to the release ${a.tag}.`, confirmLabel: 'Put back',
+    changelog: `Put back ${a.file} in the release ${a.tag} of ${a.name}`, undo: 'Delete it again',
+  }),
   git_ref_restore: (a) => ({
     title: `Restore ${short(a.ref)} in ${a.name}?`, body: `Points ${short(a.ref)} at the commit it had before it was deleted.`,
     confirmLabel: 'Restore', changelog: `Restored ${short(a.ref)} in ${a.name}`, undo: 'Delete it again',
   }),
   git_build_settings: (a) => {
+    if (a.require) {
+      const on = a.require === 'yes';
+      return {
+        title: on ? `Only let passed commits onto the default branch of ${a.name}?` : `Let any commit onto the default branch of ${a.name}?`,
+        body: on ? 'A push that moves the default branch to a commit is refused until the builds of that commit have passed. Push it to another branch first. Bringing commits in from GitHub is not held back.' : 'Pushes to the default branch are no longer held back by builds.',
+        confirmLabel: 'Save',
+        changelog: `For ${a.name}: the default branch ${on ? 'only takes commits that passed' : 'takes any commit'}`,
+        undo: 'Put the old setting back',
+      };
+    }
     const when = [a.on_push === 'yes' ? 'on push' : '', a.on_schedule === 'yes' ? 'at the times its pipelines list' : ''].filter(Boolean).join(' and ');
     const wake = a.wake === 'yes' ? ', waking the server if it sleeps' : '';
     const tags = a.tag_from ? ` A push that changes the version in ${a.tag_from} on the default branch tags that commit v<version>.` : '';

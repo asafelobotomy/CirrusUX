@@ -123,6 +123,9 @@ says where that is allowed:
 - **No branch can be rewritten.**
 - **Any branch can be rewritten.**
 
+The default branch can also be held to commits that passed their builds:
+[Only tested commits on the default branch](BUILDS.md#only-tested-commits-on-the-default-branch).
+
 A refused push says `non-fast-forward` and `CG-201`, and Activity lists it as
 refused. git's switch for this covers a whole push, so one push that
 rewrites the default branch together with another branch is refused for
@@ -145,6 +148,59 @@ deleted on the panel's Tags tab, which can be undone.
 Both are worth keeping on a repository that is copied to GitHub: nothing
 there is ever overwritten, so a branch or tag rewritten here stops being
 copied, and a release would no longer match its tag.
+
+## Tags and releases
+
+**New tag** on the Tags tab names a commit: the newest of a branch, or any
+by its ID. With a message it is an annotated tag that says who made it, with
+the name and first address of your Git profile. It starts the builds a
+pushed tag would, and a tag that is there is never moved.
+
+### Releases
+
+A **release** is a tag with a title, notes and files to download, on the
+repository's **Releases** tab. A build can make one
+([BUILDS.md](BUILDS.md#releases)), or you can:
+
+- **New release** takes a tag that is there, or a new name and where to
+  make it. Notes you leave empty become the list of commits since the
+  release before.
+- **A draft** is seen only by those who may change the repository. It makes
+  no tag until you publish it, and then at the commit it was made at.
+- **A pre-release** is for trying out: it is never the *latest* one. A
+  tag such as `v1.2.0-rc.1` starts as one. The latest is the highest
+  version among the others, or the newest where the tags aren't versions.
+- **Add files** takes any file, up to 2 GB each and 200 a release. A file
+  that is there isn't replaced: delete it first.
+- A repository that is copied to GitHub can have the release there too,
+  if you tick it. Later changes to the title or notes aren't sent.
+
+Releases are kept in the repository's own folder, so they follow it through
+a rename, a delete and a restore, and are in its backups. They count
+towards its size, and stay until you delete them. Git itself never sees
+them: a clone doesn't bring them, and an import doesn't either.
+
+### Releases from a script
+
+Releases are served beside the clone address, with the same sign-in: an
+access token that can read can download, and one that can write can make
+releases. `latest` stands for the latest one.
+
+```sh
+at=https://homeserver.example.ts.net/git/notes/releases
+curl -fLO -u "x:$TOKEN" $at/latest/download/notes.tar.gz      # or $at/download/v1.4.0/notes.tar.gz
+curl -f   -u "x:$TOKEN" $at                                   # all of them, as JSON; also $at/latest, $at/tag/v1.4.0
+
+# Make one, then add a file to it
+curl -f -u "x:$TOKEN" -H 'Content-Type: application/json' \
+  -d '{"tag": "v1.4.0", "target": "main", "message": "Notes 1.4", "notes": "What changed."}' $at
+curl -f -u "x:$TOKEN" -T notes.tar.gz $at/download/v1.4.0/notes.tar.gz
+```
+
+Making one takes `tag`, and if you like `target` and `message` (for a tag
+that isn't there), `title`, `notes`, `draft`, `prerelease` and `github`.
+The JSON gives each file's size and SHA-256. A build step can't reach this
+address, since steps can't reach your network: it uses `release:` instead.
 
 ## Pull requests
 
@@ -311,8 +367,8 @@ are all still part of it. A public repository needs no token for this.
 **Copy now** sends everything GitHub lacks at once, whatever the rule and
 the builds say; still without force.
 
-The same token publishes [releases](BUILDS.md#releases-on-github) for
-pipelines that ask for one, on repositories whose copying is on.
+The same token publishes [releases](BUILDS.md#releases-on-github) there,
+on repositories whose copying is on.
 
 This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),
@@ -331,6 +387,9 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Copy to GitHub: a repository's address and rule, the server's rule | Set the old one again. What was already copied stays on GitHub |
 | Merge a pull request | Put the branch back and reopen the pull request, while the merge is its newest commit and hasn't been copied to GitHub |
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
+| Make a tag | Delete it |
+| Make a release, or add a file to one | Delete it. The tag stays |
+| Delete a release or one of its files | Put it back, for 30 days |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 
 Pushes are written to Activity too, with who pushed (or which token)

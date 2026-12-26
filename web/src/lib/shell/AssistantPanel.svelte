@@ -54,6 +54,7 @@
   <aside class="panel" role={modal ? 'dialog' : 'complementary'} aria-modal={modal ? 'true' : undefined} transition:fly={{ x: 40, duration: 220 }} aria-label="Assistant">
     <header>
       <h2 class="title"><Sparkles size={17} />{mode.assistant.name}</h2>
+      <a class="full" href="#/chat" onclick={() => (ui.assistantOpen = false)}>Open the chat page</a>
       <Button variant="ghost" size="sm" aria-label="Close {mode.assistant.name}" onclick={() => (ui.assistantOpen = false)}>{#snippet icon()}<X />{/snippet}</Button>
     </header>
 
@@ -95,7 +96,7 @@
       <input bind:this={input} bind:value={q} placeholder="Ask about {mode.server}" aria-label="Ask about {mode.server}" />
       <button class="send" aria-label="Send" type="submit" disabled={!q.trim() || chat.thinking}><CornerDownLeft size={16} /></button>
     </form>
-    <p class="policy">It reads summaries only, with addresses and paths masked. Anything that changes the server comes back to you to confirm.</p>
+    <p class="policy">A quick question about {mode.server}: everything sent is masked, and nothing here is saved. Anything that changes the server comes back to you to confirm. For longer or general conversations, use the chat page.</p>
   </aside>
 {/if}
 
@@ -111,6 +112,7 @@
   header { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--border); }
   .title { display: inline-flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 600; }
   .title > :global(svg) { color: var(--accent); }
+  .full { margin-left: auto; margin-right: 6px; font-size: 0.834rem; font-weight: 600; }
   .msgs { flex: 1; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
   .intro { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
   .intro h3 { font-size: 1.134rem; font-weight: 600; }

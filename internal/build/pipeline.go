@@ -44,6 +44,7 @@ const (
 	MaxFileBytes   = 64 << 10
 	DefaultMinutes = 30
 	MaxMinutes     = 360
+	MaxRetries     = 5
 )
 
 // Pipeline is a checked pipeline file. It is also what travels, as JSON,
@@ -73,6 +74,9 @@ type Pipeline struct {
 	Sources []Source `json:"sources,omitempty"`
 	// Schedule is when the pipeline builds by itself (schedule.go).
 	Schedule []string `json:"schedule,omitempty"`
+	// Reports are the test results and coverage to read when the steps
+	// are over (reports.go).
+	Reports *Reports `json:"reports,omitempty"`
 }
 
 // Step runs its commands, in order, in a fresh container of Image, with
@@ -98,10 +102,21 @@ type Step struct {
 	// carry on, and pass, when this step fails.
 	Always       bool `json:"always,omitempty"`
 	AllowFailure bool `json:"allowFailure,omitempty"`
+	// Group is the name of the step a matrix made this one from. When one
+	// of a group fails, the rest of it still runs (matrix.go).
+	Group string `json:"group,omitempty"`
+	// Services run beside the step (services.go).
+	Services []Service `json:"services,omitempty"`
+	// Minutes is the step's own time limit, 0 for the pipeline's alone.
+	// Retries is how many more times a failing step is tried.
+	Minutes int `json:"minutes,omitempty"`
+	Retries int `json:"retries,omitempty"`
 }
 
 var (
-	stepNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}$`)
+	// A service's name is also a host name.
+	serviceNameRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$`)
+	stepNameRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}$`)
 	// An image reference: optional registry host[:port]/, lower-case path,
 	// optional :tag, optional @sha256:digest.
 	imageRe         = regexp.MustCompile(`^(?:[a-zA-Z0-9][a-zA-Z0-9.-]*(?::[0-9]{1,5})?/)?[a-z0-9]+(?:[._-]+[a-z0-9]+)*(?:/[a-z0-9]+(?:[._-]+[a-z0-9]+)*)*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(?:@sha256:[0-9a-f]{64})?$`)
@@ -128,7 +143,7 @@ func Parse(src []byte) (Pipeline, error) {
 	if !ok {
 		return Pipeline{}, fmt.Errorf("the file should start with steps:")
 	}
-	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule", "release"); err != nil {
+	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule", "release", "reports"); err != nil {
 		return Pipeline{}, err
 	}
 	p := Pipeline{Minutes: DefaultMinutes}
@@ -172,16 +187,26 @@ func Parse(src []byte) (Pipeline, error) {
 	if p.Release, err = readRelease(top["release"]); err != nil {
 		return Pipeline{}, err
 	}
+	if p.Reports, err = readReports(top["reports"]); err != nil {
+		return Pipeline{}, err
+	}
 	steps, ok := top["steps"].([]any)
 	if !ok {
 		return Pipeline{}, fmt.Errorf("steps: write a list of steps, each starting with - name:")
 	}
 	for i, raw := range steps {
-		st, err := readStep(i, raw)
+		variants, group, err := expandMatrix(i, raw)
 		if err != nil {
 			return Pipeline{}, err
 		}
-		p.Steps = append(p.Steps, st)
+		for _, v := range variants {
+			st, err := readStep(i, v)
+			if err != nil {
+				return Pipeline{}, err
+			}
+			st.Group = group
+			p.Steps = append(p.Steps, st)
+		}
 	}
 	return p, p.Validate()
 }
@@ -223,6 +248,9 @@ func (p Pipeline) Validate() error {
 	if err := checkRelease(p.Release, p.Artifacts); err != nil {
 		return err
 	}
+	if err := checkReports(p.Reports); err != nil {
+		return err
+	}
 	if len(p.Steps) == 0 {
 		return fmt.Errorf("steps: there are none")
 	}
@@ -240,8 +268,8 @@ func (p Pipeline) Validate() error {
 			return fmt.Errorf("%s: two steps have this name", where)
 		}
 		seen[s.Name] = true
-		if len(s.Image) > 255 || !imageRe.MatchString(s.Image) {
-			return fmt.Errorf("%s: image: %q isn't an image name such as golang:1.25 or docker.io/library/node:24", where, s.Image)
+		if err := checkImage(where, s.Image); err != nil {
+			return err
 		}
 		if len(s.Commands) == 0 || len(s.Commands) > MaxCommands {
 			return fmt.Errorf("%s: commands: 1 to %d", where, MaxCommands)
@@ -254,16 +282,39 @@ func (p Pipeline) Validate() error {
 		if err := checkSecretNames(where, s); err != nil {
 			return err
 		}
-		if len(s.Env) > MaxEnv {
-			return fmt.Errorf("%s: env: up to %d", where, MaxEnv)
+		if err := checkEnv(where, s.Env); err != nil {
+			return err
 		}
-		for k, v := range s.Env {
-			if !envKeyRe.MatchString(k) || ReservedName(k) {
-				return fmt.Errorf("%s: env %s: names are letters, digits and _, and HOME, CI, PATH and CIRRUS_… are CirrusUX's", where, k)
-			}
-			if len(v) > MaxEnvValueLen || strings.ContainsAny(v, "\x00\n\r") {
-				return fmt.Errorf("%s: env %s: one line of text, up to %d characters", where, k, MaxEnvValueLen)
-			}
+		if err := checkServices(where, s.Services); err != nil {
+			return err
+		}
+		if s.Group != "" && !stepNameRe.MatchString(s.Group) {
+			return fmt.Errorf("%s: bad matrix name", where)
+		}
+		if s.Minutes < 0 || s.Minutes > MaxMinutes || s.Retries < 0 || s.Retries > MaxRetries {
+			return fmt.Errorf("%s: timeout: up to %d hours, and retries: up to %d", where, MaxMinutes/60, MaxRetries)
+		}
+	}
+	return nil
+}
+
+func checkImage(where, image string) error {
+	if len(image) > 255 || !imageRe.MatchString(image) {
+		return fmt.Errorf("%s: image: %q isn't an image name such as golang:1.25 or docker.io/library/node:24", where, image)
+	}
+	return nil
+}
+
+func checkEnv(where string, env map[string]string) error {
+	if len(env) > MaxEnv {
+		return fmt.Errorf("%s: env: up to %d", where, MaxEnv)
+	}
+	for k, v := range env {
+		if !envKeyRe.MatchString(k) || ReservedName(k) {
+			return fmt.Errorf("%s: env %s: names are letters, digits and _, and HOME, CI, PATH and CIRRUS_… are CirrusUX's", where, k)
+		}
+		if len(v) > MaxEnvValueLen || strings.ContainsAny(v, "\x00\n\r") {
+			return fmt.Errorf("%s: env %s: one line of text, up to %d characters", where, k, MaxEnvValueLen)
 		}
 	}
 	return nil

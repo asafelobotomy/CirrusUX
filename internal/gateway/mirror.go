@@ -83,6 +83,9 @@ type mirrorStore struct {
 	// (builds_release.go, builds_record.go).
 	gitHub   *gitHub
 	buildKey buildKey
+	// releasing lets one release go to GitHub at a time, so two builds of
+	// a tag add to one release there.
+	releasing sync.Mutex
 }
 
 func openMirror(path string) *mirrorStore {

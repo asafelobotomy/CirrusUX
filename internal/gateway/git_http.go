@@ -104,6 +104,10 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/git/")
+	if repo, what, ok := releaseAddress(rest); ok {
+		s.gitReleases(w, r, caller, repo, what)
+		return
+	}
 	repo, push, ok := gitService(rest, r.URL.Query(), r.Method)
 	if !ok {
 		s.gitRefuse(w, r, "", githost.Errf(githost.CodeAddress, "This isn't an address git can clone from or push to"))
@@ -164,8 +168,8 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	receiving := push && r.Method == http.MethodPost
 	if receiving {
 		head, body = peekPush(r, body)
-		if tags, unreadable := s.git.RefusedTags(ctx, repo, head); unreadable || len(tags) > 0 {
-			s.record(AuditEntry{Who: caller.Label, Area: people.Code, What: refusePush(w, body, repo, head, tags, unreadable)})
+		if x := s.refuses(ctx, repo, head); x != nil {
+			s.record(AuditEntry{Who: caller.Label, Area: people.Code, What: refusePush(w, body, repo, head, x)})
 			return
 		}
 	}

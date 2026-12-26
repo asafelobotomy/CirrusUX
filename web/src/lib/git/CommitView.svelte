@@ -5,13 +5,14 @@
   import FileDiffs from './FileDiffs.svelte';
   import BuildBadge from './BuildBadge.svelte';
   import type { BuildRun } from './builds';
+  import { commitRun } from './results';
   import { getCommit } from './api';
   import { gitHref } from './diff';
   import { fmtDayTime } from '../time.svelte';
 
   let { repo, sha, runs }: { repo: string; sha: string; runs: BuildRun[] } = $props();
   const detail = $derived(getCommit(repo, sha));
-  const run = $derived(runs.find((b) => b.commit === sha));
+  const run = $derived(commitRun(runs, sha));
 </script>
 
 {#await detail}

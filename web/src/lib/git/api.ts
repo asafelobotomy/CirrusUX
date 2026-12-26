@@ -4,7 +4,7 @@ import { api, mode } from '../api.svelte';
 import * as demo from '../demo/git';
 import * as demoBuilds from '../demo/builds';
 import * as demoActivity from '../demo/gitActivity';
-import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo } from './builds';
+import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo, Starter } from './builds';
 import type { GitActivity } from './people';
 import type { MirrorView } from './mirror';
 import * as demoPulls from '../demo/pulls';
@@ -19,7 +19,8 @@ export interface RepoSummary {
   empty: boolean;
 }
 export interface Branch { name: string; commit: string; subject: string; time: string }
-export interface Tag { name: string; commit: string; time: string }
+/** annotated: made with a message, which says who made it. signed isn't checked here. */
+export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
 export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off' }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
@@ -118,6 +119,10 @@ export const copyToGitHub = (name: string): Promise<{ done: string }> =>
   api(repoPath(name) + '/mirror/copy', { method: 'POST' });
 export const startBuild = (name: string, ref: string, pipeline = 'build'): Promise<BuildRun> =>
   api(repoPath(name) + '/builds', { method: 'POST', body: JSON.stringify({ ref, pipeline }) });
+export const againBuild = (id: string): Promise<BuildRun> =>
+  api(`/api/git/builds/${encodeURIComponent(id)}/again`, { method: 'POST' });
+export const getStarter = (name: string): Promise<Starter> =>
+  mode.live ? api(repoPath(name) + '/starter') : demoBuilds.getStarter(name);
 export const cancelBuild = (id: string): Promise<BuildRun> =>
   api(`/api/git/builds/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
 
