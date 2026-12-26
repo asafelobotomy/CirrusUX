@@ -29,7 +29,7 @@ export interface Branch { name: string; commit: string; subject: string; time: s
 /** annotated: made with a message, which says who made it. signed isn't checked here. */
 export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
-export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[]; /** What a push may bring. */ rules?: { secrets: boolean; maxFileMB: number; blocked: string[] } }
+export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[]; /** What a push may bring. */ rules?: { secrets: boolean; maxFileMB: number; blocked: string[] }; /** Words that become links in messages. */ links?: { prefix: string; url: string }[] }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
 export interface Blob { path: string; size: number; binary: boolean; tooLarge: boolean; text: string }
@@ -43,7 +43,9 @@ export interface FileDiff {
   binary: boolean;
   patch: string;
 }
-export interface CommitDetail extends Commit { message: string; files: FileDiff[]; truncated: boolean }
+/** verified: by a listed key. unknown: by a key that isn't listed. bad: doesn't hold. unchecked: a kind the server doesn't check. */
+export interface Signature { state: 'verified' | 'unknown' | 'bad' | 'unchecked'; kind: 'ssh' | 'gpg'; key?: string }
+export interface CommitDetail extends Commit { message: string; files: FileDiff[]; truncated: boolean; signature?: Signature }
 export interface Trashed { id: string; name: string; deletedAt: string; size: number }
 export interface GitToken { id: string; name: string; owner: string; scope: 'read' | 'read-write'; created: string; lastUsed?: string; repo?: string; expires?: string }
 
@@ -111,6 +113,18 @@ export const changePull = (name: string, n: number, change: { title?: string; bo
 export const addNote = (name: string, n: number, body: string): Promise<PullDetail> =>
   api(`${repoPath(name)}/pulls/${n}/notes`, { method: 'POST', body: JSON.stringify({ body }) });
 export const deleteNote = (name: string, n: number, id: number): Promise<PullDetail> => api(`${repoPath(name)}/pulls/${n}/notes/${id}`, { method: 'DELETE' });
+
+// The dependency check: what osv.dev knows against the versions in the lock files.
+export interface DepsResult { at: string; commit: string; files: string[]; packages: number; left?: number; found: { ecosystem: string; name: string; version: string; ids: string[] }[] }
+export const getDeps = (name: string): Promise<DepsResult | null> =>
+  mode.live ? api<{ last?: DepsResult }>(repoPath(name) + '/deps').then((v) => v.last ?? null) : Promise.resolve(null);
+export const checkDeps = (name: string): Promise<DepsResult> => api<{ last: DepsResult }>(repoPath(name) + '/deps/check', { method: 'POST' }).then((v) => v.last);
+
+// The owner's public signing keys.
+export interface SigningKey { line: string; fingerprint: string }
+export const getSigningKeys = (): Promise<SigningKey[]> => (mode.live ? api<{ list: SigningKey[] }>('/api/git/signing-keys').then((v) => v.list) : Promise.resolve([]));
+export const putSigningKeys = (keys: string[]): Promise<SigningKey[]> =>
+  api<{ list: SigningKey[] }>('/api/git/signing-keys', { method: 'PUT', body: JSON.stringify({ keys }) }).then((v) => v.list);
 
 // A repository's to-do list. Each call answers with the whole list.
 export interface Todo { id: number; text: string; done: boolean; created: string; closed?: string }

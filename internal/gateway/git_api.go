@@ -36,6 +36,8 @@ func (s *Server) gitRoutes(api routes) {
 	api.HandleFunc("GET /api/git/repos/{name}/last", on(s.gitLast))
 	s.pullRoutes(api, on)
 	s.todoRoutes(api, on)
+	s.depsRoutes(api, on)
+	s.signingRoutes(api, on)
 	s.webhookRoutes(api, on)
 	api.HandleFunc("GET /api/git/repos/{name}/blame", on(s.gitBlame))
 	api.HandleFunc("PUT /api/git/repos/{name}/file", on(s.gitFilePut))
@@ -163,7 +165,17 @@ func (s *Server) gitCommits(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) gitCommit(w http.ResponseWriter, r *http.Request) {
 	d, err := s.git.CommitDetail(r.Context(), r.PathValue("name"), r.PathValue("sha"))
-	gitReply(w, d, err)
+	if err != nil {
+		gitError(w, err)
+		return
+	}
+	// Whether it is signed is told beside it; a failure to read that
+	// doesn't hide the commit.
+	sig, _ := s.git.Signature(r.Context(), r.PathValue("name"), d.SHA, s.signing.keys())
+	writeJSON(w, struct {
+		githost.Detail
+		Signature *githost.Signature `json:"signature,omitempty"`
+	}{d, sig})
 }
 
 var fileSafe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)

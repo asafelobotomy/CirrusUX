@@ -113,7 +113,7 @@
     {:else if route.tab === 'commits'}
       {#key ref}<Commits repo={r} {ref} {runs} />{/key}
     {:else if route.tab === 'commit' && route.sha}
-      <CommitView repo={r.name} sha={route.sha} {runs} branches={r.branches.map((b) => b.name)} defaultBranch={r.defaultBranch} mayChange={change} />
+      <CommitView repo={r.name} sha={route.sha} {runs} branches={r.branches.map((b) => b.name)} defaultBranch={r.defaultBranch} mayChange={change} rules={r.links ?? []} />
     {:else if route.tab === 'pulls'}
       <Pulls repo={r} {pulls} error={pullsError} mayChange={change} />
     {:else if route.tab === 'pull-new'}
@@ -121,7 +121,7 @@
     {:else if route.tab === 'pull' && route.pull}
       {#key route.pull}<PullView repo={r} number={route.pull} view={route.view} {runs} mayChange={change} />{/key}
     {:else if route.tab === 'todo'}
-      <Todos repo={r.name} mayChange={change} />
+      <Todos repo={r.name} mayChange={change} rules={r.links ?? []} />
     {:else if route.tab === 'builds'}
       <Builds repo={r} />
     {:else if route.tab === 'branches' || route.tab === 'tags'}

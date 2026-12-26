@@ -47,6 +47,14 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Delete old repositories for good?`, body: `Those deleted more than ${a.days} days ago go, with their history, releases and pull requests. This can't be undone.`,
     confirmLabel: 'Delete for good', danger: true, changelog: `Deleted for good the repositories that were deleted more than ${a.days} days ago`,
   }),
+  git_links: (a) => {
+    const rules = (a.links ?? '').split(' ').filter(Boolean).map((r) => r.split('=')[0]);
+    return {
+      title: `Change the link rules of ${a.name}?`,
+      body: rules.length ? `In commit messages and to-dos of ${a.name}, words that start with ${rules.join(', ')} and end in a number become links. No commit is changed.` : `Only #12 stays a link, to pull request 12. No commit is changed.`,
+      confirmLabel: 'Save', changelog: rules.length ? `Set ${rules.length} link rules in ${a.name}` : `Removed the link rules of ${a.name}`, undo: 'Put the old rules back',
+    };
+  },
   git_push_rules: (a) => {
     const parts = [a.secrets === 'off' ? "keys and tokens aren't looked for" : 'keys and tokens are refused'];
     if (Number(a.max_file) > 0) parts.push(`no file over ${a.max_file} MiB`);

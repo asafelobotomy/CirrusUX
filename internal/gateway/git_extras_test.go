@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,6 +16,7 @@ import (
 
 	"cirrusux/internal/build"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/sshsig"
 )
 
 func TestTodoList(t *testing.T) {
@@ -158,5 +160,80 @@ func TestWebhooksAndBuildsByToken(t *testing.T) {
 	p.s.webhooks.rename("journal", "notes")
 	if w := do(p.h, "DELETE", at+"/"+view.List[0].ID, "", actor); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"list":[]`) {
 		t.Errorf("remove: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestSignedCommitsLinksAndDependencies(t *testing.T) {
+	p := newPushRepo(t)
+	p.push("main", map[string]string{"a.txt": "one\n", "go.mod": "module x\n\nrequire golang.org/x/text v0.3.0\n", "requirements.txt": "django==3.2.1\n"})
+	sha := runGit(t, p.work, "rev-parse", "HEAD")
+
+	// Signing keys: public Ed25519 keys only.
+	_, key, _ := ed25519.GenerateKey(nil)
+	line := sshsig.PublicKey(key.Public().(ed25519.PublicKey))
+	if w := do(p.h, "PUT", "/api/git/signing-keys", `{"keys":["ssh-rsa AAAA"]}`, actor); w.Code != http.StatusBadRequest {
+		t.Errorf("an RSA key: %d %s", w.Code, w.Body)
+	}
+	if w := do(p.h, "PUT", "/api/git/signing-keys", `{"keys":["`+line+` me@laptop","","`+line+`"]}`, actor); w.Code != http.StatusOK || strings.Count(w.Body.String(), "SHA256:") != 1 || !strings.Contains(w.Body.String(), "me@laptop") {
+		t.Errorf("keys: %d %s", w.Code, w.Body)
+	}
+	if w := do(p.h, "GET", "/api/git/repos/notes/commit/"+sha, "", owner); w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"signature"`) || !strings.Contains(w.Body.String(), `"files"`) {
+		t.Errorf("an unsigned commit: %d %s", w.Code, w.Body)
+	}
+
+	// Link rules.
+	for _, bad := range []string{"1x=https://e.example/<num>", "T-=https://e.example/", "T-=javascript:alert(<num>)", "T-=https://e.example/<num> t-=https://e.example/<num>"} {
+		body, _ := json.Marshal(map[string]any{"action": "git_links", "args": map[string]string{"name": "notes", "links": bad}})
+		if w := do(p.h, "POST", "/api/actions", string(body), actor); w.Code == http.StatusOK || w.Code == http.StatusAccepted {
+			t.Errorf("link rules %q were taken: %d", bad, w.Code)
+		}
+	}
+	p.action(`{"action":"git_links","args":{"name":"notes","links":"TICKET-=https://tracker.example/browse/TICKET-<num>"}}`)
+	if w := do(p.h, "GET", "/api/git/repos/notes", "", owner); !strings.Contains(w.Body.String(), `"links":[{"prefix":"TICKET-","url":"https://tracker.example/browse/TICKET-\u003cnum\u003e"}]`) {
+		t.Errorf("after setting links: %s", w.Body)
+	}
+
+	// The dependency check asks a stand-in for the database.
+	var asked []string
+	osv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Queries []struct {
+				Package struct{ Name, Ecosystem string }
+				Version string
+			}
+		}
+		json.NewDecoder(r.Body).Decode(&q)
+		out := []string{}
+		for _, x := range q.Queries {
+			asked = append(asked, x.Package.Ecosystem+" "+x.Package.Name+" "+x.Version)
+			if x.Package.Name == "django" {
+				out = append(out, `{"vulns":[{"id":"GHSA-xxxx-yyyy-zzzz"}]}`)
+			} else {
+				out = append(out, `{}`)
+			}
+		}
+		io.WriteString(w, `{"results":[`+strings.Join(out, ",")+`]}`)
+	}))
+	defer osv.Close()
+	p.s.deps.addr, p.s.deps.client = osv.URL, osv.Client()
+	if w := do(p.h, "GET", "/api/git/repos/notes/deps", "", owner); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "last") {
+		t.Errorf("before a check: %d %s", w.Code, w.Body)
+	}
+	w := do(p.h, "POST", "/api/git/repos/notes/deps/check", "", actor)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"packages":2`) || !strings.Contains(w.Body.String(), "GHSA-xxxx-yyyy-zzzz") || !strings.Contains(w.Body.String(), `"commit":"`+sha) {
+		t.Fatalf("check: %d %s", w.Code, w.Body)
+	}
+	if len(asked) != 2 || asked[0] != "Go golang.org/x/text 0.3.0" || asked[1] != "PyPI django 3.2.1" {
+		t.Errorf("asked %v", asked)
+	}
+	if got := lastAuditWith(p.s, "dependencies"); !strings.Contains(got, "against 1 package") {
+		t.Errorf("activity: %q", got)
+	}
+	osv.Close()
+	if w := do(p.h, "POST", "/api/git/repos/notes/deps/check", "", actor); w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "CG-552") {
+		t.Errorf("a database that is down: %d %s", w.Code, w.Body)
+	}
+	if w := do(p.h, "GET", "/api/git/repos/notes/deps", "", owner); !strings.Contains(w.Body.String(), "GHSA-xxxx-yyyy-zzzz") {
+		t.Errorf("the last result didn't stand: %s", w.Body)
 	}
 }

@@ -95,6 +95,7 @@ var actionAbouts = map[string]actionAbout{
 	"git_check":          {About: "Read a repository whole, to see that nothing in it is damaged", Args: "name"},
 	"git_describe":       {About: "Change a repository's description", Args: "name [description]", Undo: true},
 	"git_default_branch": {About: "Choose a repository's default branch", Args: "name branch", Undo: true},
+	"git_links":          {About: "Say which words in commit messages become links. links is rules written PREFIX=address with <num> where the number goes, separated by spaces; empty removes them", Args: "name [links]", Undo: true},
 	"git_push_rules":     {About: "Say what a push may bring. secrets is on or off; max_file is the largest file in MiB, 0 for no limit; blocked is file names such as .env *.pem", Args: "name secrets max_file [blocked]", Undo: true},
 	"git_protect":        {About: "Say what a push may not rewrite. mode is default, all or off; tags is versions, all or off", Args: "name mode [tags]", Undo: true},
 	"git_branch_create":  {About: "Make a branch at a branch, tag or commit; the default branch if ref is left out", Args: "name branch [ref]", Undo: true},

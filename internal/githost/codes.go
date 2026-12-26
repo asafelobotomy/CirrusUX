@@ -101,6 +101,8 @@ const (
 	CodeNoticeSend      Code = "CG-532"
 	CodeHookAddress     Code = "CG-541"
 	CodeHookSend        Code = "CG-542"
+	CodeDepsNone        Code = "CG-551"
+	CodeDepsAsk         Code = "CG-552"
 
 	CodeNoPull       Code = "CG-701"
 	CodePullBranches Code = "CG-702"

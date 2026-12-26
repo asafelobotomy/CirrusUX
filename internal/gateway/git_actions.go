@@ -104,6 +104,7 @@ var gitActionSpecs = map[string]actionSpec{
 			}
 			if err == nil {
 				s.webhooks.rename(a["name"], a["to"])
+				s.deps.move(a["name"], a["to"])
 				s.gitTokens.renameRepo(a["name"], a["to"])
 			}
 			return gitUndo("git_rename", gitArgs{"name": a["to"], "to": a["name"]}), nil, err
@@ -137,6 +138,7 @@ var gitActionSpecs = map[string]actionSpec{
 			}
 			if err == nil && s.webhooks != nil && !s.git.Exists(githost.TrashName(a["trash"])) {
 				s.webhooks.drop(githost.TrashName(a["trash"]))
+				s.deps.move(githost.TrashName(a["trash"]), "")
 			}
 			return nil, nil, err
 		},
@@ -199,6 +201,24 @@ var gitActionSpecs = map[string]actionSpec{
 				secrets = "off"
 			}
 			return gitUndo("git_push_rules", gitArgs{"name": a["name"], "secrets": secrets, "max_file": strconv.Itoa(old.MaxFileMB), "blocked": strings.Join(old.Blocked, " ")}), nil, err
+		},
+	},
+	"git_links": {
+		label: func(a gitArgs) string {
+			if n := len(githost.ParseLinks(a["links"])); n > 0 {
+				return "Set " + strconv.Itoa(n) + " link rules in " + a["name"]
+			}
+			return "Removed the link rules of " + a["name"]
+		},
+		check: func(a gitArgs, _ *snapshot.Snapshot) error {
+			if err := githost.ValidName(a["name"]); err != nil {
+				return err
+			}
+			return githost.ValidLinks(githost.ParseLinks(a["links"]))
+		},
+		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
+			old, err := s.git.SetLinks(ctx, a["name"], githost.ParseLinks(a["links"]))
+			return gitUndo("git_links", gitArgs{"name": a["name"], "links": githost.FormatLinks(old)}), nil, err
 		},
 	},
 	"git_branch_delete": {

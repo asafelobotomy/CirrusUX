@@ -9,6 +9,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Signed commits.** A commit's page says whether it is signed, and by one of the keys you list under **Signing keys**. SSH signatures with Ed25519 keys are checked on the server (docs/GIT.md "Signed commits").
+- **Links in messages.** `#12` in a commit message or a to-do links to pull request 12, and a repository can add rules such as `TICKET-` for a tracker elsewhere (docs/GIT.md "Links in messages").
+- **Dependency check.** A repository's Settings tab can look up its Go, npm, Python and Rust packages in osv.dev for known vulnerabilities. It runs only when you press Check, and sends only names and versions (docs/GIT.md "Dependency check").
 - **To-do list.** Each repository has a **To do** tab: lines of what is left, ticked when done. Kept beside the repository, so it is in every backup (docs/GIT.md "To-do list").
 - **Webhooks.** A repository can tell up to five addresses about pushes and builds that end, signed with a secret if you set one (docs/GIT.md "Webhooks").
 - **Start a build with a token.** `POST /git/<repo>/builds` with a read and write access token starts a build, and `GET /git/<repo>/builds/<id>` says how it went. Such a build gets no secrets (docs/BUILDS.md).

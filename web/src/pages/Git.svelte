@@ -5,7 +5,7 @@
   import Button from '../lib/components/Button.svelte';
   import PageHead from '../lib/components/PageHead.svelte';
   import { ui } from '../lib/state/ui.svelte';
-  import { mode } from '../lib/api.svelte';
+  import { can, mode } from '../lib/api.svelte';
   import { parseGitRoute } from '../lib/git/diff';
   import { listRepos, type RepoSummary } from '../lib/git/api';
   import { activity, loadActivity, today } from '../lib/git/activity.svelte';
@@ -23,6 +23,7 @@
   import RepoView from '../lib/git/RepoView.svelte';
   import Search from '../lib/git/Search.svelte';
   import Tokens from '../lib/git/Tokens.svelte';
+  import SigningKeys from '../lib/git/SigningKeys.svelte';
   import Trash from '../lib/git/Trash.svelte';
   import { Download, Info, Plus } from '../lib/icons';
 
@@ -77,6 +78,7 @@
     {#if mode.live && list?.some((r) => !r.empty)}<Search />{/if}
     <RepoList {list} {error} />
     <Tokens />
+    {#if can('code', 'all')}<SigningKeys />{/if}
     <Trash />
     <p class="c-note"><Info /><span>Got a code such as <code>CG-301</code>? <a href={codeHref()}>Error codes</a> says what to do.</span></p>
   </div>
