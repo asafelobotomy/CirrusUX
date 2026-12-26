@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -124,45 +123,6 @@ func (s *Server) pushSummary(ctx context.Context, repo string, head githost.Push
 		}
 	}
 	return strings.Join(parts, ", ")
-}
-
-// refusePush answers a push that would move or delete protected tags,
-// in git's own words for a refused change, so the client shows which
-// tag and why. Nothing of the push is kept: git never sees it. It
-// returns what to write in the Changelog.
-func refusePush(w http.ResponseWriter, body io.Reader, repo string, head githost.PushHead, tags []string, unreadable bool) string {
-	_, _ = io.Copy(io.Discard, body) // the client reads the answer only after sending it all
-	if unreadable {
-		gitError(w, githost.Errf(githost.CodeTagsUnread, "Tags are protected in %s, and this push couldn't be checked against them", repo))
-		return "Refused a push to " + repo + " that couldn't be checked against its protected tags (" + string(githost.CodeTagsUnread) + ")"
-	}
-	var report bytes.Buffer
-	report.WriteString(pktLine("unpack ok\n"))
-	for _, c := range head.Commands {
-		why := "not done: the same push changes a protected tag"
-		if slices.Contains(tags, c.Ref) {
-			why = "this tag is protected: a push can't move or delete it (" + string(githost.CodeTagProtected) + ")"
-		}
-		report.WriteString(pktLine("ng " + c.Ref + " " + why + "\n"))
-	}
-	report.WriteString("0000")
-	out := report.Bytes()
-	if head.Can("side-band-64k") || head.Can("side-band") {
-		var banded bytes.Buffer
-		for len(out) > 0 {
-			n := min(len(out), 900)
-			banded.WriteString(pktLine("\x01" + string(out[:n])))
-			out = out[n:]
-		}
-		banded.WriteString("0000")
-		out = banded.Bytes()
-	}
-	w.Header().Set("Content-Type", "application/x-git-receive-pack-result")
-	w.Header().Set("Cache-Control", "no-cache")
-	if head.Can("report-status") || head.Can("report-status-v2") {
-		_, _ = w.Write(out)
-	}
-	return "Pushed to " + repo + ": " + shortRefs(tags) + " (refused, " + string(githost.CodeTagProtected) + ")"
 }
 
 // protectionWords says a repository's protection in the Changelog's

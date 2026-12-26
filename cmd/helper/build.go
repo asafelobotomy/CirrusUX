@@ -230,6 +230,11 @@ func rootAllowed(c conf, r build.Request) error {
 		if s.Privileged && !slices.Contains(c.Build.Privileged, r.Repo) {
 			return fmt.Errorf("step %s asks for the whole machine (privileged: true), which this server doesn't allow for %s. To allow it, add %s to BUILD_PRIVILEGED in its helper.env; such a step can do anything root can (docs/BUILDS.md)", s.Name, r.Repo, r.Repo)
 		}
+		for _, sv := range s.Services {
+			if sv.Root && !c.Build.Root {
+				return fmt.Errorf("service %s of step %s asks to run as root (root: true), which this server doesn't allow. To allow it, set BUILD_ROOT=yes in its helper.env (docs/BUILDS.md)", sv.Name, s.Name)
+			}
+		}
 		if s.Root && !c.Build.Root {
 			return fmt.Errorf("step %s asks to run as root (root: true), which this server doesn't allow. To allow it, set BUILD_ROOT=yes in its helper.env (docs/BUILDS.md)", s.Name)
 		}

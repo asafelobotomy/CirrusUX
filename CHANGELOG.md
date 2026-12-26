@@ -18,6 +18,18 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   access token (docs/GIT.md).
 - Git hosting: tags can be made in the panel, with a message, and start the
   builds a pushed tag would.
+- Builds: **test results and coverage**. A pipeline names its report files
+  under `reports:` (JUnit XML, `go test -json`, Cobertura, JaCoCo, LCOV, Go
+  cover profiles), and the build's page lists each failed test, whether it
+  is new, the slowest tests, and coverage beside the default branch's.
+  `min_coverage` fails a build that covers less.
+- Builds: `matrix:` runs a step for several versions, `services:` runs
+  databases and the like beside a step, and a step can have its own
+  `timeout:` and `retries:`.
+- Builds: **Run again** builds the same commit once more, and a repository
+  without a pipeline gets one to start from.
+- Git hosting: **Tests before the default branch**, off by default: the
+  default branch only takes commits whose builds passed (`CG-220`).
 
 ## [0.14.0] - 2026-12-26
 

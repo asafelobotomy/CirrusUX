@@ -135,6 +135,8 @@ type Status struct {
 	Finished *time.Time   `json:"finished,omitempty"`
 	// Artifacts is set once the build has packed the files it keeps.
 	Artifacts *Artifacts `json:"artifacts,omitempty"`
+	// Reports is what the build's test results and coverage say.
+	Reports *ReportResult `json:"reports,omitempty"`
 }
 
 type StepStatus struct {
@@ -145,6 +147,8 @@ type StepStatus struct {
 	Finished *time.Time `json:"finished,omitempty"`
 	// Exit is the step's exit code, once it ran.
 	Exit *int `json:"exit,omitempty"`
+	// Tries is how many times the step ran, when more than once.
+	Tries int `json:"tries,omitempty"`
 }
 
 // NewStatus is a build that has just started, every step waiting.
@@ -166,6 +170,9 @@ func (s Status) Check() error {
 	}
 	if a := s.Artifacts; a != nil && (a.Files < 1 || a.Files > MaxArtifactFiles || a.Bytes < 1) {
 		return fmt.Errorf("bad artifacts in a build status")
+	}
+	if err := s.Reports.check(); err != nil {
+		return err
 	}
 	if len(s.Steps) > MaxSteps || len(s.Error) > 2000 {
 		return fmt.Errorf("build status too large")

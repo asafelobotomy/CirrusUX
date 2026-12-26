@@ -98,3 +98,6 @@ func (m *Masker) hide(b []byte) []byte {
 	}
 	return b
 }
+
+// Hide is s with the secrets in it hidden.
+func (m *Masker) Hide(s string) string { return string(m.hide([]byte(s))) }

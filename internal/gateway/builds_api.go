@@ -45,6 +45,8 @@ func (s *Server) buildRoutes(mux *http.ServeMux, api routes) {
 	api.HandleFunc("GET /api/git/builds/{id}", on(s.buildGet))
 	api.HandleFunc("GET /api/git/builds/{id}/log", on(s.buildLog))
 	api.HandleFunc("POST /api/git/builds/{id}/cancel", on(s.buildCancel))
+	api.HandleFunc("POST /api/git/builds/{id}/again", on(s.buildAgain))
+	api.HandleFunc("GET /api/git/repos/{name}/starter", on(s.starterGet))
 	mux.HandleFunc("GET /agent/builds/{id}", s.agentOnly(on(s.agentBuild)))
 	mux.HandleFunc("GET /agent/builds/{id}/source", s.agentOnly(on(s.agentBuildSource)))
 	mux.HandleFunc("POST /agent/builds/{id}/progress", s.agentOnly(on(s.agentBuildProgress)))
@@ -62,15 +64,6 @@ func (s *Server) buildList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, s.builds.list(name))
-}
-
-func (s *Server) buildGet(w http.ResponseWriter, r *http.Request) {
-	b, ok := s.builds.get(r.PathValue("id"))
-	if !ok {
-		http.Error(w, "no such build", http.StatusNotFound)
-		return
-	}
-	writeJSON(w, b.view())
 }
 
 func (s *Server) buildLog(w http.ResponseWriter, r *http.Request) {

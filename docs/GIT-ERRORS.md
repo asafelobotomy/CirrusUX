@@ -152,6 +152,18 @@ The repository protects tags, and the list of what the push changes was compress
 
 **What to do:** Push fewer branches and tags at once.
 
+### CG-220: The commit hasn't passed its builds
+
+The repository's default branch only takes commits whose builds passed. This one was never built, is still building, or failed. Nothing else in the same push was kept.
+
+**What to do:** Push the commit to another branch, let it build there, and push it to the default branch once it has passed. To push without that, change Tests before the default branch on the repository's Settings tab.
+
+### CG-221: The push couldn't be checked for passed builds
+
+The repository's default branch only takes commits whose builds passed, and what the push changes, or which branch is the default, couldn't be read.
+
+**What to do:** Push fewer branches and tags at once.
+
 ## Repositories and what is in them
 
 ### CG-301: There's no such repository

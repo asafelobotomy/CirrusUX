@@ -122,6 +122,9 @@ says where that is allowed:
 - **No branch can be rewritten.**
 - **Any branch can be rewritten.**
 
+The default branch can also be held to commits that passed their builds:
+[Only tested commits on the default branch](BUILDS.md#only-tested-commits-on-the-default-branch).
+
 A refused push says `non-fast-forward` and `CG-201`, and Activity lists it as
 refused. git's switch for this covers a whole push, so one push that
 rewrites the default branch together with another branch is refused for

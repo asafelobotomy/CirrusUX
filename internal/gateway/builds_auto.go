@@ -37,6 +37,9 @@ type BuildSettings struct {
 	// TagFrom names the file that holds the version; a push that changes
 	// it on the default branch tags the commit (builds_tag.go).
 	TagFrom string `json:"tagFrom,omitempty"`
+	// Require: the default branch only takes commits whose builds passed
+	// (git_required.go).
+	Require bool `json:"require,omitempty"`
 }
 
 type buildSettingsStore struct {
@@ -119,8 +122,15 @@ func buildSettingsAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, [
 	if !s.git.Exists(a["name"]) {
 		return nil, nil, errNoRepo(a["name"])
 	}
-	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes", OnSchedule: a["on_schedule"] == "yes", TagFrom: a["tag_from"]})
-	return gitUndo("git_build_settings", gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake), "on_schedule": yesNo(old.OnSchedule), "tag_from": old.TagFrom}), nil, err
+	// A request that doesn't say keeps what is set: a panel left open from
+	// before an upgrade must not switch it off.
+	require := a["require"] == "yes" || a["require"] == "" && s.buildSettings.get(a["name"]).Require
+	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes", OnSchedule: a["on_schedule"] == "yes", TagFrom: a["tag_from"], Require: require})
+	undo := gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake), "on_schedule": yesNo(old.OnSchedule), "tag_from": old.TagFrom}
+	if a["require"] != "" {
+		undo["require"] = yesNo(old.Require)
+	}
+	return gitUndo("git_build_settings", undo), nil, err
 }
 
 func checkBuildSettings(a gitArgs, snap *snapshot.Snapshot) error {
@@ -128,6 +138,9 @@ func checkBuildSettings(a gitArgs, snap *snapshot.Snapshot) error {
 		if a[k] != "yes" && a[k] != "no" {
 			return fmt.Errorf("%s: yes or no", k)
 		}
+	}
+	if v := a["require"]; v != "" && v != "yes" && v != "no" {
+		return errors.New("require: yes or no")
 	}
 	if v := a["on_schedule"]; v != "" && v != "yes" && v != "no" {
 		return errors.New("on_schedule: yes or no")
@@ -152,6 +165,12 @@ func buildSettingsLabel(a gitArgs) string {
 	tags := ""
 	if f := a["tag_from"]; f != "" {
 		tags = "; tag a release when a push changes the version in " + f
+	}
+	switch a["require"] {
+	case "yes":
+		tags += "; the default branch only takes commits that passed"
+	case "no":
+		tags += "; the default branch takes any commit"
 	}
 	switch {
 	case len(when) == 0 && tags != "":

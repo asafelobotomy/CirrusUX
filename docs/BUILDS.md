@@ -81,14 +81,18 @@ steps:
 - **root**: `true` runs the step as root inside its container, so it can
   install packages. Only on a server that allows it; see [Steps that
   install packages](#steps-that-install-packages).
+- **timeout**, **retries**, **matrix**, **services**: see [Tests](#tests).
 - **env**: plain variables. `HOME`, `CI`, `PATH` and names starting with
   `CIRRUS_` are CirrusUX's. Don't put secrets in the file: anyone who can
   read the repository can read them.
 
 The file is a small part of YAML: mappings, lists, plain or quoted text
 and `|` blocks. Anything else (`[a, b]` lists, anchors, `>` blocks) is
-refused with the line number, as is any setting CirrusUX doesn't know,
-`services:` among them.
+refused with the line number, as is any setting CirrusUX doesn't know.
+
+A repository without a pipeline gets one to start from on its Builds tab,
+going by its files (Go, Node.js, Python or Rust). Nothing is added to the
+repository: copy it, change it and push it.
 
 Each step gets `CI=true`, `CIRRUS_REPO`, `CIRRUS_REF`, `CIRRUS_COMMIT`,
 `CIRRUS_STEP` and `CIRRUS_BUILD`.
@@ -100,7 +104,8 @@ cache: true             # or a name, such as go-1
 steps:
   - name: deploy
     image: alpine:3
-    secrets: [DEPLOY_TOKEN]   # or a list, one per line
+    secrets:
+      - DEPLOY_TOKEN
     commands:
       - ./deploy.sh
 ```
@@ -137,6 +142,142 @@ unless set), and only one build at a time uses a cache folder. A build that
 has to wait says why in its log and starts when its turn comes; its time
 limit counts from then. One that has waited an hour fails and says so.
 Cancel works while it waits.
+
+## Tests
+
+### Results and coverage
+
+```yaml
+reports:
+  tests: junit.xml        # or a list, one per line; * and ? work
+  coverage: coverage.xml
+  min_coverage: 80        # optional: a build that covers less fails
+steps: …
+```
+
+When the steps are over, passed or failed, the server reads these files
+from the workspace, and the build's page gets a **Tests** card: how many
+ran, each failure with its message, the slowest tests, and the coverage.
+Each failure says whether it is new or also failed in the last 10 builds
+of the same pipeline, and coverage is set beside the default branch's last
+passed build.
+
+| Tool | Write the results | Write the coverage |
+|---|---|---|
+| Go | `go test -json ./... > tests.json` | `-coverprofile=cover.out` |
+| pytest | `--junitxml=junit.xml` | `--cov --cov-report=xml` (pytest-cov) |
+| Vitest | `--reporter=junit --outputFile=junit.xml` | the `lcov` reporter |
+| Node's own runner | `--test-reporter=junit --test-reporter-destination=junit.xml` | `--test-reporter=lcov` |
+| Gradle, Maven | the XML files they write anyway | JaCoCo's XML report |
+| Anything else | JUnit XML, which most test tools can write | Cobertura, JaCoCo, LCOV |
+
+- A build passes or fails by its steps' exit codes, not by these files.
+  Only `min_coverage` can fail a build by itself; it also fails one whose
+  coverage can't be read.
+- `go test -json` sends its words to the file, so the log is short; the
+  failures are on the card.
+- Up to 500 files, 16 MB each and 64 MB together. The card names the first
+  50 failures and counts them all. Secrets are hidden as in the log.
+- A file that is missing or can't be read is named on the card. Coverage
+  of several files is added up; for Go it counts statements, not lines.
+
+### Several versions at once: a matrix
+
+```yaml
+steps:
+  - name: test
+    image: golang:{GO}
+    matrix:
+      GO:
+        - 1.26
+        - 1.27
+    commands:
+      - go test ./...
+```
+
+The step runs once for each value, as `test-1.26` and `test-1.27`, one
+after another. With several variables it runs for every combination, up to
+25. Each variable is in the step's environment, and `{GO}` stands for it in
+the image's name and in the images of its services. When one variant
+fails the others still run, so one build tells you which versions are
+broken; the steps after the matrix are skipped. The variants share
+`/workspace`, so give their report files different names
+(`tests-$GO.json`).
+
+### Databases and other services
+
+```yaml
+steps:
+  - name: test
+    image: python:3.14
+    services:
+      - name: db
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: test
+        ready: pg_isready -h localhost -U postgres
+    commands:
+      - ./run-tests.sh postgresql://postgres:test@db/postgres
+```
+
+Each service runs in its own container beside the step, starts before its
+first command and is removed after its last. The step reaches it by name
+(`db`) or at `localhost`, on the port the program listens on; nothing
+outside the build can. Up to 5 a step.
+
+- **ready**: a command run inside the service, every second for up to 2
+  minutes, until it succeeds. Without it the step starts straight away,
+  often before a database takes connections.
+- **env** and **args**: variables, and arguments for the image's own start
+  command. Not for secrets: use a password made up for the test.
+- A service runs as an ordinary user without capabilities, like a step.
+  PostgreSQL 18, MySQL, Redis and RabbitMQ are fine with that. An image
+  that insists on its own user or folders needs either its data somewhere
+  it can write (`PGDATA: /tmp/pg` for PostgreSQL 17 and older) or `root:
+  true` on the service, which the server has to allow as for [a
+  step](#steps-that-install-packages).
+- Two services of one step can't listen on the same port.
+- Each has the step's memory and CPU limits to itself. When the step or a
+  service fails, the end of each service's log is in the build's log.
+
+### Tries and time limits
+
+```yaml
+  - name: browser-tests
+    image: …
+    timeout: 10m      # this step's own, within the pipeline's
+    retries: 2        # up to 5 more tries when it fails
+```
+
+A step that passed on a later try says how many it took, so a test that
+only sometimes passes isn't hidden. The files earlier tries left in
+`/workspace` are still there. Services start afresh for each try.
+
+### Only tested commits on the default branch
+
+On the repository's Settings tab, **Tests before the default branch** makes
+the gateway refuse a push that moves the default branch to a commit whose
+builds haven't passed (`CG-220`). So the way in is:
+
+```sh
+git push origin my-work            # builds, with builds on push on
+# once it has passed:
+git push origin my-work:main
+```
+
+- The newest build of that commit under every pipeline that built it has to
+  have passed, `.cirrus/build.yml`'s among them if the commit has one.
+  Builds of tags don't count.
+- It is the exact commit that counts. If the default branch has moved on,
+  bring that into your branch and let it build again: what passed is then
+  what lands.
+- The push that first makes the branch is let through. So is **Bring in
+  from GitHub**, which you press yourself.
+- A commit's builds count while they are listed, the newest 30 of the
+  repository. Run it again if they are gone.
+- Whoever can push can also change the pipeline in the same commit, as on
+  other Git hosts. It guards against mistakes, not against someone you let
+  in.
 
 ## Files a build keeps
 
@@ -599,6 +740,10 @@ with the submodule's folder as its `path:`. The commit is always in
 
 ## While it runs
 
+**Run again** on a finished build's page builds the same commit under the
+same pipeline once more. As a build you start, it gets the secrets its
+steps ask for.
+
 The server keeps the build's job unit (`cirrusux-job-<id>`) running, which
 also keeps a sleeping server awake until it ends. **Cancel** stops the step
 that is running and skips the rest. A build that is still waiting to start
@@ -615,7 +760,7 @@ name.
 
 ## Limits
 
-- One step at a time per build; you can start several builds, and they
+- One step at a time per build, a matrix's variants too; you can start several builds, and they
   run side by side.
 - The source is up to 1 GB packed and 2 GB unpacked.
 - The workspace has no size limit of its own: it uses the server's disk.
@@ -641,6 +786,11 @@ counterpart.
 | `fetch-depth: 0`, `git describe` | `git: full`; `git: true` for the last 50 commits |
 | A workflow or scripts shared between repositories (`uses: you/shared/.github/workflows/x.yml@v1`) | Keep the scripts in one repository here and name it under [`sources:`](#history-and-other-repositories) |
 | Submodules, a second `actions/checkout` of another repository | `sources:` |
+| `strategy: matrix:` | [`matrix:`](#several-versions-at-once-a-matrix) on the step. No `include:` or `exclude:`: write those as steps |
+| `services:` | [`services:`](#databases-and-other-services) on the step |
+| Test report actions, coverage uploads (Codecov) | [`reports:`](#results-and-coverage) |
+| Required status checks | [Only tested commits on the default branch](#only-tested-commits-on-the-default-branch) |
+| Re-run jobs | **Run again** on the build's page |
 | `on: pull_request` | There are no pull requests: push the branch, and it builds |
 | `jobs:` side by side, `needs:` | Steps, one after another, sharing `/workspace` |
 | `runs-on:` + `container:` | Each step's `image:` |
@@ -650,14 +800,14 @@ counterpart.
 | `actions/cache`, `Swatinem/rust-cache` | `cache: true`, and point the tool at `/cache` (`CARGO_HOME`, `GOCACHE`, `npm_config_cache`) |
 | `actions/upload-artifact` | [`artifacts:`](#files-a-build-keeps) |
 | `actions/download-artifact` between jobs | Not needed: later steps see earlier steps' files |
-| `secrets.NAME` | `secrets: [NAME]` on the step, in a pipeline you start by hand |
+| `secrets.NAME` | `secrets:` on the step, a list of names, in a pipeline you start by hand |
 | `gh release create`, `softprops/action-gh-release` | [`release:`](#releases) in the pipeline: the gateway makes it here from what the build kept, and on GitHub too if the repository is copied there |
 | A workflow that tags a release when the version changes | [Release tags](#release-tags), a setting of the repository |
 | `actions/attest-build-provenance`, `gh attestation verify` | [Signed records](#signed-records), checked with `ssh-keygen -Y verify` |
 | A job that needs systemd (`loginctl enable-linger`, user units) | [A container with systemd](#tests-that-need-systemd) inside a privileged step |
 | `secrets.GITHUB_TOKEN` for anything else | A token of your own as a secret, in a pipeline you start by hand |
 | `env:`, `working-directory:` | `env:`, and `cd` in the command |
-| `timeout-minutes:` | `timeout:` for the whole pipeline |
+| `timeout-minutes:` | `timeout:` for the whole pipeline, or on a step |
 | `$GITHUB_SHA`, `$GITHUB_REF_NAME`, `$GITHUB_REPOSITORY` | `$CIRRUS_COMMIT`, `$CIRRUS_REF`, `$CIRRUS_REPO` |
 | `$GITHUB_WORKSPACE`, `$RUNNER_TEMP` | `/workspace`, `/tmp` |
 
@@ -681,14 +831,11 @@ jobs:                                      cache: true
 What has no counterpart yet, so those jobs stay where they are or run by
 hand:
 
-- **A matrix.** Write a step per variant.
 - **Jobs side by side.** Steps run one after another.
 - **Secrets in a build a push or tag starts.** Start those by hand.
 - **Pushing from a build** (a bot commit). A build has no way in to this
   server's Git, by design. Release tags are made by the gateway, not by a
   build.
-- **Services beside a job** (`services:`). Start the service in the step,
-  or in a privileged step with its own container runtime.
 - **GitHub's own services**: Pages, code scanning uploads, Dependabot,
   and attestations GitHub itself vouches for (a signed record is this
   server's word, checked with its key, not GitHub's).

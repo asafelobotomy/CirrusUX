@@ -59,6 +59,8 @@ type BuildRun struct {
 	Record bool `json:"record,omitempty"`
 	// Release is how making its release went (builds_release.go).
 	Release *ReleaseResult `json:"release,omitempty"`
+	// Reports is what its test results and coverage say (builds_reports.go).
+	Reports *build.ReportResult `json:"reports,omitempty"`
 }
 
 // view is a build as the panel sees it.
@@ -181,7 +183,7 @@ func (b *buildStore) list(repo string) []BuildRun {
 		if expire(r, now) {
 			_ = b.save(r)
 		}
-		out = append(out, r.view())
+		out = append(out, r.brief())
 	}
 	slices.SortFunc(out, func(x, y BuildRun) int { return y.Created.Compare(x.Created) })
 	return out
@@ -224,6 +226,7 @@ func (b *buildStore) update(id string, change func(r *BuildRun) error) (BuildRun
 // applyStatus takes the status the agent sent.
 func applyStatus(r *BuildRun, st build.Status, now time.Time) {
 	r.State, r.Steps, r.Error, r.Updated = st.State, st.Steps, st.Error, now
+	r.Reports = st.Reports
 	if !r.ArtifactsReady {
 		r.Artifacts = st.Artifacts
 	}

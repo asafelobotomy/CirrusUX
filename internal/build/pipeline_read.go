@@ -21,7 +21,7 @@ func readStep(i int, raw any) (Step, error) {
 	if n, ok := m["name"].(string); ok {
 		where = "step " + n
 	}
-	if err := onlyKeys(m, where, "name", "image", "commands", "env", "secrets", "root", "privileged", "always", "allow_failure"); err != nil {
+	if err := onlyKeys(m, where, "name", "image", "commands", "env", "secrets", "root", "privileged", "always", "allow_failure", "matrix", "services", "timeout", "retries"); err != nil {
 		return Step{}, err
 	}
 	var st Step
@@ -57,29 +57,58 @@ func readStep(i int, raw any) (Step, error) {
 		key string
 		to  *bool
 	}{{"root", &st.Root}, {"privileged", &st.Privileged}, {"always", &st.Always}, {"allow_failure", &st.AllowFailure}} {
-		switch m[f.key] {
-		case nil, "false":
-		case "true":
-			*f.to = true
-		default:
-			return Step{}, fmt.Errorf("%s: %s: true or false", where, f.key)
+		if *f.to, err = readBool(where, f.key, m[f.key]); err != nil {
+			return Step{}, err
 		}
 	}
-	if e, ok := m["env"]; ok && e != nil {
-		em, ok := e.(map[string]any)
-		if !ok {
-			return Step{}, fmt.Errorf("%s: env: write NAME: value, one per line", where)
+	if st.Env, err = readEnv(where, m["env"]); err != nil {
+		return Step{}, err
+	}
+	if st.Services, err = readServices(where, m["services"]); err != nil {
+		return Step{}, err
+	}
+	if t, ok := m["timeout"]; ok {
+		s, _ := t.(string)
+		if st.Minutes, err = parseMinutes(s); err != nil || st.Minutes < 1 {
+			return Step{}, fmt.Errorf("%s: timeout: write whole minutes or hours, such as 10m or 1h", where)
 		}
-		st.Env = map[string]string{}
-		for k, v := range em {
-			s, ok := v.(string)
-			if !ok {
-				return Step{}, fmt.Errorf("%s: env %s: write the value as text", where, k)
-			}
-			st.Env[k] = s
+	}
+	if t, ok := m["retries"]; ok {
+		s, _ := t.(string)
+		if st.Retries, err = strconv.Atoi(s); err != nil {
+			return Step{}, fmt.Errorf("%s: retries: a number from 0 to %d", where, MaxRetries)
 		}
 	}
 	return st, nil
+}
+
+func readBool(where, key string, v any) (bool, error) {
+	switch v {
+	case nil, "false":
+		return false, nil
+	case "true":
+		return true, nil
+	}
+	return false, fmt.Errorf("%s: %s: true or false", where, key)
+}
+
+func readEnv(where string, e any) (map[string]string, error) {
+	if e == nil {
+		return nil, nil
+	}
+	em, ok := e.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s: env: write NAME: value, one per line", where)
+	}
+	env := map[string]string{}
+	for k, v := range em {
+		s, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("%s: env %s: write the value as text", where, k)
+		}
+		env[k] = s
+	}
+	return env, nil
 }
 
 // textList reads an optional list of plain text values.

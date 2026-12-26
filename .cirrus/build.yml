@@ -8,6 +8,9 @@ timeout: 30m
 cache: true
 # check-file-length.sh asks git which files are the project's.
 git: true
+reports:
+  tests: go-tests.json
+  coverage: cover.out
 steps:
   - name: web
     image: node:26
@@ -28,6 +31,6 @@ steps:
     commands:
       - make test-go
       - make lint
-      - go test -race ./...
+      - go test -race -json -coverprofile=cover.out ./... > go-tests.json
       - go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - make build-go
