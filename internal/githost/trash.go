@@ -150,3 +150,29 @@ func TrashName(id string) string {
 	}
 	return name
 }
+
+// EmptyTrash deletes for good every deleted repository that has waited
+// longer than days, and returns their names.
+func (h *Host) EmptyTrash(ctx context.Context, days int) ([]string, error) {
+	if days < 1 {
+		return nil, Errf(CodeSetting, "Say how many days a deleted repository is kept, 1 or more")
+	}
+	list, err := h.ListTrash()
+	if err != nil {
+		return nil, err
+	}
+	gone := []string{}
+	for _, t := range list {
+		if h.now().Sub(t.DeletedAt) < time.Duration(days)*24*time.Hour {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return gone, Errf(CodeTimeout, "git took too long and was stopped")
+		}
+		if err := h.Purge(ctx, t.ID, t.Name); err != nil {
+			return gone, err
+		}
+		gone = append(gone, t.Name)
+	}
+	return gone, nil
+}

@@ -50,9 +50,7 @@ func (h *Host) PullIn(ctx context.Context, name, url, token string) (Pulled, err
 
 	// What comes in is checked like a push, and a redirect isn't
 	// followed: the token would go along.
-	conf := []string{"credential.helper", "", "http.followRedirects", "false", "fetch.fsckObjects", "true",
-		"fetch.fsck.zeroPaddedFilemode", "warn", "fetch.fsck.badTimezone", "warn",
-		"fetch.fsck.missingSpaceBeforeDate", "warn", "fetch.fsck.missingSpaceBeforeEmail", "warn"}
+	conf := append([]string{"credential.helper", "", "http.followRedirects", "false"}, checkIncoming...)
 	if token != "" {
 		auth := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
 		conf = append(conf, "http.https://github.com/.extraHeader", "Authorization: Basic "+auth)

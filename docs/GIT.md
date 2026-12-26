@@ -387,7 +387,9 @@ Addresses that point inside your own network (this machine, `10.x`,
 signed-in person can't use the gateway to reach other things on your LAN. To
 import from a server of your own, set `CIRRUS_GIT_IMPORT_PRIVATE=1`. A name
 that changes its answer between the gateway's check and git's lookup could
-still get through. Afterwards, point your clones at the new address:
+still get through. What comes in is checked as a push is:
+damaged objects, and the file names and `.gitmodules` tricks that attack
+whoever clones, are refused (`CG-429`). Afterwards, point your clones at the new address:
 
 ```sh
 git remote set-url origin https://homeserver.example.ts.net/git/project.git
@@ -454,6 +456,29 @@ This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),
 and it only happens for repositories you set it for.
 
+## Health check
+
+The gateway checks every repository once a week: git reads every object
+and follows every link between them (`git fsck`), so damage on the disk is
+found when it happens and not on the day a clone fails. A repository that
+passes is then tidied (`git gc`): what pushes left loose is packed, and
+what nothing has named for 30 days is dropped. The first check comes
+within an hour of the gateway starting, one repository at a time. Pushes
+and clones go on meanwhile; a rename or delete waits until it is done.
+
+Each repository's **Settings** tab says when it was last checked and what
+was found, and **Check now…** checks it at once. A damaged repository is
+marked **Damaged** in the list, Activity says so, and the check's own words
+are kept (`CG-315` says what to do). The list still shows the others when
+one can't be read. Nothing here leaves the machine.
+
+`CIRRUS_GIT_CHECK_DAYS` in `gateway.env` sets how often (7 by default); `0`
+stops the gateway checking by itself, and **Check now…** still works. One
+check may take up to two hours.
+
+A check finds damage; it can't mend it. Your clones and the backup are
+what a damaged repository is restored from, so keep both.
+
 ## Changes and undo
 
 Every change on the Git page is confirmed first and written to Activity, with an **Undo** where one is possible:
@@ -472,6 +497,8 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Make a release, or add a file to one | Delete it. The tag stays |
 | Delete a release or one of its files | Put it back, for 30 days |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
+| Delete for good everything deleted more than 30 days ago | None |
+| Check a repository's health | Nothing to undo |
 
 Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history
