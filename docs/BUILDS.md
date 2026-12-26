@@ -621,7 +621,7 @@ counterpart.
 | `fetch-depth: 0`, `git describe` | `git: full`; `git: true` for the last 50 commits |
 | A workflow or scripts shared between repositories (`uses: you/shared/.github/workflows/x.yml@v1`) | Keep the scripts in one repository here and name it under [`sources:`](#history-and-other-repositories) |
 | Submodules, a second `actions/checkout` of another repository | `sources:` |
-| `on: pull_request` | There are no pull requests: push the branch, and it builds |
+| `on: pull_request` | Push the branch, and it builds: a [pull request](GIT.md#pull-requests) shows the builds of its newest commit |
 | `jobs:` side by side, `needs:` | Steps, one after another, sharing `/workspace` |
 | `runs-on:` + `container:` | Each step's `image:` |
 | `actions/checkout` | Not needed: the source is already in `/workspace` |

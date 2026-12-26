@@ -5,6 +5,7 @@ import { fmtBytes } from '../src/lib/format.ts';
 import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
+import { MAX_TITLE, mergeCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
@@ -164,4 +165,49 @@ test('codes are grouped by their hundred, and a report names no repository', () 
   const c = (code: string) => ({ code, kind: 'failed', title: 'T', cause: 'C.', fix: 'F.' });
   assert.deepEqual(grouped([c('CG-101'), c('CG-102'), c('CG-901')]).map((g) => [g.title, g.codes.length]), [['Signing in and tokens', 2], ['The server', 1]]);
   assert.equal(reportText(c('CG-101'), '0.13.0'), 'CG-101: T\nC.\nCirrusUX 0.13.0\n');
+});
+
+test('pull request addresses round-trip', () => {
+  for (const r of [
+    { repo: 'notes', tab: 'pulls' },
+    { repo: 'notes', tab: 'pull-new' },
+    { repo: 'notes', tab: 'pull-new', ref: 'fix/login page' },
+    { repo: 'notes', tab: 'pull', pull: 12 },
+    { repo: 'notes', tab: 'pull', pull: 12, view: 'commits' },
+    { repo: 'notes', tab: 'pull', pull: 12, view: 'changes' },
+  ] as const) {
+    assert.deepEqual(parseGitRoute(gitHref(r).slice('#/git/'.length)), r);
+  }
+  assert.equal(gitHref({ repo: 'notes', tab: 'pull-new', ref: 'fix/login' }), '#/git/notes/pulls/new/fix%2Flogin');
+  // Anything that isn't a number shows the list, never another page.
+  for (const bad of ['notes/pull', 'notes/pull/0', 'notes/pull/x', 'notes/pull/-1', 'notes/pull/1e3', 'notes/pull/12345678901'])
+    assert.deepEqual(parseGitRoute(bad), { repo: 'notes', tab: 'pulls' });
+  assert.deepEqual(parseGitRoute('notes/pull/3/else'), { repo: 'notes', tab: 'pull', pull: 3 });
+});
+
+test('pull request words', () => {
+  const pull = (number: number, state: Pull['state'], head: string): Pull =>
+    ({ number, state, head, base: 'main', title: 't', body: '', author: '', opened: '', updated: '', baseSha: '', headSha: '' });
+  const list = [pull(3, 'open', 'work'), pull(2, 'merged', 'work'), pull(1, 'closed', 'old')];
+  assert.deepEqual(pullCounts(list), { open: 1, merged: 1, closed: 1 });
+  assert.equal(openFor(list, 'work')?.number, 3);
+  assert.equal(openFor(list, 'old'), undefined);
+
+  assert.equal(titleFrom('fix/login-page', [{ subject: 'Fix the login page' }]), 'Fix the login page');
+  assert.equal(titleFrom('fix/login-page_v2', [{ subject: 'a' }, { subject: 'b' }]), 'Login page v2');
+  assert.equal(titleFrom('work', []), 'Work');
+
+  assert.equal(standing({ ahead: 2, behind: 0 }, 'main', 'work'), 'work has 2 commits that main lacks.');
+  assert.equal(standing({ ahead: 1, behind: 1 }, 'main', 'work'), 'work has 1 commit that main lacks. main has 1 commit that work lacks.');
+  assert.match(standing({ ahead: 0, behind: 4 }, 'main', 'work'), /nothing to merge/);
+
+  assert.equal(openProblem('Add two', '', 'main', 'work'), '');
+  assert.match(openProblem('Add two', '', 'main', 'main'), /different/);
+  assert.match(openProblem('  ', '', 'main', 'work'), /title/);
+  assert.match(openProblem('x'.repeat(MAX_TITLE + 1), '', 'main', 'work'), /200/);
+  assert.match(openProblem('x', 'é'.repeat(40_000), 'main', 'work'), /too long/);
+  assert.match(openProblem('x', '', 'main', ''), /Pick/);
+
+  assert.equal(mergeCommands({ base: 'main', head: 'work' }, 'homeserver'),
+    'git fetch homeserver\ngit checkout main\ngit merge homeserver/work\ngit push homeserver main');
 });

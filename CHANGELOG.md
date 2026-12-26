@@ -7,6 +7,17 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- Pull requests in Git hosting: a **Pull requests** tab on every
+  repository, where a branch gets a number, a title and a description, and
+  a page with all its commits and changes against the branch it should go
+  into. A pull request follows its branch as you push, is marked merged by
+  itself once the other branch holds its commits, and can still be read
+  after its branch is deleted. Merging from the panel is not there yet
+  (docs/GIT.md).
+- Error codes CG-701 to CG-708 for pull requests (docs/GIT-ERRORS.md).
+
 ## [0.14.0] - 2026-12-26
 
 ### Added

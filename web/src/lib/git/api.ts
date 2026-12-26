@@ -7,6 +7,8 @@ import * as demoActivity from '../demo/gitActivity';
 import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo } from './builds';
 import type { GitActivity } from './people';
 import type { MirrorView } from './mirror';
+import * as demoPulls from '../demo/pulls';
+import type { Comparison, Pull, PullDetail } from './pulls';
 
 export interface RepoSummary {
   name: string;
@@ -74,6 +76,16 @@ export function revokeToken(id: string): Promise<void> {
   if (!mode.live) return demo.revokeToken(id);
   return api(`/api/git/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
+
+// Pull requests (docs/GIT.md). Demo mode shows samples and changes nothing.
+export const listPulls = (name: string): Promise<Pull[]> => (mode.live ? api(repoPath(name) + '/pulls') : demoPulls.listPulls(name));
+export const getPull = (name: string, n: number): Promise<PullDetail> => (mode.live ? api(`${repoPath(name)}/pulls/${n}`) : demoPulls.getPull(name, n));
+export const compare = (name: string, base: string, head: string): Promise<Comparison> =>
+  mode.live ? api(repoPath(name) + '/compare' + qs({ base, head })) : demoPulls.compare(name, base, head);
+export const openPull = (name: string, p: { title: string; body: string; base: string; head: string }): Promise<PullDetail> =>
+  api(repoPath(name) + '/pulls', { method: 'POST', body: JSON.stringify(p) });
+export const changePull = (name: string, n: number, change: { title?: string; body?: string; base?: string; state?: 'open' | 'closed' }): Promise<PullDetail> =>
+  api(`${repoPath(name)}/pulls/${n}`, { method: 'PUT', body: JSON.stringify(change) });
 
 // Builds (docs/BUILDS.md). Starting and cancelling are confirmed first;
 // demo mode shows sample builds and starts nothing.

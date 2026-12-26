@@ -380,6 +380,56 @@ A release is published with the settings of Copy to GitHub, and this repository'
 
 **What to do:** Set its GitHub address and when to copy on its Settings tab, then run the tag's build again.
 
+## Pull requests
+
+### CG-701: There's no pull request with that number
+
+The repository has no pull request with the number asked for. Numbers start at 1 in each repository and are never used twice.
+
+**What to do:** Open the repository's Pull requests tab and pick it from the list.
+
+### CG-702: A pull request needs two different branches
+
+The branch to bring and the branch to go into are the same one.
+
+**What to do:** Pick the branch with your work as the first, and the branch it should go into, usually the default branch, as the second.
+
+### CG-703: A branch of the pull request isn't there
+
+The branch to bring, or the branch to go into, doesn't exist in the repository. It was mistyped, never pushed, or deleted since.
+
+**What to do:** Push the branch, or restore it from Activity if it was deleted in the last 30 days, and try again.
+
+### CG-704: There is nothing to merge
+
+The branch has no commits that the branch it would go into lacks: it was merged already, or nothing was pushed to it yet.
+
+**What to do:** Push your commits to the branch first. If it was merged already, there is nothing left to do.
+
+### CG-705: These two branches already have an open pull request
+
+An open pull request already brings this branch into that one. A second would show the same changes.
+
+**What to do:** Use the one that is open: the message gives its number. Close it first if you want to start again.
+
+### CG-706: The title or description can't be used
+
+The title is empty or longer than 200 characters, or the description is longer than 64 KB or isn't text.
+
+**What to do:** Give a short title on one line, and keep long material in the repository rather than the description.
+
+### CG-707: The pull request is no longer in that state
+
+It was closed or merged already, or it is open, so what was asked doesn't apply: only an open one can be closed or pointed at another branch, and only a closed one reopened.
+
+**What to do:** Reload the page to see where it stands. A merged pull request stays merged; open a new one for further work.
+
+### CG-708: The pull requests couldn't be read or saved
+
+The gateway couldn't read or write the records in the repository's cirrus-pulls folder: the disk is full, the folder's owner changed, or a record was damaged.
+
+**What to do:** Look in the gateway's log for this code, which names the file and the reason. Free space or fix the owner of the repository's folder, and try again.
+
 ## The server
 
 ### CG-901: Git hosting is off

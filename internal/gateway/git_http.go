@@ -209,6 +209,7 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 			what += ": " + sum
 		}
 		s.record(AuditEntry{Who: caller.Label, Area: people.Code, What: what})
+		go s.syncPullsAfter(repo, caller.Label)
 		go s.afterPush(repo, caller.Label, before, head.HasOption(skipBuildsOption))
 	}
 }

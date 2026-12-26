@@ -98,7 +98,9 @@ var routeNeeds = map[string]need{
 	"GET /api/git/repos": seeCode, "GET /api/git/repos/{name}": seeCode, "GET /api/git/repos/{name}/tree": seeCode,
 	"GET /api/git/repos/{name}/blob": seeCode, "GET /api/git/repos/{name}/commits": seeCode, "GET /api/git/repos/{name}/commit/{sha}": seeCode,
 	"GET /api/git/repos/{name}/archive": seeCode, "GET /api/git/repos/{name}/last": seeCode, "GET /api/git/activity": seeCode,
-	"GET /api/git/trash": seeCode,
+	"GET /api/git/trash":                seeCode,
+	"GET /api/git/repos/{name}/compare": seeCode, "GET /api/git/repos/{name}/pulls": seeCode, "GET /api/git/repos/{name}/pulls/{number}": seeCode,
+	"POST /api/git/repos/{name}/pulls": ownRepo, "PUT /api/git/repos/{name}/pulls/{number}": ownRepo,
 	// Their own profile and tokens. A token never does more than its owner.
 	"PUT /api/git/me": seeCode, "GET /api/git/tokens": seeCode, "POST /api/git/tokens": seeCode, "DELETE /api/git/tokens/{id}": seeCode,
 	"GET /api/git/mirror": seeCode, "GET /api/git/repos/{name}/mirror": seeCode,
