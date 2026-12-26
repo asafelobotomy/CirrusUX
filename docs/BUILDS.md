@@ -481,6 +481,8 @@ artifacts:
 release:
   title: Notes {version}      # {tag} is v1.4.0, {version} is 1.4.0
   notes: dist/NOTES.md        # a kept file; GitHub writes the notes if left out
+  files:                      # which kept files the release offers; all if left out
+    - dist
 steps:
   - name: build
     image: golang:1.27
@@ -496,8 +498,9 @@ its files have reached the gateway, the gateway:
 2. makes a release for the tag, or takes the one that is there;
 3. uploads every kept file under its own name (`dist/a/x.tar.gz` becomes
    `x.tar.gz`; two files of one name stop the release), and the build's
-   signed record as `cirrus-build.json` and `cirrus-build.json.sig`. A
-   file the release already has is left as it is.
+   signed record as `cirrus-build-<pipeline>.json` with its `.sig`
+   (`cirrus-build-release.json` for `release.yml`). A file the release
+   already has is left as it is.
 
 The build's page says where the release is, or why it wasn't published,
 and so does the Changelog.
@@ -512,6 +515,10 @@ and so does the Changelog.
   pipeline lists can then publish a release; that is the same people who
   can already put commits on GitHub through the copy.
 - A build of a branch publishes nothing, whatever its pipeline says.
+- Several pipelines can list the same tags and each ask for a release:
+  the first to pass makes it, with its title and notes, and the others
+  add their files to it. That is how an AppImage or a Flatpak bundle
+  built by its own pipeline joins the release.
 - A step that needs the tag on GitHub while it builds (to take the
   checksum of GitHub's own archive of it, say) can wait for it: with
   copies set to **once all builds pass** or **whatever the builds say**,

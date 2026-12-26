@@ -79,6 +79,10 @@ func TestRelease(t *testing.T) {
 	if err != nil || p.Release == nil || p.Release.Name("v1.2.3") != "Notes 1.2.3" || p.Release.Notes != "dist/NOTES.md" {
 		t.Fatalf("%+v %v", p.Release, err)
 	}
+	p, err = Parse([]byte("artifacts:\n  - dist\n  - shots\nrelease:\n  files:\n    - dist/*.AppImage\n    - out\n" + steps))
+	if err != nil || !p.Release.Offers("dist/a.AppImage") || !p.Release.Offers("out/x/y") || p.Release.Offers("shots/1.png") || p.Release.Offers("dist/sub/a.AppImage") {
+		t.Fatalf("files: %+v %v", p.Release, err)
+	}
 	p, err = Parse([]byte("artifacts:\n  - dist\nrelease: true\n" + steps))
 	if err != nil || p.Release == nil || p.Release.Name("v2") != "v2" {
 		t.Fatalf("release: true: %+v %v", p.Release, err)

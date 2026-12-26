@@ -230,8 +230,8 @@ func TestReleasePublishedWithASignedRecord(t *testing.T) {
 	}
 	fake.mu.Lock()
 	if fake.asked["tag_name"] != "v1.0.0" || fake.asked["name"] != "Notes 1.0.0" || fake.asked["body"] != "What changed.\n" ||
-		fake.assets["app.bin"] != "the program" || len(fake.assets) != 3 || fake.assets["cirrus-build.json.sig"] == "" ||
-		!strings.Contains(fake.assets["cirrus-build.json"], run.ID) {
+		fake.assets["app.bin"] != "the program" || len(fake.assets) != 3 || fake.assets["cirrus-build-release.json.sig"] == "" ||
+		!strings.Contains(fake.assets["cirrus-build-release.json"], run.ID) {
 		t.Errorf("GitHub was asked %v, given %v", fake.asked, fake.assets)
 	}
 	for _, a := range fake.auth {

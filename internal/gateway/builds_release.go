@@ -147,6 +147,9 @@ func (s *Server) release(ctx context.Context, run BuildRun) (string, int, error)
 			notes, rerr = io.ReadAll(io.LimitReader(r, maxNotes))
 			return rerr
 		}
+		if !rel.Offers(h.Name) {
+			return nil
+		}
 		base := path.Base(h.Name)
 		if names[base] {
 			return fmt.Errorf("two kept files are called %s; a release needs each name once", base)
@@ -160,7 +163,7 @@ func (s *Server) release(ctx context.Context, run BuildRun) (string, int, error)
 	case rel.Notes != "" && notes == nil:
 		return "", 0, errors.New("release: notes: the build kept no file called " + rel.Notes)
 	case len(names) == 0:
-		return "", 0, errors.New("the build kept no files to release")
+		return "", 0, errors.New("the build kept no files for the release to offer")
 	}
 	st.run.Lock()
 	err = s.git.PushOut(ctx, run.Repo, cfg.URL, token, []string{ref})
@@ -205,18 +208,24 @@ func (s *Server) release(ctx context.Context, run BuildRun) (string, int, error)
 		return nil
 	}
 	err = packFiles(pack, func(h *tar.Header, r io.Reader) error {
-		if rel.Notes != "" && h.Name == rel.Notes {
+		if rel.Notes != "" && h.Name == rel.Notes || !rel.Offers(h.Name) {
 			return nil
 		}
 		return send(path.Base(h.Name), io.LimitReader(r, h.Size), h.Size)
 	})
-	if err == nil && run.Record && !names[recordName] {
+	// The record goes by its pipeline's name, since several pipelines can
+	// add to one release.
+	asset := "cirrus-build-" + run.File + ".json"
+	if run.File == "" {
+		asset = recordName
+	}
+	if err == nil && run.Record && !names[asset] && !names[asset+".sig"] {
 		for _, suffix := range []string{"", ".sig"} {
 			raw, rerr := os.ReadFile(s.builds.recordPath(run.ID) + suffix)
 			if rerr != nil {
 				return made.HTMLURL, sent, rerr
 			}
-			if err = send(recordName+suffix, bytes.NewReader(raw), int64(len(raw))); err != nil {
+			if err = send(asset+suffix, bytes.NewReader(raw), int64(len(raw))); err != nil {
 				break
 			}
 		}
@@ -224,5 +233,6 @@ func (s *Server) release(ctx context.Context, run BuildRun) (string, int, error)
 	return made.HTMLURL, sent, err
 }
 
-// recordName is the build record's name among a release's files.
+// recordName is the build record's name as a download, and among a
+// release's files for a build under build.yml.
 const recordName = "cirrus-build.json"

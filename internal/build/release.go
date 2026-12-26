@@ -2,6 +2,7 @@ package build
 
 import (
 	"fmt"
+	"path"
 	"strings"
 )
 
@@ -16,9 +17,26 @@ type Release struct {
 	// Notes is a kept file whose text becomes the release's notes. GitHub
 	// writes them if left out.
 	Notes string `json:"notes,omitempty"`
+	// Files narrows what the release offers to some of the kept files:
+	// a file, a folder, or a name with * and ?. All of them if left out.
+	Files []string `json:"files,omitempty"`
 }
 
-const releaseHelp = "release: write true, or title: and notes: under it"
+// Offers reports whether a kept file is one the release offers.
+func (r Release) Offers(name string) bool {
+	if len(r.Files) == 0 {
+		return true
+	}
+	for _, f := range r.Files {
+		f = strings.TrimSuffix(f, "/")
+		if ok, _ := path.Match(f, name); ok || name == f || strings.HasPrefix(name, f+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+const releaseHelp = "release: write true, or title:, notes: and files: under it"
 
 func readRelease(v any) (*Release, error) {
 	switch x := v.(type) {
@@ -32,7 +50,7 @@ func readRelease(v any) (*Release, error) {
 			return nil, nil
 		}
 	case map[string]any:
-		if err := onlyKeys(x, "release", "title", "notes"); err != nil {
+		if err := onlyKeys(x, "release", "title", "notes", "files"); err != nil {
 			return nil, err
 		}
 		r := &Release{}
@@ -45,7 +63,9 @@ func readRelease(v any) (*Release, error) {
 				*dst = s
 			}
 		}
-		return r, nil
+		var err error
+		r.Files, err = textList(x["files"], "release: files: write a list of kept files or folders, one per line")
+		return r, err
 	}
 	return nil, fmt.Errorf("%s", releaseHelp)
 }
@@ -63,6 +83,9 @@ func checkRelease(r *Release, artifacts []string) error {
 	if n := r.Notes; n != "" && (!artifactRe.MatchString(n) || strings.ContainsAny(n, "*?") ||
 		strings.Contains(n, "..") || strings.HasSuffix(n, "/")) {
 		return fmt.Errorf("release: notes: a file the build keeps, such as dist/NOTES.md")
+	}
+	if err := checkArtifacts(r.Files); err != nil {
+		return fmt.Errorf("release: files: %s", strings.TrimPrefix(err.Error(), "artifacts: "))
 	}
 	return nil
 }
