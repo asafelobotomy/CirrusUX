@@ -84,10 +84,11 @@ var routeNeeds = map[string]need{
 	"GET /api/cli": owners, "POST /api/cli/keys": owners, "PUT /api/cli/keys/{id}": owners, "DELETE /api/cli/keys/{id}": owners,
 	"POST /api/cli/git": owners,
 	"GET /api/actions":  anyone, "POST /api/actions/check": anyone, // actionNeeds decides
-	"GET /api/changelog":    anyone, // cut down
-	"POST /api/actions":     anyone, // actionNeeds decides
-	"GET /api/actions/{id}": anyone, // their own
-	"GET /api/digest":       seeServer, "GET /api/usage": seeServer,
+	"GET /api/changelog":      anyone, // cut down
+	"GET /api/changelog/{id}": owners, // a connected app's whole command
+	"POST /api/actions":       anyone, // actionNeeds decides
+	"GET /api/actions/{id}":   anyone, // their own
+	"GET /api/digest":         seeServer, "GET /api/usage": seeServer,
 	"GET /api/model-reports":  allServer, // as the logs
 	"GET /api/catalogue":      seeApps,
 	"GET /api/store":          seeApps,

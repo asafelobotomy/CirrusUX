@@ -86,6 +86,7 @@ func main() {
 	go gw.RunAlerts(ctx)
 	go gw.RunReleaseCheck(ctx)
 	go gw.RunTimers(ctx)
+	go gw.RunQueue(ctx)
 	go gw.RunGitCare(ctx)
 	gw.ResumeSetup()
 

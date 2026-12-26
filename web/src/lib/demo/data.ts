@@ -116,6 +116,11 @@ export interface ChangeEntry {
   at: Date;
   who: string;
   what: string;
+  /** How it ended, or why it failed. */
+  result?: string;
+  /** Live mode: all of it can be fetched under this id. */
+  id?: string;
+  full?: boolean;
   undo?: string;
   /** Live mode: the action that reverses this one. */
   undoAction?: { action: string; args?: Record<string, string> };
