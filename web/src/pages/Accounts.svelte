@@ -89,6 +89,9 @@
       <p class="c-note"><Info />Accounts with no login shell can't use SSH: {others.slice(0, 12).map((u) => u.name).join(', ')}{others.length > 12 ? ` and ${others.length - 12} more` : ''}.</p>
     {/if}
 
+    {#if mode.onePerson}
+      <p class="c-note"><Info /><span>CirrusUX is for one person, so the panel makes no new accounts. If you need one, run <code>sudo adduser NAME</code> on {mode.server}. Those the panel made can still be removed here, and their files are kept.</span></p>
+    {:else}
     <Card title="Add an account" subtitle="A new person who can log in over SSH and SFTP. It starts with no password and no key, so nobody can log in until you add a key. A removed account's name gets its old home folder and keys back.">
       <form class="c-stack" onsubmit={(e) => { e.preventDefault(); create(); }}>
         <div class="new">
@@ -107,6 +110,7 @@
       </form>
       <p class="faint c-small">Accounts made here can be removed here, and their files are kept. Others are removed on the server with <code>deluser</code>.</p>
     </Card>
+    {/if}
     {#if acc.errors?.length}<p class="c-note c-warn"><Info />Couldn't read: {acc.errors.join('; ')}</p>{/if}
   {/if}
 </div>

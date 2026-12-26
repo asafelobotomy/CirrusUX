@@ -28,16 +28,16 @@ func userOf(r *http.Request) string { return accessOf(r).ID }
 const devUser = "dev"
 
 // openPeople loads the accounts (internal/people). The logins the
-// gateway's settings name are owners from the start.
+// gateway's settings name are owners from the start; while the panel is for
+// one person, only the first is.
 func (s *Server) openPeople() {
 	cfg := s.cfg
-	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers)
-	s.people.One = !cfg.ManyPeople
+	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers, !cfg.ManyPeople)
 	if n := len(cfg.AllowedUsers); s.people.One && n > 1 {
-		slog.Warn("several logins in CIRRUS_ALLOWED_USERS open the panel, each as its owner. Remove the ones that aren't yours there or on the People page", "logins", n)
+		slog.Warn("the panel is for one person: of the logins in CIRRUS_ALLOWED_USERS only the owner's opens it. If that isn't yours, put yours first and restart", "owner", s.people.OwnerID(), "logins", n)
 	}
 	if err := s.people.Broken(); err != nil {
-		slog.Error("only the logins in CIRRUS_ALLOWED_USERS and the local address's own password can sign in", "err", err)
+		slog.Error("only the login in CIRRUS_ALLOWED_USERS and the local address's own password can sign in", "err", err)
 	}
 	s.people.WayIn = func(p people.Person, r people.Rules) bool {
 		return p.Tailscale != "" && r.Tailscale || p.Password != "" && !p.Locked && r.Password && cfg.Local.On()

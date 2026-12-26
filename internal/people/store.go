@@ -27,6 +27,9 @@ type doc struct {
 	SharedOff string            `json:"sharedOff,omitempty"`
 	Requests  []Request         `json:"requests,omitempty"`
 	Repos     map[string]string `json:"repos,omitempty"` // who made each repository
+	// Owner is the one account that gets in while the panel is for one
+	// person (one.go).
+	Owner string `json:"owner,omitempty"`
 }
 
 // Store is the accounts file. Every change is checked as a whole, written,
@@ -57,9 +60,9 @@ var ErrNoPerson = errors.New("there's no such person")
 
 // Load reads the accounts, and makes an owner of each login the gateway's
 // settings name and the file hasn't seen: those people could do everything
-// before there were accounts.
-func Load(path string, logins []string) *Store {
-	st := &Store{path: path, Now: time.Now, d: doc{Rules: DefaultRules},
+// before there were accounts. With one, that is only the first (one.go).
+func Load(path string, logins []string, one bool) *Store {
+	st := &Store{path: path, One: one, Now: time.Now, d: doc{Rules: DefaultRules},
 		WayIn: func(p Person, _ Rules) bool { return p.Tailscale != "" || p.Password != "" }, SharedOn: func(string) bool { return false }}
 	b, err := os.ReadFile(path)
 	if err == nil {
@@ -79,6 +82,11 @@ func (st *Store) Broken() error { return st.broken }
 
 // settle brings the accounts in line with the gateway's settings.
 func (st *Store) settle(logins []string) (changed bool) {
+	if st.One && st.d.Owner == "" && len(st.d.People) == 1 && st.d.People[0].Role == Owner {
+		st.d.Owner, changed = st.d.People[0].ID, true // from a version that didn't write it down
+	}
+	i := st.index(st.d.Owner)
+	cameByLogin := i >= 0 && st.d.People[i].Tailscale != ""
 	for i := range st.d.People {
 		// Taken out of the settings: that has always shut a login out.
 		if p := &st.d.People[i]; p.FromConfig && !slices.Contains(logins, p.Tailscale) {
@@ -90,29 +98,39 @@ func (st *Store) settle(logins []string) (changed bool) {
 		changed = changed || gone
 		return gone
 	})
+	if st.One {
+		return st.settleOne(logins, cameByLogin) || changed
+	}
 	for _, l := range logins {
-		if l == "" || slices.Contains(st.d.Imported, l) {
-			continue
-		}
-		st.d.Imported, changed = append(st.d.Imported, l), true
-		// Added to the settings, by root: whoever has the login is an owner.
-		// This is also the way back in when no owner can sign in.
-		i := slices.IndexFunc(st.d.People, func(p Person) bool { return p.Tailscale == l })
-		if i < 0 {
-			i = st.index(l)
-		}
-		if i >= 0 {
-			p := &st.d.People[i]
-			p.Tailscale, p.FromConfig, p.Off, p.Role, p.Perms, p.Ends = l, true, false, Owner, nil, nil
-			continue
-		}
-		name, _, _ := strings.Cut(l, "@")
-		p := Person{ID: l, Name: name, Role: Owner, Tailscale: l, FromConfig: true, Created: st.Now().UTC()}
-		if p.check() == nil {
-			st.d.People = append(st.d.People, p)
+		if l != "" && !slices.Contains(st.d.Imported, l) {
+			st.rescue(l, slices.IndexFunc(st.d.People, func(p Person) bool { return p.Tailscale == l }))
+			changed = true
 		}
 	}
 	return changed
+}
+
+// rescue makes an owner of a login that root added to the settings:
+// whoever has it is one. This is also the way back in when no owner can
+// sign in. i is the account it belongs to, if that is known; the account
+// it ends up with is returned, or -1.
+func (st *Store) rescue(l string, i int) int {
+	st.d.Imported = append(st.d.Imported, l)
+	if i < 0 {
+		i = st.index(l)
+	}
+	if i >= 0 {
+		p := &st.d.People[i]
+		p.Tailscale, p.FromConfig, p.Off, p.Role, p.Perms, p.Ends = l, true, false, Owner, nil, nil
+		return i
+	}
+	name, _, _ := strings.Cut(l, "@")
+	p := Person{ID: l, Name: name, Role: Owner, Tailscale: l, FromConfig: true, Created: st.Now().UTC()}
+	if p.check() != nil {
+		return -1
+	}
+	st.d.People = append(st.d.People, p)
+	return len(st.d.People) - 1
 }
 
 func (st *Store) index(id string) int {
@@ -190,7 +208,7 @@ func (st *Store) check(d *doc) error {
 func (st *Store) owners(d *doc) int {
 	n := 0
 	for _, p := range d.People {
-		if p.Role == Owner && p.Active(st.Now()) && st.WayIn(p, d.Rules) {
+		if p.Role == Owner && st.lets(d, &p) && st.WayIn(p, d.Rules) {
 			n++
 		}
 	}
@@ -254,7 +272,7 @@ func (st *Store) Access(id string) (a Access, ok bool) {
 }
 
 func (st *Store) access(p *Person) (Access, bool) {
-	if !p.Active(st.Now()) || st.One && p.Role != Owner {
+	if !st.lets(&st.d, p) {
 		return Access{}, false
 	}
 	a := Access{ID: p.ID, Name: p.Name, Role: p.Role, Perms: st.starts(p.Role), Folders: slices.Clone(p.Folders)}
@@ -297,7 +315,9 @@ func (st *Store) add(p Person, first bool) error {
 			return fmt.Errorf("there is already someone called %s", p.ID)
 		}
 		p.Created = st.Now().UTC()
-		d.People = append(d.People, p)
+		if d.People = append(d.People, p); first {
+			d.Owner = p.ID
+		}
 		d.Requests = slices.DeleteFunc(d.Requests, func(r Request) bool { return r.Login == p.Tailscale })
 		return nil
 	})

@@ -87,7 +87,7 @@ Choose 1, 2 or 3 => 1
 Time zone => 
 Set up Tailscale? => y
 Try again? => y
-Who may sign in => 
+Your Tailscale login => 
 Publish the panel => 
 straight from your local network => 
 Install apps => 
@@ -187,6 +187,11 @@ $H/cirrusux-setup tailscale > $T/out 2>&1 || { cat $T/out; fail "cirrusux-setup 
 grep -qx "NET_TAILSCALE=yes" $CONFIG && grep -qx "FIREWALL_TAILSCALE=yes" $CONFIG || fail "host.env still keeps Tailscale out: $(cat $CONFIG)"
 grep -qx "CIRRUS_TAILSCALE_SERVE=yes" $CONFIG && grep -qx "CIRRUS_ALLOWED_USERS=me@example.com" $ROOT/etc/cirrusux/gateway.env || fail "not published: $(cat $T/out)"
 [ -f $T/served ] || fail "tailscale serve not run"
+# The panel is for one person: signed in to Tailscale as someone else, the
+# machine's login isn't let in beside the owner's.
+sed -i 's/^CIRRUS_ALLOWED_USERS=.*/CIRRUS_ALLOWED_USERS=owner@example.com/' $ROOT/etc/cirrusux/gateway.env
+$H/cirrusux-setup tailscale > $T/out 2>&1 || { cat $T/out; fail "cirrusux-setup tailscale, as someone else"; }
+grep -qx "CIRRUS_ALLOWED_USERS=owner@example.com" $ROOT/etc/cirrusux/gateway.env && grep -q "the panel is for one person" $T/out || fail "a second login was let in: $(cat $T/out)"
 # Set up again on a machine whose panel is in use: no setup window.
 rm -f $ROOT/var/lib/cirrusux/setup-window
 printf 'y\n1\n\n\n\n\nn\nn\n\n\n' | $H/cirrusux-setup init -y > $T/out 2>&1 || { cat $T/out; fail "init again"; }

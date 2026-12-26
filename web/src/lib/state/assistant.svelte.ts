@@ -104,7 +104,7 @@ interface LiveReply { text: string; tools?: string[]; cached: boolean; proposal?
 
 async function askLive(): Promise<Msg> {
   if (!mode.assistant.enabled) {
-    return { role: 'assistant', error: true, text: "No model is set up yet. An owner adds one in Settings, under Models." };
+    return { role: 'assistant', error: true, text: "No model is set up yet. Add one in Settings, under Models." };
   }
   const history = chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', text: m.text }));
   try {

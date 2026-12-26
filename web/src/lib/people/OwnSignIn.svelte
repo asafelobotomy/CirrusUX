@@ -87,7 +87,7 @@
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 {#if my && !my.account}
   {#if my.canMake && my.passwords}<MakeMine />
-  {:else}<Card title="You're using the shared password"><p class="muted">It has no codes of its own. {my.canMake ? 'Passwords are off in your sign-in rules, so you can\'t make an account of your own yet.' : 'Sign in with your own account to change its password or codes.'}</p></Card>{/if}
+  {:else}<Card title="You're using the home network password"><p class="muted">It has no codes of its own. {my.canMake ? 'Passwords are off in your sign-in rules, so you can\'t make an account of your own yet.' : 'Sign in with your own account to change its password or codes.'}</p></Card>{/if}
 {:else if my && !my.passwords}
   <Card title="Nothing to set up here"><p class="muted">Passwords and codes are for the panel's own address in your home, which is off or takes no passwords. Your sign-in{my.tailscale ? `, ${my.tailscale},` : ''} is looked after by the service in front of the panel.</p></Card>
 {:else if my}

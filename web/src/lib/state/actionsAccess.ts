@@ -115,7 +115,7 @@ export function confirmRemoveAccount(name: string, o: Opts = {}): void {
     title: `Remove ${name}?`,
     body: `${name} can no longer log in. Its home folder and files stay where they are, so nothing is deleted. Only accounts made from this page can be removed here, and never the last admin who can log in.`,
     command: `userdel ${name}`,
-    undo: `useradd --create-home ${name} (the kept home folder is reused)`,
+    undo: mode.onePerson ? `sudo useradd --create-home ${name}, on the server (the panel makes no accounts; the kept home folder is reused)` : `useradd --create-home ${name} (the kept home folder is reused)`,
     danger: true,
     confirmLabel: 'Remove account',
     changelog: `Removed the account ${name} (home folder kept)`,

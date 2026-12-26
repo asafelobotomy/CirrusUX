@@ -2,7 +2,7 @@
 import { toast } from './ui.svelte';
 import { api, mode, sleeps } from '../api.svelte';
 import { loadChangelog, refreshSoon } from '../sync.svelte';
-import { agentCan, needsAgent, NOT_ALLOWED, UPDATE_HINT } from './live.svelte';
+import { agentCan, needsAgent, notAllowed, UPDATE_HINT } from './live.svelte';
 import { pollCommand, type Command } from './poll';
 
 export type { Command };
@@ -20,7 +20,7 @@ export function offline(action?: string): boolean {
     return true;
   }
   if (mode.live && action && mode.cannot.includes(action)) {
-    toast(`${NOT_ALLOWED}.`, 'warn');
+    toast(`${notAllowed()}.`, 'warn');
     return true;
   }
   if (mode.live && action && !agentCan(action)) {

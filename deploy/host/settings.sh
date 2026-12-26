@@ -44,7 +44,7 @@ setup_panel_setup() {
 		;;
 	"")
 		open_window
-		say "For $SETUP_WINDOW_DAYS days, an owner signed in to the panel can switch optional pages on"
+		say "For $SETUP_WINDOW_DAYS days, you can switch optional pages on"
 		say "and sign this machine in to Tailscale: Settings, \"Run setup again\"."
 		say "To close it before then: sudo cirrusux-setup panel-setup --close"
 		;;

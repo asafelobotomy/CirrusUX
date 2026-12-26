@@ -38,10 +38,12 @@ export interface PeopleInfo {
   tailnet: Login[];
   /** The panel has an address of its own, where passwords work. */
   local: boolean;
-  /** The one password everyone on the home network can share. */
+  /** The home network password, which `panel-passwd` sets on the server. */
   shared: 'none' | 'on' | 'off';
   /** The panel is for its owner alone, for now. */
   onePerson?: boolean;
+  /** Then: the one account that opens it, or '' while there is none. */
+  owner?: string;
   /** Why the accounts can't be read or changed, or ''. */
   broken: string;
   auth: 'tailscale' | 'header';
@@ -189,8 +191,8 @@ export function standing(p: Person, now: Date): { text: string; tone: 'muted' | 
 export const strongRules = (r: Rules, shared: boolean, local = true): boolean =>
   !local || !shared && (!r.password || (r.twoStep !== 'optional'));
 
-/** The accounts that aren't the one looking, on a panel for one person. */
-export const extraLogins = (people: Person[], me: string): Person[] => people.filter((p) => p.id !== me && p.role === 'owner' && !p.off);
+/** On a panel for one person, the accounts that open nothing: left over from a version that let several in. */
+export const leftOver = (info: Pick<PeopleInfo, 'people' | 'owner'>): Person[] => (info.owner ? info.people.filter((p) => p.id !== info.owner) : []);
 
 /** The people of the tailnet who have no account. */
 export const strangers = (info: Pick<PeopleInfo, 'people' | 'tailnet' | 'requests'>): Login[] =>

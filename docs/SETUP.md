@@ -9,7 +9,7 @@ short steps asks the rest:
 2. **Preferences**: theme, density, text size, clock, and what the assistant
    may see.
 3. **Your sign-in**: Tailscale, a password and two-step codes, for you, the
-   owner. CirrusUX has one user for now. If the panel's machine isn't on your tailnet yet, you can sign it in to
+   owner. CirrusUX has one user. If the panel's machine isn't on your tailnet yet, you can sign it in to
    Tailscale here, with a link or a QR code.
 4. **Server**: when it sleeps, backs up, scans for viruses and checks for a
    new CirrusUX, and the name the panel calls it.
@@ -35,7 +35,7 @@ Each step is written down in Activity.
 
 ## Who can open it
 
-Only owners, signed in like anywhere else in the panel. Nothing in setup works
+Only the owner, signed in like anywhere else in the panel. Nothing in setup works
 without signing in. On a new machine the owner is the login you gave `init`,
 or whoever has the home network password it made you choose.
 

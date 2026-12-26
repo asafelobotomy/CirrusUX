@@ -15,7 +15,7 @@ one means and what to do.
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
 Not there yet: SSH access, issues and pull requests, editing files in the
-browser. The panel has one user for now, its owner
+browser. The panel has one user, its owner
 ([PEOPLE.md](PEOPLE.md)), who can change every repository. An access token
 can be limited to one repository, or to reading.
 

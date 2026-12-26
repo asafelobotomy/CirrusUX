@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The sign-in step. CirrusUX has one user for now, its owner, so this is
+  // The sign-in step. CirrusUX has one user, its owner, so this is
   // only their own way in: Tailscale, a password and two-step codes.
   import Head from './Head.svelte';
   import TailscaleSignin from './TailscaleSignin.svelte';

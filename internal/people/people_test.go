@@ -11,7 +11,7 @@ import (
 
 func load(t *testing.T, logins ...string) *Store {
 	t.Helper()
-	return Load(filepath.Join(t.TempDir(), "people.json"), logins)
+	return Load(filepath.Join(t.TempDir(), "people.json"), logins, false)
 }
 
 func must(t *testing.T, err error) {
@@ -23,7 +23,7 @@ func must(t *testing.T, err error) {
 
 func TestLoginsBecomeOwners(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "people.json")
-	st := Load(file, []string{"ana@example.com"})
+	st := Load(file, []string{"ana@example.com"}, false)
 	if a, ok := st.ByLogin("ana@example.com"); !ok || !a.Owner() || a.ID != "ana@example.com" {
 		t.Fatalf("%+v %v", a, ok)
 	}
@@ -34,18 +34,18 @@ func TestLoginsBecomeOwners(t *testing.T) {
 	must(t, st.Remove("ana@example.com"))
 
 	// Removed in the panel: a restart doesn't bring them back.
-	st = Load(file, []string{"ana@example.com"})
+	st = Load(file, []string{"ana@example.com"}, false)
 	if _, ok := st.ByLogin("ana@example.com"); ok {
 		t.Error("a removed login came back")
 	}
 	// Taken out of the settings and put back, by root: an owner again.
-	Load(file, nil)
-	st = Load(file, []string{"ana@example.com"})
+	Load(file, nil, false)
+	st = Load(file, []string{"ana@example.com"}, false)
 	if a, _ := st.ByLogin("ana@example.com"); !a.Owner() {
 		t.Error("putting a login back doesn't rescue")
 	}
 	// Taken out: they can't come in, as before there were accounts.
-	st = Load(file, nil)
+	st = Load(file, nil, false)
 	if _, ok := st.ByLogin("ana@example.com"); ok {
 		t.Error("a login taken out of the settings still works")
 	}
@@ -56,7 +56,7 @@ func TestLoginsBecomeOwners(t *testing.T) {
 	must(t, st.Update("bo", func(p *Person) error { p.Name = "Bo"; return nil }))
 	must(t, st.Add(Person{ID: "cy", Role: Owner, Tailscale: "cy@example.com"}))
 	must(t, st.Update("bo", func(p *Person) error { p.Off, p.Role = true, Viewer; return nil }))
-	st = Load(file, []string{"bo@example.com"})
+	st = Load(file, []string{"bo@example.com"}, false)
 	if a, ok := st.ByLogin("bo@example.com"); !ok || !a.Owner() || a.ID != "bo" {
 		t.Errorf("rescue: %+v %v", a, ok)
 	}
@@ -65,7 +65,7 @@ func TestLoginsBecomeOwners(t *testing.T) {
 func TestDamagedFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "people.json")
 	must(t, os.WriteFile(file, []byte("{not json"), 0o600))
-	st := Load(file, []string{"ana@example.com"})
+	st := Load(file, []string{"ana@example.com"}, false)
 	if st.Broken() == nil {
 		t.Fatal("no complaint")
 	}
