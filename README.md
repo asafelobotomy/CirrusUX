@@ -1,7 +1,7 @@
 # CirrusUX
 
 A self-hosting web panel: power state and wake, services, backups, security,
-an app store, people and what each may do, a file manager, SSH accounts, file transfer, network settings, a
+an app store, a file manager, SSH accounts, file transfer, network settings, a
 terminal in the browser, Git hosting with builds, and an assistant. It runs on the server itself, or beside a server that
 sleeps to save power, answering from the last report while it does.
 
@@ -16,7 +16,7 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `docs/INSTALL.md` — installing, in either setup (start here)
 - `docs/CONFIG.md` — every setting and module
 - `docs/APPS.md` — writing and publishing apps for CirrusStore
-- `docs/PEOPLE.md` — accounts for the panel, roles and sign-in
+- `docs/PEOPLE.md` — your account for the panel and how you sign in
 - `docs/FILES.md` — the file manager and what it may touch
 - `docs/GIT.md` — Git hosting in the gateway
 - `docs/BUILDS.md` — building and testing those repositories on the server

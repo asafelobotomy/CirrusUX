@@ -1,44 +1,15 @@
 # People: who may use the panel
 
-Everyone who uses the panel has an account of their own, with a role and,
-if you like, exceptions to it. You manage them on **Server → People**,
-which only owners can open. The gateway checks what a person may do on
-every request, so a hidden button is a convenience, not the protection.
+**CirrusUX is for one person for now: its owner, who can do everything.**
+Nobody else can be added or let in. The gateway holds to that itself: it
+refuses a second account, any role but owner, invite links and requests to
+be let in, whatever the page shows.
 
-These accounts are for the panel only. Logging in to the server itself
-(SSH, SFTP, FTPS) is separate, on the **Accounts** page.
+Roles and permissions for more people are written and tested, and switched
+off (`internal/people/one.go`). No setting switches them on.
 
-## Roles
-
-| Area | Viewer | Member | Admin | Owner |
-|---|---|---|---|---|
-| Apps | Open them | Start and stop them | All: install, update, remove | All |
-| Files | None | The folders you choose | All | All |
-| Code | Look | Look, and change the repositories they made | All | All |
-| Server | Look | Look | All | All |
-| Terminal | No | No | Yes | Yes |
-| People | No | No | No | Yes |
-
-Each box can be changed for one person, on their row, and what a role
-starts with can be changed for everyone who has it. An owner always has
-everything. The last owner can't be removed or made something else.
-
-A few things worth knowing:
-
-- **Files: Look** shows names and sizes everywhere the file manager
-  reaches, but opens and downloads nothing. With **Own**, each folder you
-  choose is to read, or to read and change.
-- **Server: Look** doesn't include the logs, which can hold a password some
-  app printed.
-- **Terminal** gives a shell as every server account that accepts the
-  panel's key. Give it only to people you'd give that shell to.
-- Everyone can wake a sleeping server and use the assistant, which is told
-  only what that person may see.
-- Activity shows a person what they did, and what others did in the areas
-  they can see. Only owners see changes to people and sign-in rules.
-
-Each person has their own Home page, theme and wallpaper, and signs in to
-Git as themselves. An access token never does more than its owner may.
+The account is for the panel only. Logging in to the server itself (SSH,
+SFTP, FTPS) is separate, on the **Accounts** page.
 
 ## Ways to sign in
 
@@ -49,34 +20,33 @@ Git as themselves. An access token never does more than its owner may.
   6-digit code from an authenticator app if the rules ask for one. Adding
   the code gives eight recovery codes, each good once.
 
-Add a person with **Add a person**. For a password, either type a first
-one, which they must change, or make an invite link: it lets whoever opens
-it choose the password, once, within 48 hours. Send it only to them.
+You manage your own sign-in on **Server → People**: your password, codes,
+recovery codes and, on the local address, your Tailscale login. The rules
+are there too: which ways are open, whether a password needs a code,
+whether it works only on the home network or on the tailnet too, what
+follows five wrong tries, and how long a device you trust stays signed in.
+A device you don't trust is signed out after 12 hours at most. Changing the
+password signs out every other device that used it.
 
-When someone who isn't on the list opens the panel through Tailscale, they
-see a page saying you have been asked, and you see their login on the
-People page. Nothing is open to them until you let them in. You can switch
-the asking off.
-
-The rules for everyone are on the same page: which ways are open, who needs
-a code, whether a password works only on the home network or on the
-tailnet too, what follows five wrong tries, and how long a device a person
-trusts stays signed in. A device they don't trust is signed out after 12
-hours at most. Turning an account off or changing a password signs that
-person out.
+A server set up with only the shared password has no account yet. Sign in
+with it, and the People page offers to make yours. Then switch the shared
+password off.
 
 Passkeys aren't there: browsers refuse them on an IP address and on a
 certificate they don't trust, which is what a home panel usually has.
 
 ## Coming from a version without accounts
 
-Nobody loses access:
+You keep your way in:
 
-- Every login in `CIRRUS_ALLOWED_USERS` becomes an owner, because they
-  could do everything before. Give them a smaller role afterwards if you like.
+- The login in `CIRRUS_ALLOWED_USERS` becomes the owner's account. **If
+  there are several, each keeps working**, because the gateway can't tell
+  which is yours, and guessing wrong would lock you out. The gateway's log
+  and the People page say so. Remove the ones that aren't yours there: a
+  removed login doesn't come back.
 - The shared password of the local address keeps working, with an owner's
-  access, until an owner switches it off on the People page. Do that once
-  everyone who needs one has an account.
+  access, until you switch it off on the People page. It asks for no code,
+  so do that once you can sign in with your own account.
 
 ## If you're locked out
 
@@ -98,4 +68,4 @@ next start, as it always did.
 Passwords are PBKDF2-SHA256 hashes, and recovery codes and invite links are
 kept as hashes too. The secret behind an authenticator code has to be kept
 as it is, so treat a backup of that folder as secret. Every change to
-people, roles and rules is in Activity.
+the account and the rules is in Activity.

@@ -50,7 +50,7 @@
   <Card>
     <div class="c-row">
       <IconTile><KeyRound /></IconTile>
-      <div class="c-item"><span>Signing in to this panel is separate</span><span>{mode.user ? `You're signed in to CirrusUX as ${mode.user}. ` : ''}The accounts below belong to {mode.server} itself. Who may open this panel, and what they may do in it, is on {isOwner() ? 'the People page' : 'your sign-in page, or ask an owner'}.</span></div>
+      <div class="c-item"><span>Signing in to this panel is separate</span><span>{mode.user ? `You're signed in to CirrusUX as ${mode.user}. ` : ''}The accounts below belong to {mode.server} itself. {mode.onePerson ? 'How you sign in to the panel' : 'Who may open this panel, and what they may do in it,'} is on {isOwner() ? 'the People page' : 'your sign-in page, or ask an owner'}.</span></div>
       <div class="c-end">
         {#if isOwner()}<Button size="sm" onclick={() => go('people')}>People</Button>{/if}
         <Button size="sm" variant={isOwner() ? 'ghost' : 'secondary'} onclick={() => go('my-sign-in')}>Your sign-in</Button>

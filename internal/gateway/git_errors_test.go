@@ -118,7 +118,8 @@ func TestGitShowsCodesOnPush(t *testing.T) {
 // Failures after git's first request, of which it would show only an HTTP
 // status, reach the terminal too.
 func TestGitShowsCodesAfterConnecting(t *testing.T) {
-	s, work, remote := pushedRepo(t)
+	// Set before the server starts: it reads the limit on every request.
+	s, work, remote := pushedRepo(t, func(c *Config) { c.GitMaxPush = 50 << 10 })
 	junk := make([]byte, 200<<10)
 	_, _ = rand.Read(junk)
 	if err := os.WriteFile(filepath.Join(work, "junk"), junk, 0o644); err != nil {
@@ -126,7 +127,6 @@ func TestGitShowsCodesAfterConnecting(t *testing.T) {
 	}
 	runGit(t, work, "add", "-A")
 	runGit(t, work, "commit", "-q", "-m", "junk")
-	s.cfg.GitMaxPush = 50 << 10
 	// Its size stated up front, then in chunks.
 	out, ok := tryGit(t, work, "push", remote, "main")
 	wantOutput(t, "a push over the limit", out, ok, "CIRRUS_GIT_MAX_PUSH_MB allows (CG-203)")
@@ -178,6 +178,18 @@ func TestPushReportPassesOddAnswers(t *testing.T) {
 		p.copy(w, bufio.NewReader(strings.NewReader(in)), note)
 		if w.Body.String() != want {
 			t.Errorf("%q came out as %q, want %q", in, w.Body.String(), want)
+		}
+	}
+}
+
+// Git words its reasons differently from version to version.
+func TestRefuseCodeOfEveryGit(t *testing.T) {
+	for why, want := range map[string]githost.Code{
+		"failed to update ref": githost.CodeRefUpdate, "refname conflict": githost.CodeRefUpdate,
+		"non-fast-forward": githost.CodeRewrite, "funny refname": githost.CodePushName, "hook declined": githost.CodePushRefused,
+	} {
+		if got := refuseCode(why); got != want {
+			t.Errorf("%s: %s, want %s", why, got, want)
 		}
 	}
 }

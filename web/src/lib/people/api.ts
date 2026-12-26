@@ -28,6 +28,8 @@ export const dropRequest = (login: string): Promise<void> => (mode.live ? send('
 export interface MySignIn {
   /** False for the shared password, which has nothing of its own. */
   account: boolean;
+  /** Signed in with the shared password, and there is no account yet to be the owner's. */
+  canMake: boolean;
   password: boolean; twoStep: boolean; recoveryLeft: number; tailscale: string;
   /** The rules ask this person for a code. */
   needsCode: boolean;
@@ -36,6 +38,8 @@ export interface MySignIn {
 }
 
 export const mySignIn = (): Promise<MySignIn> => (mode.live ? api('/api/me/signin') : demo.mySignIn());
+/** Makes the owner's own account. `next` is where to go on signing in with it. */
+export const makeMine = (a: { id: string; name: string; password: string; tailscale: string }): Promise<{ next: string }> => send('POST', '/api/me/account', a);
 export const myPassword = (current: string, next: string): Promise<void> => (mode.live ? send('PUT', '/api/me/password', { current, new: next }) : demo.myPassword());
 export const startCodes = (): Promise<{ secret: string; qr: string }> => (mode.live ? send('POST', '/api/me/totp') : demo.startCodes());
 export const turnOnCodes = (secret: string, code: string, password: string): Promise<{ codes: string[] }> =>

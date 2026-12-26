@@ -40,6 +40,8 @@ export interface PeopleInfo {
   local: boolean;
   /** The one password everyone on the home network can share. */
   shared: 'none' | 'on' | 'off';
+  /** The panel is for its owner alone, for now. */
+  onePerson?: boolean;
   /** Why the accounts can't be read or changed, or ''. */
   broken: string;
   auth: 'tailscale' | 'header';
@@ -186,6 +188,9 @@ export function standing(p: Person, now: Date): { text: string; tone: 'muted' | 
 /** Whether the rules are as strong as this panel makes them. */
 export const strongRules = (r: Rules, shared: boolean): boolean =>
   !shared && (!r.password || (r.twoStep !== 'optional'));
+
+/** The accounts that aren't the one looking, on a panel for one person. */
+export const extraLogins = (people: Person[], me: string): Person[] => people.filter((p) => p.id !== me && p.role === 'owner' && !p.off);
 
 /** The people of the tailnet who have no account. */
 export const strangers = (info: Pick<PeopleInfo, 'people' | 'tailnet' | 'requests'>): Login[] =>

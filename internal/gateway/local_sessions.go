@@ -124,7 +124,7 @@ func (a *localAuth) valid(s localSession, p people.Person, rules people.Rules, s
 	if s.Trusted {
 		stay = time.Duration(rules.StayHours) * time.Hour
 	}
-	return p.ID == s.Person && p.Password != "" && !p.MustChange && rules.Password && s.Password == passwordTag(p.Password) &&
+	return p.ID == s.Person && p.Password != "" && !p.Locked && !p.MustChange && rules.Password && s.Password == passwordTag(p.Password) &&
 		(s.Coded || p.TOTP == nil && !rules.NeedsCode(p.Role)) && now.Sub(s.Created) <= stay
 }
 

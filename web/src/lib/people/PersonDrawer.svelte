@@ -6,8 +6,10 @@
   import { roleLabel, standing, strength, type Person, type PersonEdit, type PeopleInfo } from './people';
   import { KeyRound, Smartphone, Trash2 } from '../icons';
 
-  let { person, info, me, close, save, link, reset, remove }: {
-    person: Person | null; info: PeopleInfo; me: string; close: () => void;
+  let { person, info, me, one = false, close, save, link, reset, remove }: {
+    person: Person | null; info: PeopleInfo; me: string;
+    /** The panel is for one person: no links, no switching off. */
+    one?: boolean; close: () => void;
     /** Resolves to whether it worked. */
     save: (p: Person, e: PersonEdit, said: string) => Promise<boolean>;
     link: (p: Person) => void; reset: (p: Person, twoStep: boolean) => void; remove: (p: Person) => void;
@@ -56,9 +58,9 @@
       <h3 class="c-eyebrow">Getting in</h3>
       {#if person.locked}<div class="c-between"><p class="c-small">Locked after five wrong tries.</p><Button size="sm" onclick={() => reset(person, false)}>Unlock</Button></div>{/if}
       {#if passwords}
-        <div class="c-between"><p class="c-small c-grow">A link lets them choose {person.password ? 'a new' : 'a'} password.</p><Button size="sm" onclick={() => link(person)}>{#snippet icon()}<KeyRound />{/snippet}Make a link…</Button></div>
+        {#if !one}<div class="c-between"><p class="c-small c-grow">A link lets them choose {person.password ? 'a new' : 'a'} password.</p><Button size="sm" onclick={() => link(person)}>{#snippet icon()}<KeyRound />{/snippet}Make a link…</Button></div>{/if}
         <form class="c-row" onsubmit={async (e) => { e.preventDefault(); if (await save(person, { password: temp }, 'Temporary password set')) temp = ''; }}>
-          <input class="c-input mono c-grow" bind:value={temp} aria-label="A temporary password" placeholder="Or a temporary password" autocomplete="off" spellcheck="false" />
+          <input class="c-input mono c-grow" bind:value={temp} aria-label="A temporary password" placeholder={one ? 'A temporary password' : 'Or a temporary password'} autocomplete="off" spellcheck="false" />
           <Button size="sm" type="submit" disabled={strength(temp).score < 2}>Set it</Button>
         </form>
       {:else}<p class="c-note">{info.local ? 'Passwords are off in your sign-in rules.' : "Passwords need the panel's own address (CIRRUS_LOCAL=yes)."}</p>{/if}
@@ -68,7 +70,7 @@
   {#snippet footer()}
     {#if person}
       <Button variant="danger" onclick={() => remove(person)}>{#snippet icon()}<Trash2 />{/snippet}Remove…</Button>
-      <Button onclick={() => void save(person, { off: !person.off }, person.off ? 'Switched on' : 'Switched off')} disabled={person.id === me}>{person.off ? 'Switch on again' : 'Switch off'}</Button>
+      {#if !one}<Button onclick={() => void save(person, { off: !person.off }, person.off ? 'Switched on' : 'Switched off')} disabled={person.id === me}>{person.off ? 'Switch on again' : 'Switch off'}</Button>{/if}
     {/if}
   {/snippet}
 </Drawer>

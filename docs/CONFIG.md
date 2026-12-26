@@ -47,7 +47,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_AUTH` | `tailscale` | `tailscale`: trust `Tailscale-User-Login` from `tailscale serve`. `header`: trust `CIRRUS_AUTH_HEADER` from a reverse proxy that signed the user in |
 | `CIRRUS_AUTH_HEADER` | `Remote-User` | The header a reverse proxy sets (header mode) |
 | `CIRRUS_TRUSTED_PROXIES` | `127.0.0.1,::1` | Addresses or prefixes the identity header is believed from |
-| `CIRRUS_ALLOWED_USERS` | — (required unless `CIRRUS_LOCAL_LISTEN` is set) | Comma-separated logins that come in through Tailscale or the proxy as owners. Everyone else gets an account on the People page ([PEOPLE.md](PEOPLE.md)). A login taken out of here is shut out |
+| `CIRRUS_ALLOWED_USERS` | — (required unless `CIRRUS_LOCAL_LISTEN` is set) | The owner's login through Tailscale or the proxy. The panel is for one person for now ([PEOPLE.md](PEOPLE.md)); several, separated by commas, each open it as the owner. A login taken out of here is shut out |
 | `CIRRUS_LOCAL_LISTEN` | — (off) | The panel's local address, e.g. `:8443`: HTTPS straight from the local network with a password of its own, no Tailscale or proxy needed (INSTALL.md, "Without Tailscale"). Set the password with `sudo cirrusux-setup panel-passwd`. With it set, `CIRRUS_ALLOWED_USERS` may be empty |
 | `CIRRUS_LOCAL_ALLOW` | private networks | Addresses or prefixes that may open the local address at all: by default loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fe80::/10, fc00::/7. Others get 403 |
 | `CIRRUS_LOCAL_TLS_CERT`, `CIRRUS_LOCAL_TLS_KEY` | — (self-signed) | A certificate and key of your own (PEM) for the local address, read again when they change. Without them the gateway makes a self-signed one in `CIRRUS_DATA_DIR/local-tls/` and logs its fingerprint |
@@ -101,9 +101,8 @@ codes, security keys. Nothing on the server changes to allow it.
   nothing typed and no output reaching an open page (12 hours at most,
   whatever it's doing), and at most 4 are open at once. Opening and
   closing go in the audit log; what is typed doesn't.
-- The panel's key gives everyone who may use the Terminal page (owners and
-  admins, unless you change it on the People page) a shell as that account.
-  Accept it only on accounts all of them may have.
+- The panel's key gives whoever can sign in to the panel a shell as that
+  account.
 
 ## agent.env
 

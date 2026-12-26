@@ -45,9 +45,13 @@ func URI(secret, issuer, id string) string {
 	return "otpauth://totp/" + url.PathEscape(issuer+":"+id) + "?secret=" + secret + "&issuer=" + url.QueryEscape(issuer)
 }
 
+// leastSecret is the shortest secret codes are taken from, in bytes (RFC
+// 4226 asks for 128 bits): a shorter one, or none at all, could be guessed.
+const leastSecret = 16
+
 func codeAt(secret string, n int64) string {
 	key, err := b32.DecodeString(secret)
-	if err != nil {
+	if err != nil || len(key) < leastSecret {
 		return ""
 	}
 	h := hmac.New(sha1.New, key)

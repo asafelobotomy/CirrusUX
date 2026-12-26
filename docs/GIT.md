@@ -15,10 +15,9 @@ one means and what to do.
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
 Not there yet: SSH access, issues and pull requests, editing files in the
-browser. What each person may do is set on the People page
-([PEOPLE.md](PEOPLE.md)): nothing, look, change the repositories they made,
-or change them all. Everyone who can look sees every repository. An access
-token does what its owner may, and can be limited to one repository.
+browser. The panel has one user for now, its owner
+([PEOPLE.md](PEOPLE.md)), who can change every repository. An access token
+can be limited to one repository, or to reading.
 
 ## Turning it on
 
@@ -83,7 +82,7 @@ which leaves file contents on the server until you need them) both work.
 
 - **Through `tailscale serve`** (the default sign-in), git needs no
   password. Tailscale tells the gateway who you are, the same as for the
-  panel, and what a person may clone and push is what their account allows.
+  panel, and the owner may clone and push everything.
 - **Through a reverse proxy with its own login page** (Authelia, Authentik,
   oauth2-proxy), git can't get past the login page. Make an **access token**
   on the Git page and use it as the password when git asks. The user name

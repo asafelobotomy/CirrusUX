@@ -29,6 +29,7 @@ func (s *Server) peopleRoutes(api routes) {
 	api.HandleFunc("DELETE /api/people/requests/{login}", s.requestDelete)
 	api.HandleFunc("GET /api/me/signin", s.mySignin)
 	api.HandleFunc("PUT /api/me/password", s.myPassword)
+	api.HandleFunc("POST /api/me/account", s.myAccount)
 	api.HandleFunc("POST /api/me/totp", s.myTOTPStart)
 	api.HandleFunc("PUT /api/me/totp", s.myTOTPOn)
 	api.HandleFunc("DELETE /api/me/totp", s.myTOTPOff)
@@ -101,7 +102,7 @@ func (s *Server) peopleList(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]any{
 		"people": list, "requests": reqs, "rules": s.people.Rules(), "roles": s.people.StartsWith(), "starts": people.Starts,
-		"tailnet": s.tailnetPeople(r.Context()), "local": s.local != nil, "shared": shared, "broken": broken, "auth": s.cfg.Auth,
+		"onePerson": s.people.One, "tailnet": s.tailnetPeople(r.Context()), "local": s.local != nil, "shared": shared, "broken": broken, "auth": s.cfg.Auth,
 	})
 }
 
@@ -179,6 +180,8 @@ func peopleError(w http.ResponseWriter, err error) {
 		code = http.StatusNotFound
 	case errors.Is(err, people.ErrLastOwner):
 		code = http.StatusConflict
+	case errors.Is(err, people.ErrOne):
+		code = http.StatusForbidden
 	}
 	http.Error(w, sentence(err.Error()), code)
 }

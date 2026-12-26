@@ -15,6 +15,7 @@ type signView struct {
 	// The first page: whether people have passwords of their own, and
 	// whether the shared one works.
 	People, Shared   bool
+	One              bool // the panel is for one person
 	SharedUser, Stay string
 	QR, Secret       string
 	Codes            []string
@@ -120,7 +121,7 @@ code,.codes{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
 {{if .People}}<label class="tick"><input type="checkbox" name="trust" value="1"> <span>Stay signed in on this device for {{.Stay}}</span></label>{{end}}
 <button type="submit">Sign in</button>
 </form>
-{{if .People}}<p class="soft">Forgot it? An owner can send you a new link from the People page.</p>
+{{if .People}}<p class="soft">Forgot it? {{if .One}}Use the home network password, which <code>sudo cirrusux-setup panel-passwd</code> sets on the server.{{else}}An owner can send you a new link from the People page.{{end}}</p>
 {{if .Shared}}<p class="soft"><a href="/signin?shared=1">Use the home network password instead</a></p>{{end}}{{end}}
 
 {{else if eq .Page "code"}}

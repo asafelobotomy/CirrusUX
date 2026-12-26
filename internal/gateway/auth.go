@@ -32,6 +32,10 @@ const devUser = "dev"
 func (s *Server) openPeople() {
 	cfg := s.cfg
 	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers)
+	s.people.One = !cfg.ManyPeople
+	if n := len(cfg.AllowedUsers); s.people.One && n > 1 {
+		slog.Warn("several logins in CIRRUS_ALLOWED_USERS open the panel, each as its owner. Remove the ones that aren't yours there or on the People page", "logins", n)
+	}
 	if err := s.people.Broken(); err != nil {
 		slog.Error("only the logins in CIRRUS_ALLOWED_USERS and the local address's own password can sign in", "err", err)
 	}
@@ -108,7 +112,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 func (s *Server) turnAway(w http.ResponseWriter, r *http.Request, login string) {
 	page := r.Method == http.MethodGet && r.URL.Path == "/"
 	known := slices.ContainsFunc(s.people.People(), func(p people.Person) bool { return p.Tailscale == login })
-	if login == "" || known || !page || !s.people.Rules().AskNew {
+	if login == "" || known || !page || s.people.One || !s.people.Rules().AskNew {
 		http.Error(w, "not allowed", http.StatusForbidden)
 		return
 	}

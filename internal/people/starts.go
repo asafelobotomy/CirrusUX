@@ -1,7 +1,5 @@
 package people
 
-import ()
-
 // What each role starts with, and where an owner changed it.
 
 // StartsWith is what a role gives before anyone changes a person's own.

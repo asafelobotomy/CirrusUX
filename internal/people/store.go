@@ -43,13 +43,15 @@ type Store struct {
 	// shared local password that works, which counts as an owner.
 	WayIn    func(p Person, r Rules) bool
 	SharedOn func(off string) bool
-	Now      func() time.Time
+	// One: the panel is for one person, its owner (one.go).
+	One bool
+	Now func() time.Time
 }
 
 const maxPeople, maxRequests = 200, 50
 
 // ErrLastOwner is a change that would leave nobody in charge.
-var ErrLastOwner = errors.New("somebody has to be able to sign in as an owner. Make another owner first, with a way to sign in that works")
+var ErrLastOwner = errors.New("nobody could sign in as the owner any more. Set up another way to sign in first, and check that it works")
 
 var ErrNoPerson = errors.New("there's no such person")
 
@@ -175,6 +177,9 @@ func (st *Store) check(d *doc) error {
 			return err
 		}
 	}
+	if err := st.checkOne(d); err != nil {
+		return err
+	}
 	if st.owners(d) == 0 && st.owners(&st.d) > 0 {
 		return ErrLastOwner
 	}
@@ -249,7 +254,7 @@ func (st *Store) Access(id string) (a Access, ok bool) {
 }
 
 func (st *Store) access(p *Person) (Access, bool) {
-	if !p.Active(st.Now()) {
+	if !p.Active(st.Now()) || st.One && p.Role != Owner {
 		return Access{}, false
 	}
 	a := Access{ID: p.ID, Name: p.Name, Role: p.Role, Perms: st.starts(p.Role), Folders: slices.Clone(p.Folders)}
@@ -278,8 +283,13 @@ func (st *Store) ByLogin(login string) (Access, bool) {
 
 // ---- changing ----
 
-func (st *Store) Add(p Person) error {
+func (st *Store) Add(p Person) error { return st.add(p, false) }
+
+func (st *Store) add(p Person, first bool) error {
 	return st.change(func(d *doc) error {
+		if first && len(d.People) > 0 {
+			return errors.New("the owner has an account already")
+		}
 		if !NewIDRe.MatchString(p.ID) {
 			return errors.New("a sign-in name starts with a letter, then lower-case letters, digits and dashes, up to 32")
 		}

@@ -17,8 +17,6 @@ FILES=yes     # or read: browse and download only
 and the `CIRRUS_FILES` rules from `deploy/server/sudoers-cirrusux` in
 `/etc/sudoers.d/cirrusux`. Leave those rules out to rule it out altogether.
 
-Who may do what is set per person: see [PEOPLE.md](PEOPLE.md).
-
 ## What it reaches
 
 Only the folders root's own config names: `MEDIA_ROOTS` and

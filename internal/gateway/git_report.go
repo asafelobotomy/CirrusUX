@@ -134,7 +134,7 @@ func refuseCode(why string) githost.Code {
 	case strings.Contains(why, "funny refname"):
 		return githost.CodePushName
 	case strings.Contains(why, "failed to update"), strings.Contains(why, "lock"), strings.Contains(why, "but expected"),
-		strings.Contains(why, "already exists"), strings.Contains(why, "cannot create"):
+		strings.Contains(why, "already exists"), strings.Contains(why, "cannot create"), strings.Contains(why, "refname conflict"): // git 2.98
 		return githost.CodeRefUpdate
 	}
 	return githost.CodePushRefused
