@@ -75,8 +75,9 @@ func (s *Server) gitRepo(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, struct {
 		githost.Repo
-		CloneURL string `json:"cloneUrl"`
-	}{repo, s.cloneBase(r) + "/git/" + repo.Name + ".git"})
+		CloneURL  string `json:"cloneUrl"`
+		MayChange bool   `json:"mayChange"` // whether this person may push to it and change its settings
+	}{repo, s.cloneBase(r) + "/git/" + repo.Name + ".git", s.mayWrite(accessOf(r), repo.Name)})
 }
 
 func (s *Server) gitTree(w http.ResponseWriter, r *http.Request) {

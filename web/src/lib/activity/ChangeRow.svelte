@@ -29,7 +29,7 @@
   {#if full}{@const Icon = look.icon}<IconTile tone={look.tone}><Icon /></IconTile>{/if}
   <div class="c-item">
     <span><CodeText text={entry.what} /></span>
-    <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who)}{#if full && entry.undo} · to undo: {entry.undo}{/if}</span>
+    <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who)}{full && entry.undo ? ` · to undo: ${entry.undo}` : ''}</span>
   </div>
   {#if undoable(entry)}<Button size="sm" title={entry.undo ? `Undo: ${entry.undo}` : undefined} onclick={undo}>{#snippet icon()}<Undo2 />{/snippet}Undo{mode.live ? '…' : ''}</Button>{/if}
 </li>

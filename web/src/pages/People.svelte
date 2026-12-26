@@ -129,7 +129,9 @@
     if (!info) return 'People';
     const n = info.people.filter((p) => !p.off).length;
     if (info.requests.length) return info.requests.length === 1 ? `${info.requests[0].name || info.requests[0].login} is asking to be let in` : `${countWords(info.requests.length, 'person is', 'people are')} asking to be let in`;
-    return n === 1 ? 'Only you use this panel' : `${countWords(n, 'person uses', 'people use')} this panel`;
+    if (n === 0) return 'Nobody has an account yet';
+    if (n === 1 && info.people.some((p) => p.id === me && !p.off)) return 'Only you use this panel';
+    return `${countWords(n, 'person uses', 'people use')} this panel`;
   });
   const stuck = $derived(info?.people.filter((p) => standing(p, now())?.tone === 'warn') ?? []);
 </script>

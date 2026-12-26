@@ -9,9 +9,9 @@
   import { gitHref } from './diff';
   import { reload } from './state.svelte';
   import { fmtAgo } from '../time.svelte';
-  import { GitBranch, Tag, Trash2 } from '../icons';
+  import { GitBranch, Tag } from '../icons';
 
-  let { repo, kind }: { repo: Repo; kind: 'branches' | 'tags' } = $props();
+  let { repo, kind, mayChange }: { repo: Repo; kind: 'branches' | 'tags'; mayChange: boolean } = $props();
 
   const rows = $derived(
     kind === 'branches'
@@ -27,27 +27,22 @@
   }
 </script>
 
-<Card pad={false}>
-  <ul class="gx-list items">
+<Card>
+  <ul class="c-list">
     {#each rows as r (r.name)}
       <li>
-        <span class="gx-ic">{#if kind === 'branches'}<GitBranch size={16} />{:else}<Tag size={16} />{/if}</span>
-        <a class="gx-link gx-grow" href={gitHref({ repo: repo.name, tab: 'files', ref: r.name })}>
-          <span class="gx-name gx-mono">{r.name}</span>
-          <span class="faint gx-small">{r.note ? `${r.note} · ` : ''}{fmtAgo(new Date(r.time))}</span>
-        </a>
-        {#if kind === 'branches' && r.name === repo.defaultBranch}
-          <Badge tone="accent">default</Badge>
-        {:else}
-          <Button size="sm" variant="ghost" aria-label="Delete {r.name}" onclick={() => del(r.name)}>{#snippet icon()}<Trash2 />{/snippet}Delete…</Button>
-        {/if}
+        <span class="muted ic">{#if kind === 'branches'}<GitBranch size={16} />{:else}<Tag size={16} />{/if}</span>
+        <div class="c-item"><a href={gitHref({ repo: repo.name, tab: 'files', ref: r.name })}><code>{r.name}</code></a><span>{r.note ? `${r.note} · ` : ''}{fmtAgo(new Date(r.time))} · <code>{r.commit.slice(0, 8)}</code></span></div>
+        {#if kind === 'branches' && r.name === repo.defaultBranch}<Badge tone="accent">Default</Badge>
+        {:else if mayChange}<Button size="sm" variant="ghost" aria-label="Delete {r.name}" onclick={() => del(r.name)}>Delete…</Button>{/if}
       </li>
     {:else}
-      <li class="muted">{kind === 'branches' ? 'No branches yet.' : 'No tags. Make one with git tag, then push it.'}</li>
+      <li class="muted">{kind === 'branches' ? 'No branches yet.' : 'No tags yet. Make one with git tag, then push it.'}</li>
     {/each}
   </ul>
 </Card>
 
 <style>
-  .items > li { padding: 10px var(--space-4); }
+  a { color: inherit; text-decoration: none; } a:hover { text-decoration: underline; }
+  .ic { display: inline-flex; }
 </style>

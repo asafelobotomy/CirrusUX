@@ -23,9 +23,30 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   (`SEC_AV_SCHEDULE=off`, with a **Scan now** button on Security), and a
   server can be set to never sleep by itself (`SLEEP_IDLE_MIN=0`).
 - A 12 or 24 hour clock, in Settings.
+- **People** (Server → People): everyone gets an account of their own, with
+  a role (viewer, member, admin, owner) and exceptions per area: apps,
+  files, code, server and terminal. The gateway checks it on every request.
+  People sign in with Tailscale, or with a password and a 6-digit code on
+  the local address, and you set the rules for all of them. Invite links,
+  recovery codes, and a page that lets someone new on your tailnet ask to be
+  let in. See docs/PEOPLE.md.
+- **File manager** (Data → Storage), off by default: browse every drive the
+  server is set up with, upload, download, rename, move, delete with undo,
+  and set permissions. `files` in `CIRRUS_FEATURES`, or `FILES=yes`
+  (`read` to only look) in helper.env. See docs/FILES.md.
+- File transfer shows what was sent and received, by whom, with a chart of
+  the week and who reaches which folder.
+- **Builds** across all repositories: what is running and waiting, every
+  pipeline with its next time, and the history.
+- Repositories show a year of commits as a heatmap, and each person has a
+  Git profile of their own. A repository's settings open from the list.
+- **Put to sleep now**, on a server that sleeps. It waits for a running job.
+- Search (Ctrl K) also finds actions, apps, repositories and past activity.
+- Activity can be filtered, searched and downloaded.
+
 - Git hosting: every failure has a code, such as `CG-301`, that stays the
   same between releases. It ends the message in the panel, in git's own
-  output, in the Changelog and in the gateway's log. The panel links each
+  output, in Activity and in the gateway's log. The panel links each
   one to what it means and what to do, with a button that copies it for a
   report, and docs/GIT-ERRORS.md lists them all.
 - Git hosting: **Bring in from GitHub**, beside Copy now, fetches a
@@ -41,6 +62,18 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   have an end date.
 
 ### Changed
+
+- A new look for the whole panel, and a menu in groups: Apps, Data, Code and
+  Server. Services and Media are now under **Installed**, the Changelog page
+  is **Activity**, and the theme editor is in Settings.
+- Every page opens with a sentence that says how things stand, and Home
+  starts with what needs you.
+- Each person has their own Home page, theme and wallpaper.
+- Logins in `CIRRUS_ALLOWED_USERS` become owners, so nobody loses access on
+  upgrading. The shared password of the local address works until an owner
+  switches it off. An unknown login can now ask to be let in, where it got
+  only a 403.
+- The panel's logs need full access to the server's area, not just a look.
 
 - Git hosting: a refused push says in your terminal why and what to do,
   where git showed only its own short reason. A clone or push that fails

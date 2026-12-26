@@ -14,7 +14,7 @@
     <tbody>
       {#each runs as b (b.id)}
         <tr>
-          <th scope="row"><a href={gitHref({ repo: b.repo, tab: 'build', build: b.id })}>{b.subject || 'Build'}</a><small><code>{b.commit.slice(0, 8)}</code>{#if b.file && b.file !== 'build'} · {b.file}{/if} · {startedBy(b)}</small></th>
+          <th scope="row"><a href={gitHref({ repo: b.repo, tab: 'build', build: b.id })}>{b.subject || 'Build'}</a><small><code>{b.commit.slice(0, 8)}</code>{b.file && b.file !== 'build' ? ` · ${b.file}` : ''} · {startedBy(b)}</small></th>
           {#if repo}<td><a class="q" href={gitHref({ repo: b.repo, tab: 'files' })}><code>{b.repo}</code></a></td>{/if}
           <td><code>{b.ref}</code></td>
           <td><StepBars steps={b.steps} /></td>

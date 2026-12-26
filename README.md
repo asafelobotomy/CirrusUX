@@ -1,7 +1,7 @@
 # CirrusUX
 
 A self-hosting web panel: power state and wake, services, backups, security,
-an app store, accounts and SSH keys, file transfer, network settings, a
+an app store, people and what each may do, a file manager, SSH accounts, file transfer, network settings, a
 terminal in the browser, Git hosting with builds, and an assistant. It runs on the server itself, or beside a server that
 sleeps to save power, answering from the last report while it does.
 
@@ -17,6 +17,8 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `docs/SETUP.md` — the setup in the panel, and what it may change
 - `docs/CONFIG.md` — every setting and module
 - `docs/APPS.md` — writing and publishing apps for CirrusStore
+- `docs/PEOPLE.md` — accounts for the panel, roles and sign-in
+- `docs/FILES.md` — the file manager and what it may touch
 - `docs/GIT.md` — Git hosting in the gateway
 - `docs/BUILDS.md` — building and testing those repositories on the server
 - `docs/ROADMAP.md` — the status of every phase and what comes next
@@ -35,6 +37,8 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `internal/idle` — the sleep manager's checks and decisions
 - `internal/githost` — Git repositories, smart HTTP and access tokens
 - `internal/build` — builds of those repositories: the pipeline file, and the locked-down container each step runs in
+- `internal/people` — the panel's own accounts: roles, permissions, sign-in rules
+- `internal/files` — the file manager's work and its limits, run by the helper
 - `internal/access` — the Accounts and File transfer pages: login accounts, SSH keys and sshd's settings, as read on the server
 - `deploy/host` — `cirrusux-setup`: re-runnable host modules (apps, backup, base, cirrusux, features, firewall, ftps, network, security, sleep, ssh, store) with a check mode
 - `deploy/profiles` — your own server's settings; only an example is tracked

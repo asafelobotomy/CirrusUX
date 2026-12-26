@@ -3,7 +3,10 @@
   // request (never a stream that keeps the server busy). "Follow" refreshes
   // every 5 s and stops by itself after 5 minutes. "Explain this" sends the
   // chosen lines to the assistant, which masks addresses and secrets first.
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import PageHead from '../lib/components/PageHead.svelte';
+  import NeedsServer from '../lib/components/NeedsServer.svelte';
+  import Badge from '../lib/components/Badge.svelte';
   import Card from '../lib/components/Card.svelte';
   import Button from '../lib/components/Button.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
@@ -13,22 +16,25 @@
   import { store } from '../lib/state/store.svelte';
   import { sendAction } from '../lib/state/actions';
   import { askAssistant } from '../lib/state/assistant.svelte';
-  import { toast } from '../lib/state/ui.svelte';
+  import { go, toast, ui } from '../lib/state/ui.svelte';
   import { fmtTime } from '../lib/time.svelte';
   import { Play, RefreshCw, Sparkles, Square } from '../lib/icons';
 
-  const units = $derived([
-    'cirrusux-agent.service',
-    'cirrusux-dockerfilter.service',
-    ...(has('backup') ? ['cirrusux-backup.service'] : []),
-    ...(has('av') ? ['cirrusux-av-scan.service'] : []),
-    ...(has('sleep') ? ['cirrusux-idle.service'] : []),
-    ...store.installed.filter((a) => a.runtime === 'podman').map((a) => `cirrusux-${a.id}.service`),
+  interface Source { value: string; label: string; kind: string }
+  const apps = $derived<Source[]>([
+    ...live.containers.map((c) => ({ value: `container:${c.name}`, label: c.app, kind: 'Container' })),
+    ...store.installed.filter((a) => a.runtime === 'podman' && !live.containers.some((c) => c.name === `cirrusux-${a.id}`))
+      .map((a) => ({ value: `unit:cirrusux-${a.id}.service`, label: live.containers.some((c) => c.app === a.name) ? `${a.name} (service)` : a.name, kind: 'Service' })),
   ]);
-  const sources = $derived([
-    ...live.containers.map((c) => ({ value: `container:${c.name}`, label: `${c.app} (container)` })),
-    ...units.map((u) => ({ value: `unit:${u}`, label: u })),
-  ]);
+  const own = $derived<Source[]>([
+    ['cirrusux-agent', 'Agent', true],
+    ['cirrusux-dockerfilter', 'Container filter', true],
+    ['cirrusux-backup', 'Backup', has('backup')],
+    ['cirrusux-av-scan', 'Virus scan', has('av')],
+    ['cirrusux-idle', 'Sleep and wake', has('sleep')],
+  ].filter((u) => u[2]).map(([u, label]) => ({ value: `unit:${u}.service`, label: String(label), kind: 'Service' })));
+  const groups = $derived([{ name: 'Apps', list: apps }, { name: 'CirrusUX', list: own }].filter((g) => g.list.length));
+  const sources = $derived([...apps, ...own]);
 
   let source = $state('');
   let count = $state(200);
@@ -40,18 +46,33 @@
   let timer: ReturnType<typeof setInterval> | undefined;
 
   $effect(() => {
-    if (!source && sources.length) source = sources[0].value;
+    // #/logs/<container or app> opens on it, from the Installed page's menu.
+    const want = decodeURIComponent(ui.sub);
+    const hit = want && sources.find((s) => [`container:${want}`, `unit:cirrusux-${want}.service`, `unit:${want}`].includes(s.value));
+    if (hit) untrack(() => (source = hit.value));
+    else if (!untrack(() => source) && sources.length) source = sources[0].value;
   });
 
+  const mayExplain = $derived(!mode.live || (mode.assistant.enabled && mode.assistant.logs));
   const awake = $derived(!mode.live || power.state === 'awake');
+
+  // Another size means asking again.
+  $effect(() => {
+    void count;
+    untrack(() => {
+      if (fetched) void load();
+    });
+  });
 
   async function load() {
     if (!source) return;
+    const asked = source;
     loading = true;
     if (!mode.live) {
       lines = demoLines(source);
     } else {
       const c = await sendAction({ action: 'logs', args: { source, lines: String(count) } }, 'Logs', true);
+      if (asked !== source) return; // the person has moved on to another source
       if (c?.state === 'done') lines = c.output ?? [];
       else if (c) toast(`Couldn't read the logs: ${c.error ?? 'no answer'}`, 'warn');
     }
@@ -80,9 +101,12 @@
   });
   $effect(() => {
     void source;
-    stop();
-    lines = [];
-    fetched = null;
+    untrack(() => {
+      stop();
+      lines = [];
+      fetched = null;
+      if (source && awake) void load();
+    });
   });
 
   function toggle(i: number) {
@@ -92,9 +116,18 @@
     picked = s;
   }
 
+  const current = $derived(sources.find((s) => s.value === source));
+  const pickSource = (s: string) => {
+    source = s;
+    go('logs', s.replace(/^container:/, '').replace(/^unit:/, ''));
+  };
+
+  /** How a line reads: a warning, an error, or nothing special. */
+  const tone = (l: string) => (/\b(ERR|ERROR|FATAL|CRIT|CRITICAL|PANIC)\b/i.test(l) ? 'bad' : /\b(WRN|WARN|WARNING)\b/i.test(l) ? 'warn' : '');
+
   function explain() {
-    const chosen = picked.size ? lines.filter((_, i) => picked.has(i)) : lines.slice(-40);
-    const label = sources.find((s) => s.value === source)?.label ?? source;
+    const chosen = lines.filter((_, i) => picked.has(i));
+    const label = current?.label ?? source;
     askAssistant(`Explain these log lines from ${label} on ${mode.server}: what they mean, whether anything is wrong, and what to do about it.\n\n${chosen.slice(-80).join('\n')}`);
   }
 
@@ -112,56 +145,69 @@
   }
 </script>
 
-<div class="stack">
-  <Card title="Logs" subtitle="The most recent lines, fetched when you ask. Pick lines and ask the assistant what they mean.">
-    <div class="bar">
-      <select bind:value={source} aria-label="Log source">
-        {#each sources as s}<option value={s.value}>{s.label}</option>{/each}
-      </select>
-      <Segmented label="Lines" bind:value={count} options={[{ value: 100, label: '100' }, { value: 200, label: '200' }, { value: 500, label: '500' }]} />
-      <Button size="sm" disabled={!awake || loading || !source} onclick={load}>{#snippet icon()}<RefreshCw />{/snippet}{lines.length ? 'Refresh' : 'Show'}</Button>
-      <Button size="sm" variant={followUntil ? 'primary' : 'ghost'} disabled={!awake || !source} onclick={follow}>
-        {#snippet icon()}{#if followUntil}<Square />{:else}<Play />{/if}{/snippet}{followUntil ? 'Stop' : 'Follow'}
-      </Button>
-      <span class="spacer"></span>
-      <Button size="sm" variant="ghost" disabled={!lines.length || mode.live && !(mode.assistant.enabled && mode.assistant.logs)} title={mode.live && !mode.assistant.logs ? 'The assistant may not read log lines. Run setup again from Settings to allow it.' : undefined} onclick={explain}>
-        {#snippet icon()}<Sparkles />{/snippet}Explain {picked.size ? `${picked.size} line${picked.size === 1 ? '' : 's'}` : 'the last lines'}
-      </Button>
-    </div>
-    {#if mode.live && !awake}
-      <p class="muted">{mode.server} is asleep. Wake it to read its logs.</p>
-    {:else if !lines.length}
-      <p class="muted">{loading ? 'Reading…' : fetched ? 'No lines.' : 'Choose a source and press Show.'}</p>
-    {:else}
-      <ol class="log" aria-label="Log lines">
-        {#each lines as l, i}
-          <li class:on={picked.has(i)}><button onclick={() => toggle(i)} aria-pressed={picked.has(i)}>{l}</button></li>
+<div class="c-page">
+  <PageHead title="Logs" lede="The most recent lines, fetched when you ask. Select lines to have them explained." />
+  {#if !awake}<NeedsServer what="Logs are" />{:else}
+    <div class="two">
+      <nav class="src" aria-label="Log source">
+        {#each groups as g (g.name)}
+          <h2 class="c-eyebrow">{g.name}</h2>
+          <ul>{#each g.list as s (s.value)}<li><button class:on={s.value === source} aria-current={s.value === source ? 'true' : undefined} onclick={() => pickSource(s.value)}>{s.label}</button></li>{/each}</ul>
         {/each}
-      </ol>
-      <p class="faint small">
-        {lines.length} lines{fetched ? ` · fetched ${fmtTime(fetched)}` : ''}{followUntil ? ` · following until ${fmtTime(new Date(followUntil))}` : ''}. Click lines to pick them.
-      </p>
-    {/if}
-  </Card>
+      </nav>
+      <label class="c-field small-src">Show the logs of
+        <select class="c-input" value={source} onchange={(e) => pickSource(e.currentTarget.value)}>
+          {#each groups as g (g.name)}<optgroup label={g.name}>{#each g.list as s (s.value)}<option value={s.value}>{s.label}</option>{/each}</optgroup>{/each}
+        </select>
+      </label>
+
+      <Card>
+        <div class="c-between">
+          <h2 class="what">{current?.label ?? 'Nothing to show'}{#if current}<Badge>{current.kind}</Badge>{/if}</h2>
+          <div class="c-row">
+            <Segmented label="Lines" bind:value={count} options={[{ value: 100, label: '100' }, { value: 200, label: '200' }, { value: 500, label: '500' }]} />
+            <Button disabled={loading || !source} onclick={load}>{#snippet icon()}<RefreshCw />{/snippet}Refresh</Button>
+            <Button disabled={!source} aria-pressed={!!followUntil} onclick={follow}>{#snippet icon()}{#if followUntil}<Square />{:else}<Play />{/if}{/snippet}{followUntil ? 'Stop' : 'Follow'}</Button>
+          </div>
+        </div>
+        {#if !lines.length}
+          <p class="muted">{loading ? 'Reading the lines…' : fetched ? 'It has written nothing lately.' : 'Press Refresh to read its latest lines.'}</p>
+        {:else}
+          <ol class="log" aria-label="Log lines">
+            {#each lines as l, i}<li class={tone(l)} class:on={picked.has(i)}><button onclick={() => toggle(i)} aria-pressed={picked.has(i)}>{l}</button></li>{/each}
+          </ol>
+          <p class="faint c-small">{lines.length} lines{fetched ? `, fetched ${fmtTime(fetched)}` : ''}{followUntil ? `. Following until ${fmtTime(new Date(followUntil))}` : ''}.</p>
+          <div class="ask">
+            <Sparkles size={16} />
+            <p>{#if picked.size && mayExplain}<strong>{picked.size} line{picked.size === 1 ? '' : 's'} selected.</strong> Only {picked.size === 1 ? 'this line is' : 'these lines are'} sent, with addresses and paths masked.{:else if mode.live && !mode.assistant.enabled}The assistant isn't set up, so lines can't be explained here.{:else if !mayExplain}The assistant may not read log lines. An owner can allow it by running setup again from Settings.{:else}Select the lines you want explained. Nothing is sent until you ask.{/if}</p>
+            <Button variant="primary" disabled={!picked.size || !mayExplain} onclick={explain}>Ask what they mean</Button>
+          </div>
+        {/if}
+      </Card>
+    </div>
+  {/if}
 </div>
 
 <style>
-  .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-  .bar { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-3); }
-  .spacer { flex: 1; }
-  select {
-    height: 32px; padding: 0 8px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
-    background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.88rem; max-width: 100%;
-  }
-  .log {
-    list-style: none; margin: 0; padding: 6px 0; max-height: 60vh; overflow: auto; border-radius: var(--radius-sm);
-    background: var(--surface-2); border: 1px solid var(--border); font-family: var(--font-mono, monospace); font-size: 0.78rem;
-  }
-  .log button {
-    display: block; width: 100%; text-align: left; padding: 2px 10px; border: 0; background: none; color: var(--text);
-    font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 0;
-  }
+  .two { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+  .src { padding: 14px 12px; border-radius: var(--radius-lg); background: var(--card-bg, var(--surface)); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .src h2 { padding: 4px 0; }
+  .src ul + h2 { margin-top: 10px; }
+  .src ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .src button { width: 100%; min-height: 32px; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); font: inherit; font-size: 0.9rem; text-align: left; overflow-wrap: anywhere; }
+  .src button:hover { background: var(--hover); color: var(--text); }
+  .src button.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+  .small-src { display: none; }
+  .what { display: flex; align-items: center; gap: 10px; font-size: 1.067rem; font-weight: 600; }
+  .log { list-style: none; margin: 0; padding: 8px; max-height: 60vh; overflow: auto; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 0.834rem; }
+  .log button { display: block; width: 100%; min-height: 0; text-align: left; padding: 3px 10px; border: 0; border-left: 2px solid transparent; border-radius: 4px; background: none; color: var(--text-muted); font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
   .log button:hover { background: var(--hover); }
-  .log li.on button { background: var(--accent-soft); }
-  .small { font-size: 0.8rem; margin-top: var(--space-2); }
+  .log .warn button { color: var(--warn); }
+  .log .bad button { color: var(--bad); }
+  .log li.on button { background: var(--accent-soft); border-left-color: var(--accent); }
+  .ask { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); }
+  .ask > :global(svg) { color: var(--accent); flex: none; }
+  .ask p { flex: 1 1 220px; font-size: 0.9rem; color: var(--text-muted); }
+  .ask strong { color: var(--text); }
+  @media (max-width: 899px) { .two { grid-template-columns: minmax(0, 1fr); } .src { display: none; } .small-src { display: flex; } }
 </style>

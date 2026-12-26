@@ -57,11 +57,11 @@ const COPY: Record<string, (a: Args) => Copy> = {
     };
   },
   git_branch_delete: (a) => ({
-    title: `Delete branch ${a.branch}?`, body: `Its commits stay in ${a.name} for at least 30 days, so this can be undone from the Changelog.`,
+    title: `Delete branch ${a.branch}?`, body: `Its commits stay in ${a.name} for at least 30 days, so this can be undone from Activity.`,
     confirmLabel: 'Delete branch', danger: true, changelog: `Deleted branch ${a.branch} from ${a.name}`, undo: 'Put the branch back',
   }),
   git_tag_delete: (a) => ({
-    title: `Delete tag ${a.tag}?`, body: `Its commit stays in ${a.name} for at least 30 days, so this can be undone from the Changelog.`,
+    title: `Delete tag ${a.tag}?`, body: `Its commit stays in ${a.name} for at least 30 days, so this can be undone from Activity.`,
     confirmLabel: 'Delete tag', danger: true, changelog: `Deleted tag ${a.tag} from ${a.name}`, undo: 'Put the tag back',
   }),
   git_ref_restore: (a) => ({

@@ -1,7 +1,6 @@
 <script lang="ts">
   // Repositories, kept by the gateway and browsed here. #/git lists them;
   // #/git/<name>/... shows one, #/git/-/errors what an error code means.
-  import '../lib/git/git.css';
   import { onMount } from 'svelte';
   import Button from '../lib/components/Button.svelte';
   import PageHead from '../lib/components/PageHead.svelte';
@@ -57,7 +56,7 @@
 {:else if !mode.git}
   <PageHead title="Git hosting is off">Set <code>CIRRUS_GIT=1</code> in the gateway's settings to keep repositories here (docs/GIT.md).</PageHead>
 {:else if route.repo}
-  <div class="gx">{#key route.repo}<RepoView {route} />{/key}</div>
+  {#key route.repo}<RepoView {route} />{/key}
 {:else}
   <div class="c-page">
     <PageHead {title} lede="Clone, push and pull them like any Git remote.{mode.setup === 'split' ? ` Builds run on ${mode.server} when it is awake.` : ''}">

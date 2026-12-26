@@ -48,12 +48,11 @@ func (s *Server) signPage(w http.ResponseWriter, code int, v signView) {
 var signTmpl = template.Must(template.New("sign").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <title>Sign in · {{.Server}} · CirrusUX</title>
 <link rel="icon" href="/favicon.svg">
 <style>
-:root{--bg:#0f1117;--card:#171a22;--line:#2a2f3b;--text:#e8eaf0;--soft:#9aa1b2;--accent:#8fa2ff;--ink:#0f1117;--field:#11141b;--bad:#ff8f8f}
-@media (prefers-color-scheme:light){:root{--bg:#f4f5f9;--card:#fff;--line:#d9dce5;--text:#1b1e27;--soft:#5b6272;--accent:#4a5fd6;--ink:#fff;--field:#fff;--bad:#b3261e}}
+:root{color-scheme:dark;--bg:#0f1117;--card:#171a22;--line:#2a2f3b;--text:#e8eaf0;--soft:#9aa1b2;--accent:#8fa2ff;--ink:#0f1117;--field:#11141b;--bad:#ff8f8f}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1rem;font:16px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text)}
 main{width:min(26rem,100%);padding:2rem;border:1px solid var(--line);border-radius:16px;background:var(--card)}

@@ -1,11 +1,13 @@
 package gateway
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
 
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 )
 
 func TestGitActivityAndProfile(t *testing.T) {
@@ -105,5 +107,33 @@ func TestAllBuildsAndPipelines(t *testing.T) {
 	var runs []BuildRun
 	if getJSON(t, p.h, "/api/git/builds", &runs); len(runs) != 1 || runs[0].Repo != "notes" {
 		t.Errorf("builds: %+v", runs)
+	}
+}
+
+// A repository's answer says whether this person may change it.
+func TestRepoSaysWhoMayChangeIt(t *testing.T) {
+	p := newPushRepo(t)
+	if err := p.s.people.Add(people.Person{ID: "ana", Role: people.Member, Tailscale: "ana@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	ana := map[string]string{"Tailscale-User-Login": "ana@example.com", "X-Cirrus-Request": "1"}
+	may := func(hdr map[string]string) bool {
+		w := do(p.h, "GET", "/api/git/repos/notes", "", hdr)
+		var r struct {
+			MayChange *bool `json:"mayChange"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil || r.MayChange == nil {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		return *r.MayChange
+	}
+	if !may(actor) || may(ana) {
+		t.Error("only the owner may change it at first")
+	}
+	if err := p.s.people.MadeRepo("ana", "notes"); err != nil {
+		t.Fatal(err)
+	}
+	if !may(ana) {
+		t.Error("someone may not change the repository they made")
 	}
 }

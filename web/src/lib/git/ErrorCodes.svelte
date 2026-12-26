@@ -2,6 +2,9 @@
   // What an error code means and what to do about it, or the list of all.
   import codes from 'virtual:git-codes';
   import Card from '../components/Card.svelte';
+  import PageHead from '../components/PageHead.svelte';
+  import CodeLine from '../components/CodeLine.svelte';
+  import { useCrumbs } from '../shell/crumbs.svelte';
   import Button from '../components/Button.svelte';
   import { mode } from '../api.svelte';
   import { toast } from '../state/ui.svelte';
@@ -10,6 +13,8 @@
 
   let { code }: { code: string } = $props();
   const one = $derived(codes.find((c) => c.code === code));
+
+  useCrumbs(() => [{ label: 'Error codes', href: codeHref() }, ...(one ? [{ label: one.code }] : [])]);
 
   async function copy() {
     if (!one) return;
@@ -22,45 +27,49 @@
   }
 </script>
 
-<div class="stack">
-  <header>
-    <a class="faint gx-small back" href={code ? codeHref() : '#/git'}>{code ? 'All error codes' : 'Repositories'}</a>
-  </header>
-  {#if one}
-    <Card title="{one.code}: {one.title}">
-      {#snippet actions()}
-        <Button size="sm" onclick={copy}>{#snippet icon()}<Copy />{/snippet}Copy for a report</Button>
-      {/snippet}
-      <div class="text">
-        <h3>Why it happens</h3>
-        <p>{one.cause}</p>
-        <h3>What to do</h3>
-        <p>{one.fix}</p>
+<div class="c-page">
+  <PageHead title="What an error code means" lede="Git shows these codes at the end of a message. Each one has a plain explanation and a next step." />
+  {#if code && !one}<p class="c-warn">There's no code {code} in this version. These are the ones there are.</p>{/if}
+  <div class="two" class:one={!!one}>
+    <nav class="list" aria-label="Error codes">
+      {#each grouped(codes) as g (g.title)}
+        <h2 class="c-eyebrow">{g.title}</h2>
+        <ul>{#each g.codes as c (c.code)}<li><a href={codeHref(c.code)} class:on={c.code === code} aria-current={c.code === code ? 'page' : undefined}><code>{c.code}</code><span>{c.title}</span></a></li>{/each}</ul>
+      {/each}
+    </nav>
+    {#if one}
+      <div class="c-stack about">
+        <Card>
+          <div class="c-between"><span class="tag">{one.code}</span><Button size="sm" onclick={copy}>{#snippet icon()}<Copy />{/snippet}Copy for a report</Button></div>
+          <h2 class="c-state">{one.title}</h2>
+          <div class="c-tight"><h3 class="c-eyebrow">Why it happens</h3><p>{one.cause}</p></div>
+          <div class="c-tight"><h3 class="c-eyebrow">What to do</h3><p>{one.fix}</p></div>
+          <div><Button variant="primary" onclick={() => (location.hash = '#/git')}>Open repositories</Button></div>
+        </Card>
         {#if one.code !== 'CG-101'}<!-- never logged: git gets it before every sign-in -->
-        <h3>In the log</h3>
-        <p class="muted">Each time it happened, on the gateway's machine:</p>
-        <pre class="gx-code">journalctl -u cirrusux-gateway | grep {one.code}</pre>
+          <Card title="Each time it happened here" subtitle="Run this on {mode.gateway}, which writes every one down.">
+            <CodeLine text="journalctl -u cirrusux-gateway | grep {one.code}" label="Copy the command" />
+          </Card>
         {/if}
+        <a class="c-link back" href={codeHref()}>All {codes.length} codes</a>
       </div>
-    </Card>
-  {:else}
-    {#if code}<p class="gx-warn">There's no code {code} in this version. These are the ones there are.</p>{/if}
-    {#each grouped(codes) as g (g.title)}
-      <Card title={g.title}>
-        <ul class="gx-list">
-          {#each g.codes as c (c.code)}
-            <li><a class="gx-link gx-grow" href={codeHref(c.code)}><strong class="num">{c.code}</strong><span>{c.title}</span></a></li>
-          {/each}
-        </ul>
-      </Card>
-    {/each}
-  {/if}
+    {:else}
+      <Card><p class="muted">Pick a code to see why it happens and what to do.</p></Card>
+    {/if}
+  </div>
 </div>
 
 <style>
-  .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-  .back { text-decoration: none; }
-  .text { display: flex; flex-direction: column; gap: var(--space-2); max-width: 70ch; }
-  .text h3 { font-size: 0.95rem; margin-top: var(--space-2); }
-  .text p { overflow-wrap: anywhere; }
+  .two { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+  .list { padding: 16px; border-radius: var(--radius-lg); background: var(--card-bg, var(--surface)); border: 1px solid var(--border); }
+  @media (min-width: 900px) { .one .list { position: sticky; top: 80px; max-height: calc(100dvh - 104px); overflow: auto; } }
+  .list ul { list-style: none; margin: 6px 0 18px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .list ul:last-child { margin-bottom: 0; }
+  .list a { display: flex; gap: 12px; padding: 7px 10px; border-radius: var(--radius-sm); color: var(--text-muted); text-decoration: none; font-size: 0.9rem; line-height: 1.4; }
+  .list a:hover { background: var(--hover); color: var(--text); } .list a.on { background: var(--accent-soft); color: var(--text); }
+  .list code { flex: none; color: var(--accent); line-height: inherit; }
+  .about p { overflow-wrap: anywhere; max-width: 70ch; }
+  .tag { padding: 4px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-family: var(--font-mono); font-size: 0.867rem; font-weight: 600; }
+  .back { display: none; }
+  @media (max-width: 899px) { .two { grid-template-columns: minmax(0, 1fr); } .one .list { display: none; } .back { display: inline; } }
 </style>
