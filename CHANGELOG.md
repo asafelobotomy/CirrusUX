@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-26
+
 ### Added
 
 - **Storage for new apps.** CirrusStore has one place to set where apps keep
