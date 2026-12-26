@@ -217,7 +217,7 @@ func q(s string) string {
 func (p Plan) Compose() string {
 	var b strings.Builder
 	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
-	w("# Written by CirrusUX (app store): %s %s. Change it through the panel;", p.App.Name, p.App.Tag)
+	w("# Written by CirrusUX (app store): %s %s. Change it through the panel;", oneLine(p.App.Name), p.App.Tag)
 	w("# edits here are replaced on the next update.")
 	w("services:")
 	w("  %s:", p.Name)
@@ -270,7 +270,7 @@ func (p Plan) QuadletName() string { return "cirrusux-" + p.Name + ".container" 
 func (p Plan) Quadlet() string {
 	var b strings.Builder
 	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
-	w("# Written by CirrusUX (app store): %s %s. Change it through the panel;", p.App.Name, p.App.Tag)
+	w("# Written by CirrusUX (app store): %s %s. Change it through the panel;", oneLine(p.App.Name), p.App.Tag)
 	w("# edits here are replaced on the next update.")
 	w("[Unit]")
 	w("Description=%s (CirrusUX app store)", unitValue(p.App.Name))
@@ -290,10 +290,10 @@ func (p Plan) Quadlet() string {
 		w("PublishPort=%s", pm.publish())
 	}
 	for _, m := range p.Mounts {
-		w("Volume=%s:%s%s", m.Host, m.Container, ro(m.ReadOnly))
+		w("Volume=%s", unitQuote(m.Host+":"+m.Container+ro(m.ReadOnly)))
 	}
 	for _, d := range p.Devices {
-		w("AddDevice=%s", d)
+		w("AddDevice=%s", unitQuote(d))
 	}
 	for _, g := range p.GroupAdd {
 		w("GroupAdd=%d", g)
@@ -320,11 +320,11 @@ func ro(readOnly bool) string {
 // unitQuote quotes a systemd value when it holds spaces, quotes or
 // backslashes; % is doubled, as systemd would expand it.
 func unitQuote(s string) string {
-	s = strings.ReplaceAll(s, "%", "%%")
+	s = strings.ReplaceAll(oneLine(s), "%", "%%")
 	if !strings.ContainsAny(s, " \t\"'\\") {
 		return s
 	}
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
-func unitValue(s string) string { return strings.ReplaceAll(s, "%", "%%") }
+func unitValue(s string) string { return strings.ReplaceAll(oneLine(s), "%", "%%") }

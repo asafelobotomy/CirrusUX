@@ -17,9 +17,12 @@
   import CommitCalendar from '../lib/git/CommitCalendar.svelte';
   import ErrorCodes from '../lib/git/ErrorCodes.svelte';
   import NewRepoDialog from '../lib/git/NewRepoDialog.svelte';
+  import ImportGitHub from '../lib/git/ImportGitHub.svelte';
+  import Notices from '../lib/git/Notices.svelte';
   import ProfileStrip from '../lib/git/ProfileStrip.svelte';
   import RepoList from '../lib/git/RepoList.svelte';
   import RepoView from '../lib/git/RepoView.svelte';
+  import Search from '../lib/git/Search.svelte';
   import Tokens from '../lib/git/Tokens.svelte';
   import Trash from '../lib/git/Trash.svelte';
   import { Download, Info, Plus } from '../lib/icons';
@@ -28,6 +31,7 @@
   const route = $derived(parseGitRoute(ui.sub));
   const front = $derived(mode.git && code === null && !route.repo);
   let dialog = $state<'create' | 'import' | null>(null);
+  let many = $state(false);
   let list = $state<RepoSummary[] | null>(null);
   let error = $state('');
 
@@ -71,11 +75,14 @@
     {:else if activity.error}
       <p class="c-warn">Couldn't count commits: <CodeText text={activity.error} /></p>
     {/if}
+    {#if mode.live && list?.some((r) => !r.empty)}<Search />{/if}
     <RepoList {list} {error} />
+    <Notices />
     <Tokens />
     <Trash />
     <p class="c-note"><Info /><span>Got a code such as <code>CG-301</code>? <a href={codeHref()}>Error codes</a> says what to do.</span></p>
   </div>
 {/if}
 
-<NewRepoDialog bind:kind={dialog} />
+<NewRepoDialog bind:kind={dialog} onmany={() => (many = true)} />
+<ImportGitHub bind:open={many} />

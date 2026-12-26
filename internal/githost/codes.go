@@ -38,6 +38,9 @@ const (
 	CodePushRefused   Code = "CG-208"
 	CodeTagProtected  Code = "CG-210"
 	CodeTagsUnread    Code = "CG-211"
+	CodePushSecret    Code = "CG-212"
+	CodePushFileSize  Code = "CG-213"
+	CodePushBlocked   Code = "CG-214"
 
 	CodeBuildRequired Code = "CG-220"
 	CodeBuildsUnread  Code = "CG-221"
@@ -94,6 +97,8 @@ const (
 	CodeCopyTokenFormat Code = "CG-528"
 	CodeCopyRule        Code = "CG-529"
 	CodeCopyOff         Code = "CG-530"
+	CodeNoticeAddress   Code = "CG-531"
+	CodeNoticeSend      Code = "CG-532"
 
 	CodeNoPull       Code = "CG-701"
 	CodePullBranches Code = "CG-702"

@@ -22,6 +22,7 @@
   import type { BuildRun } from './builds';
   import { gitHref, type GitRoute, type GitTab } from './diff';
   import { gitData } from './state.svelte';
+  import { codeHref } from './codes';
   import { has, mode } from '../api.svelte';
   import { useCrumbs } from '../shell/crumbs.svelte';
   import { fmtAgo } from '../time.svelte';
@@ -95,7 +96,11 @@
       {/each}
     </nav>
 
-    {#if r.empty && (active === 'files' || active === 'commits')}
+    {#if r.unreadable && active !== 'settings'}
+      <Card title="Git can't read this repository" subtitle="Its files on the disk are damaged or missing.">
+        <p><a class="c-link" href={gitHref({ repo: r.name, tab: 'settings' })}>Settings</a> lists what the health check found. <a class="c-link" href={codeHref('CG-315')}>CG-315</a> says how to get the repository back.</p>
+      </Card>
+    {:else if r.empty && (active === 'files' || active === 'commits')}
       <Card title="Empty repository" subtitle="Push a project from your computer:">
         <CodeLine wrap label="Copy commands" text={`cd my-project\ngit remote add ${mode.server} ${r.cloneUrl}\ngit push ${mode.server} main`} />
         <p class="muted c-small">Or start fresh:</p>
@@ -106,7 +111,7 @@
     {:else if route.tab === 'commits'}
       {#key ref}<Commits repo={r} {ref} {runs} />{/key}
     {:else if route.tab === 'commit' && route.sha}
-      <CommitView repo={r.name} sha={route.sha} {runs} />
+      <CommitView repo={r.name} sha={route.sha} {runs} branches={r.branches.map((b) => b.name)} defaultBranch={r.defaultBranch} mayChange={change} />
     {:else if route.tab === 'pulls'}
       <Pulls repo={r} {pulls} error={pullsError} mayChange={change} />
     {:else if route.tab === 'pull-new'}

@@ -93,7 +93,7 @@ func (s *Server) copiesReleases(repo string) bool {
 	s.mirror.mu.Lock()
 	defer s.mirror.mu.Unlock()
 	cfg, rule := s.mirror.rule(repo)
-	return cfg.URL != "" && rule.Mode != MirrorOff
+	return githost.IsGitHub(cfg.URL) && rule.Mode != MirrorOff
 }
 
 // releaseToGitHub publishes a release on GitHub, or adds to the one there
@@ -136,10 +136,10 @@ func (s *Server) sendRelease(ctx context.Context, repo string, rel githost.Relea
 	st := s.mirror
 	st.mu.Lock()
 	cfg, rule := st.rule(repo)
-	token := st.f.Token
+	user, token := st.sign(repo, cfg.URL)
 	st.mu.Unlock()
 	switch {
-	case cfg.URL == "" || rule.Mode == MirrorOff:
+	case !githost.IsGitHub(cfg.URL) || rule.Mode == MirrorOff:
 		return "", 0, githost.Errf(githost.CodeCopyOff, "Copies to GitHub are off for %s, so its release wasn't published there. Turn them on in the repository's Settings", repo)
 	case token == "":
 		return "", 0, githost.Errf(githost.CodeCopyNoToken, "No GitHub token is set")
@@ -147,7 +147,7 @@ func (s *Server) sendRelease(ctx context.Context, repo string, rel githost.Relea
 		return "", 0, errors.New("a draft isn't sent to GitHub; publish it first")
 	}
 	st.run.Lock()
-	err := s.git.PushOut(ctx, repo, cfg.URL, token, []string{tagsPrefix + rel.Tag})
+	err := s.git.PushOut(ctx, repo, cfg.URL, user, token, []string{tagsPrefix + rel.Tag})
 	st.run.Unlock()
 	if err != nil {
 		return "", 0, err

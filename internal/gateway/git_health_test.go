@@ -91,6 +91,10 @@ func TestHealthDue(t *testing.T) {
 	if w := do(h, "GET", "/api/git/repos", "", actor); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"unreadable":true`) || !strings.Contains(w.Body.String(), `"name":"fine"`) {
 		t.Errorf("the list with a damaged repository: %d %s", w.Code, w.Body.String())
 	}
+	// Nor its own page: it opens, marked, with what the check said.
+	if w := do(h, "GET", "/api/git/repos/hurt", "", actor); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"unreadable":true`) || !strings.Contains(w.Body.String(), `"problems"`) {
+		t.Errorf("the page of a damaged repository: %d %s", w.Code, w.Body.String())
+	}
 	if e := lastAudit(s); e.Who != healthWho || !strings.Contains(e.What, "The health check of hurt found damage") || !strings.Contains(e.What, "CG-315") {
 		t.Errorf("Activity: %+v", e)
 	}

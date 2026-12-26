@@ -54,6 +54,21 @@ type Record struct {
 	PreviousDefinition *store.Signed `json:"previousDefinition,omitempty"`
 }
 
+// Image is the image the record's definition names: the signed one it
+// kept, or the built-in catalogue's. "" when neither can be read.
+func (r Record) Image(builtIn []catalogue.App) string {
+	if r.Definition != nil {
+		a, _ := store.Recorded(r.App, *r.Definition)
+		return a.Def.Image
+	}
+	for _, a := range builtIn {
+		if a.ID == r.App {
+			return a.Image
+		}
+	}
+	return ""
+}
+
 func (e *Env) record(id string) (Record, error) {
 	var r Record
 	b, err := os.ReadFile(filepath.Join(e.RecordsDir, id+".json"))

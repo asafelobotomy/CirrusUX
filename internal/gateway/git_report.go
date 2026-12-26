@@ -112,10 +112,23 @@ func refusals(report []byte, text string) map[string]githost.Code {
 			ref, why, _ := strings.Cut(rest, " ")
 			if out[ref] = refuseCode(why); strings.Contains(why, "unpacker error") {
 				out[ref] = whole
+			} else if strings.Contains(why, "pre-receive hook declined") {
+				out[ref] = hookCode(text)
 			}
 		}
 	}
 	return out
+}
+
+// hookCode is the code the push rules' hook printed when it refused
+// (githost/prereceive.go).
+func hookCode(text string) githost.Code {
+	for _, c := range []githost.Code{githost.CodePushSecret, githost.CodePushFileSize, githost.CodePushBlocked} {
+		if strings.Contains(text, "CirrusUX refused this push ("+string(c)+")") {
+			return c
+		}
+	}
+	return githost.CodePushRefused
 }
 
 // unpackCode says why git kept nothing of a push, from what it printed.
