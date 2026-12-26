@@ -45,7 +45,7 @@ export const WIDGETS: Record<string, WidgetMeta> = {
   storage: { title: 'Storage', description: 'Disk usage', component: StorageWidget, icon: I.HardDrive, size: [4, 3], min: [3, 2], live: true },
   temps: { title: 'Temperature', description: 'CPU temperature over 2 hours', component: TempsWidget, icon: I.Thermometer, size: [3, 2], min: [2, 2], live: true },
   assistant: { title: 'Ask the assistant', description: 'Quick question with suggestions', component: AssistantWidget, icon: I.Sparkles, size: [5, 2], min: [3, 2] },
-  changelog: { title: 'Changelog', description: 'Recent actions with undo', component: ChangelogWidget, icon: I.History, size: [6, 3], min: [3, 2] },
+  changelog: { title: 'Latest changes', description: 'Recent actions with undo', component: ChangelogWidget, icon: I.History, size: [6, 3], min: [3, 2] },
   updates: { title: 'Updates', description: 'App updates found by the last check', component: UpdatesWidget, icon: I.RefreshCw, size: [4, 2], min: [3, 2], available: () => has('apps') },
   digest: { title: 'Daily digest', description: 'Morning summary built from cached data', component: DigestWidget, icon: I.Sunrise, size: [6, 3], min: [3, 2] },
   custom: { title: 'Custom', description: 'Values you choose, as tiles or a list', component: CustomWidget, icon: I.LayoutDashboard, size: [4, 2], min: [2, 2], config: { title: '', metrics: 'power,containers,disk-free,cpu-temp', style: 'tiles' } },

@@ -3,6 +3,9 @@
   // here once, goes straight to the gateway and is never shown again.
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
+  import IconTile from '../components/IconTile.svelte';
+  import { fmtDay } from '../time.svelte';
+  import { KeyRound, Plus } from '../icons';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
   import { deleteSecret, listSecrets, putSecret, type Repo } from './api';
@@ -12,6 +15,14 @@
   let list = $state<SecretInfo[]>([]);
   let key = $state('');
   let value = $state('');
+  let adding = $state(false);
+  let box = $state<HTMLInputElement>();
+  function open(name = '') {
+    key = name;
+    value = '';
+    adding = true;
+    setTimeout(() => box?.focus());
+  }
   const valid = $derived(/^[A-Z_][A-Z0-9_]{0,63}$/.test(key) && !/^(HOME|CI|PATH|CIRRUS_.*)$/.test(key) && value.length >= 8);
 
   $effect(() => {
@@ -30,7 +41,7 @@
       undo: 'Delete it, or set the old value again',
       run: () => {
         if (!mode.live) return toast(`Secret ${k} saved (demo: nothing changed)`, 'info');
-        putSecret(repo.name, k, v).then((l) => { list = l; key = value = ''; toast(`Secret ${k} saved`, 'ok'); }, (e) => toast(String(e?.message ?? e), 'warn'));
+        putSecret(repo.name, k, v).then((l) => { list = l; key = value = ''; adding = false; toast(`Secret ${k} saved`, 'ok'); }, (e) => toast(String(e?.message ?? e), 'warn'));
       },
     });
   }
@@ -51,20 +62,23 @@
   }
 </script>
 
-<Card title="Build secrets" subtitle="Values a pipeline's steps can use, such as a deploy token. A step names the secrets it wants. Builds from pushes never get them, and a value can't be read back.">
+<Card title="Build secrets" subtitle="Values a step can ask for by name, such as a deploy token. A value can't be read back, only replaced, and builds from pushes never get one.">
+  {#snippet actions()}{#if !adding}<Button size="sm" onclick={() => open()}>{#snippet icon()}<Plus />{/snippet}Add a secret</Button>{/if}{/snippet}
   {#if list.length}
-    <ul class="stack">
+    <ul class="c-list">
       {#each list as s (s.name)}
-        <li class="gx-row"><code>{s.name}</code> <span class="muted">set {new Date(s.updated).toLocaleDateString()}</span>
-          <Button size="sm" onclick={() => remove(s.name)}>Delete…</Button></li>
+        <li><IconTile tone="neutral"><KeyRound /></IconTile><div class="c-item"><code>{s.name}</code><span>Set {fmtDay(new Date(s.updated))} · handed to a step as a file, never through the environment</span></div>
+          <div class="c-end"><Button size="sm" onclick={() => open(s.name)}>Replace…</Button><Button size="sm" variant="danger" onclick={() => remove(s.name)}>Delete…</Button></div></li>
       {/each}
     </ul>
-  {:else}
-    <p class="muted">No secrets yet.</p>
+  {:else if !adding}<p class="muted">No secrets yet.</p>{/if}
+  {#if adding}
+    <form class="c-stack" onsubmit={(e) => { e.preventDefault(); if (valid) save(); }}>
+      <div class="c-grid" style="--min: 220px">
+        <label class="c-field">Name<input class="c-input mono" bind:value={key} placeholder="DEPLOY_TOKEN" spellcheck="false" autocomplete="off" /><small>Capital letters, digits and underscores.</small></label>
+        <label class="c-field">Value<input class="c-input mono" type="password" bind:this={box} bind:value autocomplete="off" /><small>8 characters or more.</small></label>
+      </div>
+      <div class="c-row"><Button type="submit" variant="primary" disabled={!valid}>Save…</Button><Button variant="ghost" onclick={() => { adding = false; key = value = ''; }}>Cancel</Button></div>
+    </form>
   {/if}
-  <form class="gx-row" onsubmit={(e) => { e.preventDefault(); if (valid) save(); }}>
-    <input type="text" bind:value={key} placeholder="NAME" aria-label="Secret name" spellcheck="false" autocomplete="off" />
-    <input type="password" bind:value={value} placeholder="Value (8 characters or more)" aria-label="Secret value" autocomplete="off" />
-    <Button size="sm" type="submit" disabled={!valid}>Save…</Button>
-  </form>
 </Card>

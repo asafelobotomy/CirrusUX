@@ -113,3 +113,4 @@ export { default as UserPlus } from '@lucide/svelte/icons/user-plus';
 export { default as Wrench } from '@lucide/svelte/icons/wrench';
 export { default as FileCode } from '@lucide/svelte/icons/file-code';
 export { default as ListFilter } from '@lucide/svelte/icons/list-filter';
+export { default as CornerDownLeft } from '@lucide/svelte/icons/corner-down-left';

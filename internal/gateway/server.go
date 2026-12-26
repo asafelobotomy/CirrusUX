@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -258,7 +259,11 @@ func (s *Server) record(e AuditEntry) {
 }
 
 func (s *Server) changelog(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.auditFor(accessOf(r), 100))
+	n := 100
+	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 {
+		n = min(v, 1000) // the Activity page asks for more than the pages that show the latest few
+	}
+	writeJSON(w, s.auditFor(accessOf(r), n))
 }
 
 // ---- static UI ----
