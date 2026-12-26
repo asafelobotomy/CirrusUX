@@ -34,6 +34,8 @@
   import { applyTheme, settings } from './lib/state/settings.svelte';
   import { activeBoard } from './lib/state/layout.svelte';
   import { mode } from './lib/api.svelte';
+  import Setup from './pages/setup/Setup.svelte';
+  import { inSetup } from './lib/setup/wizard.svelte';
 
   let pickerOpen = $state(false);
 
@@ -65,6 +67,7 @@
 <div class="behind" inert={assistantModal()}>
 <a class="skip" href="#main">Skip to content</a>
 
+{#if inSetup()}<Setup />{:else}
 <div class="app" class:phone={ui.device === 'phone'} class:assistant={ui.assistantOpen}>
   {#if ui.device !== 'phone'}<Sidebar collapsed={ui.device === 'tablet'} />{/if}
   <div class="col">
@@ -81,6 +84,7 @@
 </div>
 
 {#if ui.device === 'phone'}<BottomBar />{/if}
+{/if}
 </div>
 <AssistantPanel />
 <CommandPalette />

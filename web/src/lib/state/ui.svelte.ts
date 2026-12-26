@@ -7,7 +7,7 @@ import { splitCode } from '../git/codes';
 export type Route =
   | 'home' | 'installed' | 'apps' | 'backups' | 'storage' | 'file-manager' | 'files'
   | 'git' | 'git-profile' | 'builds' | 'security' | 'accounts' | 'network' | 'terminal'
-  | 'updates' | 'logs' | 'activity' | 'settings' | 'theme-editor' | 'gallery';
+  | 'updates' | 'logs' | 'activity' | 'settings' | 'theme-editor' | 'gallery' | 'setup';
 
 /** Pages that moved: old addresses, in bookmarks and saved links, still work. */
 const MOVED: Record<string, Route> = { services: 'installed', media: 'installed', changelog: 'activity' };
