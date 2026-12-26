@@ -121,3 +121,9 @@ export { default as GitPullRequestClosed } from '@lucide/svelte/icons/git-pull-r
 export { default as GitMerge } from '@lucide/svelte/icons/git-merge';
 export { default as Bell } from '@lucide/svelte/icons/bell';
 export { default as Gauge } from '@lucide/svelte/icons/gauge';
+export { default as Bookmark } from '@lucide/svelte/icons/bookmark';
+export { default as ChevronUp } from '@lucide/svelte/icons/chevron-up';
+export { default as Eraser } from '@lucide/svelte/icons/eraser';
+export { default as Maximize } from '@lucide/svelte/icons/maximize-2';
+export { default as Minimize } from '@lucide/svelte/icons/minimize-2';
+export { default as ArrowRight } from '@lucide/svelte/icons/arrow-right';
