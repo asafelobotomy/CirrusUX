@@ -34,6 +34,7 @@ func (s *Server) RunTimers(ctx context.Context) {
 		case now := <-t.C:
 			s.scheduledBuilds(ctx, prev, now)
 			s.mirrorDue(ctx, now)
+			s.noticeBuilds()
 			s.pullWaitsDue(ctx, false)
 			prev = now
 		}

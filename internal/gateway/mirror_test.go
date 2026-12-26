@@ -84,9 +84,10 @@ func TestMirrorCopiesWhatPassed(t *testing.T) {
 	waitFor(t, "the build", func() bool { return len(p.builds()) == 1 })
 	head := runGit(t, p.work, "rev-parse", "HEAD")
 
-	// Rules: only GitHub, and a way of copying that exists.
+	// Rules: an https address, and a way of copying that exists.
 	for _, body := range []string{
-		`{"action":"git_mirror","args":{"name":"notes","url":"https://example.com/me/notes","mode":"green"}}`,
+		`{"action":"git_mirror","args":{"name":"notes","url":"http://example.com/me/notes","mode":"green"}}`,
+		`{"action":"git_mirror","args":{"name":"notes","url":"https://github.com/me/notes","mode":"off","pull":"-2"}}`,
 		`{"action":"git_mirror","args":{"name":"notes","url":"https://github.com/me/notes","mode":"timer"}}`,
 		`{"action":"git_mirror","args":{"name":"notes","url":"","mode":"green"}}`,
 		`{"action":"git_mirror_default","args":{"mode":""}}`,

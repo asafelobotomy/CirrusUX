@@ -29,7 +29,7 @@ export interface Branch { name: string; commit: string; subject: string; time: s
 /** annotated: made with a message, which says who made it. signed isn't checked here. */
 export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
-export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[] }
+export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[]; /** What a push may bring. */ rules?: { secrets: boolean; maxFileMB: number; blocked: string[] } }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
 export interface Blob { path: string; size: number; binary: boolean; tooLarge: boolean; text: string }
@@ -68,6 +68,28 @@ export const getCommit = (name: string, sha: string): Promise<CommitDetail> =>
 /** The newest commit that touched each entry of a folder. */
 export const getLast = (name: string, ref = '', path = ''): Promise<Record<string, { sha: string; subject: string; time: string }>> =>
   mode.live ? api(repoPath(name) + '/last' + qs({ ref, path })) : demo.getLast(name, path);
+/** Which commit last changed each line of a file: spans of lines, top to bottom. */
+export interface Blame { path: string; spans: { sha: string; lines: number }[]; commits: Record<string, { author: string; time: string; subject: string }> }
+export const getBlame = (name: string, ref = '', path = ''): Promise<Blame> => api(repoPath(name) + '/blame' + qs({ ref, path }));
+/** line is 0 for a file whose name matched. */
+export interface Match { path: string; line: number; text?: string }
+export interface Found { repos: { repo: string; commit: string; matches: Match[]; more?: boolean }[]; partial?: boolean }
+export const searchCode = (q: string, repo = ''): Promise<Found> => api('/api/git/search' + qs({ q, repo }));
+/** What went wrong while nobody was looking (docs/GIT.md "Notices"). */
+export interface Notice { id: number; time: string; kind: 'build' | 'copy' | 'pull' | 'health'; repo?: string; title: string; text?: string; link?: string; read?: boolean }
+/** host is where notices are also posted; the full address never comes back. */
+export interface Notices { list: Notice[]; unread: number; host?: string; format?: 'ntfy' | 'json'; sendError?: string }
+export const getNotices = (): Promise<Notices> => (mode.live ? api('/api/git/notices') : Promise.resolve({ list: [], unread: 0 }));
+export const readNotices = (): Promise<Notices> => api('/api/git/notices/read', { method: 'POST' });
+export const testNotices = (): Promise<Notices> => api('/api/git/notices/test', { method: 'POST' });
+export const putNoticeAddress = (url: string, format: string): Promise<Notices> => api('/api/git/notices/address', { method: 'PUT', body: JSON.stringify({ url, format }) });
+export const deleteNoticeAddress = (): Promise<Notices> => api('/api/git/notices/address', { method: 'DELETE' });
+/** One repository GitHub listed; name is what it would be called here. */
+export interface GitHubRepo { name: string; url: string; private?: boolean; fork?: boolean; archived?: boolean; description?: string; kb: number; here?: boolean; odd?: boolean }
+export const listGitHub = (owner: string): Promise<{ repos: GitHubRepo[]; more: boolean; token: boolean }> => api('/api/git/github/repos' + qs({ owner }));
+/** Commits new contents for one text file on a branch; was is the commit the branch was at when it was opened. */
+export const putFile = (name: string, body: { branch: string; path: string; content: string; message: string; was: string }): Promise<{ commit: string }> =>
+  api(repoPath(name) + '/file', { method: 'PUT', body: JSON.stringify(body) });
 export const getActivity = (): Promise<GitActivity> => (mode.live ? api('/api/git/activity') : demoActivity.getActivity());
 export const putMe = (me: { name: string; emails: string[] }): Promise<unknown> =>
   mode.live ? api('/api/git/me', { method: 'PUT', body: JSON.stringify(me) }) : demoActivity.putMe(me);
@@ -118,12 +140,15 @@ export const putSecret = (name: string, key: string, value: string): Promise<Sec
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteSecret = (name: string, key: string): Promise<SecretInfo[]> =>
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'DELETE' });
-// Copies to GitHub. The token goes straight to the gateway, like a secret.
+// Copies to GitHub or another Git server. A token goes straight to the gateway, like a secret.
 export const getMirror = (name: string): Promise<MirrorView> =>
   mode.live ? api(repoPath(name) + '/mirror') : Promise.resolve({ tokenSet: null, default: { mode: 'off' }, repo: { url: '', mode: '' } });
 export const putMirrorToken = (value: string): Promise<MirrorView> =>
   api('/api/git/mirror/token', { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteMirrorToken = (): Promise<MirrorView> => api('/api/git/mirror/token', { method: 'DELETE' });
+export const putOwnToken = (name: string, user: string, value: string): Promise<MirrorView> =>
+  api(repoPath(name) + '/mirror/token', { method: 'PUT', body: JSON.stringify({ user, value }) });
+export const deleteOwnToken = (name: string): Promise<MirrorView> => api(repoPath(name) + '/mirror/token', { method: 'DELETE' });
 export const pullFromGitHub = (name: string): Promise<{ done: string }> =>
   api(repoPath(name) + '/mirror/pull', { method: 'POST' });
 export const copyToGitHub = (name: string): Promise<{ done: string }> =>

@@ -12,12 +12,17 @@ import (
 	"time"
 
 	"cirrusux/internal/build"
+	"cirrusux/internal/githost"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/snapshot"
 )
 
-// Git runs this very program for its password, as it runs the tool.
+// Git runs this very program for its password, as it runs the tool, and
+// as the push rules' hook, as it runs the gateway in service.
 func TestMain(m *testing.M) {
+	if hook, ok := githost.IsHookCall(os.Args); ok {
+		os.Exit(githost.RunHook(hook))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "git-credential" {
 		main()
 		return

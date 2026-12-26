@@ -23,6 +23,13 @@ type MirrorView struct {
 	Repo     *MirrorRepo `json:"repo,omitempty"`
 	LastCopy *time.Time  `json:"lastCopy,omitempty"`
 	Error    string      `json:"error,omitempty"`
+	// OwnSet is when the repository's own token was set, and User the
+	// name it signs in with. CanCopy says a token is there to copy with.
+	OwnSet    *time.Time `json:"ownSet,omitempty"`
+	User      string     `json:"user,omitempty"`
+	CanCopy   bool       `json:"canCopy,omitempty"`
+	LastPull  *time.Time `json:"lastPull,omitempty"`
+	PullError string     `json:"pullError,omitempty"`
 }
 
 func (st *mirrorStore) view(repo string) MirrorView {
@@ -34,7 +41,13 @@ func (st *mirrorStore) view(repo string) MirrorView {
 		v.Repo = &r
 		if s := st.f.State[repo]; s != nil {
 			v.LastCopy, v.Error = s.LastCopy, s.Error
+			v.LastPull, v.PullError = s.LastPull, s.PullError
 		}
+		if o, ok := st.f.Own[repo]; ok {
+			v.OwnSet, v.User = &o.Set, o.User
+		}
+		_, token := st.sign(repo, r.URL)
+		v.CanCopy = r.URL != "" && token != ""
 	}
 	return v
 }
@@ -50,6 +63,7 @@ func (s *Server) mirrorRoutes(api routes) {
 		}
 	}
 	api.HandleFunc("GET /api/git/mirror", on(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.mirror.view("")) }))
+	api.HandleFunc("GET /api/git/github/repos", on(s.gitHubList))
 	api.HandleFunc("PUT /api/git/mirror/token", on(s.mirrorTokenPut))
 	api.HandleFunc("DELETE /api/git/mirror/token", on(s.mirrorTokenDelete))
 	api.HandleFunc("GET /api/git/repos/{name}/mirror", on(func(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +73,8 @@ func (s *Server) mirrorRoutes(api routes) {
 		}
 		writeJSON(w, s.mirror.view(r.PathValue("name")))
 	}))
+	api.HandleFunc("PUT /api/git/repos/{name}/mirror/token", on(s.mirrorOwnTokenPut))
+	api.HandleFunc("DELETE /api/git/repos/{name}/mirror/token", on(s.mirrorOwnTokenDelete))
 	api.HandleFunc("POST /api/git/repos/{name}/mirror/copy", on(s.mirrorCopyNow))
 	api.HandleFunc("POST /api/git/repos/{name}/mirror/pull", on(s.mirrorPullNow))
 }
@@ -121,7 +137,7 @@ func (s *Server) mirrorCopyNow(w http.ResponseWriter, r *http.Request) {
 		gitError(w, errNoRepo(name))
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Asked for a copy of " + name + " to GitHub now" + via(r.Context())})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Asked for a copy of " + name + " now" + via(r.Context())})
 	done, err := s.mirrorRepo(context.WithoutCancel(r.Context()), name, time.Now(), true)
 	if err != nil {
 		gitError(w, err)
@@ -137,18 +153,34 @@ func mirrorHours(a gitArgs) int {
 	return n
 }
 
+// mirrorPullHours reads how often to bring in: nothing or 0 is never by
+// the clock, and -1 stands for a number that can't be used.
+func mirrorPullHours(a gitArgs) int {
+	if a["pull"] == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(a["pull"])
+	if err != nil || n < 0 || n > mirrorMaxHours {
+		return -1
+	}
+	return n
+}
+
 func checkMirror(a gitArgs, snap *snapshot.Snapshot) error {
 	if err := checkGitName(a, snap); err != nil {
 		return err
 	}
 	if a["url"] == "" {
-		if a["mode"] != "" && a["mode"] != MirrorOff {
-			return githost.Errf(githost.CodeCopyAddress, "Give the repository's GitHub address first")
+		if a["mode"] != "" && a["mode"] != MirrorOff || mirrorPullHours(a) != 0 {
+			return githost.Errf(githost.CodeCopyAddress, "Give the repository's address first")
 		}
 		return nil
 	}
-	if err := githost.CheckGitHubURL(a["url"]); err != nil {
+	if err := githost.CheckRemoteURL(a["url"]); err != nil {
 		return err
+	}
+	if mirrorPullHours(a) < 0 {
+		return githost.Errf(githost.CodeCopyRule, "pull: a whole number of hours from 0 to %d", mirrorMaxHours)
 	}
 	return checkMirrorRule(a["mode"], mirrorHours(a), true)
 }
@@ -183,17 +215,25 @@ func mirrorAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string
 	if a["url"] == "" {
 		delete(st.f.Repos, a["name"])
 		delete(st.f.State, a["name"])
+		delete(st.f.Own, a["name"])
 	} else {
 		if st.f.Repos == nil {
 			st.f.Repos = map[string]MirrorRepo{}
 		}
-		st.f.Repos[a["name"]] = MirrorRepo{URL: a["url"], MirrorRule: ruleOf(a)}
+		st.f.Repos[a["name"]] = MirrorRepo{URL: a["url"], MirrorRule: ruleOf(a), Pull: mirrorPullHours(a)}
 		if old.URL != a["url"] {
 			delete(st.f.State, a["name"]) // another place: nothing is there yet
 		}
+		if old.URL != "" && !githost.SameHost(old.URL, a["url"]) {
+			delete(st.f.Own, a["name"]) // its token was for the other host
+		}
 	}
 	mode, hours := ruleArgs(old.MirrorRule)
-	return gitUndo("git_mirror", gitArgs{"name": a["name"], "url": old.URL, "mode": mode, "hours": hours}), nil, st.save()
+	pull := ""
+	if old.Pull > 0 {
+		pull = strconv.Itoa(old.Pull)
+	}
+	return gitUndo("git_mirror", gitArgs{"name": a["name"], "url": old.URL, "mode": mode, "hours": hours, "pull": pull}), nil, st.save()
 }
 
 func mirrorDefaultAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string, error) {
@@ -224,9 +264,16 @@ func ruleWords(mode string, hours int) string {
 
 func mirrorLabel(a gitArgs) string {
 	if a["url"] == "" {
-		return "Stopped copying " + a["name"] + " to GitHub"
+		return "Stopped copying " + a["name"] + " elsewhere"
 	}
-	return "Copy " + a["name"] + " to " + a["url"] + " " + ruleWords(a["mode"], mirrorHours(a))
+	label := "Copy " + a["name"] + " to " + a["url"] + " " + ruleWords(a["mode"], mirrorHours(a))
+	switch n := mirrorPullHours(a); {
+	case n == 1:
+		label += ", and bring in from there every hour"
+	case n > 1:
+		label += fmt.Sprintf(", and bring in from there every %d hours", n)
+	}
+	return label
 }
 
 func mirrorDefaultLabel(a gitArgs) string {

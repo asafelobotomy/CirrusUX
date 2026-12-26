@@ -3,7 +3,7 @@
 import { ask, toast, type Confirm } from '../state/ui.svelte';
 import { sendAction, type ActionReq } from '../state/actions';
 import { mode } from '../api.svelte';
-import { ruleWords } from './mirror';
+import { place, pullWords, ruleWords } from './mirror';
 import { mergeHow } from './pulls';
 
 type Args = Record<string, string>;
@@ -20,6 +20,11 @@ const COPY: Record<string, (a: Args) => Copy> = {
   git_import: (a) => ({
     title: `Import ${a.name}?`,
     body: `Copies ${a.url.replace(/\/\/[^/@]+@/, '//')} once. It doesn't stay in sync.`,
+    confirmLabel: 'Import', changelog: `Imported ${a.name}`, undo: 'Delete it (it goes to Deleted repositories)',
+  }),
+  git_import_github: (a) => ({
+    title: `Import ${a.name} from GitHub?`,
+    body: `Copies ${a.url} once, signing in with the GitHub token if one is set.` + (a.copy === 'on' ? ' Also sets it as the place this repository is copied to.' : " It doesn't stay in sync."),
     confirmLabel: 'Import', changelog: `Imported ${a.name}`, undo: 'Delete it (it goes to Deleted repositories)',
   }),
   git_rename: (a) => ({
@@ -42,6 +47,16 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Delete old repositories for good?`, body: `Those deleted more than ${a.days} days ago go, with their history, releases and pull requests. This can't be undone.`,
     confirmLabel: 'Delete for good', danger: true, changelog: `Deleted for good the repositories that were deleted more than ${a.days} days ago`,
   }),
+  git_push_rules: (a) => {
+    const parts = [a.secrets === 'off' ? "keys and tokens aren't looked for" : 'keys and tokens are refused'];
+    if (Number(a.max_file) > 0) parts.push(`no file over ${a.max_file} MiB`);
+    if (a.blocked) parts.push(`no files named ${a.blocked.split(' ').join(', ')}`);
+    return {
+      title: `Change the push rules of ${a.name}?`,
+      body: `From the next push: ${parts.join('; ')}.` + (a.secrets === 'off' ? ' A key pushed by mistake will be kept in the history.' : ''),
+      confirmLabel: 'Save', changelog: `Push rules in ${a.name}: ${parts.join('; ')}`, undo: 'Put the old rules back',
+    };
+  },
   git_check: (a) => ({
     title: `Check ${a.name} now?`, body: 'Looks for damage, and tidies the repository if there is none. Pushes and clones still work. Large ones take minutes.',
     confirmLabel: 'Check', changelog: `Checked the health of ${a.name}`,
@@ -72,6 +87,19 @@ const COPY: Record<string, (a: Args) => Copy> = {
   git_tag_delete: (a) => ({
     title: `Delete tag ${a.tag}?`, body: `You can undo this in Activity for 30 days.`,
     confirmLabel: 'Delete tag', danger: true, changelog: `Deleted tag ${a.tag} from ${a.name}`, undo: 'Put the tag back',
+  }),
+  git_branch_create: (a) => ({
+    title: `Create branch ${a.branch}?`, body: `At the newest commit of ${a.ref || 'the default branch'}.`,
+    confirmLabel: 'Create branch', changelog: `Made branch ${a.branch} in ${a.name}`, undo: 'Delete the branch',
+  }),
+  git_revert: (a) => ({
+    title: `Revert ${a.sha.slice(0, 8)} on ${a.branch}?`, body: `Adds a commit to ${a.branch} that takes back what this one did. No history is lost. Builds start as for a push.`,
+    confirmLabel: 'Revert', changelog: `Took back commit ${a.sha.slice(0, 8)} on ${a.branch} of ${a.name}`, undo: 'Revert the new commit',
+  }),
+  git_rebase: (a) => ({
+    title: `Rebase ${a.branch} onto ${a.ref}?`,
+    body: `Replays the commits of ${a.branch} on top of ${a.ref} and replaces the old ones. Clones of ${a.branch} must then be reset or cloned again. Activity keeps the old commit's id.`,
+    confirmLabel: 'Rebase', danger: true, changelog: `Rebased ${a.branch} of ${a.name} onto ${a.ref}`,
   }),
   git_tag_create: (a) => ({
     title: `Create tag ${a.tag}?`, body: `At the newest commit of ${a.ref || 'the default branch'}. Pipelines that list it start, if builds on push are on.`,
@@ -153,12 +181,12 @@ const COPY: Record<string, (a: Args) => Copy> = {
     confirmLabel: 'Undo merge', changelog: `Undid the merge of pull request ${a.number} of ${a.name}`,
   }),
   git_mirror: (a) => ({
-    title: a.url ? `Copy ${a.name} to GitHub?` : `Stop copying ${a.name} to GitHub?`,
+    title: a.url ? `Copy ${a.name} to ${place(a.url)}?` : `Stop copying ${a.name}?`,
     body: a.url
-      ? `Pushes to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. Nothing on GitHub is overwritten or deleted.`
-      : "What's on GitHub stays there.",
+      ? `Pushes to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. Nothing there is overwritten or deleted.${pullWords(a.pull)}`
+      : "What's there stays there. This repository's own token, if set, is deleted.",
     confirmLabel: 'Save',
-    changelog: a.url ? `Copy ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}` : `Stopped copying ${a.name} to GitHub`,
+    changelog: a.url ? `Copy ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}` : `Stopped copying ${a.name} elsewhere`,
     undo: 'Put the old setting back',
   }),
   git_mirror_default: (a) => ({
