@@ -61,6 +61,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Changed
 
+- The panel refuses reads of its API that another website starts, such as a
+  link that would begin a download.
 - A new look for the whole panel, and a menu in groups: Apps, Data, Code and
   Server. Services and Media are now under **Installed**, the Changelog page
   is **Activity**, and the theme editor is in Settings.

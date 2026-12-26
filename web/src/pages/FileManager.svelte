@@ -19,7 +19,7 @@
   import { fmtBytes } from '../lib/format';
   import { has, mode } from '../lib/api.svelte';
   import { power } from '../lib/state/power.svelte';
-  import { toast, ui } from '../lib/state/ui.svelte';
+  import { go, toast, ui } from '../lib/state/ui.svelte';
   import { ArrowLeftRight, ChevronRight, Download, FolderPlus, History, Lock, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2, Upload } from '../lib/icons';
 
   const on = $derived(has('files'));
@@ -71,9 +71,11 @@
   <PageHead title="File manager" lede={mode.may.files === 'own' ? `The folders on ${mode.server} you may use.` : `Browse, move and tidy the files on every drive ${mode.server} has.`} />
 
   {#if !on}
-    <Card title="Not switched on yet" subtitle="It can read and change files as root, so it is off until you switch it on at {mode.server} itself.">
-      <p class="muted">Add <code>FILES=read</code> to look, or <code>FILES=yes</code> to change things too, and check which folders it may open (docs/FILES.md):</p>
-      <CodeLine text="sudo nano /etc/cirrusux/helper.env && sudo systemctl restart cirrusux-agent" label="Copy" wrap />
+    <Card title="Not switched on yet" subtitle="It can read and change files as root, so it is off until you switch it on.">
+      {#snippet actions()}<Button size="sm" onclick={() => go('settings')}>Open Settings</Button>{/snippet}
+      <p class="muted">Run setup from Settings and choose File transfer and File manager under Pages and apps. If setup can't switch it on, allow that for 7 days first, on {mode.server}:</p>
+      <CodeLine text="sudo cirrusux-setup panel-setup" label="Copy" wrap />
+      <p class="muted">docs/FILES.md says which folders it opens, and how to let it only look.</p>
     </Card>
   {:else if !awake}<NeedsServer what="Files are" />
   {:else if fm.places}

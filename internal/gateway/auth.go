@@ -68,7 +68,8 @@ func (s *Server) accessNow(id string) (people.Access, bool) {
 // so nothing else can reach it. What the person may do is looked up afresh
 // each time, so a change takes hold at once. State-changing API calls also
 // need a custom header and a same-origin Origin, which cross-site pages
-// can't fake.
+// can't fake. Reading the API from another site's page is refused too: a
+// link there could start a download, say.
 func (s *Server) auth(next http.Handler) http.Handler {
 	header := "Tailscale-User-Login"
 	if s.cfg.Auth == "header" {
@@ -95,6 +96,10 @@ func (s *Server) auth(next http.Handler) http.Handler {
 				s.turnAway(w, r, login)
 				return
 			}
+		}
+		if site := r.Header.Get("Sec-Fetch-Site"); strings.HasPrefix(r.URL.Path, "/api/") && (site == "cross-site" || site == "same-site") {
+			http.Error(w, "cross-site request refused", http.StatusForbidden)
+			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			if r.Header.Get("X-Cirrus-Request") != "1" || !sameOrigin(r) {
