@@ -4,7 +4,7 @@ import { api, ApiError, mode } from '../api.svelte';
 import { pollCommand, type Command } from '../state/poll';
 import type { ActionReq } from '../state/send';
 import * as demo from '../demo/files';
-import type { Listing, Places } from './files';
+import type { Listing, Places, Sizes } from './files';
 import type { Transfer } from './transfers';
 
 /** Asks the server something, and gives its answer or throws why not. */
@@ -18,6 +18,9 @@ async function read<T>(action: string, args?: Record<string, string>): Promise<T
 
 export const places = (): Promise<Places> => (mode.live ? read('files_places') : demo.places());
 export const listFolder = (file: string, match = ''): Promise<Listing> => (mode.live ? read('files_list', match ? { file, match } : { file }) : demo.list(file, match));
+
+/** How much a folder and each folder in it hold. The server counts for up to half a minute. */
+export const folderSizes = (path: string, signal: AbortSignal): Promise<Sizes> => (mode.live ? api('/api/files/sizes?path=' + encodeURIComponent(path), { signal }) : demo.sizes(path));
 
 /** Makes one change and waits for it. */
 export async function change(req: ActionReq): Promise<void> {

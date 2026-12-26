@@ -7,8 +7,9 @@
     label,
     wide = false,
     danger = false,
+    full = false,
     children,
-  }: { open?: boolean; label: string; wide?: boolean; /** Can't be undone: a red border. */ danger?: boolean; children: Snippet } = $props();
+  }: { open?: boolean; label: string; wide?: boolean; /** Can't be undone: a red border. */ danger?: boolean; /** Nearly the whole window, for pictures and films. */ full?: boolean; children: Snippet } = $props();
 
   let el: HTMLDialogElement;
 
@@ -22,6 +23,7 @@
   bind:this={el}
   class:wide
   class:danger
+  class:full
   aria-label={label}
   onclose={() => (open = false)}
   onclick={(e) => e.target === el && (open = false)}
@@ -38,6 +40,9 @@
   }
   dialog.danger { border-color: color-mix(in oklab, var(--bad) 55%, var(--border)); }
   dialog.wide { width: min(720px, calc(100vw - 32px)); }
+  dialog.full { width: calc(100vw - 32px); max-width: 1500px; height: calc(100dvh - 32px); max-height: none; }
+  .full .inner { height: 100%; padding: 14px; }
+  @media (max-width: 639px) { dialog.full { width: 100vw; max-width: none; height: 100dvh; border: 0; border-radius: 0; } }
   dialog[open] { animation: pop var(--dur-2) var(--ease); }
   dialog::backdrop { background: rgb(5 6 10 / 0.55); backdrop-filter: blur(4px); }
   .inner { padding: 26px; }

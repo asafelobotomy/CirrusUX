@@ -37,6 +37,9 @@ These are design rules; a way around any of them is a security problem:
   sudoers lines, and the helper checks every argument it's given.
 - Containers are reached through a filter that allows a fixed list of
   Docker API calls.
+- Git runs in a sandbox that reaches one repository and nothing else of
+  the gateway's, so a hostile push or import stays in its repository
+  (docs/GIT.md "What a hostile repository can reach").
 - Images are pinned by digest; `:latest` is refused.
 - Nothing is sent anywhere without being asked, and nothing installs
   itself: no telemetry, no automatic updates. The one thing looked up

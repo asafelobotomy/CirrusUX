@@ -130,8 +130,14 @@ type builder struct {
 
 func (b *builder) save()                        { saveBuildStatus(b.dir, b.st) }
 func (b *builder) logf(format string, a ...any) { fmt.Fprintf(b.log, format, a...) }
-func (b *builder) workspace() string            { return filepath.Join(b.dir, "workspace") }
-func (b *builder) rt() string                   { return b.c.ContainerRuntime }
+
+// workspace is under a folder only root can enter: the build owns what is
+// in it, and a root step can leave a set-user-ID program there, which no
+// account on this machine may ever get to run.
+func (b *builder) workspace() string { return filepath.Join(b.closed(), "workspace") }
+func (b *builder) closed() string    { return filepath.Join(b.dir, "closed") }
+
+func (b *builder) rt() string { return b.c.ContainerRuntime }
 func (b *builder) cmd(ctx context.Context, args ...string) (int, error) {
 	return buildCmd(ctx, b.log, b.rt(), args...)
 }
@@ -244,6 +250,9 @@ func (b *builder) prepare(ctx context.Context) error {
 		}
 	}
 	ws := b.workspace()
+	if err := os.Mkdir(b.closed(), 0o700); err != nil {
+		return err
+	}
 	if err := os.Mkdir(ws, 0o700); err != nil {
 		return err
 	}
@@ -269,7 +278,7 @@ func (b *builder) prepare(ctx context.Context) error {
 // cleanup removes the workspace and source; the status and log stay for a
 // week (pruneBuilds).
 func (b *builder) cleanup() {
-	os.RemoveAll(b.workspace())
+	os.RemoveAll(b.closed())
 	for i := range b.req.Pipeline.Steps {
 		b.dropSecrets(i)
 	}

@@ -52,7 +52,7 @@ func (h *Host) PullIn(ctx context.Context, name, url, user, token string) (Pulle
 	// followed: the token would go along.
 	conf = append(conf, "http.followRedirects", "false")
 	env = append(env, "GIT_CONFIG_PARAMETERS="+configParams(append(conf, checkIncoming...)...))
-	err = h.exec(ctx, p, &limitWriter{n: 64 << 10}, env, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--", to,
+	err = h.execBox(ctx, box{write: []string{p}}.reaching(to), p, nil, &limitWriter{n: 64 << 10}, env, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--", to,
 		"+refs/heads/*:"+pullRefs+"heads/*", "+refs/tags/*:"+pullRefs+"tags/*")
 	if err != nil {
 		return got, pullError(err, Place(url))

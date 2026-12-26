@@ -22,7 +22,7 @@ func TestReadsFromAnotherSite(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w.Code
 	}
-	for _, path := range []string{"/api/files/download?path=/srv/a", "/api/git/repos/notes/archive", "/api/me"} {
+	for _, path := range []string{"/api/files/download?path=/srv/a", "/api/files/view?path=/srv/a.jpg", "/api/files/thumb?path=/srv/a.jpg", "/api/git/repos/notes/archive", "/api/me"} {
 		for _, site := range []string{"cross-site", "same-site"} {
 			if got := code(path, site); got != http.StatusForbidden {
 				t.Errorf("%s from %s: %d", path, site, got)

@@ -604,6 +604,41 @@ check may take up to two hours.
 A check finds damage; it can't mend it. Your clones and the backup are
 what a damaged repository is restored from, so keep both.
 
+## What a hostile repository can reach
+
+Nothing in a repository is ever run or opened by the panel: a file is shown
+as text or handed over as a download, and only a [build](BUILDS.md) runs
+code, in a container. What does read every byte that was pushed or
+imported is `git` itself, so each git process gets a sandbox of its own,
+kept by the kernel. If a crafted file ever took git over, it would find:
+
+- **One repository.** Its own, and read-only unless the job is to change it.
+  The other repositories, the gateway's tokens and keys and the rest of the
+  disk are out of reach.
+- **Nothing it can run but the system's programs.** A file it writes can't be
+  started, and it can't leave links for the gateway to follow. `sudo` can't
+  raise it.
+- **No network**, and no way to the panel's or the container runtime's
+  socket. Only an import and a copy to or from another server can connect
+  out: with Linux 6.7 or newer, to port 443, the port in the address, and
+  DNS over TCP. Name lookups (UDP) aren't limited.
+
+It needs Linux 5.19 or newer on the gateway's machine, with Landlock on, as
+Debian 13 has it. The gateway tries the sandbox at
+each start. Where it doesn't hold, Git hosting works without it, and the
+Repositories page and the gateway's log say so and why. `CIRRUS_GIT_SANDBOX=off` in
+`gateway.env` turns it off, to find out whether it is behind a problem.
+
+What it doesn't do:
+
+- It holds an infection in; it doesn't look for one. A repository can still
+  carry a harmful file to whoever clones it and runs it.
+- A taken-over git could still damage the repository it was serving, and
+  change the permissions of the gateway's own files, though not read or
+  write them.
+- A `privileged: true` build step isn't held by anything
+  ([BUILDS.md](BUILDS.md#steps-that-need-the-machine)).
+
 ## Changes and undo
 
 Every change on the Git page is confirmed first and written to Activity, with an **Undo** where one is possible:
