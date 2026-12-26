@@ -458,6 +458,18 @@ A release is published with the settings of Copy to GitHub, and this repository'
 
 **What to do:** Set its GitHub address and when to copy on its Settings tab, then run the tag's build again.
 
+### CG-531: The address for notices isn't one that can be used
+
+Notices are posted to an http or https address with a host, such as an ntfy topic. The one given has something else in it, a name and password, or no host. Or a test was asked for before any address was set.
+
+**What to do:** Write it as https://ntfy.sh/your-topic, or the address of your own server, and choose how it takes them: ntfy or JSON.
+
+### CG-532: A notice couldn't be posted
+
+The gateway posted a notice to the address set for them, and it couldn't be reached or didn't answer with success. The notice is still in the panel.
+
+**What to do:** Check the address and that the gateway can reach it, then press Send a test on the Repositories page.
+
 ## Pull requests
 
 ### CG-701: There's no pull request with that number

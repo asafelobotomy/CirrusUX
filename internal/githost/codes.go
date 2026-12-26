@@ -94,6 +94,8 @@ const (
 	CodeCopyTokenFormat Code = "CG-528"
 	CodeCopyRule        Code = "CG-529"
 	CodeCopyOff         Code = "CG-530"
+	CodeNoticeAddress   Code = "CG-531"
+	CodeNoticeSend      Code = "CG-532"
 
 	CodeNoPull       Code = "CG-701"
 	CodePullBranches Code = "CG-702"

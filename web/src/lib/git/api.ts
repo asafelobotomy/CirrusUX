@@ -75,6 +75,15 @@ export const getBlame = (name: string, ref = '', path = ''): Promise<Blame> => a
 export interface Match { path: string; line: number; text?: string }
 export interface Found { repos: { repo: string; commit: string; matches: Match[]; more?: boolean }[]; partial?: boolean }
 export const searchCode = (q: string, repo = ''): Promise<Found> => api('/api/git/search' + qs({ q, repo }));
+/** What went wrong while nobody was looking (docs/GIT.md "Notices"). */
+export interface Notice { id: number; time: string; kind: 'build' | 'copy' | 'pull' | 'health'; repo?: string; title: string; text?: string; link?: string; read?: boolean }
+/** host is where notices are also posted; the full address never comes back. */
+export interface Notices { list: Notice[]; unread: number; host?: string; format?: 'ntfy' | 'json'; sendError?: string }
+export const getNotices = (): Promise<Notices> => (mode.live ? api('/api/git/notices') : Promise.resolve({ list: [], unread: 0 }));
+export const readNotices = (): Promise<Notices> => api('/api/git/notices/read', { method: 'POST' });
+export const testNotices = (): Promise<Notices> => api('/api/git/notices/test', { method: 'POST' });
+export const putNoticeAddress = (url: string, format: string): Promise<Notices> => api('/api/git/notices/address', { method: 'PUT', body: JSON.stringify({ url, format }) });
+export const deleteNoticeAddress = (): Promise<Notices> => api('/api/git/notices/address', { method: 'DELETE' });
 export const getActivity = (): Promise<GitActivity> => (mode.live ? api('/api/git/activity') : demoActivity.getActivity());
 export const putMe = (me: { name: string; emails: string[] }): Promise<unknown> =>
   mode.live ? api('/api/git/me', { method: 'PUT', body: JSON.stringify(me) }) : demoActivity.putMe(me);

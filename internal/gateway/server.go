@@ -72,6 +72,7 @@ type Server struct {
 	// buildSettings are each repository's build choices (builds_auto.go).
 	buildSettings *buildSettingsStore
 	mirror        *mirrorStore // copies to GitHub (mirror.go)
+	notices       *noticeStore // what went wrong (notices.go)
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore
 	// ctx lives as long as the server; Close cancels it, and with it any
@@ -162,6 +163,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
+			s.notices = openNotices(filepath.Join(cfg.DataDir, "git-notices.json"))
 		}
 	}
 	return s

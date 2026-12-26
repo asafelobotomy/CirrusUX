@@ -283,6 +283,9 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 		slog.Info("copy failed", "to", place, "repo", repo, "code", e.Code, "msg", e.Msg)
 		if state.Error != err.Error() || force { // said once, not every try
 			s.record(AuditEntry{Who: who, What: "Copy of " + repo + " to " + place + " (failed)", Result: err.Error()})
+			if !force {
+				s.notice(NoticeCopy, repo, "The copy of "+repo+" to "+place+" stopped", err.Error(), repoLink(repo, "settings"))
+			}
 		}
 		return "", err
 	}

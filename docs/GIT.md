@@ -472,6 +472,23 @@ The address doesn't have to be on GitHub. Any Git server reached over HTTPS work
 
 With this and a copy rule, a repository can follow one that lives elsewhere, or be the place two machines both push to while GitHub keeps a copy.
 
+## Notices
+
+The Repositories page has a **Notices** card. It lists what went wrong while nobody was looking:
+
+- a build that failed (one you cancelled isn't listed),
+- a copy elsewhere, or a timed bring-in, that stopped working (said once, not at every try),
+- a health check that found damage.
+
+Each links to the page that shows more. The last 100 are kept.
+
+**Posting them to an address.** Nothing leaves the server until you type an address in the card. With one set, each notice is also posted there as it happens: its title, a line of what went wrong and the repository's name, never code or a token.
+
+- **ntfy** sends plain text with a title, as [ntfy](https://ntfy.sh) takes it: use `https://ntfy.sh/a-long-name-you-make-up`, or a topic on an ntfy of your own, and subscribe to it on your phone. Anyone who knows a topic on ntfy.sh can read it, so make the name long.
+- **JSON** posts `{"id", "time", "kind", "repo", "title", "text", "link"}` to any address that takes it. `kind` is `build`, `copy`, `pull` or `health`.
+
+The address is kept in the gateway's data folder and only its host is shown again. **Send a test** posts one notice to it. When a post fails, the card says so (`CG-532`) and the notice is still listed.
+
 ## Search and blame
 
 The Repositories page has a search box. It looks for the words you type, in any case, in the files of every repository's default branch, and in file names. It reads the files as they are at that moment, so nothing is kept on the side and nothing needs rebuilding. Each repository shows up to 40 matches, and a search stops after 20 seconds and says so. Binary files are left out.

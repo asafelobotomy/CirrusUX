@@ -117,6 +117,8 @@ var routeNeeds = map[string]need{
 	"PUT /api/git/me": seeCode, "GET /api/git/tokens": seeCode, "POST /api/git/tokens": seeCode, "DELETE /api/git/tokens/{id}": seeCode,
 	"GET /api/git/mirror": seeCode, "GET /api/git/repos/{name}/mirror": seeCode,
 	"PUT /api/git/mirror/token": allCode, "DELETE /api/git/mirror/token": allCode,
+	"GET /api/git/notices": seeCode, "POST /api/git/notices/read": seeCode, "POST /api/git/notices/test": allCode,
+	"PUT /api/git/notices/address": allCode, "DELETE /api/git/notices/address": allCode,
 	"PUT /api/git/repos/{name}/mirror/token": allCode, "DELETE /api/git/repos/{name}/mirror/token": allCode,
 	"POST /api/git/repos/{name}/mirror/copy": ownRepo, "POST /api/git/repos/{name}/mirror/pull": ownRepo,
 

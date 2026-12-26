@@ -105,6 +105,7 @@ func (s *Server) pullDue(ctx context.Context, name string, now time.Time) {
 	switch {
 	case err != nil && msg != was:
 		s.record(AuditEntry{Who: pullWho, What: "Bringing in " + name + " from " + place + " (failed)", Result: msg})
+		s.notice(NoticePull, name, "Bringing in "+name+" from "+place+" stopped", msg, repoLink(name, "settings"))
 	case err == nil && (moved || was != ""):
 		s.record(AuditEntry{Who: pullWho, What: done})
 	}
