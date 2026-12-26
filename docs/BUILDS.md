@@ -104,7 +104,8 @@ cache: true             # or a name, such as go-1
 steps:
   - name: deploy
     image: alpine:3
-    secrets: [DEPLOY_TOKEN]   # or a list, one per line
+    secrets:
+      - DEPLOY_TOKEN
     commands:
       - ./deploy.sh
 ```
@@ -779,7 +780,7 @@ counterpart.
 | `actions/cache`, `Swatinem/rust-cache` | `cache: true`, and point the tool at `/cache` (`CARGO_HOME`, `GOCACHE`, `npm_config_cache`) |
 | `actions/upload-artifact` | [`artifacts:`](#files-a-build-keeps) |
 | `actions/download-artifact` between jobs | Not needed: later steps see earlier steps' files |
-| `secrets.NAME` | `secrets: [NAME]` on the step, in a pipeline you start by hand |
+| `secrets.NAME` | `secrets:` on the step, a list of names, in a pipeline you start by hand |
 | `gh release create`, `softprops/action-gh-release` | [`release:`](#releases-on-github) in the pipeline: the gateway publishes what the build kept |
 | A workflow that tags a release when the version changes | [Release tags](#release-tags), a setting of the repository |
 | `actions/attest-build-provenance`, `gh attestation verify` | [Signed records](#signed-records), checked with `ssh-keygen -Y verify` |
