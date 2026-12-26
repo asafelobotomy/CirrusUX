@@ -186,8 +186,8 @@ export function standing(p: Person, now: Date): { text: string; tone: 'muted' | 
 }
 
 /** Whether the rules are as strong as this panel makes them. */
-export const strongRules = (r: Rules, shared: boolean): boolean =>
-  !shared && (!r.password || (r.twoStep !== 'optional'));
+export const strongRules = (r: Rules, shared: boolean, local = true): boolean =>
+  !local || !shared && (!r.password || (r.twoStep !== 'optional'));
 
 /** The accounts that aren't the one looking, on a panel for one person. */
 export const extraLogins = (people: Person[], me: string): Person[] => people.filter((p) => p.id !== me && p.role === 'owner' && !p.off);

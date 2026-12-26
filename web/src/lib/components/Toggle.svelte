@@ -1,18 +1,20 @@
 <script lang="ts">
-  let { checked = $bindable(false), label, hint }: { checked?: boolean; label: string; hint?: string } = $props();
+  let { checked = $bindable(false), label, hint, disabled = false }: { checked?: boolean; label: string; hint?: string; disabled?: boolean } = $props();
 </script>
 
-<label class="row">
+<label class="row" class:off={disabled}>
   <span class="txt">
     <span>{label}</span>
     {#if hint}<span class="hint">{hint}</span>{/if}
   </span>
-  <input type="checkbox" role="switch" bind:checked />
+  <input type="checkbox" role="switch" bind:checked {disabled} />
   <span class="track" aria-hidden="true"><span class="thumb"></span></span>
 </label>
 
 <style>
   .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); cursor: pointer; }
+  .off { cursor: default; }
+  .off .track { opacity: 0.5; }
   .txt { display: flex; flex-direction: column; gap: 2px; }
   .hint { font-size: 0.84rem; color: var(--text-muted); }
   input { position: absolute; opacity: 0; width: 1px; height: 1px; }

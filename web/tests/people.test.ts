@@ -82,4 +82,5 @@ it('calls rules strong only when they are', () => {
   assert.equal(strongRules(r, false), true);
   assert.equal(strongRules(r, true), false);
   assert.equal(strongRules({ ...r, twoStep: 'optional' }, false), false);
+  assert.equal(strongRules({ ...r, twoStep: 'optional' }, false, false), true, 'no address where a password works');
 });

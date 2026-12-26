@@ -94,7 +94,7 @@
           {:else if s.id === 'apps'}
             <Card title="Your apps" subtitle={phone ? undefined : power.state === 'asleep' ? `Opening one asks to wake ${mode.server} first.` : `Open in a new tab on ${mode.serverHost}.`}>
               {#snippet actions()}{#if has('apps') && !phone}<Button size="sm" onclick={() => go('apps')}>{#snippet icon()}<Plus />{/snippet}Add an app</Button>{/if}{/snippet}
-              {#if hasApps}<AppTiles />{:else}<p class="muted">No apps yet.{#if has('apps')} <a href="#/apps">Open CirrusStore</a> to add one.{/if}</p>{/if}
+              {#if hasApps}<AppTiles />{:else}<p class="muted">No apps yet.{#if has('apps')}{' '}<a href="#/apps">Open CirrusStore</a> to add one.{/if}</p>{/if}
             </Card>
           {:else if s.id === 'stats'}
             <StatCards />

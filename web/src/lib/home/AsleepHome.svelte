@@ -34,7 +34,8 @@
   const tiles = $derived(tilesFor(live.containers, store.installed, store.catalogue).length);
   const awakeOnly = $derived([
     ...(tiles ? [{ label: tiles === 1 ? 'Your app' : `Your ${tiles} apps`, route: 'installed' as const }] : []),
-    ...(has('storage') ? [{ label: 'Files', route: 'file-manager' as const }, { label: 'Measuring storage', route: 'storage' as const }] : []),
+    ...(has('files') ? [{ label: 'Files', route: 'file-manager' as const }] : []),
+    ...(has('storage') ? [{ label: 'Measuring storage', route: 'storage' as const }] : []),
     { label: 'Logs', route: 'logs' as const },
     ...(mode.terminal ? [{ label: 'Terminal', route: 'terminal' as const }] : []),
     ...(has('access') ? [{ label: 'File transfer', route: 'files' as const }] : []),

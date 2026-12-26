@@ -21,7 +21,7 @@
   } = $props();
 
   const set = <K extends keyof Rules>(k: K, v: Rules[K]) => { if (rules[k] !== v) change({ ...rules, [k]: v }); };
-  const strong = $derived(strongRules(rules, shared));
+  const strong = $derived(strongRules(rules, shared, local));
   const front = $derived(header ? 'Your sign-in service' : 'Tailscale');
 </script>
 
@@ -35,13 +35,14 @@
       <small>Used by {names(people.filter((p) => p.tailscale), 'nobody yet')}</small>
     </div>
     <div class="way" class:on={rules.password && local}>
-      <div class="top"><IconTile tone="accent" size={34}><KeyRound size={17} /></IconTile><Toggle label="Password" bind:checked={() => rules.password, (v) => set('password', v)} /></div>
+      <div class="top"><IconTile tone="accent" size={34}><KeyRound size={17} /></IconTile><Toggle label="Password" disabled={!local} bind:checked={() => rules.password && local, (v) => set('password', v)} /></div>
       {#if local}<p>On the panel's own address in your home, for a device that isn't on your tailnet.</p>
       {:else}<p>The panel has no address of its own yet. Set <code>CIRRUS_LOCAL=yes</code> in the server's setup to use passwords.</p>{/if}
       <small>Used by {names(people.filter((p) => p.password), 'nobody yet')}</small>
     </div>
   </div>
 
+  {#if local}
   <h3 class="c-eyebrow">When {one ? 'you use' : 'someone uses'} a password</h3>
   <div class="c-grid" style:--min="400px">
     <div class="tile"><Smartphone size={17} /><div><strong>Ask for a 6-digit code as well</strong><p>From an authenticator app. {front} brings its own second step.</p>
@@ -53,6 +54,7 @@
     <div class="tile"><Clock size={17} /><div><strong>Stay signed in for</strong><p>On a device {one ? 'you' : 'they'} chose to trust. Others last 12 hours at most.</p>
       <Segmented label="Stay signed in for" bind:value={() => rules.stayHours, (v) => set('stayHours', v)} options={[{ value: 12, label: '12 hours' }, { value: 168, label: '7 days' }, { value: 720, label: '30 days' }]} /></div></div>
   </div>
+  {/if}
   {#if !one}<div class="ask"><Toggle label="When someone new {header ? 'comes through your sign-in service' : 'on my tailnet opens the panel'}, ask me" hint="They see a page saying you have been asked. Say yes and you choose their role." bind:checked={() => rules.askNew, (v) => set('askNew', v)} /></div>{/if}
 </Card>
 

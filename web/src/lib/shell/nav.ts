@@ -35,7 +35,7 @@ export const NAV: NavGroup[] = [
     items: [
       { route: 'backups', label: 'Backups', icon: I.Archive, available: () => has('backup') && seesFiles() },
       { route: 'storage', label: 'Storage', icon: I.HardDrive, available: () => has('storage') && seesFiles() },
-      { route: 'file-manager', label: 'File manager', icon: I.Folder, available: () => (has('storage') || has('files')) && can('files', 'look'), sub: true },
+      { route: 'file-manager', label: 'File manager', icon: I.Folder, available: () => has('files') && can('files', 'look'), sub: true },
       { route: 'files', label: 'File transfer', icon: I.ArrowLeftRight, available: () => has('access') && seesFiles() },
     ],
   },
