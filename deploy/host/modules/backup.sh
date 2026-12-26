@@ -15,9 +15,15 @@
 #                                external disk's /mnt/media: without the disk
 #                                the backup refuses to run, rather than fill
 #                                the system disk
+#   BACKUP_PAUSE_APPS=yes        pause CirrusStore apps while their files are
+#                                read, so a database is copied whole; "no"
+#                                leaves them running
 #
 # The timer wakes a sleeping server (WakeSystem=yes) and runs late if it was
 # off at the time (Persistent=yes). Media isn't in the default paths.
+#
+# Copies in a second place (docs/BACKUPS.md) are set up in the panel and off
+# until then; their unit runs after each good backup.
 
 module_backup() {
 	local rcpt=${BACKUP_AGE_RECIPIENT:-}
@@ -34,10 +40,12 @@ module_backup() {
 		valid_path "$mount" || die "BACKUP_REQUIRE_MOUNT must be an absolute path without spaces, special characters, \"..\" or a trailing /"
 		[[ $dir == "$mount" || $dir == "$mount"/* ]] || die "BACKUP_DIR ($dir) isn't inside BACKUP_REQUIRE_MOUNT ($mount)"
 	fi
+	local pause=${BACKUP_PAUSE_APPS:-yes}
+	[[ $pause = yes || $pause = no ]] || die "BACKUP_PAUSE_APPS must be yes or no"
 	local prefix
 	prefix="$(short_host)-system-"
 
-	need_packages age zstd
+	need_packages age zstd rclone openssh-client
 
 	put_file /usr/local/sbin/cirrusux-backup 755 root:root <"$HERE/files/cirrusux-backup"
 	put_file /etc/cirrusux/backup.env 600 root:root <<EOF
@@ -49,6 +57,7 @@ BACKUP_PATHS="${BACKUP_PATHS:-$DEFAULT_BACKUP_PATHS}"
 BACKUP_EXCLUDE="${BACKUP_EXCLUDE:-}"
 BACKUP_KEEP=$keep
 BACKUP_REQUIRE_MOUNT="$mount"
+BACKUP_PAUSE_APPS=$pause
 EOF
 
 	local when="" one
@@ -67,10 +76,28 @@ EOF
 Description=CirrusUX system backup
 After=local-fs.target
 RequiresMountsFor=$dir
+OnSuccess=cirrusux-backup-copy.service
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/cirrusux-backup
+ExecStopPost=/usr/local/sbin/cirrusux-backup resume
+Nice=10
+IOSchedulingClass=idle
+EOF
+	put_file /etc/systemd/system/cirrusux-backup-copy.service 644 root:root <<EOF
+# Written by cirrusux-setup (backup module).
+[Unit]
+Description=CirrusUX backup copies in a second place
+ConditionPathExists=/var/lib/cirrusux/backup-copy/settings.json
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=$dir
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/cirrusux-helper copy-run
+TimeoutStartSec=24h
 Nice=10
 IOSchedulingClass=idle
 EOF

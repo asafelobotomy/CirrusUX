@@ -139,7 +139,7 @@ sudo nano /etc/cirrusux/host.env
 Set at least:
 
 ```sh
-HOST_MODULES="base cirrusux network backup security apps store"
+HOST_MODULES="base cirrusux network backup security disks apps store"
 HOST_TZ=Europe/London                 # your time zone
 CIRRUS_ROLE=single
 CIRRUS_ALLOWED_USERS=you@example.com  # your Tailscale login

@@ -7,7 +7,40 @@
 # machine. It's written as .partial and renamed only once complete, so a
 # half-written backup never looks like a good one. The last line, "OK <size>
 # <file>", is what the panel shows.
+#
+# Apps from CirrusStore are paused while their files are read
+# (BACKUP_PAUSE_APPS), so a database is never copied half way through a
+# write. They go on as soon as the files are read, whatever happens: also
+# from the unit's ExecStopPost, which runs "cirrusux-backup resume".
 set -euo pipefail
+
+PAUSED=${PAUSED:-/run/cirrusux-backup.paused}
+# Lines of "<runtime> <container id>", written before anything is paused.
+resume_apps() {
+	[ -s "$PAUSED" ] || return 0
+	local rt id
+	while read -r rt id; do
+		"$rt" unpause "$id" >/dev/null 2>&1 || true
+	done <"$PAUSED"
+	rm -f "$PAUSED"
+}
+pause_apps() {
+	local rt id
+	trap resume_apps EXIT
+	trap 'exit 143' TERM INT
+	for rt in docker podman; do
+		command -v "$rt" >/dev/null 2>&1 || continue
+		while read -r id; do
+			[ -n "$id" ] || continue
+			echo "$rt $id" >>"$PAUSED"
+			"$rt" pause "$id" >/dev/null 2>&1 || echo "couldn't pause $rt container $id; its files are copied while it runs" >&2
+		done < <(timeout 20 "$rt" ps --quiet --filter label=io.cirrusux.app --filter status=running 2>/dev/null || true)
+	done
+}
+if [ "${1:-}" = resume ]; then
+	resume_apps
+	exit 0
+fi
 
 CONF=${CONF:-/etc/cirrusux/backup.env}
 # shellcheck disable=SC1090 # the settings file
@@ -42,6 +75,8 @@ paths=()
 for p in $BACKUP_PATHS; do [ -e "$p" ] && paths+=("$p"); done
 [ ${#paths[@]} -gt 0 ] || { echo "none of BACKUP_PATHS exist" >&2; exit 1; }
 
+[ "${BACKUP_PAUSE_APPS:-yes}" = no ] || pause_apps
+
 # tar exits 1 when a file changed while it was read: still a usable backup.
 # Paths are stored relative to /, so a restore can go anywhere.
 set +e +o pipefail
@@ -49,13 +84,14 @@ tar --create --file=- --directory=/ --ignore-failed-read --warning=no-file-chang
 	"${excludes[@]}" "${paths[@]#/}" | zstd -q -T0 -10 | age "${recipients[@]}" >"$part"
 status=("${PIPESTATUS[@]}")
 set -e -o pipefail
+resume_apps
 if [ "${status[0]}" -gt 1 ] || [ "${status[1]}" -ne 0 ] || [ "${status[2]}" -ne 0 ]; then
 	echo "FAILED: tar ${status[0]}, zstd ${status[1]}, age ${status[2]}; kept $part for a look" >&2
 	exit 1
 fi
 mv "$part" "$BACKUP_DIR/$name"
 
-# Retention: the one place CirrusUX deletes anything by itself. 0 keeps all.
+# Retention: the one thing CirrusUX deletes here by itself. 0 keeps all.
 if [ "$BACKUP_KEEP" -gt 0 ]; then
 	mapfile -t old < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "${BACKUP_PREFIX}*.tar.zst.age" -printf '%f\n' | sort -r | tail -n +$((BACKUP_KEEP + 1)))
 	for f in "${old[@]}"; do

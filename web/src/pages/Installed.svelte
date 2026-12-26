@@ -12,7 +12,7 @@
   import { can, has } from '../lib/api.svelte';
   import { tilesFor, type AppTile } from '../lib/apps';
   import { sourceLabel } from '../lib/catalogue';
-  import { fmtGb } from '../lib/format';
+  import { fmtBytes } from '../lib/format';
   import { countWords } from '../lib/git/people';
   import { appState, appUrl, openApp } from '../lib/installed/open';
   import { confirmContainer, confirmRemove, confirmUpdate } from '../lib/state/actions';
@@ -74,7 +74,7 @@
 
   <div class="c-grid" style:--min="220px">
     <Card><div class="c-stat"><h2 class="c-eyebrow">Running</h2><strong>{live.containers.filter((c) => c.health !== 'exited').length} of {live.containers.length}</strong><span>{live.containers.some((c) => c.health === 'exited') ? `${countWords(live.containers.filter((c) => c.health === 'exited').length, 'container has', 'containers have')} exited.` : 'All containers are up.'}</span></div></Card>
-    {#if memMb}<Card><div class="c-stat"><h2 class="c-eyebrow">Memory in use</h2><strong>{fmtGb(memMb / 1024, true)}</strong><span>All containers.</span></div></Card>{/if}
+    {#if memMb}<Card><div class="c-stat"><h2 class="c-eyebrow">Memory in use</h2><strong>{fmtBytes(memMb * 1e6, true)}</strong><span>All containers. <a href="#/resources">Resources</a></span></div></Card>{/if}
     {#if has('apps')}<Card><div class="c-stat"><h2 class="c-eyebrow">Updates</h2><strong>{!store.updates.checked ? 'Not checked' : waiting.length ? `${waiting.length} waiting` : 'Up to date'}</strong><span>{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Checked only when you ask.'}</span></div></Card>{/if}
   </div>
 
@@ -96,7 +96,7 @@
               <td><span class="st" title={c?.upSince && awake ? `Up for ${fmtDuration(clock.now - c.upSince.getTime())}` : undefined}><StatusDot tone={s.tone} />{runningJob(t.id) ? 'Working' : awake && c?.health === 'healthy' ? 'Healthy' : s.word}</span></td>
               <td><code>{rec?.tag ?? c?.tag ?? '–'}</code>{#if u}<small><a href="#/updates">{u.latest === rec?.tag ? 'new definition' : `${u.latest} is out`}</a></small>{:else if c?.tag === 'latest'}<small class="c-warn">not pinned</small>{/if}</td>
               <td><code>:{t.port}</code></td>
-              {#if memMb}<td>{c?.memMb ? `${c.memMb} MB` : '–'}</td>{/if}
+              {#if memMb}<td>{c?.memMb ? fmtBytes(c.memMb * 1e6) : '–'}</td>{/if}
               <td class="r"><span class="b"><a class="open" href={appUrl(t)} target="_blank" rel="noopener noreferrer" aria-label="Open {t.name}" onclick={(e) => openApp(e, t.name)}><Icons.ArrowUpRight size={15} />Open</a>{#if items.length}<Menu {items} label="More for {t.name}" />{/if}</span></td>
             </tr>
           {/each}

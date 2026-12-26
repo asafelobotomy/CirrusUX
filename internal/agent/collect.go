@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +44,7 @@ type Collector struct {
 	// RoutePath and NetSysPath default to /proc/net/route and
 	// /sys/class/net; tests point them at fakes.
 	RoutePath, NetSysPath string
+	ProcPath, SysPath     string // default to /proc and /sys
 	JobsDir               string // defaults to helperapi.JobsDir
 	DockerSocket          string // the filtered socket, /run/cirrusux/docker.sock
 	// Helper is the argv prefix for the root helper, e.g.
@@ -52,6 +52,7 @@ type Collector struct {
 	Helper []string
 
 	temps      []float64
+	used       usage        // the last report's totals (usage.go)
 	dockerC    *http.Client // one client, so its connections are reused
 	dockerOnce sync.Once    // collection and actions ask for it at once
 
@@ -102,33 +103,14 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 		c.collectSleep(ctx, &s, errf)
 	}
 
-	if cs, err := c.containers(ctx); err != nil {
+	if cs, err := c.containers(ctx, true); err != nil {
 		errf("containers: %v", err)
 	} else {
 		s.Containers = cs
 	}
 
 	if has(helperapi.ModBackup) {
-		var bl helperapi.BackupList
-		if err := c.helper(ctx, helperapi.CmdBackupList, &bl); err != nil {
-			errf("backup list: %v", err)
-		}
-		for _, f := range bl.Files {
-			s.Backups.Files = append(s.Backups.Files, snapshot.BackupFile{
-				Name: f.Name, At: time.Unix(f.MTime, 0), Bytes: f.Bytes, Encrypted: strings.HasSuffix(f.Name, ".age"),
-			})
-		}
-		sort.Slice(s.Backups.Files, func(i, j int) bool { return s.Backups.Files[i].At.After(s.Backups.Files[j].At) })
-		var bj helperapi.BackupLast
-		if err := c.helper(ctx, helperapi.CmdBackupLast, &bj); err != nil {
-			errf("backup journal: %v", err)
-		}
-		s.Backups.LastRun = parseBackupJournal(bj.Lines, bj.Unit, now)
-		if bj.Unit != "" {
-			if w := nextWakes(ctx, []string{strings.TrimSuffix(bj.Unit, ".service") + ".timer"}, errf); len(w) > 0 {
-				s.Backups.NextRun = &w[0].At
-			}
-		}
+		c.collectBackups(ctx, &s, now, errf)
 	}
 
 	if c.DiskMount != "" {
@@ -150,6 +132,11 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 		c.temps = append(c.temps, t)
 	}
 	s.Temps = append([]float64{}, c.temps...)
+
+	s.Usage = c.hostUsage()
+	if has(helperapi.ModDisks) {
+		c.collectDisks(ctx, &s, errf)
+	}
 
 	if has(helperapi.ModSecurity) || has(helperapi.ModAV) {
 		s.Security = &snapshot.Security{Firewall: []snapshot.FirewallCheck{}}

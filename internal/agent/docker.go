@@ -44,7 +44,8 @@ func (c *Collector) docker() *http.Client {
 	return c.dockerC
 }
 
-func (c *Collector) containers(ctx context.Context) ([]snapshot.Container, error) {
+// containers lists them all; withUsage also asks what each one uses.
+func (c *Collector) containers(ctx context.Context, withUsage bool) ([]snapshot.Container, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	client := c.docker()
@@ -52,7 +53,8 @@ func (c *Collector) containers(ctx context.Context) ([]snapshot.Container, error
 	if err := getJSON(ctx, client, "http://docker/containers/json?all=1", &list); err != nil {
 		return nil, err
 	}
-	out := make([]snapshot.Container, 0, len(list))
+	out, ids := make([]snapshot.Container, 0, len(list)), make([]string, 0, len(list))
+	sort.Slice(list, func(i, j int) bool { return containerName(list[i]) < containerName(list[j]) })
 	for _, d := range list {
 		img, tag := splitImage(d.Image)
 		if v := d.Labels["io.cirrusux.version"]; v != "" {
@@ -61,7 +63,7 @@ func (c *Collector) containers(ctx context.Context) ([]snapshot.Container, error
 			tag = v
 		}
 		ct := snapshot.Container{
-			Name: strings.TrimPrefix(firstOr(d.Names, d.ID[:12]), "/"), Image: img, Tag: tag,
+			Name: containerName(d), Image: img, Tag: tag,
 			State: d.State, Status: d.Status, Health: containerHealth(d.State, d.Status), Ports: []int{},
 		}
 		seen := map[int]bool{}
@@ -82,10 +84,16 @@ func (c *Collector) containers(ctx context.Context) ([]snapshot.Container, error
 				ct.UpSince = &t
 			}
 		}
-		out = append(out, ct)
+		out, ids = append(out, ct), append(ids, d.ID)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	if withUsage {
+		c.containerUsage(ctx, out, ids)
+	}
 	return out, nil
+}
+
+func containerName(d dockerContainer) string {
+	return strings.TrimPrefix(firstOr(d.Names, d.ID[:min(12, len(d.ID))]), "/")
 }
 
 func getJSON(ctx context.Context, client *http.Client, url string, out any) error {
@@ -115,6 +123,9 @@ var healthRe = regexp.MustCompile(`\((healthy|unhealthy|health: starting)\)`)
 
 // containerHealth turns Docker's state and status text into one word.
 func containerHealth(state, status string) string {
+	if state == "paused" { // while a backup copies its files
+		return "paused"
+	}
 	if state != "running" {
 		return "exited"
 	}

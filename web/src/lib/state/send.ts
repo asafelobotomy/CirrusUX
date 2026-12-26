@@ -8,7 +8,12 @@ import { pollCommand, type Command } from './poll';
 export type { Command };
 export type Opts = { source?: 'assistant' };
 
-export interface ActionReq { action: string; args?: Record<string, string> }
+export interface ActionReq {
+  action: string;
+  args?: Record<string, string>;
+  /** A key typed for this one action. Never keep it or show it. */
+  secret?: string;
+}
 
 /** Decision D3, for servers that sleep. */
 export const d3 = () => (sleeps() ? ` ${mode.server} stays awake for at least 10 minutes after.` : '');

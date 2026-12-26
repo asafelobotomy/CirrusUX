@@ -25,6 +25,7 @@ const (
 	CmdBackupLast     = "backup-last"
 	CmdAVLast         = "av-last"
 	CmdSecurityStatus = "security-status"
+	CmdDiskHealth     = "disk-health" // SMART (internal/disks); asks the disks every few hours
 )
 
 // Phase 2 subcommands that change state. Each takes a fixed argument list,
@@ -108,6 +109,19 @@ const (
 	CmdFilesDo  = "files-do"
 	CmdFilesGet = "files-get"
 	CmdFilesPut = "files-put"
+	// Copies of the backups in a second place (internal/offsite). copy-set
+	// takes a job whose request holds the settings; copy-run is the copy
+	// itself, which systemd starts after each backup and copy-now at once.
+	CmdCopyStatus = "copy-status"
+	CmdCopySet    = "copy-set"
+	CmdCopyOff    = "copy-off"
+	CmdCopyNow    = "copy-now"
+	CmdCopyRun    = "copy-run" // never sudo
+	// Opening a backup (internal/restore): to check it, or to restore one
+	// app from it. backup-open takes a job whose request holds the owner's
+	// key and starts backup-open-run, which systemd runs, never sudo.
+	CmdBackupOpen    = "backup-open"
+	CmdBackupOpenRun = "backup-open-run"
 )
 
 var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -117,7 +131,7 @@ var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 func ValidKeyArg(s string) bool { return len(s) >= 16 && len(s) <= 4000 && keyArgRe.MatchString(s) }
 
 var Commands = []string{
-	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus,
+	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth,
 	CmdStayAwake, CmdAllowSleep, CmdNudgeAwake, CmdBackupRun, CmdEgressReport, CmdAppJob,
 	CmdOSCheck, CmdOSUpgrade, CmdJournal, CmdStorageScan, CmdArchiveDelete,
 	CmdSelfUpgrade, CmdSelfRollback, CmdBuildJob, CmdBuildCancel,
@@ -125,6 +139,7 @@ var Commands = []string{
 	CmdNetStatus, CmdNetDNS, CmdNetTailscale, CmdNetConfirm, CmdNetRevert,
 	CmdSleepNow, CmdTransfers, CmdFilesDo, CmdFilesGet, CmdFilesPut,
 	CmdSetupStatus, CmdSetupApply, CmdTailscaleSignin, CmdAVRun,
+	CmdCopyStatus, CmdCopySet, CmdCopyOff, CmdCopyNow, CmdBackupOpen,
 }
 
 // GatewayCommands are the only ones the gateway's machine allows in a split
@@ -132,8 +147,14 @@ var Commands = []string{
 // for the panel's setup.
 var GatewayCommands = []string{CmdSelfUpgrade, CmdSelfRollback, CmdSetupStatus, CmdSetupApply, CmdTailscaleSignin}
 
+// CopyUnit copies the backups to their second place.
+const CopyUnit = "cirrusux-backup-copy.service"
+
 // StorageFile holds the last measurement and the archive list.
 const StorageFile = "/var/lib/cirrusux/storage.json"
+
+// DisksFile holds each disk's last health reading, for root only.
+const DisksFile = "/var/lib/cirrusux/disks.json"
 
 // OSUpdatesFile holds the last OS update check, readable by the agent.
 const OSUpdatesFile = "/var/lib/cirrusux/os-updates.json"
@@ -176,6 +197,9 @@ const (
 	ModAccess    = "access"       // login accounts, SSH keys, SFTP and FTPS
 	ModNetEdit   = "network-edit" // DNS servers and Tailscale preferences, with automatic rollback
 	ModBuilds    = "builds"       // runs repositories' build pipelines in containers
+	ModDisks     = "disks"        // disk health: smartctl is installed
+	ModCopy      = "backup-copy"  // backups can be copied to a second place: rclone is installed
+	ModRestore   = "restore"      // backups can be opened here: age is installed
 	ModFiles     = "files"        // the file manager, over the folders the other modules name
 )
 

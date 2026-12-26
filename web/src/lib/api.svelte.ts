@@ -24,7 +24,7 @@ export const mode = $state({
   /** logs: it may also read log lines someone picks. */
   assistant: { enabled: true, name: 'Assistant', logs: true } as { enabled: boolean; name: string; logs?: boolean },
   /** Modules the server has (sleep, stay-awake, backup, av, security, egress); demo has all. */
-  features: ['sleep', 'stay-awake', 'backup', 'av', 'security', 'egress', 'apps', 'os', 'storage', 'files', 'access'] as string[],
+  features: ['sleep', 'stay-awake', 'backup', 'av', 'security', 'egress', 'apps', 'os', 'storage', 'files', 'access', 'disks', 'backup-copy', 'restore'] as string[],
   /** Git hosting is on (CIRRUS_GIT on the gateway). */
   git: true,
   /** The browser terminal is on (CIRRUS_TERMINAL on the gateway). */

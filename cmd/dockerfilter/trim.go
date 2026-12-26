@@ -54,6 +54,26 @@ type inspected struct {
 	} `json:"State"`
 }
 
+// used is what a container uses, without the rest of its cgroup's figures.
+type used struct {
+	CPU struct {
+		Usage struct {
+			Total uint64 `json:"total_usage"`
+		} `json:"cpu_usage"`
+	} `json:"cpu_stats"`
+	Memory struct {
+		Usage uint64 `json:"usage"`
+		Stats struct {
+			Inactive      uint64 `json:"inactive_file"`
+			TotalInactive uint64 `json:"total_inactive_file"`
+		} `json:"stats"`
+	} `json:"memory_stats"`
+	Networks map[string]struct {
+		In  uint64 `json:"rx_bytes"`
+		Out uint64 `json:"tx_bytes"`
+	} `json:"networks"`
+}
+
 // trim rewrites a successful listing or inspect answer down to the fields
 // above. Anything it can't parse is refused rather than passed on whole.
 func trim(resp *http.Response) error {
@@ -66,6 +86,8 @@ func trim(resp *http.Response) error {
 		v = &[]listed{}
 	case inspectPath.MatchString(p):
 		v = &inspected{}
+	case allowedStats.MatchString(p):
+		v = &used{}
 	default:
 		return nil
 	}

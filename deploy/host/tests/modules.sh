@@ -96,12 +96,44 @@ CONF=$ROOT/etc/cirrusux/backup.env $ROOT/usr/local/sbin/cirrusux-backup > $T/run
 rm -f $T/backups/*.partial
 echo "backup: bad key refused; timer wakes the server; runs encrypt, rotate to BACKUP_KEEP, leave no .partial"
 
+# CirrusStore apps are paused while their files are read, and always resumed
+cat > $T/stub/docker <<'S'
+#!/bin/sh
+echo "$*" >> "$STUBDIR/docker.log"
+[ "$1" = ps ] && printf 'c1\nc2\n'
+exit 0
+S
+chmod +x $T/stub/docker
+grep -q "^OnSuccess=cirrusux-backup-copy.service" $ROOT/etc/systemd/system/cirrusux-backup.service || fail "no copy after a backup"
+grep -q "^ExecStopPost=.*cirrusux-backup resume" $ROOT/etc/systemd/system/cirrusux-backup.service || fail "nothing resumes the apps"
+grep -q "^ConditionPathExists=.*backup-copy/settings.json" $ROOT/etc/systemd/system/cirrusux-backup-copy.service || fail "copies aren't off until set up"
+export PAUSED=$T/paused
+CONF=$ROOT/etc/cirrusux/backup.env $ROOT/usr/local/sbin/cirrusux-backup > $T/run.out 2>&1 || { cat $T/run.out; fail "backup with apps"; }
+grep -q "label=io.cirrusux.app" $T/docker.log && grep -qx "pause c1" $T/docker.log && grep -qx "pause c2" $T/docker.log || { cat $T/docker.log; fail "apps not paused"; }
+[ "$(tail -2 $T/docker.log | sort | tr '\n' ' ')" = "unpause c1 unpause c2 " ] && [ ! -e $PAUSED ] || { cat $T/docker.log; fail "apps not resumed"; }
+printf 'docker c9\n' > $PAUSED
+$ROOT/usr/local/sbin/cirrusux-backup resume && grep -qx "unpause c9" $T/docker.log || fail "resume after a killed backup"
+: > $T/docker.log
+sed 's/^BACKUP_PAUSE_APPS=.*/BACKUP_PAUSE_APPS=no/' $ROOT/etc/cirrusux/backup.env > $T/nopause.env
+CONF=$T/nopause.env $ROOT/usr/local/sbin/cirrusux-backup > $T/run.out 2>&1 || fail "backup without pausing"
+[ ! -s $T/docker.log ] || fail "BACKUP_PAUSE_APPS=no paused apps"
+echo "backup: apps are paused while they're read, resumed after, also when the backup was killed"
+
 # a failing encryption keeps the .partial and fails the run
 printf '#!/bin/sh\nexit 3\n' > $T/stub/age
 CONF=$ROOT/etc/cirrusux/backup.env $ROOT/usr/local/sbin/cirrusux-backup > $T/run.out 2>&1 && fail "failed encryption reported OK"
+grep -q "^unpause c1" $T/docker.log || fail "apps left paused by a failed backup"
 grep -q "FAILED" $T/run.out && ls $T/backups | grep -q partial || fail "failure not reported or .partial lost"
 echo "backup: a failed encryption fails the run and never looks like a good backup"
 
+
+# disks: installs smartctl, and leaves no second checker running
+echo smartmontools.service >> $T/enabled
+: > $CONFIG
+(command() { [ "$1 $2" = "-v smartctl" ] && return 1; builtin command "$@"; }; export -f command; $H/cirrusux-setup apply disks) > $T/out 2>&1 || { cat $T/out; fail "disks apply"; }
+grep -qx smartmontools $T/installed || fail "smartmontools not installed"
+grep -qx smartmontools.service $T/enabled && fail "smartmontools' own daemon left running"
+echo "disks: smartctl installed, its own daemon off"
 
 # security
 printf 'SEC_AV_PATHS="/srv"\n' > $CONFIG

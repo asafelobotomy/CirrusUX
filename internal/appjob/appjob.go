@@ -300,7 +300,7 @@ func (e *Env) finish(st *Status, err error) error {
 	if err != nil {
 		st.State, st.Error = "failed", err.Error()
 	} else {
-		st.Step = st.Name + map[string]string{"install": " is installed", "update": " is updated", "remove": " is removed", "configure": " has its new settings"}[st.Action]
+		st.Step = st.Name + map[string]string{"install": " is installed", "update": " is updated", "remove": " is removed", "configure": " has its new settings", "restore": " is restored"}[st.Action]
 	}
 	if werr := e.writeStatus(st); werr != nil && err == nil {
 		err = werr
