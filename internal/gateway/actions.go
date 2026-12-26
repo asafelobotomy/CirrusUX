@@ -242,6 +242,10 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, s.refusal(clean.Action), http.StatusForbidden)
 		return
 	}
+	if !cliMayAct(r, clean.Action, spec) {
+		problem(w, http.StatusForbidden, "level", onlyLooks)
+		return
+	}
 	if err := s.checkSelf(clean, snap); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
@@ -250,8 +254,9 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		s.postLocal(w, r, clean, spec)
 		return
 	}
-	c, code, err := s.enqueue(clean, spec, snap, userOf(r), "")
+	c, code, err := s.enqueue(clean, spec, snap, userOf(r), via(r))
 	if err != nil {
+		s.sayAsleep(w, clean.Action, snap)
 		http.Error(w, err.Error(), code)
 		return
 	}

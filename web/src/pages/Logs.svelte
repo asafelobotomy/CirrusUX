@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Recent logs of a container or one of CirrusUX's own units, fetched on
+  // Recent logs of a container or one of CirrusUX's own units, or the bugs
+  // language models reported (kept by the gateway), fetched on
   // request (never a stream that keeps the server busy). "Follow" refreshes
   // every 5 s and stops by itself after 5 minutes. "Explain this" sends the
   // chosen lines to the assistant, which masks addresses and secrets first.
@@ -10,13 +11,14 @@
   import Card from '../lib/components/Card.svelte';
   import Button from '../lib/components/Button.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
-  import { mode, has } from '../lib/api.svelte';
+  import { api, mode, has } from '../lib/api.svelte';
   import { live } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
   import { store } from '../lib/state/store.svelte';
   import { sendAction } from '../lib/state/actions';
   import { askAssistant } from '../lib/state/assistant.svelte';
   import { go, toast, ui } from '../lib/state/ui.svelte';
+  import { reportLine, type ModelReport } from '../lib/modelReports';
   import { fmtTime } from '../lib/time.svelte';
   import { Play, RefreshCw, Sparkles, Square } from '../lib/icons';
 
@@ -26,13 +28,15 @@
     ...store.installed.filter((a) => a.runtime === 'podman' && !live.containers.some((c) => c.name === `cirrusux-${a.id}`))
       .map((a) => ({ value: `unit:cirrusux-${a.id}.service`, label: live.containers.some((c) => c.app === a.name) ? `${a.name} (service)` : a.name, kind: 'Service' })),
   ]);
-  const own = $derived<Source[]>([
+  const REPORTS = 'reports';
+  const own = $derived<Source[]>([...[
     ['cirrusux-agent', 'Agent', true],
     ['cirrusux-dockerfilter', 'Container filter', true],
     ['cirrusux-backup', 'Backup', has('backup')],
     ['cirrusux-av-scan', 'Virus scan', has('av')],
     ['cirrusux-idle', 'Sleep and wake', has('sleep')],
-  ].filter((u) => u[2]).map(([u, label]) => ({ value: `unit:${u}.service`, label: String(label), kind: 'Service' })));
+  ].filter((u) => u[2]).map(([u, label]) => ({ value: `unit:${u}.service`, label: String(label), kind: 'Service' })),
+    { value: REPORTS, label: 'Model reports', kind: 'Reports' }]);
   const groups = $derived([{ name: 'Apps', list: apps }, { name: 'CirrusUX', list: own }].filter((g) => g.list.length));
   const sources = $derived([...apps, ...own]);
 
@@ -48,13 +52,16 @@
   $effect(() => {
     // #/logs/<container or app> opens on it, from the Installed page's menu.
     const want = decodeURIComponent(ui.sub);
-    const hit = want && sources.find((s) => [`container:${want}`, `unit:cirrusux-${want}.service`, `unit:${want}`].includes(s.value));
+    const hit = want && sources.find((s) => [`container:${want}`, `unit:cirrusux-${want}.service`, `unit:${want}`, want].includes(s.value));
     if (hit) untrack(() => (source = hit.value));
     else if (!untrack(() => source) && sources.length) source = sources[0].value;
   });
 
   const mayExplain = $derived(!mode.live || (mode.assistant.enabled && mode.assistant.logs));
   const awake = $derived(!mode.live || power.state === 'awake');
+
+  /** The gateway keeps the reports; the rest is read from the server itself. */
+  const readable = $derived(awake || source === REPORTS);
 
   // Another size means asking again.
   $effect(() => {
@@ -70,6 +77,15 @@
     loading = true;
     if (!mode.live) {
       lines = demoLines(source);
+    } else if (source === REPORTS) {
+      try {
+        const list = (await api<ModelReport[]>('/api/model-reports')).slice(-count).map(reportLine);
+        if (asked !== source) return;
+        lines = list;
+      } catch (e) {
+        if (asked !== source) return;
+        toast(`Couldn't read the reports: ${(e as Error).message}`, 'warn');
+      }
     } else {
       const c = await sendAction({ action: 'logs', args: { source, lines: String(count) } }, 'Logs', true);
       if (asked !== source) return; // the person has moved on to another source
@@ -86,7 +102,7 @@
     followUntil = Date.now() + 5 * 60_000;
     void load();
     timer = setInterval(() => {
-      if (Date.now() > followUntil || !awake) return stop();
+      if (Date.now() > followUntil || !readable) return stop();
       if (!loading) void load();
     }, 5000);
   }
@@ -97,7 +113,7 @@
   onDestroy(stop);
   // Following stops when the server leaves 'awake': there's nothing to read.
   $effect(() => {
-    if (!awake) stop();
+    if (!readable) stop();
   });
   $effect(() => {
     void source;
@@ -105,7 +121,7 @@
       stop();
       lines = [];
       fetched = null;
-      if (source && awake) void load();
+      if (source && readable) void load();
     });
   });
 
@@ -132,6 +148,9 @@
   }
 
   function demoLines(src: string): string[] {
+    if (src === REPORTS) {
+      return [reportLine({ at: '2026-11-01T20:36:10Z', last: '2026-11-01T20:36:10Z', via: 'chat', from: 'qwen3:8b (Ollama)', about: 'containers', summary: 'Jellyfin is listed as healthy but has no ports', details: 'Asked for the containers twice and got an empty port list both times.', times: 1 })];
+    }
     if (src.startsWith('unit:cirrusux-backup')) {
       return ['2026-11-01T03:30:53+0000 homeserver systemd[1]: Starting cirrusux-backup.service - CirrusUX system backup...', '2026-11-01T03:31:33+0000 homeserver cirrusux-backup[812]: OK 2.0G homeserver-system-2026-11-01_033053.tar.zst.age', '2026-11-01T03:31:33+0000 homeserver systemd[1]: Finished cirrusux-backup.service - CirrusUX system backup.'];
     }
@@ -147,7 +166,6 @@
 
 <div class="c-page">
   <PageHead title="Logs" lede="Select lines to have them explained." />
-  {#if !awake}<NeedsServer what="Logs are" />{:else}
     <div class="two">
       <nav class="src" aria-label="Log source">
         {#each groups as g (g.name)}
@@ -161,6 +179,7 @@
         </select>
       </label>
 
+      {#if !readable}<NeedsServer what="Logs are" />{:else}
       <Card>
         <div class="c-between">
           <h2 class="what">{current?.label ?? 'Nothing to show'}{#if current}<Badge>{current.kind}</Badge>{/if}</h2>
@@ -171,7 +190,7 @@
           </div>
         </div>
         {#if !lines.length}
-          <p class="muted">{loading ? 'Reading the lines…' : fetched ? 'It has written nothing lately.' : 'Press Refresh to read its latest lines.'}</p>
+          <p class="muted">{loading ? 'Reading the lines…' : fetched ? (source === REPORTS ? 'No bugs reported.' : 'It has written nothing lately.') : 'Press Refresh to read its latest lines.'}</p>
         {:else}
           <ol class="log" aria-label="Log lines">
             {#each lines as l, i}<li class={tone(l)} class:on={picked.has(i)}><button onclick={() => toggle(i)} aria-pressed={picked.has(i)}>{l}</button></li>{/each}
@@ -184,8 +203,8 @@
           </div>
         {/if}
       </Card>
+      {/if}
     </div>
-  {/if}
 </div>
 
 <style>

@@ -6,6 +6,7 @@ H=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p $T/stub $T/root/etc/cirrusux $T/rel/bin
 ln -s "$H/.." $T/rel/deploy
 for b in agent helper dockerfilter gateway; do echo "binary $b v1" > $T/rel/bin/cirrusux-$b; done
+echo "binary cli v1" > $T/rel/bin/cirrusux
 cat > $T/stub/systemctl <<'S'
 #!/bin/sh
 f="$STUBDIR/enabled"; touch "$f"; echo "systemctl $*" >> "$STUBDIR/calls"
@@ -32,6 +33,7 @@ echo "1 check reports, writes nothing"
 $H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail apply; }
 [ "$(stat -c %a $ROOT/etc/sudoers.d/cirrusux)" = 440 ] || fail "sudoers mode"
 [ "$(readlink $ROOT/usr/local/sbin/cirrusux-setup)" = "$T/rel/deploy/host/cirrusux-setup" ] || fail "cirrusux-setup not linked onto the PATH"
+[ "$(stat -c %a $ROOT/usr/local/bin/cirrusux)" = 755 ] || fail "command line tool not installed"
 t1=$(grep ^CIRRUS_AGENT_TOKEN= $E/gateway.env | cut -d= -f2); t2=$(grep ^CIRRUS_AGENT_TOKEN= $E/agent.env | cut -d= -f2)
 [ ${#t1} = 64 ] && [ "$t1" = "$t2" ] || fail "token not shared ($t1 / $t2)"
 grep -q "^CIRRUS_SETUP=single" $E/gateway.env && grep -q "^CIRRUS_SERVER_NAME=atlas" $E/gateway.env || fail "gateway.env values"
@@ -54,6 +56,15 @@ grep -q "restart cirrusux-agent.service" $T/calls || fail "no restart after new 
 [ -f $ROOT/var/lib/cirrusux/previous/cirrusux-agent ] && ! grep -q v2 $ROOT/var/lib/cirrusux/previous/cirrusux-agent || fail "old binary not kept"
 ls $ROOT/usr/local/bin/ | grep -q "\.bak-" && fail "a dated copy of a binary left on the PATH"
 echo "4 new binary: old one kept, agent restarted"
+
+echo "binary cli v2" > $T/rel/bin/cirrusux
+: > $T/calls
+$H/cirrusux-setup apply cirrusux > $T/out 2>&1
+grep -q v2 $ROOT/usr/local/bin/cirrusux || fail "command line tool not replaced"
+grep -q restart $T/calls && fail "a new command line tool restarted a service"
+rm $T/rel/bin/cirrusux
+$H/cirrusux-setup check cirrusux > $T/out 2>&1 || { cat $T/out; fail "a release without the command line tool"; }
+echo "4b command line tool: replaced without a restart; a release may lack it"
 
 printf 'CIRRUS_ROLE=single\nCIRRUS_ACTIONS=no\n' > $CONFIG
 $H/cirrusux-setup apply cirrusux > /dev/null 2>&1

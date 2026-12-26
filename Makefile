@@ -32,7 +32,8 @@ define newline
 
 endef
 BINARIES := cirrusux-gateway:gateway cirrusux-agent:agent cirrusux-helper:helper \
-	cirrusux-dockerfilter:dockerfilter cirrusux-idle:idle cirrusstore:cirrusstore
+	cirrusux-dockerfilter:dockerfilter cirrusux-idle:idle cirrusstore:cirrusstore \
+	cirrusux:cirrusux
 
 build: web build-go
 
