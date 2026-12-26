@@ -81,8 +81,9 @@ The same can be done in the terminal, for example
 
 The server's name, the daily check and the assistant's level are the gateway's
 own, in `panel-settings.json` in its data folder. They go before the same
-settings in `gateway.env`. The assistant's provider and key stay in
-`gateway.env`, and the address and Wake-on-LAN stay in the terminal.
+settings in `gateway.env`. A machine that gets an assistant after setup starts
+it at summaries; one that had it already keeps log lines until you choose. The
+assistant's provider and key stay in `gateway.env`, and the address and Wake-on-LAN stay in the terminal.
 
 To keep all of this to the terminal, leave the `CIRRUS_SETUP` alias out of the
 sudoers file (`deploy/server/sudoers-cirrusux`).

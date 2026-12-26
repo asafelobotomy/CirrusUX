@@ -113,6 +113,7 @@ func (s *Server) beginSetup(w http.ResponseWriter, run *setupRun) {
 		http.Error(w, "save failed", http.StatusInternalServerError)
 		return
 	}
+	s.startAssistantLow()
 	go s.runSetup(s.baseContext())
 	writeJSONStatus(w, http.StatusAccepted, s.setup.get().Run)
 }

@@ -319,6 +319,26 @@ func TestAssistantLevel(t *testing.T) {
 	}
 }
 
+// A new machine gets its assistant later, and then it starts without log
+// lines. One that has an assistant when setup runs keeps what it could do.
+func TestAssistantStartsLow(t *testing.T) {
+	for _, had := range []bool{false, true} {
+		cfg := testConfig()
+		provider := AssistantConfig{Provider: "ollama", Name: "Ollama", Base: "http://127.0.0.1:1", Model: "m"}
+		if had {
+			cfg.Assistant = provider
+		}
+		s, h := newTestServerWith(t, cfg)
+		if w := do(h, "POST", "/api/setup/leave", "", ownerPost); w.Code != http.StatusNoContent {
+			t.Fatalf("leave: %d", w.Code)
+		}
+		s.cfg.Assistant = provider
+		if want := map[bool]string{false: "summaries", true: "logs"}[had]; s.assistantLevel() != want {
+			t.Errorf("had an assistant %v: starts at %s, want %s", had, s.assistantLevel(), want)
+		}
+	}
+}
+
 // Setup makes and changes no accounts, whatever it is sent.
 func TestSetupMakesNoAccounts(t *testing.T) {
 	s, h := setupServer(t, true)
