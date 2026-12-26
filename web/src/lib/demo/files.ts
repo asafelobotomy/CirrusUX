@@ -82,6 +82,17 @@ export async function change({ action, args = {} }: ActionReq): Promise<void> {
   if (action === 'files_restore') put(file, kept.get(args.trash)!);
   if (action === 'files_restore' || action === 'files_purge') deleted = deleted.filter((x) => x.id !== args.trash);
 }
+export async function copy(from: string, to: string, move: boolean): Promise<{ done: number; size: number; ended: boolean; renamed: boolean }> {
+  await wait(0);
+  if (get(to)) throw new ApiError(409, `There is already something called ${baseOf(to)}. Nothing was changed`);
+  if (within(to, from)) throw new ApiError(409, "Something can't be put inside itself");
+  if (move) { put(to, take(from)); moveTree(from, to); }
+  else {
+    put(to, structuredClone(get(from)!));
+    for (const k of Object.keys(tree)) if (within(k, from)) tree[to + k.slice(from.length)] = structuredClone(tree[k]);
+  }
+  return { done: 0, size: 0, ended: true, renamed: move };
+}
 export async function upload(path: string, file: File, progress: (n: number) => void): Promise<void> {
   for (let i = 1; i <= 5; i++) { await wait(0); progress((file.size * i) / 5); }
   put(path, f(baseOf(path), file.size, '2026-11-01'));

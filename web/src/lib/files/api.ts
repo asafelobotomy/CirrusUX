@@ -22,6 +22,25 @@ export const listFolder = (file: string, match = ''): Promise<Listing> => (mode.
 /** How much a folder and each folder in it hold. The server counts for up to half a minute. */
 export const folderSizes = (path: string, signal: AbortSignal): Promise<Sizes> => (mode.live ? api('/api/files/sizes?path=' + encodeURIComponent(path), { signal }) : demo.sizes(path));
 
+export interface Progress { done: number; size: number; ended?: boolean; renamed?: boolean; skipped?: number; left?: number; error?: string }
+
+/** Copies or moves something to a whole new path, on any disk. */
+export async function copy(from: string, to: string, move: boolean, progress: (p: Progress) => void, signal: AbortSignal): Promise<Progress> {
+  if (!mode.live) return demo.copy(from, to, move);
+  const r = await fetch(`/api/files/copy?path=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${move ? '&move=1' : ''}`, { method: 'POST', headers: { 'X-Cirrus-Request': '1' }, signal });
+  if (!r.ok || !r.body) throw new ApiError(r.status, (await r.text()).trim() || r.statusText);
+  let rest = '';
+  let last: Progress = { done: 0, size: 0 };
+  const lines = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let x = await lines.read(); !x.done; x = await lines.read()) {
+    const all = (rest + x.value).split('\n');
+    rest = all.pop()!;
+    for (const l of all) if (l) progress((last = JSON.parse(l) as Progress));
+  }
+  if (last.error || !last.ended) throw new ApiError(409, last.error ?? 'Lost contact with the gateway. Check Activity to see if it worked');
+  return last;
+}
+
 /** Makes one change and waits for it. */
 export async function change(req: ActionReq): Promise<void> {
   if (!mode.live) return demo.change(req);

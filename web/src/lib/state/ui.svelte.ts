@@ -114,15 +114,20 @@ export function runConfirmed(): void {
 
 // ---- toasts ----
 
-export interface Toast { id: number; text: string; tone: 'ok' | 'info' | 'warn' }
+export interface Toast { id: number; text: string; tone: 'ok' | 'info' | 'warn'; /** One thing to do about it, such as Undo. */ act?: { label: string; run: () => void } }
 export const toasts = $state<Toast[]>([]);
 let toastId = 0;
 
-export function toast(text: string, tone: Toast['tone'] = 'info'): void {
+export function dismiss(id: number): void {
+  const i = toasts.findIndex((t) => t.id === id);
+  if (i >= 0) toasts.splice(i, 1);
+}
+
+export function toast(text: string, tone: Toast['tone'] = 'info', act?: Toast['act']): void {
   const id = ++toastId;
-  toasts.push({ id, text, tone });
+  toasts.push({ id, text, tone, act });
   setTimeout(() => {
     const i = toasts.findIndex((t) => t.id === id);
     if (i >= 0) toasts.splice(i, 1);
-  }, splitCode(text).code ? 12_000 : 4200); // time to read an error code, and to follow its link
+  }, splitCode(text).code || act ? 12_000 : 4200); // time to read an error code, and to follow its link, or to undo
 }

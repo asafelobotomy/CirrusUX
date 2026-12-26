@@ -2,7 +2,7 @@
 
 **Data → Storage → File manager** browses the folders this server is set up
 with, on every drive, while the server is awake: upload, download, make
-folders, rename, move, delete and set permissions. It is off until you turn
+folders, rename, copy, move, delete and set permissions. It is off until you turn
 it on, because the work is done as root.
 
 ## Turning it on
@@ -51,6 +51,42 @@ those, or use a media app such as Jellyfin.
   thumbnails of a folder.
 - Something that plays keeps the server awake. Something paused doesn't.
 
+## Copy and move
+
+Select with a click, Ctrl or Shift, then **Copy** or **Cut**, open another
+folder and **Paste**. **Copy to…** and **Move to…** do it in one step, on any
+drive. A right click has the same choices.
+
+| Key | Does |
+| --- | --- |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste (⌘ on a Mac) |
+| F2 | Rename |
+| Delete | Delete, after asking |
+| Ctrl+A, Esc | Select all, select nothing |
+| Enter, arrows | Open, go to the next one |
+
+- Pastes, moves and renames happen at once. The message that says so has an
+  **Undo**, and so does Activity.
+- Nothing is overwritten. If a name is taken you are asked: **Keep both**
+  adds a number, such as `film (2).mkv`, and **Skip** leaves it out. A copy
+  in the same folder always gets a number.
+- A copy keeps the owner, permissions and date, so nobody can read it who
+  couldn't read the original. Links are copied as links, never followed.
+- A move within a disk is instant. To another disk, everything is copied
+  first and only then is the original deleted, for good and without an Undo:
+  move it back instead. A file that changed meanwhile stays in the old place
+  too, and the panel says so.
+- Keep the tab open until it is done. Closing it, or **Stop**, ends the copy
+  and removes what wasn't finished.
+
+## The sidebar
+
+It shows the selection, or the open folder, in three tabs: **Details** (a
+preview, type, size, dates, owner and full path), **Permissions** and
+**History** (its recent transfers and changes). The button at the top right
+hides it; the panel remembers that. On a phone or tablet the
+same button opens it over the files.
+
 ## Folder sizes
 
 Sizes are counted each time a folder is opened, for at most 30 seconds. If
@@ -68,6 +104,6 @@ Nothing empties it by itself.
 ## Limits
 
 - One upload may be up to 64 GB. A folder can't be downloaded in one go.
-- Files can't be moved from one disk to another yet: the panel says so
-  and changes nothing.
-- Every change is confirmed and written to Activity.
+- A copy needs room for all of it, with 256 MB to spare.
+- Deleting and permission changes are confirmed first. Every change is
+  written to Activity.

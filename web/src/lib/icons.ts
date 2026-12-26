@@ -121,3 +121,7 @@ export { default as GitPullRequestClosed } from '@lucide/svelte/icons/git-pull-r
 export { default as GitMerge } from '@lucide/svelte/icons/git-merge';
 export { default as Bell } from '@lucide/svelte/icons/bell';
 export { default as Gauge } from '@lucide/svelte/icons/gauge';
+export { default as Scissors } from '@lucide/svelte/icons/scissors';
+export { default as ClipboardPaste } from '@lucide/svelte/icons/clipboard-paste';
+export { default as PanelRight } from '@lucide/svelte/icons/panel-right';
+export { default as CopyPlus } from '@lucide/svelte/icons/copy-plus';
