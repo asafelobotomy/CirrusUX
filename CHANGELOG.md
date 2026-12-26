@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-26
+
 ### Added
 
 - Git hosting: a **health check**. The gateway reads every repository whole
