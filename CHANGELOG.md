@@ -9,6 +9,20 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- A first-launch setup in the panel: on a machine `cirrusux-setup init` has
+  just set up, six short steps cover how the panel looks, people, when the
+  server sleeps, backs up and scans, the optional pages and a first app.
+  Nothing on the server changes before the last step, which lists every
+  change. It can be left and finished later, and run again from Settings. A
+  server that already runs CirrusUX isn't sent into it (docs/SETUP.md).
+- Signing the panel's machine in to Tailscale from the panel, with a link or
+  a QR code, while setup is open.
+- `sudo cirrusux-setup panel-setup` lets the panel switch optional pages on
+  for 7 days, and `cirrusux-setup settings` changes the schedules by hand.
+- Backups can run at several times, a scan can run only when you ask
+  (`SEC_AV_SCHEDULE=off`, with a **Scan now** button on Security), and a
+  server can be set to never sleep by itself (`SLEEP_IDLE_MIN=0`).
+- A 12 or 24 hour clock, in Settings.
 - Git hosting: every failure has a code, such as `CG-301`, that stays the
   same between releases. It ends the message in the panel, in git's own
   output, in the Changelog and in the gateway's log. The panel links each

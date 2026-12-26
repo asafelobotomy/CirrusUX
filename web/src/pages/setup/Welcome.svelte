@@ -53,7 +53,7 @@
         <li>
           <span class="mark" class:off={!r.on} aria-hidden="true">{#if r.on}<Check size={14} strokeWidth={2.5} />{:else}<Minus size={14} />{/if}</span>
           <div class="c-item"><span>{r.name}</span><span class:mono={r.mono}>{r.value}</span></div>
-          {#if r.on}<span class="faint c-small">{TERMINAL}</span>{/if}
+          {#if r.on}<span class="from faint c-small">{TERMINAL}</span>{/if}
         </li>
       {/each}
     </ul>
@@ -73,4 +73,5 @@
   .mark.off { background: var(--neutral-soft); color: var(--text-faint); }
   .c-note :global(svg) { color: var(--accent); }
   .c-note strong { color: var(--text); }
+  @media (max-width: 639px) { .from { display: none; } }
 </style>

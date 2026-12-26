@@ -85,7 +85,8 @@
   {#if info && roles && rules}
     <Card title="People and what they may do" subtitle="Choose a role to fill someone's row, then change any box that doesn't fit.">
       {#snippet actions()}<Button variant="primary" onclick={() => make()}>{#snippet icon()}<UserPlus />{/snippet}Add a person</Button>{/snippet}
-      <PeopleTable {people} {roles} {me} {others} {change} {make} {drives} />
+      {#if mode.live && !info.people.length}<Note title="Nobody has an account yet"><span>{mode.local ? 'You are using the shared password. Make an account for yourself first, as an Owner, so that you have a way in of your own.' : 'Start with one for yourself, as an Owner.'}</span></Note>{/if}
+      {#if people.length || others.length}<PeopleTable {people} {roles} {me} {others} {change} {make} {drives} />{/if}
       {#if d.add.length}
         <p class="c-small muted">New: {#each d.add as p, i (p.id)}{#if i}, {/if}{p.name || p.id} <button class="c-link" aria-label="Don't add {p.name || p.id}" onclick={() => (wizard.people.add = d.add.filter((x) => x.id !== p.id))}>remove</button>{/each}. Their accounts are made when you finish setup.</p>
       {/if}
@@ -93,9 +94,9 @@
       <ul class="roles">{#each ROLES as r (r.id)}<li><strong>{r.label}</strong><small>{r.hint}</small></li>{/each}</ul>
       <div><button class="c-link" onclick={() => (rolesOpen = true)}>Change what a role starts with, for everyone who has it</button></div>
     </Card>
-    <button class="you" onclick={() => goStep('people', 'you')}>
+    {#if info.people.some((p) => p.id === me)}<button class="you" onclick={() => goStep('people', 'you')}>
       <KeyRound size={18} /><span class="c-item"><span>Your own password and two-step codes</span><span>A way in for you when Tailscale isn't there</span></span><ChevronRight size={16} />
-    </button>
+    </button>{/if}
     <RulesCard {rules} {people} change={(r) => (wizard.people.rules = JSON.stringify(r) === JSON.stringify(info!.rules) ? null : r)} local={info.local} shared={info.shared === 'on'} header={info.auth === 'header'} />
     <p class="c-small muted">Logging in to {mode.server} itself, for SSH and file transfer, is separate from the panel. That is on the Accounts page.</p>
     <RoleStarts bind:open={rolesOpen} {roles} starts={info.starts} {people} save={(r) => { wizard.people.starts = JSON.stringify(r) === JSON.stringify(info!.roles) ? null : r; return Promise.resolve(true); }} />

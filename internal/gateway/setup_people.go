@@ -49,7 +49,11 @@ func (s *Server) applyPeople(who string, q setupPeople) ([]setupStep, error) {
 	}
 	if len(names) > 0 {
 		s.recordPeople(who, "Made accounts for "+strings.Join(names, ", "))
-		did("Make accounts for " + strings.Join(names, ", "))
+		what := "Make accounts for "
+		if len(names) == 1 {
+			what = "Make an account for "
+		}
+		did(what + strings.Join(names, ", "))
 	}
 	var changed []string
 	for id := range q.Edit {

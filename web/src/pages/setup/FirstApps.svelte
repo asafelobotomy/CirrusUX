@@ -65,7 +65,7 @@
     {:else}
       {#if media.length}
         <div class="c-tight">
-          <div class="c-row"><span class="c-eyebrow">Recommended for {mode.server}</span><span class="faint c-small">Because they play what's in {h?.mediaRoots?.[0]}</span></div>
+          <div class="c-row"><span class="c-eyebrow">Recommended for {mode.server}</span><span class="faint c-small">Because they use what's in {h?.mediaRoots?.[0]}</span></div>
           <div class="c-grid" style="--min: 230px">{#each media as a (appKey(a))}{@render pick(a)}{/each}</div>
         </div>
       {/if}

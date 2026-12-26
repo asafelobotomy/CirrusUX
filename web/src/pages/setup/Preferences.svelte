@@ -61,7 +61,7 @@
 </Card>
 
 <style>
-  .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
   .theme { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); box-shadow: 0 0 0 1px transparent; text-align: left; }
   .theme:hover { border-color: var(--border-strong); }
   .theme.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

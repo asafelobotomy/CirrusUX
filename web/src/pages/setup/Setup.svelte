@@ -67,7 +67,7 @@
     </div>
   </aside>
 
-  <main id="main" bind:this={main}>
+  <main id="main" bind:this={main} class:wide={step === 'people'}>
     {#key step}<div class="screen"><Screen /></div>{/key}
     {#if step !== 'done' && !inner()}
       <span class="push"></span>
@@ -102,6 +102,7 @@
   .who { margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 0.867rem; color: var(--text-muted); overflow-wrap: anywhere; }
   .srv { display: inline-flex; gap: 8px; align-items: center; color: var(--text); font-weight: 600; }
   main { flex: 1; min-width: 0; max-width: 900px; padding: 48px 40px 40px; display: flex; flex-direction: column; gap: 28px; }
+  main.wide { max-width: 990px; }
   .screen { display: flex; flex-direction: column; gap: 24px; animation: enter var(--dur-3) var(--ease); }
   @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
   .push { flex: 1; }
@@ -120,6 +121,7 @@
     .st:not(.on) .lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .who { margin: 0; padding: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
     main { padding: 28px 16px calc(28px + env(safe-area-inset-bottom)); }
-    footer .say { order: -1; flex-basis: 100%; }
+    footer .say { order: -2; flex-basis: 100%; }
   }
+  @media (max-width: 520px) { footer :global(.btn.primary) { order: -1; flex: 1 1 100%; } footer :global(.btn.ghost) { margin-left: auto; } }
 </style>
