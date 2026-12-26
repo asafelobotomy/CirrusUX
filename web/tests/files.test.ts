@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dirOf, fromSub, kindOf, mayChangeAt, nameProblem, rwx, sorted, toSub, trail, within, withMode, type Entry } from '../src/lib/files/files.ts';
+import { dirOf, freeName, fromSub, kindOf, mayChangeAt, nameProblem, names, pickBy, rwx, sorted, toSub, trail, typeOf, within, withMode, type Entry } from '../src/lib/files/files.ts';
 import { toCSV, week, type Transfer } from '../src/lib/files/transfers.ts';
 
 test('a folder survives the page address, whatever is in its name', () => {
@@ -52,4 +52,37 @@ test('the downloaded list cannot run as a formula', () => {
   const csv = toCSV([{ at: 'x', who: '=cmd()', received: true, path: '/a "b"', bytes: 1, via: 'FTPS' }]);
   assert.match(csv, /"'=cmd\(\)"/);
   assert.match(csv, /"\/a ""b"""/);
+});
+
+test('a copy gets a free name, before the ending', () => {
+  assert.equal(freeName('a.txt', []), 'a.txt');
+  assert.equal(freeName('a.txt', ['a.txt']), 'a (2).txt');
+  assert.equal(freeName('a (2).txt', ['a.txt', 'a (2).txt']), 'a (3).txt');
+  assert.equal(freeName('b.tar.gz', ['b.tar.gz']), 'b (2).tar.gz');
+  assert.equal(freeName('Season 1.5', ['Season 1.5'], true), 'Season 1.5 (2)', 'a folder has no ending');
+  assert.equal(freeName('README', ['README']), 'README (2)');
+  const long = 'é'.repeat(125) + '.txt';
+  const free = freeName(long, [long]);
+  assert.equal(nameProblem(free, [long]), '');
+  assert.match(free, / \(2\)\.txt$/);
+});
+test('clicks pick one, some or a range', () => {
+  const all = ['a', 'b', 'c', 'd'];
+  const no = { more: false, range: false };
+  assert.deepEqual(pickBy(all, ['a', 'b'], 'c', 'a', no), ['c']);
+  assert.deepEqual(pickBy(all, ['a', 'b'], 'b', 'a', { more: true, range: false }), ['a']);
+  assert.deepEqual(pickBy(all, ['d'], 'a', 'c', { more: false, range: true }), ['a', 'b', 'c']);
+  assert.deepEqual(pickBy(all, ['d'], 'b', 'a', { more: true, range: true }), ['d', 'a', 'b']);
+  assert.deepEqual(pickBy(all, [], 'b', 'gone', { more: false, range: true }), ['b']);
+});
+test('types in words', () => {
+  assert.equal(typeOf({ name: 'Film.mkv', type: 'file' }), 'MKV video');
+  assert.equal(typeOf({ name: 'README', type: 'file' }), 'File');
+  assert.equal(typeOf({ name: 'x.y', type: 'folder' }), 'Folder');
+});
+test('a line of Activity is about one path, not one that starts the same', () => {
+  assert.ok(names('Copied /srv/a to /srv/b', '/srv/a'));
+  assert.ok(names('Copied /srv/a to /srv/b', '/srv/b'));
+  assert.ok(!names('Deleted /srv/ab', '/srv/a'));
+  assert.ok(names('Moved /srv/ab to /srv/a', '/srv/a'));
 });

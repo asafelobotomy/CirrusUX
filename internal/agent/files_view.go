@@ -2,9 +2,11 @@ package agent
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"io"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,6 +41,27 @@ func readHead(r *bufio.Reader) (size, whole int64, err error) {
 	}
 	whole, err = strconv.ParseInt(b, 10, 64)
 	return size, whole, err
+}
+
+// copyThere has the helper copy or move something, and passes on how far
+// it is. The gateway stops listening when the person stopped it; the
+// helper's output is closed then, and it tidies up by itself.
+func (a *Agent) copyThere(ctx context.Context, c command, cmd *exec.Cmd) error {
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	cmd.Cancel, cmd.WaitDelay = out.Close, time.Minute
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	perr := a.postFile(ctx, c.ID, out, -1, 0)
+	out.Close()
+	// Only the helper knows how it went.
+	if err := cmd.Wait(); err != nil {
+		return cmp.Or(perr, err)
+	}
+	return nil
 }
 
 func thumbnail(r io.Reader, size, whole int64) (out []byte, err error) {

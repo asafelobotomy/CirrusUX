@@ -167,3 +167,32 @@ func TestPartsAndThumbnails(t *testing.T) {
 		t.Errorf("a thumbnail of text: %q %q", got, said)
 	}
 }
+
+func TestCopies(t *testing.T) {
+	var got, said string
+	var size int64
+	gateway := func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/done") {
+			said = "done:" + r.PostFormValue("error")
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		got, size = string(b), r.ContentLength
+		w.WriteHeader(http.StatusNoContent)
+	}
+	c := command{ID: fileJob, Action: "files_copy", Args: map[string]string{"file": "/srv/a", "to": "/srv/b", "move": "1"}}
+	helper, dir := fileHelper(t, `echo '{"done":1}'; echo '{"done":2,"ended":true}'`)
+	transferAgent(t, helper, gateway).transferFile(t.Context(), c)
+	if got != "{\"done\":1}\n{\"done\":2,\"ended\":true}\n" || size != -1 || said != "done:" {
+		t.Errorf("%q (%d) %q", got, size, said)
+	}
+	q, err := files.ParseRequest([]byte(read(t, dir+"/request")), fileJob)
+	if err != nil || q.Op != files.OpCopy || q.Path != "/srv/a" || q.To != "/srv/b" || !q.Move {
+		t.Errorf("%+v %v", q, err)
+	}
+	helper, _ = fileHelper(t, `echo '{"done":1}'; echo "cirrusux-helper: files-get: /srv/b is locked." >&2; exit 1`)
+	transferAgent(t, helper, gateway).transferFile(t.Context(), c)
+	if said != "done:/srv/b is locked." {
+		t.Errorf("a refusal reads %q", said)
+	}
+}

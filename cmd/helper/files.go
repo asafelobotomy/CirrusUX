@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"slices"
+	"syscall"
 	"time"
 
 	"cirrusux/internal/access"
@@ -97,12 +99,33 @@ func filesCommand(c conf, sub, job string) (helperapi.Result, error) {
 	return helperapi.Result{Output: []string{said}}, nil
 }
 
+// copyFiles copies or moves something, and prints how far it is, a line of
+// JSON at a time. When nobody reads that any more, it stops and tidies up.
+func copyFiles(r files.Rules, q files.Request, out io.Writer) error {
+	// So that a closed pipe is an error to act on, not the end of this.
+	signal.Ignore(syscall.SIGPIPE)
+	last := time.Time{}
+	enc := json.NewEncoder(out)
+	return r.Copy(q.Path, q.To, q.Job, q.Move, func(p files.Progress) error {
+		if !p.Ended && time.Since(last) < 300*time.Millisecond {
+			return nil
+		}
+		last = time.Now()
+		if enc.Encode(p) != nil {
+			return errors.New("it was stopped")
+		}
+		return nil
+	})
+}
+
 // sendFile prints a length on a line of its own, then that many bytes: a
 // file, a part of one (its line also has the whole file's size), or the
 // sizes of folders as JSON, which take longer than files-do may.
 func sendFile(r files.Rules, q files.Request, out io.Writer) error {
 	switch q.Op {
 	case files.OpGet, files.OpPart:
+	case files.OpCopy:
+		return copyFiles(r, q, out)
 	case files.OpSizes:
 		v, err := r.Sizes(q.Path)
 		if err != nil {
