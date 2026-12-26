@@ -52,7 +52,7 @@ export const power: Power = $state({
 /** Minutes until suspend, or null when something is holding it awake. */
 export function sleepsInMs(): number | null {
   // Offline the data is old, so a countdown would be a guess.
-  if (!sleeps() || power.state !== 'awake' || power.reasons.length || mode.offline) return null;
+  if (!sleeps() || !live.idle.idleMin || power.state !== 'awake' || power.reasons.length || mode.offline) return null;
   const t = clock.now;
   const stay = power.stayAwakeUntil;
   if (stay === 'forever') return null;

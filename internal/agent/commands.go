@@ -134,7 +134,8 @@ var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_r
 	"archive_delete", "os_check", "os_upgrade", "logs", "app_install", "app_remove", "app_update",
 	"self_upgrade", "self_rollback", "build_run", "build_cancel", "ssh_key_add", "ssh_key_remove", "account_lock", "account_unlock",
 	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
-	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put"}
+	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put",
+	"setup_apply", "tailscale_signin", "av_run"}
 
 // Actions is every action this agent runs, sorted. It goes in each snapshot.
 func Actions() []string {
@@ -184,6 +185,15 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		return helper(helperapi.CmdAllowSleep)
 	case "sleep_now":
 		return helper(helperapi.CmdSleepNow)
+	case "av_run":
+		a.nudgeAwake(ctx)
+		return helper(helperapi.CmdAVRun)
+	// The panel's setup: the job is the command's own, and the helper checks
+	// the packed settings (internal/hostsetup).
+	case "setup_apply":
+		return helper(helperapi.CmdSetupApply, c.ID, c.Args["settings"])
+	case "tailscale_signin":
+		return helper(helperapi.CmdTailscaleSignin, c.ID)
 	case "transfers":
 		return helper(helperapi.CmdTransfers)
 	case "backup_run":

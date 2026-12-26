@@ -134,13 +134,10 @@ func TestReleaseCheckCanBeSwitchedOff(t *testing.T) {
 		s, _ := newTestServer(t)
 		set(&s.cfg)
 		n := github(t, s, 200, `{"tag_name":"v9.9.9"}`)
-		done := make(chan struct{})
-		go func() { s.RunReleaseCheck(context.Background()); close(done) }()
-		select {
-		case <-done:
-		case <-time.After(2 * time.Second):
-			t.Fatal("the loop kept running")
-		}
+		// The loop itself stays: setup can switch the check back on.
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		s.RunReleaseCheck(ctx)
+		cancel()
 		if *n != 0 {
 			t.Errorf("%d request(s) went out", *n)
 		}

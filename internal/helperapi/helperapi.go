@@ -87,6 +87,18 @@ const (
 	CmdBuildRun    = "build-run"
 	// CmdSleepNow suspends the server in a few seconds, unless a job runs.
 	CmdSleepNow = "sleep-now"
+	// The panel's setup (internal/hostsetup, docs/SETUP.md). setup-status
+	// says how this machine is set up; setup-apply takes a job and the
+	// settings to change, packed by hostsetup.Settings.Encode, and starts
+	// setup-run. tailscale-signin starts tailscale-run, whose job status
+	// carries the link to open; it needs an open setup window.
+	CmdSetupStatus     = "setup-status"
+	CmdSetupApply      = "setup-apply"
+	CmdSetupRun        = "setup-run"
+	CmdTailscaleSignin = "tailscale-signin"
+	CmdTailscaleRun    = "tailscale-run"
+	// CmdAVRun starts the virus scan now.
+	CmdAVRun = "av-run"
 	// CmdTransfers reads what SFTP and FTPS moved from the journal.
 	CmdTransfers = "transfers"
 	// The file manager (files module, docs/FILES.md). Each takes the job
@@ -112,11 +124,13 @@ var Commands = []string{
 	CmdAccessStatus, CmdSSHKeyAdd, CmdSSHKeyRemove, CmdAccountLock, CmdAccountUnlock, CmdAccountCreate, CmdAccountRemove,
 	CmdNetStatus, CmdNetDNS, CmdNetTailscale, CmdNetConfirm, CmdNetRevert,
 	CmdSleepNow, CmdTransfers, CmdFilesDo, CmdFilesGet, CmdFilesPut,
+	CmdSetupStatus, CmdSetupApply, CmdTailscaleSignin, CmdAVRun,
 }
 
 // GatewayCommands are the only ones the gateway's machine allows in a split
-// setup, where the helper is installed just to upgrade CirrusUX there.
-var GatewayCommands = []string{CmdSelfUpgrade, CmdSelfRollback}
+// setup, where the helper is installed just to upgrade CirrusUX there and
+// for the panel's setup.
+var GatewayCommands = []string{CmdSelfUpgrade, CmdSelfRollback, CmdSetupStatus, CmdSetupApply, CmdTailscaleSignin}
 
 // StorageFile holds the last measurement and the archive list.
 const StorageFile = "/var/lib/cirrusux/storage.json"

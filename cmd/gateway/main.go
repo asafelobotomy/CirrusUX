@@ -80,6 +80,7 @@ func main() {
 	go gw.RunDigest(ctx)
 	go gw.RunReleaseCheck(ctx)
 	go gw.RunTimers(ctx)
+	gw.ResumeSetup()
 
 	newServer := func(h http.Handler) *http.Server {
 		return &http.Server{

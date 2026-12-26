@@ -18,6 +18,7 @@ import (
 	"cirrusux/internal/access"
 	"cirrusux/internal/appjob"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/netinfo"
 	"cirrusux/internal/osupdate"
 	"cirrusux/internal/selfupgrade"
@@ -166,7 +167,15 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 	// CirrusUX's own upgrade is a job too, on a server with no modules.
 	inst := selfupgrade.Read(selfupgrade.SetupLink)
 	s.Install = &inst
-	if has(helperapi.ModApps) || has(helperapi.ModOS) || has(helperapi.ModStorage) || inst.Managed {
+	if len(c.Helper) > 0 {
+		var st hostsetup.Status
+		if err := c.helper(ctx, helperapi.CmdSetupStatus, &st); err != nil {
+			errf("setup: %v", err)
+		} else {
+			s.Setup = &st
+		}
+	}
+	if has(helperapi.ModApps) || has(helperapi.ModOS) || has(helperapi.ModStorage) || inst.Managed || s.Setup != nil && s.Setup.Managed {
 		s.Jobs = recentJobs(helperapi.JobsDir, now)
 	}
 	if has(helperapi.ModStorage) {

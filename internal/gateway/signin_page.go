@@ -32,7 +32,7 @@ func (v signView) File() template.URL {
 }
 
 func (s *Server) signPage(w http.ResponseWriter, code int, v signView) {
-	v.Server = s.cfg.ServerName
+	v.Server = s.serverName()
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")

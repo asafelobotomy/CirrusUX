@@ -82,15 +82,15 @@ func newer(tag, have string) bool {
 }
 
 // RunReleaseCheck checks once a day while the gateway runs. Off in
-// development and with CIRRUS_UPDATE_CHECK=off.
+// development, with CIRRUS_UPDATE_CHECK=off, and when setup switched it off.
 func (s *Server) RunReleaseCheck(ctx context.Context) {
-	if !s.cfg.UpdateCheck || s.cfg.Dev {
+	if s.cfg.Dev {
 		return
 	}
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
 	for {
-		if s.releaseDue(time.Now()) {
+		if s.updateCheck() && s.releaseDue(time.Now()) {
 			if _, err := s.checkRelease(ctx); err != nil {
 				slog.Warn("checking for a new CirrusUX release", "err", err)
 			}
@@ -164,7 +164,7 @@ func (s *Server) fetchRelease(ctx context.Context) (Release, error) {
 }
 
 func (s *Server) releaseView() ReleaseView {
-	v := ReleaseView{Release: s.store.Release(), Current: version.Number(), Auto: s.cfg.UpdateCheck && !s.cfg.Dev}
+	v := ReleaseView{Release: s.store.Release(), Current: version.Number(), Auto: s.updateCheck() && !s.cfg.Dev}
 	v.Gateway.Info = selfupgrade.Read(s.setupLink)
 	v.Gateway.CanUpgrade = s.cfg.Split() && v.Gateway.Managed && s.haveHelper()
 	v.Gateway.Job = lastSelfJob(s.jobsDir)

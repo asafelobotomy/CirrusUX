@@ -119,7 +119,7 @@ func (s *Server) startTransfer(w http.ResponseWriter, r *http.Request, action st
 	}
 	switch {
 	case snap == nil || !slices.Contains(snap.Features, helperapi.ModFiles):
-		return refuse(http.StatusConflict, "The file manager isn't switched on for "+s.cfg.ServerName+" (docs/FILES.md)")
+		return refuse(http.StatusConflict, "The file manager isn't switched on for "+s.serverName()+" (docs/FILES.md)")
 	case files.CleanPath(p) != nil:
 		return refuse(http.StatusBadRequest, "That isn't a full path")
 	}
@@ -127,7 +127,7 @@ func (s *Server) startTransfer(w http.ResponseWriter, r *http.Request, action st
 		return refuse(http.StatusConflict, msg)
 	}
 	if v := s.power.View(time.Now(), snap); v.State != "awake" {
-		return refuse(http.StatusConflict, s.cfg.ServerName+" isn't awake. Wake it first.")
+		return refuse(http.StatusConflict, s.serverName()+" isn't awake. Wake it first.")
 	}
 	m.result, m.download = make(chan string, 1), make(chan incoming)
 	c := &Command{ActionReq: ActionReq{Action: action, Args: map[string]string{"file": p, "size": strconv.FormatInt(m.size, 10), "by": userOf(r)}},
@@ -184,7 +184,7 @@ func (s *Server) fileDownload(w http.ResponseWriter, r *http.Request) {
 	case msg := <-m.result:
 		fail(http.StatusConflict, sentence(cmp.Or(msg, "the server sent nothing")))
 	case <-time.After(agentWait):
-		fail(http.StatusGatewayTimeout, s.cfg.ServerName+" didn't answer")
+		fail(http.StatusGatewayTimeout, s.serverName()+" didn't answer")
 	case in := <-m.download:
 		defer close(in.done)
 		w.Header().Set("Content-Length", strconv.FormatInt(in.size, 10))
@@ -235,7 +235,7 @@ func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) {
 			m.taken = true
 			s.files.mu.Unlock()
 			if !taken {
-				msg, waiting = s.cfg.ServerName+" didn't answer", false
+				msg, waiting = s.serverName()+" didn't answer", false
 			}
 		}
 	}

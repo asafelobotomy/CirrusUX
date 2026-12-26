@@ -3,7 +3,7 @@
 # namespace (and network namespace for the firewall), never as real root.
 set -eu
 cd "$(dirname "$0")/.."
-shellcheck -x -s bash cirrusux-setup lib.sh init.sh init-next.sh tailscale.sh pair.sh release.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
+shellcheck -x -s bash cirrusux-setup lib.sh init.sh init-next.sh settings.sh tailscale.sh pair.sh release.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
 shellcheck ../gateway/cirrusux-router-check ../gateway/runit/run ../gateway/runit/log/run
 echo "shellcheck: ok"
 # Needs no namespace: it runs as you, with a scratch ssh-agent.
@@ -18,7 +18,7 @@ failed() {
 	echo "FAILED: the $1 test (exit $2)" >&2
 	exit 1
 }
-for t in base cirrusux modules runit extras ssh-unit install pairing; do
+for t in base cirrusux modules runit extras ssh-unit install pairing settings; do
 	echo "$t:"
 	unshare -r bash "tests/$t.sh" 2> >(grep -v 'sudo.conf' >&2) || failed "$t" $?
 done

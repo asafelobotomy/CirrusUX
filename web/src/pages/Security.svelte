@@ -6,7 +6,7 @@
   import IconTile from '../lib/components/IconTile.svelte';
   import { agentCan, live, needsAgent } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
-  import { sendAction } from '../lib/state/actions';
+  import { confirmScan, sendAction } from '../lib/state/actions';
   import { has, mode } from '../lib/api.svelte';
   import { security as sample } from '../lib/demo/data';
   import { clock, fmtAgo, fmtDayTime } from '../lib/time.svelte';
@@ -17,8 +17,8 @@
   const sec = $derived(live.security);
   const missing = $derived(sec?.firewall.filter((f) => !f.ok) ?? []);
   const infected = $derived(sec?.clamav?.infected ?? 0);
-  // The scan runs weekly at most; two weeks without one is worth a look.
-  const oldScan = $derived(!!sec?.clamav && clock.now - sec.clamav.at.getTime() > 14 * 86_400_000);
+  // A scan can run weekly, monthly or only when asked; past a month without one is worth a look.
+  const oldScan = $derived(!!sec?.clamav && clock.now - sec.clamav.at.getTime() > 35 * 86_400_000);
   const issues = $derived((missing.length ? 1 : 0) + (infected ? 1 : 0) + (oldScan ? 1 : 0));
   const title = $derived(
     !sec ? 'Nothing reported yet'
@@ -64,6 +64,7 @@
           <div class="c-item"><span>Virus scan</span><span>{sec.clamav ? `ClamAV · ${fmtAgo(sec.clamav.at)} · ${fmtNum(sec.clamav.files)} files` : 'No scan in the log. ClamAV may not be set up.'}</span></div>
           {#if sec.clamav}<Badge tone={infected ? 'bad' : 'ok'}>{infected} infected</Badge>{/if}
         </div>
+        {#if has('av')}<div><Button size="sm" disabled={!agentCan('av_run') || asleep} title={needsAgent('av_run') ?? (asleep ? `${mode.server} has to be awake` : undefined)} onclick={() => confirmScan()}>{#snippet icon()}<Play />{/snippet}Scan now</Button></div>{/if}
       </Card>
       {#if sec.firewall.length}
         <Card>

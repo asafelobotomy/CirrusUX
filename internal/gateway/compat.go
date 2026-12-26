@@ -49,7 +49,7 @@ func (s *Server) agentRefuses(action string, snap *snapshot.Snapshot) string {
 	}
 	switch {
 	case c.GatewayTooOld:
-		return "The gateway's CirrusUX is too old for " + s.cfg.ServerName + "'s: update it on " + s.cfg.GatewayName + " (" + upgradeCmd + "), then try again."
+		return "The gateway's CirrusUX is too old for " + s.serverName() + "'s: update it on " + s.cfg.GatewayName + " (" + upgradeCmd + "), then try again."
 	case c.AgentTooOld:
 		return "The server's CirrusUX is too old for this: update it there (" + upgradeCmd + "), then try again."
 	case snap != nil && len(snap.Actions) > 0 && !slices.Contains(snap.Actions, action):

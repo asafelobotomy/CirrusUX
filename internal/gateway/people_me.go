@@ -115,7 +115,7 @@ func (s *Server) myTOTPStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	secret := people.NewSecret()
-	c, err := qr.Encode(people.URI(secret, "CirrusUX", p.ID+" on "+s.cfg.ServerName))
+	c, err := qr.Encode(people.URI(secret, "CirrusUX", p.ID+" on "+s.serverName()))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

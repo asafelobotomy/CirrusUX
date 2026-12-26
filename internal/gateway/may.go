@@ -115,6 +115,8 @@ var routeNeeds = map[string]need{
 	"GET /api/people": owners, "POST /api/people": owners, "PUT /api/people/{id}": owners, "DELETE /api/people/{id}": owners,
 	"POST /api/people/{id}/invite": owners, "POST /api/people/{id}/reset": owners, "PUT /api/people/rules": owners, "PUT /api/people/roles": owners,
 	"PUT /api/people/shared": owners, "DELETE /api/people/requests/{login}": owners,
+	"GET /api/setup": owners, "PUT /api/setup/draft": owners, "POST /api/setup/leave": owners, "POST /api/setup/apply": owners, "POST /api/setup/retry": owners,
+	"GET /api/setup/tailscale": owners, "POST /api/setup/tailscale": owners,
 	// Their own sign-in.
 	"GET /api/me/signin": anyone, "POST /api/me/account": owners, "PUT /api/me/password": anyone, "POST /api/me/totp": anyone, "PUT /api/me/totp": anyone,
 	"DELETE /api/me/totp": anyone, "POST /api/me/recovery": anyone, "POST /api/me/signout": anyone,
@@ -171,7 +173,7 @@ var actionNeeds = map[string]actionNeed{
 	"stay_awake": act(anyOf(runApps, allServer)), "allow_sleep": act(anyOf(runApps, allServer)), "sleep_now": act(allServer),
 	"container_start": act(runApps), "container_stop": act(runApps), "container_restart": act(runApps),
 	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps),
-	"backup_run": allFiles, "storage_scan": allFiles, "archive_delete": allFiles,
+	"backup_run": allFiles, "av_run": act(allServer), "storage_scan": allFiles, "archive_delete": allFiles,
 	"os_check": act(allServer), "os_upgrade": act(allServer),
 	// Logs can hold a password an app printed, so looking isn't enough.
 	"logs": act(allServer), "egress_report": act(allServer),

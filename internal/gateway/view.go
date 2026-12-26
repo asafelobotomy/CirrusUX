@@ -35,7 +35,10 @@ func viewFor(a people.Access, full *snapshot.Snapshot) *snapshot.Snapshot {
 		v.Access = full.Access // the accounts to log in as
 	}
 	if a.At(people.Apps, people.Open) {
-		v.Containers, v.Apps, v.Jobs, v.AppsHost = full.Containers, full.Apps, full.Jobs, full.AppsHost
+		v.Containers, v.Apps, v.AppsHost = full.Containers, full.Apps, full.AppsHost
+		// Not the setup's own: a Tailscale sign-in carries its link, and
+		// whoever opens that decides whose tailnet the server joins.
+		v.Jobs = slices.DeleteFunc(slices.Clone(full.Jobs), func(j snapshot.Job) bool { return j.Action == "setup" || j.Action == "tailscale" })
 	}
 	if a.SeesAllFiles() {
 		v.Backups, v.Storage, v.Disk = full.Backups, full.Storage, full.Disk

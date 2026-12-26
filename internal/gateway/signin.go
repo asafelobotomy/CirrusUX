@@ -229,7 +229,7 @@ func (s *Server) showStep(w http.ResponseWriter, r *http.Request, id string, st 
 			st.secret = people.NewSecret()
 			s.local.keep(id, st)
 		}
-		v.setup(st.secret, s.cfg.ServerName, p.ID)
+		v.setup(st.secret, s.serverName(), p.ID)
 	}
 	s.signPage(w, code, v)
 }

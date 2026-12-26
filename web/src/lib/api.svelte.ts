@@ -21,7 +21,8 @@ export const mode = $state({
   wake: true,
   /** How the gateway wakes the server: wol (a magic packet) or command. */
   wakeVia: 'wol',
-  assistant: { enabled: true, name: 'Assistant' },
+  /** logs: it may also read log lines someone picks. */
+  assistant: { enabled: true, name: 'Assistant', logs: true } as { enabled: boolean; name: string; logs?: boolean },
   /** Modules the server has (sleep, stay-awake, backup, av, security, egress); demo has all. */
   features: ['sleep', 'stay-awake', 'backup', 'av', 'security', 'egress', 'apps', 'os', 'storage', 'files', 'access'] as string[],
   /** Git hosting is on (CIRRUS_GIT on the gateway). */
@@ -75,7 +76,7 @@ export const sleeps = (): boolean => mode.setup === 'split' && has('sleep');
 
 interface Me {
   user: string; dev: boolean; version: string; server: string; serverHost: string; gateway: string;
-  setup: 'single' | 'split'; tz: string; wake: boolean; wakeVia?: string; assistant: { enabled: boolean; name: string };
+  setup: 'single' | 'split'; tz: string; wake: boolean; wakeVia?: string; assistant: { enabled: boolean; name: string; logs?: boolean };
   git?: boolean;
   terminal?: boolean;
   local?: boolean;

@@ -22,16 +22,18 @@ export function useRealClock(): void {
 export const now = () => new Date(clock.now);
 
 import { mode } from './api.svelte';
+import { settings } from './state/settings.svelte';
 import { agoText, fmtDuration } from './timefmt';
 
-// Formatters for the current zone, rebuilt when the gateway names another.
-let fmt = makeFormatters(mode.tz);
+// Formatters for the current zone and clock, rebuilt when either changes.
+let fmt: ReturnType<typeof makeFormatters> | undefined;
 
-function makeFormatters(timeZone: string) {
+function makeFormatters(timeZone: string, clock: '24' | '12') {
+  const hourCycle = clock === '12' ? 'h12' : 'h23';
   return {
-    tz: timeZone,
-    hm: new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' }),
-    dayHm: new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    zoneName: timeZone, clock,
+    hm: new Intl.DateTimeFormat('en-GB', { timeZone, hour: clock === '12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle }),
+    dayHm: new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: clock === '12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle }),
     dayOnly: new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short' }),
     zone: new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'short' }),
     ymd: new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }),
@@ -40,11 +42,12 @@ function makeFormatters(timeZone: string) {
 }
 
 function f() {
-  if (fmt.tz !== mode.tz) {
+  const tz = mode.tz, clock = settings.clock;
+  if (fmt?.zoneName !== tz || fmt.clock !== clock) {
     try {
-      fmt = makeFormatters(mode.tz);
+      fmt = makeFormatters(tz, clock);
     } catch {
-      fmt = makeFormatters('UTC'); // unknown zone name
+      fmt = makeFormatters('UTC', clock); // unknown zone name
     }
   }
   return fmt;

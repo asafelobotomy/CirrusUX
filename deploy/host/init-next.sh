@@ -4,7 +4,7 @@
 # Each is a command of its own, so whatever is skipped here can be run
 # later. Sourced by cirrusux-setup.
 
-# _init_next ROLE SERVE LOCAL TS
+# _init_next ROLE SERVE LOCAL TS NEW
 _init_next() {
 	local role=$1 serve=$2 local_access=$3 ts=$4 dns=""
 	say ""
@@ -26,6 +26,10 @@ _init_next() {
 		say "Open https://${dns:-$(short_host)}:$(_env_get "$ROOT/etc/cirrusux/gateway.env" CIRRUS_LOCAL_LISTEN | sed 's/.*://')/ from a device on your local network."
 	elif [ "$role" != server ] && [ "$serve" != yes ]; then
 		say "Put a front end that signs people in before http://127.0.0.1:8064 (docs/INSTALL.md, \"Sign-in\")."
+	fi
+	if [ "$role" != server ] && [ "$5" = yes ]; then
+		say "The panel takes you through the rest: who may use it, backups, pages and first apps."
+		say "For $SETUP_WINDOW_DAYS days it can switch optional pages on (sudo cirrusux-setup panel-setup --close ends that)."
 	fi
 	if [ "$ts" = yes ]; then
 		say "Tailscale logs a machine out after some months unless you switch that off for it:"

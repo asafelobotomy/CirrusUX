@@ -54,27 +54,29 @@ func matches(rule, line string) bool {
 
 // sampleArgs is a valid argument list for each subcommand that takes any.
 var sampleArgs = map[string][]string{
-	helperapi.CmdAppJob:        {"0123456789abcdef"},
-	helperapi.CmdArchiveDelete: {"navidrome-20261101-120000"},
-	helperapi.CmdJournal:       {"cirrusux-agent.service"},
-	helperapi.CmdSelfUpgrade:   {"v0.9.0"},
-	helperapi.CmdSSHKeyAdd:     {"alice", "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUE"},
-	helperapi.CmdSSHKeyRemove:  {"alice", "SHA256:" + strings.Repeat("A", 43)},
-	helperapi.CmdAccountLock:   {"alice"},
-	helperapi.CmdAccountUnlock: {"alice"},
-	helperapi.CmdAccountCreate: {"alice", "user"},
-	helperapi.CmdAccountRemove: {"alice"},
-	helperapi.CmdNetDNS:        {"192.0.2.53", "lan"},
-	helperapi.CmdNetTailscale:  {"yes", "no"},
-	helperapi.CmdBuildJob:      {"0123456789abcdef"},
-	helperapi.CmdBuildCancel:   {"0123456789abcdef"},
-	helperapi.CmdFilesDo:       {"0123456789abcdef"},
-	helperapi.CmdFilesGet:      {"0123456789abcdef"},
-	helperapi.CmdFilesPut:      {"0123456789abcdef"},
+	helperapi.CmdAppJob:          {"0123456789abcdef"},
+	helperapi.CmdArchiveDelete:   {"navidrome-20261101-120000"},
+	helperapi.CmdJournal:         {"cirrusux-agent.service"},
+	helperapi.CmdSelfUpgrade:     {"v0.9.0"},
+	helperapi.CmdSSHKeyAdd:       {"alice", "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUE"},
+	helperapi.CmdSSHKeyRemove:    {"alice", "SHA256:" + strings.Repeat("A", 43)},
+	helperapi.CmdAccountLock:     {"alice"},
+	helperapi.CmdAccountUnlock:   {"alice"},
+	helperapi.CmdAccountCreate:   {"alice", "user"},
+	helperapi.CmdAccountRemove:   {"alice"},
+	helperapi.CmdNetDNS:          {"192.0.2.53", "lan"},
+	helperapi.CmdNetTailscale:    {"yes", "no"},
+	helperapi.CmdBuildJob:        {"0123456789abcdef"},
+	helperapi.CmdBuildCancel:     {"0123456789abcdef"},
+	helperapi.CmdFilesDo:         {"0123456789abcdef"},
+	helperapi.CmdFilesGet:        {"0123456789abcdef"},
+	helperapi.CmdFilesPut:        {"0123456789abcdef"},
+	helperapi.CmdSetupApply:      {"0123456789abcdef", "eyJzbGVlcCI6MzB9"}, // {"sleep":30}
+	helperapi.CmdTailscaleSignin: {"0123456789abcdef"},
 }
 
 // internalCommands are started by systemd, never through sudo.
-var internalCommands = []string{helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback}
+var internalCommands = []string{helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun}
 
 // agentLines is every command line the agent builds for the helper.
 func agentLines() [][]string {
@@ -174,9 +176,9 @@ func TestSudoersStayAwakeRulesAreExact(t *testing.T) {
 	}
 }
 
-// The gateway machine's rule (split setup) allows the upgrade and the
-// rollback, each as the helper accepts it, and nothing else.
-func TestGatewaySudoersAllowsOnlyUpgrades(t *testing.T) {
+// The gateway machine's rule (split setup) allows the upgrade, the
+// rollback and the panel's setup, each as the helper accepts it, and nothing else.
+func TestGatewaySudoersAllowsOnlyItsCommands(t *testing.T) {
 	rules, text := rulesOf(t, "../../deploy/gateway/sudoers-cirrusux-upgrade", "cirrusux ALL=(root)")
 	var subs []string
 	for _, r := range rules {

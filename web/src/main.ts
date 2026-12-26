@@ -7,6 +7,8 @@ import App from './App.svelte';
 import { detectGateway } from './lib/api.svelte';
 import { startLive } from './lib/sync.svelte';
 import { startDemoStore } from './lib/state/store.svelte';
+import { loadSetup } from './lib/setup/wizard.svelte';
+import './lib/setup/screen.svelte';
 
 // With a gateway the panel shows the server's real state; on a static host
 // it runs the design prototype on sample data. A gateway that can't answer
@@ -14,6 +16,7 @@ import { startDemoStore } from './lib/state/store.svelte';
 const found = await detectGateway();
 if (found === 'live') await startLive();
 else if (found === 'demo') startDemoStore();
+if (typeof found === 'string') await loadSetup();
 
 // Installable app with an offline shell (PLAN §4.6). Production builds only:
 // in development the worker's caching would hide changes.

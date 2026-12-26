@@ -122,6 +122,7 @@ done
 grep -q "Open https://box.example.ts.net/" $T/out || fail "the address isn't shown"
 grep -rq "THISISNOTAREALKEY" $ROOT && fail "the private backup key was written to disk"
 [ -d $ROOT/srv/media ] || fail "no /srv/media"
+[ -s $ROOT/var/lib/cirrusux/setup-window ] && grep -q "takes you through the rest" $T/out || fail "a new machine's panel can't finish setup"
 echo "2 host.env from the answers, wrong ones asked again; the private backup key is nowhere on disk"
 
 grep -qx "CIRRUS_GIT=1" $ROOT/etc/cirrusux/gateway.env && grep -qx "CIRRUS_TERMINAL=on" $ROOT/etc/cirrusux/gateway.env &&
@@ -186,6 +187,10 @@ $H/cirrusux-setup tailscale > $T/out 2>&1 || { cat $T/out; fail "cirrusux-setup 
 grep -qx "NET_TAILSCALE=yes" $CONFIG && grep -qx "FIREWALL_TAILSCALE=yes" $CONFIG || fail "host.env still keeps Tailscale out: $(cat $CONFIG)"
 grep -qx "CIRRUS_TAILSCALE_SERVE=yes" $CONFIG && grep -qx "CIRRUS_ALLOWED_USERS=me@example.com" $ROOT/etc/cirrusux/gateway.env || fail "not published: $(cat $T/out)"
 [ -f $T/served ] || fail "tailscale serve not run"
+# Set up again on a machine whose panel is in use: no setup window.
+rm -f $ROOT/var/lib/cirrusux/setup-window
+printf 'y\n1\n\n\n\n\nn\nn\n\n\n' | $H/cirrusux-setup init -y > $T/out 2>&1 || { cat $T/out; fail "init again"; }
+[ ! -e $ROOT/var/lib/cirrusux/setup-window ] && ! grep -q "takes you through" $T/out || fail "init again opened the setup window"
 echo "6 cirrusux-setup tailscale adds it to a machine already set up"
 
 use other

@@ -85,6 +85,10 @@ After applying, setup finishes the rest:
   device before you say it works: anything but yes, or two minutes without
   an answer, puts everything back.
 
+Then open the panel. The first time, a short setup there asks the rest:
+people, when the server sleeps and backs up, the optional pages and a first
+app (docs/SETUP.md).
+
 Each part can be run later on its own: `sudo cirrusux-setup tailscale`,
 `panel-passwd`, `pair`, `join`, or `apply` after a change to `host.env`.
 

@@ -50,6 +50,8 @@
             <Meter value={idle} tone="sleep" label="Idle time before sleep" />
             <span class="faint c-small">Nothing is using it. It sleeps after {live.idle.idleMin} minutes idle.</span>
           </div>
+        {:else if !live.idle.idleMin}
+          <p class="c-note"><Coffee />Set to never sleep by itself.</p>
         {/if}
         {#if can}
           <div class="c-row">

@@ -15,10 +15,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cirrusux/internal/assistant"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/people"
 	"cirrusux/internal/registry"
 	"cirrusux/internal/snapshot"
@@ -70,6 +72,13 @@ type Server struct {
 	// how its root helper is reached (release.go); tests replace them.
 	releaseURL, setupLink, jobsDir string
 	selfCmd                        []string
+	// panel is the panel's own settings (panel_settings.go).
+	panel atomic.Pointer[PanelSettings]
+	// setup is the first-launch setup (setup.go); windowFile is where root
+	// opens it, and thisHost this machine's status in a split setup.
+	setup      *setupStore
+	windowFile string
+	thisHost   selfStatus
 	// zone is the time zone every stamp the gateway writes uses (CIRRUS_TZ).
 	zone *time.Location
 	// protocol is the agent protocol this gateway speaks; tests change it to
@@ -108,6 +117,11 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	s.previewClient = newPreviewClient(cfg.StorePreviewPrivate)
 	s.newReleaseDefaults()
+	s.loadPanelSettings()
+	s.setup, s.windowFile = openSetup(store.dir), hostsetup.WindowFile
+	if cfg.Dev { // the demo's window: write a time there to see the first launch
+		s.windowFile = filepath.Join(store.dir, "setup-window")
+	}
 	s.files = openFiles(filepath.Join(cfg.DataDir, "file-transfers.json"))
 	s.warnOpenHosts()
 	if cfg.TZ != nil {
@@ -167,6 +181,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/updates/check", s.checkUpdates)
 	api.HandleFunc("GET /api/release", s.getRelease)
 	api.HandleFunc("POST /api/release/check", s.postReleaseCheck)
+	s.setupRoutes(api)
 	s.gitRoutes(api)
 	s.terminalRoutes(api)
 	s.buildRoutes(mux, api)
@@ -202,9 +217,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	a := accessOf(r)
 	writeJSON(w, map[string]any{
 		"user": a.ID, "name": a.Name, "role": a.Role, "may": levelsOf(a), "folders": a.Folders, "cannot": s.refusedTo(a), "dev": c.Dev, "version": version.String(),
-		"server": c.ServerName, "serverHost": c.ServerHost, "gateway": c.GatewayName,
+		"server": s.serverName(), "serverHost": c.ServerHost, "gateway": c.GatewayName,
 		"setup": c.Setup, "tz": c.TZName, "wake": s.power.CanWake(), "wakeVia": c.Wake,
-		"assistant": map[string]any{"enabled": c.AssistantEnabled(), "name": c.Assistant.Name},
+		"assistant": map[string]any{"enabled": s.assistantLevel() != "off", "name": c.Assistant.Name, "logs": s.assistantLevel() == "logs"},
 		"git":       s.git != nil,
 		"terminal":  c.Terminal.On,
 		// Signed in with the local address's password: the panel offers to sign out.
@@ -231,18 +246,18 @@ func (s *Server) wake(w http.ResponseWriter, r *http.Request) {
 	}
 	v := s.power.View(time.Now(), s.store.Snapshot())
 	if v.State == "awake" {
-		http.Error(w, s.cfg.ServerName+" is already awake", http.StatusConflict)
+		http.Error(w, s.serverName()+" is already awake", http.StatusConflict)
 		return
 	}
 	who := userOf(r)
 	failed := func(err error) {
-		s.record(AuditEntry{Who: who, What: "Wake of " + s.cfg.ServerName + " (failed)", Result: err.Error()})
+		s.record(AuditEntry{Who: who, What: "Wake of " + s.serverName() + " (failed)", Result: err.Error()})
 	}
 	if !s.power.Wake(failed) {
 		http.Error(w, "a wake is already in progress", http.StatusConflict)
 		return
 	}
-	s.record(AuditEntry{Who: who, What: "Sent a wake to " + s.cfg.ServerName})
+	s.record(AuditEntry{Who: who, What: "Sent a wake to " + s.serverName()})
 	w.WriteHeader(http.StatusAccepted)
 }
 

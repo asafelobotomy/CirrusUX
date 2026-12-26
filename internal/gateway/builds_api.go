@@ -90,13 +90,13 @@ func (s *Server) buildLog(w http.ResponseWriter, r *http.Request) {
 // canBuild says why the server can't take a build now, or "".
 func (s *Server) canBuild(action string, snap *snapshot.Snapshot) (string, int) {
 	if snap == nil || !slices.Contains(snap.Features, helperapi.ModBuilds) {
-		return "Builds aren't set up on " + s.cfg.ServerName + " (BUILDS=yes in its helper.env; see docs/BUILDS.md)", http.StatusConflict
+		return "Builds aren't set up on " + s.serverName() + " (BUILDS=yes in its helper.env; see docs/BUILDS.md)", http.StatusConflict
 	}
 	if msg := s.agentRefuses(action, snap); msg != "" {
 		return msg, http.StatusConflict
 	}
 	if v := s.power.View(time.Now(), snap); v.State != "awake" {
-		return s.cfg.ServerName + " isn't awake. Wake it first.", http.StatusConflict
+		return s.serverName() + " isn't awake. Wake it first.", http.StatusConflict
 	}
 	return "", 0
 }

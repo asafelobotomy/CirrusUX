@@ -14,6 +14,7 @@ sudo bash install.sh  # checks the release, then asks a few questions
 ```
 
 - `docs/INSTALL.md` — installing, in either setup (start here)
+- `docs/SETUP.md` — the setup in the panel, and what it may change
 - `docs/CONFIG.md` — every setting and module
 - `docs/APPS.md` — writing and publishing apps for CirrusStore
 - `docs/PEOPLE.md` — your account for the panel and how you sign in

@@ -94,6 +94,10 @@ setup_init() {
 		die "without systemd only the gateway side runs (3)"
 	fi
 
+	# Running already: whatever this changes, the panel is set up and in use.
+	local new=yes
+	if unit_active cirrusux-gateway.service || unit_active cirrusux-agent.service; then new=no; fi
+
 	local tz login="" server_name="" serve=no local_access=no iface="" age="" apps=no security=no
 	local ts=no media="" media_ids="" features=""
 	_ask_ok tz _ok_tz "not a time zone" "Time zone:" "$(_detect_tz)"
@@ -163,6 +167,7 @@ setup_init() {
 	[ -n "${NO_CHOWN:-}" ] || chown root:root "$CONFIG"
 	rm -f "$tmp"
 	MODULE=init log_line "init: wrote $CONFIG ($role: $mods) — undo: restore $CONFIG.bak-$STAMP or remove it"
+	[ "$new" = no ] || MODULE=init open_window
 	say ""
 	say "Wrote $CONFIG:"
 	sed -n '/^[A-Z]/s/^/  /p' "$CONFIG"
@@ -179,7 +184,7 @@ setup_init() {
 			return 0
 		fi
 	fi
-	_init_next "$role" "$serve" "$local_access" "$ts"
+	_init_next "$role" "$serve" "$local_access" "$ts" "$new"
 }
 
 # The longer questions. Each sets setup_init's own variables.

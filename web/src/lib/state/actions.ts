@@ -76,7 +76,7 @@ export function confirmAllowSleep(o: Opts = {}): void {
   ask({
     ...o,
     title: `Allow ${mode.server} to sleep?`,
-    body: `Removes the stay-awake hold. The ${live.idle.idleMin}-minute idle timer applies again.`,
+    body: `Removes the stay-awake hold. ${live.idle.idleMin ? `The ${live.idle.idleMin}-minute idle timer applies again.` : 'It is set to never sleep by itself, so it stays on until you put it to sleep.'}`,
     command: 'cirrusux-helper allow-sleep',
     confirmLabel: 'Allow sleep',
     changelog: `Allowed ${mode.server} to sleep`,
@@ -150,6 +150,21 @@ export function confirmBackup(o: Opts = {}): void {
       setTimeout(() => {
         live.lastBackupRun = { start: now(), end: now(), ok: true, sizeGb: 2.0, running: false };
       }, 4000);
+    },
+  });
+}
+
+export function confirmScan(o: Opts = {}): void {
+  if (offline('av_run')) return;
+  ask({
+    ...o,
+    title: 'Scan for viruses now?',
+    body: `ClamAV reads the folders you chose on ${mode.server}. It can take an hour or more, and only reports.${d3()}`,
+    command: 'cirrusux-helper av-run',
+    confirmLabel: 'Scan now',
+    changelog: 'Started a virus scan',
+    run: () => {
+      if (mode.live) void sendAction({ action: 'av_run' }, 'Started a virus scan');
     },
   });
 }

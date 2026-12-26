@@ -2,9 +2,15 @@
 # (mode 440; check with `visudo -cf`). The gateway may start CirrusUX's own
 # upgrade or rollback on this machine, as root, when you confirm it in the
 # panel. The helper checks the release again (vX.Y.Z) and runs
-# `cirrusux-setup upgrade` or `rollback`; it allows nothing else here.
+# `cirrusux-setup upgrade` or `rollback`. The last three are the panel's
+# setup: which optional pages are on, changing them, and signing this
+# machine in to Tailscale. Switching one on, and signing in, only work while
+# root has the setup window open (docs/SETUP.md). Nothing else is allowed.
 # Setup leaves this file out with CIRRUS_ACTIONS=no.
 Defaults:cirrusux !lecture, env_reset
 Defaults:cirrusux secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 cirrusux ALL=(root) NOPASSWD: /usr/local/sbin/cirrusux-helper self-upgrade *, \
-                              /usr/local/sbin/cirrusux-helper self-rollback
+                              /usr/local/sbin/cirrusux-helper self-rollback, \
+                              /usr/local/sbin/cirrusux-helper setup-status, \
+                              /usr/local/sbin/cirrusux-helper setup-apply *, \
+                              /usr/local/sbin/cirrusux-helper tailscale-signin *

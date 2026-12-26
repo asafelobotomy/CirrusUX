@@ -70,7 +70,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `ASSISTANT_NAME` | Grok for xai, Claude for anthropic, else Assistant | Name shown in the UI |
 | `CIRRUS_ASSISTANT_DAILY_TOKENS` | `200000` | Daily token budget |
 | `CIRRUS_DIGEST_ASSISTANT` | off | `1` lets the 08:00 digest ask the assistant for a summary |
-| `CIRRUS_UPDATE_CHECK` | `daily` | `daily`: the gateway asks GitHub once a day which CirrusUX release is the latest. `off`: only when you press Check on the Updates page |
+| `CIRRUS_UPDATE_CHECK` | `daily` | `daily`: the gateway asks GitHub once a day which CirrusUX release is the latest. `off`: only when you press Check on the Updates page. A choice made in the panel's setup goes before this (docs/SETUP.md) |
 | `CIRRUS_GIT` | off | `1` turns on Git hosting (docs/GIT.md). Needs git 2.30 or newer on the gateway |
 | `CIRRUS_GIT_DIR` | `$CIRRUS_DATA_DIR/git` | Where the Git repositories are kept |
 | `CIRRUS_GIT_URL` | the panel's address | The address in clone URLs, e.g. `https://homeserver.example.ts.net` (no path) |
@@ -207,7 +207,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `BACKUP_DIR` | `/srv/backups` | backup: where archives go |
 | `BACKUP_PATHS` | `/etc /root /home /usr/local /var/lib/cirrusux /var/lib/cirrusux-gateway /srv/cirrusux` (one default, in `deploy/host/lib.sh`) | backup: what goes in |
 | `BACKUP_EXCLUDE` | — | backup: what stays out |
-| `BACKUP_SCHEDULE` | `*-*-* 03:30` | backup: systemd `OnCalendar`; the timer wakes a sleeping server |
+| `BACKUP_SCHEDULE` | `*-*-* 03:30` | backup: systemd `OnCalendar`, or several joined with `; `; the timer wakes a sleeping server |
 | `BACKUP_KEEP` | `7` | backup: newest archives kept, e.g. `14` for two weeks of nightly backups; `0` keeps all (the only automatic deletion) |
 | `BACKUP_REQUIRE_MOUNT` | — | backup: a mount point `BACKUP_DIR` must be on (an external disk's `/mnt/media`). Without the disk mounted, the backup fails instead of filling the system disk. The unit also gets `RequiresMountsFor=` on `BACKUP_DIR`, so systemd mounts it first when it's in fstab |
 | `SEC_FAIL2BAN` | `yes` | security: fail2ban `sshd` jail, reading the journal, banning through nftables |
@@ -223,7 +223,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `FTPS_UID`, `FTPS_GID` | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | ftps: the IDs files uploaded over FTPS get |
 | `SEC_AV` | `yes` | security: weekly ClamAV scan; signatures update just before it |
 | `SEC_AV_PATHS` | `/home /srv /usr/local /tmp /var/tmp` | security: what the scan covers |
-| `SEC_AV_SCHEDULE` | `Sun *-*-* 04:00` | security: when it runs |
+| `SEC_AV_SCHEDULE` | `Sun *-*-* 04:00` | security: when it runs, as systemd `OnCalendar`; `off`: only when you ask |
 | `APPS_RUNTIME` | `podman` | apps: `podman` (Quadlet units) or `docker` (compose) |
 | `APPS_DIR` | `/srv/cirrusux/apps` | apps: each app's own folders |
 | `APPS_ARCHIVE` | `/srv/cirrusux/archive` | apps: removed apps' folders, kept |
@@ -232,7 +232,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | — | apps: the media's owner. `cirrusux-apps` is created with these IDs, and a `media` group with the GID if no group has it, so files apps write match the rest of the media. Set both. An existing `cirrusux-apps` with other IDs is never changed, only warned about |
 | `STORE_OFFICIAL` | `yes` | store: trust the official CirrusStore catalogue, whose key is built into CirrusUX. `no` leaves only the built-in apps and `STORE_SOURCES` |
 | `STORE_SOURCES` | — | store: third-party catalogues, space-separated, each `name\|https://host/path/\|KEY`, where `KEY` is the last field of the publisher's `NAME.pub`. Each becomes `/etc/cirrusux/store.d/<name>.source` (root, 644); one dropped from the list is removed. See APPS.md, "Hosting your own source" |
-| `SLEEP_IDLE_MIN` | `30` | sleep: quiet minutes before it suspends |
+| `SLEEP_IDLE_MIN` | `30` | sleep: quiet minutes before it suspends; `0`: never by itself |
 | `SLEEP_GRACE_MIN` | `15` | sleep: minutes after a wake before it may sleep again |
 | `SLEEP_WATCH_PORTS` | — (all) | sleep: only these local ports count |
 | `SLEEP_IGNORE_CLIENTS` | — | sleep: addresses or networks whose connections don't count |

@@ -53,6 +53,7 @@
     else if (!untrack(() => source) && sources.length) source = sources[0].value;
   });
 
+  const mayExplain = $derived(!mode.live || (mode.assistant.enabled && mode.assistant.logs));
   const awake = $derived(!mode.live || power.state === 'awake');
 
   // Another size means asking again.
@@ -178,8 +179,8 @@
           <p class="faint c-small">{lines.length} lines{fetched ? `, fetched ${fmtTime(fetched)}` : ''}{followUntil ? `. Following until ${fmtTime(new Date(followUntil))}` : ''}.</p>
           <div class="ask">
             <Sparkles size={16} />
-            <p>{#if picked.size}<strong>{picked.size} line{picked.size === 1 ? '' : 's'} selected.</strong> Only {picked.size === 1 ? 'this line is' : 'these lines are'} sent, with addresses and paths masked.{:else if mode.live && !mode.assistant.enabled}The assistant isn't set up, so lines can't be explained here.{:else}Select the lines you want explained. Nothing is sent until you ask.{/if}</p>
-            <Button variant="primary" disabled={!picked.size || (mode.live && !mode.assistant.enabled)} onclick={explain}>Ask what they mean</Button>
+            <p>{#if picked.size && mayExplain}<strong>{picked.size} line{picked.size === 1 ? '' : 's'} selected.</strong> Only {picked.size === 1 ? 'this line is' : 'these lines are'} sent, with addresses and paths masked.{:else if mode.live && !mode.assistant.enabled}The assistant isn't set up, so lines can't be explained here.{:else if !mayExplain}The assistant may not read log lines. An owner can allow it by running setup again from Settings.{:else}Select the lines you want explained. Nothing is sent until you ask.{/if}</p>
+            <Button variant="primary" disabled={!picked.size || !mayExplain} onclick={explain}>Ask what they mean</Button>
           </div>
         {/if}
       </Card>

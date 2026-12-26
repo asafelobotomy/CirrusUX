@@ -28,6 +28,8 @@ interface Settings {
   accent: string | null;
   density: Density;
   textScale: number;
+  /** Times as 21:40 or 9:40 pm. */
+  clock: '24' | '12';
   wallpaper: Wallpaper;
   customCss: string;
   customThemes: Theme[];
@@ -43,6 +45,7 @@ const DEFAULTS: Settings = {
   accent: null,
   density: 'comfortable',
   textScale: 1,
+  clock: '24',
   wallpaper: { kind: 'none', value: '', blur: 24, dim: 0.35 },
   customCss: '',
   customThemes: [],

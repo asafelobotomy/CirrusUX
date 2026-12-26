@@ -71,7 +71,7 @@ func (s *Server) terminalOpen(w http.ResponseWriter, r *http.Request) {
 	}
 	snap := s.store.Snapshot()
 	if v := s.power.View(time.Now(), snap); v.State != "awake" {
-		http.Error(w, s.cfg.ServerName+" isn't awake. Wake it first.", http.StatusConflict)
+		http.Error(w, s.serverName()+" isn't awake. Wake it first.", http.StatusConflict)
 		return
 	}
 	if _, err := s.terminalKey(); err != nil {
@@ -82,7 +82,7 @@ func (s *Server) terminalOpen(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
-	s.record(AuditEntry{Who: sess.owner, What: fmt.Sprintf("Opened %s to %s as %s", kindName(sess.kind), s.cfg.ServerName, sess.user)})
+	s.record(AuditEntry{Who: sess.owner, What: fmt.Sprintf("Opened %s to %s as %s", kindName(sess.kind), s.serverName(), sess.user)})
 	writeJSONStatus(w, http.StatusCreated, map[string]string{"id": sess.id})
 }
 

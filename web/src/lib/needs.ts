@@ -10,6 +10,7 @@ import { live } from './state/live.svelte';
 import { release } from './state/release.svelte';
 import { pendingUpdates, store } from './state/store.svelte';
 import { go, type Route } from './state/ui.svelte';
+import { wizard } from './setup/wizard.svelte';
 import { fmtAgo } from './time.svelte';
 
 export interface Need {
@@ -110,11 +111,16 @@ function networkNeeds(): Need[] {
   return [{ id: 'net', tone: 'bad', icon: I.Network, title: 'A network change is waiting for you to keep it', detail: `${p.what}. It undoes itself unless you do.`, action: 'Open network', short: 'a network change', route: 'network' }];
 }
 
+function setupNeed(): Need[] {
+  if (wizard.view?.state !== 'left') return [];
+  return [{ id: 'setup', tone: 'accent', icon: I.WandSparkles, title: 'Setup isn\'t finished', detail: 'Your answers so far are kept. Nothing changes until its last step.', action: 'Go on', short: 'the rest of setup', route: 'setup' }];
+}
+
 const RANK = { bad: 0, accent: 1, warn: 2 };
 
 /** Everything waiting, the worst first. */
 export const needs = (): Need[] =>
-  [...networkNeeds(), ...serviceNeeds(), ...securityNeeds(), ...backupNeeds(), ...storageNeeds(), ...releaseNeed(), ...updateNeeds()].sort((a, b) => RANK[a.tone] - RANK[b.tone]);
+  [...setupNeed(), ...networkNeeds(), ...serviceNeeds(), ...securityNeeds(), ...backupNeeds(), ...storageNeeds(), ...releaseNeed(), ...updateNeeds()].sort((a, b) => RANK[a.tone] - RANK[b.tone]);
 
 export const openNeed = (n: Need): void => go(n.route, n.sub);
 

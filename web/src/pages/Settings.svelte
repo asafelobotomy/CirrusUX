@@ -11,14 +11,16 @@
   import { ask, go, toast, ui } from '../lib/state/ui.svelte';
   import { api, mode } from '../lib/api.svelte';
   import { live } from '../lib/state/live.svelte';
+  import { openSetup, wizard } from '../lib/setup/wizard.svelte';
 
   const uiVersion = __CIRRUSUX_VERSION__;
   // What matters is the protocol the gateway and agent speak (the banner at the top
   // says so); a different version number alone is only worth a note.
   const mismatch = $derived(mode.live && !live.agentTooOld && !live.gatewayTooOld && ((mode.version && !mode.version.startsWith(uiVersion)) || (live.agentVersion && !live.agentVersion.startsWith(uiVersion))));
-  import { Check, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, TriangleAlert, Upload } from '../lib/icons';
+  import { Check, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, TriangleAlert, Upload, WandSparkles, X } from '../lib/icons';
 
   const SWATCHES = ['#7c9cff', '#4fe0c4', '#3ecf8e', '#f0a868', '#ff7a90', '#c084fc', '#f5d04a', '#5ec8f2'];
+  const summaries = $derived(!mode.live || mode.assistant.enabled);
   const acc = $derived(effectiveAccent());
   const light = $derived(allThemes().filter((t) => t.scheme === 'light'));
   const dark = $derived(allThemes().filter((t) => t.scheme === 'dark'));
@@ -115,8 +117,15 @@
     <div class="opts">
       <div class="c-tight"><h3 class="c-eyebrow">Density</h3><Segmented label="Density" bind:value={settings.density} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} /></div>
       <div class="c-tight"><h3 class="c-eyebrow">Text size</h3><Segmented label="Text size" bind:value={settings.textScale} options={[{ value: 0.9, label: 'S' }, { value: 1, label: 'M' }, { value: 1.12, label: 'L' }, { value: 1.25, label: 'XL' }]} /></div>
+      <div class="c-tight"><h3 class="c-eyebrow">Clock</h3><Segmented label="Clock" bind:value={settings.clock} options={[{ value: '24', label: '24 hour' }, { value: '12', label: '12 hour' }]} /></div>
     </div>
   </Card>
+
+  {#if wizard.view}
+    <Card title={wizard.view.state === 'left' ? 'Finish setting up' : 'Run setup again'} subtitle="{mode.server}'s schedules, your sign-in, optional pages and a first app, a step at a time. Every answer starts from how things are now, and the server changes only at the last step.">
+      {#snippet actions()}<Button size="sm" onclick={() => void openSetup()}>{#snippet icon()}<WandSparkles />{/snippet}{wizard.view?.state === 'left' ? 'Go on' : 'Run setup'}</Button>{/snippet}
+    </Card>
+  {/if}
 
   <div class="c-grid" style="--min: 380px">
     <Card title="Accent colour" subtitle="Used for buttons, focus and highlights. Kept readable automatically.">
@@ -153,10 +162,11 @@
       {/if}
     </Card>
     <div class="c-stack">
-      <Card title="Assistant" subtitle="What may be sent to the assistant's service when you ask it something.">
+      <Card title="Assistant" subtitle={`What may be sent to the assistant's service when you ask it something. ${!mode.live || mode.assistant.enabled ? 'An owner can change it by running setup again.' : 'It is off.'}`}>
         <ul class="pol">
-          <li><Check size={15} />Summaries, with addresses and paths masked</li>
-          <li><Check size={15} />Log lines, but only the ones you select</li>
+          {#each [{ on: summaries, text: 'Summaries, with addresses and paths masked' }, { on: summaries && (!mode.live || mode.assistant.logs), text: 'Log lines, but only the ones you select' }] as p (p.text)}
+            <li class:off={!p.on}>{#if p.on}<Check size={15} />{:else}<X size={15} />{/if}{p.text}{p.on ? '' : ': not allowed'}</li>
+          {/each}
         </ul>
         <p class="c-note"><Lock /><span>Never sent: secrets, <code>.env</code> files and the contents of your files.</span></p>
       </Card>
@@ -206,6 +216,7 @@
   .pol { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
   .pol li { display: flex; align-items: center; gap: 10px; }
   .pol li > :global(svg) { color: var(--ok); }
+  .pol .off, .pol .off > :global(svg) { color: var(--text-muted); }
   .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--space-3); }
   .theme { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: var(--radius); border: 1.5px solid var(--border); background: transparent; text-align: left; }
   .theme:hover { border-color: var(--border-strong); }

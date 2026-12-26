@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/osupdate"
 	"cirrusux/internal/selfupgrade"
 	"cirrusux/internal/storage"
@@ -66,6 +67,8 @@ type Snapshot struct {
 	NetEdit *helperapi.NetStatus `json:"netEdit,omitempty"`
 	// BuildLimits is what one build may use (builds module).
 	BuildLimits *helperapi.BuildLimits `json:"buildLimits,omitempty"`
+	// Setup is how the server's own settings are set up (internal/hostsetup).
+	Setup *hostsetup.Status `json:"setup,omitempty"`
 	// Network is the server's interfaces, gateway and DNS, read without root.
 	Network *netinfo.Info `json:"network,omitempty"`
 	// Problems collecting individual sections; the rest of the snapshot is

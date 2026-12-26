@@ -14,6 +14,8 @@
 #   cirrusux-setup tailscale           install Tailscale, log in, and publish the panel on your tailnet
 #   cirrusux-setup pair                on a split setup's gateway: print a join code
 #   cirrusux-setup join                on its server: enter that code to connect the two
+#   cirrusux-setup panel-setup [--close]   let the panel's setup switch pages on, for a week
+#   cirrusux-setup settings KEY=VALUE...   change a few settings and apply them (what the panel runs)
 #   cirrusux-setup upgrade [VERSION] [-y]   download a release, check it, apply it
 #   cirrusux-setup rollback [-y]       go back to the release before
 #
@@ -57,7 +59,7 @@ list)
 	;;
 check | apply) MODE=$cmd ;;
 firewall-confirm | firewall-rollback | ssh-confirm | ssh-rollback | ftps-passwd | panel-passwd) ;;
-init | tailscale | pair | join | upgrade | rollback) ;;
+init | tailscale | pair | join | upgrade | rollback | settings | panel-setup) ;;
 -h | --help | help | "")
 	usage
 	exit 0
@@ -77,6 +79,8 @@ if [ "$cmd" = init ]; then
 	. "$HERE/init.sh"
 	# shellcheck source=init-next.sh
 	. "$HERE/init-next.sh"
+	# shellcheck source=settings.sh
+	. "$HERE/settings.sh"
 	setup_init "$@"
 	exit 0
 fi
@@ -97,6 +101,14 @@ pair | join)
 	# shellcheck source=pair.sh
 	. "$HERE/pair.sh"
 	"setup_$cmd" "$@"
+	exit 0
+	;;
+settings | panel-setup)
+	MODULE=$cmd
+	MODE=apply
+	# shellcheck source=settings.sh
+	. "$HERE/settings.sh"
+	"setup_${cmd//-/_}" "$@"
 	exit 0
 	;;
 upgrade | rollback)

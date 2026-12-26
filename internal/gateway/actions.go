@@ -80,6 +80,9 @@ var actionSpecs = map[string]actionSpec{
 	"backup_run": {
 		label: func(map[string]string) string { return "Started a system backup" },
 	},
+	"av_run": {
+		label: func(map[string]string) string { return "Started a virus scan" },
+	},
 	// The app store (Phase 5b). The gateway checks the app and the shape of
 	// the options; the helper checks everything again against the server.
 	"app_install": {
@@ -211,7 +214,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 
 // label is the action's audit text with the server's name filled in.
 func (s *Server) label(spec actionSpec, args map[string]string) string {
-	return strings.NewReplacer("{server}", s.cfg.ServerName, "{gateway}", s.cfg.GatewayName).Replace(spec.label(args))
+	return strings.NewReplacer("{server}", s.serverName(), "{gateway}", s.cfg.GatewayName).Replace(spec.label(args))
 }
 
 // ---- HTTP ----
@@ -248,7 +251,7 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if v := s.power.View(time.Now(), snap); v.State != "awake" {
-		http.Error(w, s.cfg.ServerName+" isn't awake. Wake it first.", http.StatusConflict)
+		http.Error(w, s.serverName()+" isn't awake. Wake it first.", http.StatusConflict)
 		return
 	}
 	finishFileArgs(&clean, userOf(r))

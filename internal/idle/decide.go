@@ -13,7 +13,7 @@ import (
 // Config is /etc/cirrusux/sleep.env. The agent reads the same file for
 // IDLE_MIN, GRACE_MIN and WAKE_TIMERS.
 type Config struct {
-	IdleMin  int // quiet minutes before suspending
+	IdleMin  int // quiet minutes before suspending; 0 never
 	GraceMin int // minutes after a wake before it may sleep again
 	// WatchPorts limits which local ports count; empty counts every port
 	// something listens on.
@@ -92,6 +92,10 @@ func Decide(now time.Time, cfg Config, st State, boot time.Time, reasons []strin
 	}
 	if len(reasons) > 0 {
 		return Decision{Verdict: Active, Msg: "ACTIVE: " + strings.Join(reasons, "; ")}
+	}
+
+	if cfg.IdleMin == 0 {
+		return Decision{Verdict: Idle, Msg: "IDLE: nothing active; set never to sleep"}
 	}
 
 	woke := st.LastWake

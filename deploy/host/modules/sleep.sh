@@ -2,7 +2,7 @@
 # Sleep: CirrusUX's own sleep manager, for a server that sleeps when idle.
 #
 # Settings (host.env):
-#   SLEEP_IDLE_MIN=30            quiet minutes before it suspends
+#   SLEEP_IDLE_MIN=30            quiet minutes before it suspends; 0: never
 #   SLEEP_GRACE_MIN=15           minutes after a wake before it may sleep again
 #   SLEEP_WATCH_PORTS=""         only these local ports count; empty: all of them
 #   SLEEP_IGNORE_CLIENTS=""      addresses or networks whose connections don't count
@@ -40,7 +40,7 @@ module_sleep() {
 	local rel
 	rel=$(release_dir)
 	[ -f "$rel/bin/cirrusux-idle" ] || die "no $rel/bin/cirrusux-idle: run make build, or set CIRRUS_RELEASE"
-	[[ ${SLEEP_IDLE_MIN:-30} =~ ^[1-9][0-9]*$ ]] || die "SLEEP_IDLE_MIN must be a whole number of minutes"
+	[[ ${SLEEP_IDLE_MIN:-30} =~ ^(0|[1-9][0-9]*)$ ]] || die "SLEEP_IDLE_MIN must be a whole number of minutes"
 	[[ ${SLEEP_IGNORE_CLIENTS_PLAY_MB:-0} =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "SLEEP_IGNORE_CLIENTS_PLAY_MB must be a number of MB"
 	[[ ${SLEEP_IGNORE_WAKE_GRACE_MIN:-0} =~ ^[0-9]+$ ]] || die "SLEEP_IGNORE_WAKE_GRACE_MIN must be a whole number of minutes"
 

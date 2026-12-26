@@ -83,7 +83,8 @@ printf 'CIRRUS_ROLE=gateway\nCIRRUS_ALLOWED_USERS=me@example.com\n' > $G/etc/cir
 ROOT=$G CONFIG=$G/etc/cirrusux/host.env $H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail "apply on a gateway"; }
 U=$G/etc/sudoers.d/cirrusux-upgrade
 [ -f $U ] && [ "$(stat -c %a $U)" = 440 ] || fail "no upgrade rule on the gateway: $(cat $T/out)"
-grep -q "cirrusux-helper self-upgrade \*" $U && grep -q "cirrusux-helper self-rollback$" $U || fail "upgrade rule content"
+grep -q "cirrusux-helper self-upgrade \*" $U && grep -q "cirrusux-helper self-rollback," $U && grep -q "cirrusux-helper setup-apply \*" $U || fail "upgrade rule content"
+grep -q "journal\|app-job\|account" $U && fail "the gateway's rule allows more than its own"
 [ "$(grep -c cirrusux-helper $U | tr -d ' ')" -ge 2 ] && ! grep -v '^#' $U | grep -q "app-job\|os-upgrade\|journal" || fail "the gateway's rule allows more than upgrades"
 grep -q "binary helper" $G/usr/local/sbin/cirrusux-helper || fail "no helper on the gateway"
 [ ! -e $G/etc/sudoers.d/cirrusux ] && [ ! -e $G/usr/local/bin/cirrusux-agent ] || fail "the gateway got the server's files"
