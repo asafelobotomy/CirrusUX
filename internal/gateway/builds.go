@@ -53,6 +53,12 @@ type BuildRun struct {
 	ArtifactsReady bool             `json:"artifactsReady,omitempty"`
 	// File is the pipeline file, when it isn't .cirrus/build.yml.
 	File string `json:"file,omitempty"`
+	// Tag: Ref is a tag, not a branch.
+	Tag bool `json:"tag,omitempty"`
+	// Record: a signed record of what it built is kept (builds_record.go).
+	Record bool `json:"record,omitempty"`
+	// Release is how publishing it on GitHub went (builds_release.go).
+	Release *ReleaseResult `json:"release,omitempty"`
 }
 
 // view is a build as the panel sees it.
@@ -157,6 +163,8 @@ func (b *buildStore) prune(repo string) {
 			os.Remove(filepath.Join(b.dir, r.ID+".json"))
 			os.Remove(b.logPath(r.ID))
 			os.Remove(b.artifactsPath(r.ID))
+			os.Remove(b.recordPath(r.ID))
+			os.Remove(b.recordPath(r.ID) + ".sig")
 		}
 	}
 }

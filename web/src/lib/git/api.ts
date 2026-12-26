@@ -98,3 +98,7 @@ export const cancelBuild = (id: string): Promise<BuildRun> =>
 export const rawUrl = (name: string, ref: string, path: string) => repoPath(name) + '/blob' + qs({ ref, path, raw: 1 });
 export const artifactsUrl = (id: string) => `/api/git/builds/${encodeURIComponent(id)}/artifacts`;
 export const archiveUrl = (name: string, ref: string, format: 'tar.gz' | 'zip') => repoPath(name) + '/archive' + qs({ ref, format });
+export const recordUrl = (id: string, sig = false) => `/api/git/builds/${encodeURIComponent(id)}/record${sig ? '/sig' : ''}`;
+export interface BuildKey { signer: string; namespace: string; allowedSigners: string }
+export const getBuildKey = (): Promise<BuildKey> =>
+  mode.live ? api<BuildKey>('/api/git/build-key') : Promise.resolve({ signer: 'cirrusux-builds', namespace: 'cirrusux-build', allowedSigners: 'cirrusux-builds namespaces="cirrusux-build" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyOnlyNotARealOne' });

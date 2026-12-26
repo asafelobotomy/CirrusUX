@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -77,10 +78,15 @@ type mirrorStore struct {
 	run sync.Mutex
 	// sched belongs to builds at set times (builds_schedule.go).
 	sched scheduleCache
+	// gitHub and buildKey serve releases and build records
+	// (builds_release.go, builds_record.go).
+	gitHub   *gitHub
+	buildKey buildKey
 }
 
 func openMirror(path string) *mirrorStore {
-	st := &mirrorStore{path: path}
+	st := &mirrorStore{path: path, gitHub: newGitHub()}
+	st.buildKey.path = filepath.Join(filepath.Dir(path), "build-signing-key")
 	if raw, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(raw, &st.f); err != nil {
 			slog.Error("copies to GitHub: settings not readable, starting empty; the file is left as it is", "err", err)
@@ -138,17 +144,27 @@ func checkMirrorRule(mode string, hours int, allowDefault bool) error {
 // green reports whether the builds of ref at sha let it be copied: none
 // waiting or running, and the newest under each pipeline passed. A commit
 // nothing built counts as passed, since nothing asked for a build.
-func (s *Server) green(repo, ref, sha string) bool {
+//
+// A tag goes by the builds of the commit it names on its branches, not by
+// the builds the tag itself started: those are usually the release, which
+// needs the tag on GitHub before it can finish.
+func (s *Server) green(ctx context.Context, repo, ref, sha string) bool {
 	name, isBranch := strings.CutPrefix(ref, headsPrefix)
 	if !isBranch {
-		name = strings.TrimPrefix(ref, tagsPrefix)
+		// An annotated tag names a tag object; the builds name the commit.
+		c, err := s.git.Commits(ctx, repo, sha, "", 1)
+		if err != nil || len(c) == 0 {
+			return false
+		}
+		sha = c[0].SHA
 	}
 	seen := map[string]bool{}
 	for _, b := range s.builds.list(repo) { // newest first
-		if b.Ref != name || isBranch && b.Commit != sha || seen[b.File] {
+		key := b.Ref + "\x00" + b.File
+		if b.Commit != sha || b.Tag || isBranch && b.Ref != name || seen[key] {
 			continue
 		}
-		seen[b.File] = true
+		seen[key] = true
 		if b.State != build.Passed {
 			return false
 		}
@@ -206,7 +222,7 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 		if state.Pushed[ref] == refs[ref] {
 			continue
 		}
-		if force || rule.Mode == MirrorAlways || s.green(repo, ref, refs[ref]) {
+		if force || rule.Mode == MirrorAlways || s.green(ctx, repo, ref, refs[ref]) {
 			send = append(send, ref)
 		}
 	}

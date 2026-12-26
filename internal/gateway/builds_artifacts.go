@@ -83,6 +83,15 @@ func (s *Server) agentBuildArtifacts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.builds.pruneArtifacts(b.Repo)
+	if kept, ok := s.builds.get(id); ok {
+		// Signing and publishing read the whole pack, so the agent isn't kept waiting.
+		go func() {
+			if s.signRecord(kept) {
+				kept.Record = true
+			}
+			s.publishRelease(kept)
+		}()
+	}
 	writeJSON(w, map[string]any{"size": n})
 }
 

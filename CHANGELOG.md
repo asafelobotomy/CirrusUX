@@ -9,6 +9,20 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Builds: `release:` in a pipeline turns a passed build of a tag into a
+  release on the repository's GitHub copy, with the files the build kept.
+  The gateway publishes it with the token of Copies to GitHub, so no step
+  sees a token and a release needs no secret (docs/BUILDS.md).
+- Builds: a passed build that keeps files gets a record of what was built
+  from which commit, signed with the gateway's own key and checked with
+  `ssh-keygen -Y verify`. It stands where GitHub's build attestations
+  did, and goes out with a release.
+- Git hosting can tag releases: name the file that holds a repository's
+  version (`VERSION`, `Cargo.toml`, `package.json`) under Settings, and a
+  push that changes the version on the default branch tags the commit
+  `v<version>`. The tag builds like one you pushed.
+- docs/BUILDS.md says how to test systemd units in a build: a container
+  with systemd inside a privileged step.
 - Builds at set times: a pipeline lists them under `schedule:` (`hourly`,
   `daily 03:00`, `weekly mon 03:00`), and they count once the
   repository's owner turns them on under Settings, **Builds by

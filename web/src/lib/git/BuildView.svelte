@@ -4,7 +4,7 @@
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
   import BuildIcon from './BuildIcon.svelte';
-  import { artifactsUrl, cancelBuild, getBuild, getBuildLog } from './api';
+  import { artifactsUrl, cancelBuild, getBuild, getBuildLog, getBuildKey, recordUrl, type BuildKey } from './api';
   import { gitHref } from './diff';
   import { isOver, stateText, stateTone, stillChanging, took, type BuildRun } from './builds';
   import { fmtBytes } from '../format';
@@ -18,6 +18,7 @@
   let b = $state<BuildRun | null>(null);
   let log = $state('');
   let error = $state('');
+  let key = $state<BuildKey | null>(null);
   let next = 0;
   let pre: HTMLPreElement | undefined = $state();
   let follow = true;
@@ -127,6 +128,26 @@
         </span>
         {#if b.artifactsReady}
           <Button size="sm" variant="ghost" onclick={() => (location.href = artifactsUrl(id))}>{#snippet icon()}<Download />{/snippet}Download .tar.gz</Button>
+        {/if}
+      </div>
+    {/if}
+    {#if b.record}
+      <div class="files gx-row">
+        <span class="gx-grow gx-small">Signed record of what was built, from which commit (docs/BUILDS.md says how to check a file against it)</span>
+        <Button size="sm" variant="ghost" onclick={() => (location.href = recordUrl(id))}>{#snippet icon()}<Download />{/snippet}Record</Button>
+        <Button size="sm" variant="ghost" onclick={() => (location.href = recordUrl(id, true))}>{#snippet icon()}<Download />{/snippet}Signature</Button>
+        <Button size="sm" variant="ghost" onclick={() => getBuildKey().then((k) => (key = key ? null : k), () => {})}>{key ? 'Hide the key' : 'Show the key'}</Button>
+      </div>
+      {#if key}
+        <pre class="gx-small">{`# allowed_signers: this server's build key\n${key.allowedSigners}\n\nssh-keygen -Y verify -f allowed_signers -I ${key.signer} -n ${key.namespace} -s cirrus-build.json.sig < cirrus-build.json\nsha256sum <a file>   # and find that sum in cirrus-build.json`}</pre>
+      {/if}
+    {/if}
+    {#if b.release}
+      <div class="files gx-small">
+        {#if b.release.error}
+          The release wasn't published on GitHub: {b.release.error}
+        {:else}
+          Published on GitHub with {b.release.files ?? 0} {b.release.files === 1 ? 'file' : 'files'}: <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a>
         {/if}
       </div>
     {/if}

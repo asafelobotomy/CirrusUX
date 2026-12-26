@@ -137,10 +137,12 @@ and written to the Changelog:
    - **Never by itself.** Only when you press **Copy now**.
    - **Every so many hours** (1 to 720): what has changed since the last
      copy and passed its builds.
-   - **When changes are detected, once all builds pass**: a branch or tag
-     goes as soon as none of its builds is waiting or running and the
-     newest build under each pipeline passed. A commit nothing built
-     counts as passed.
+   - **When changes are detected, once all builds pass**: a branch goes
+     as soon as none of its builds is waiting or running and the newest
+     build under each pipeline passed. A commit nothing built counts as
+     passed. A tag goes by the builds of the commit it names on its
+     branches, not by the builds the tag itself started: those are
+     usually the release, which needs the tag on GitHub.
    - **When changes are detected, whatever the builds say.**
 
 The gateway looks once a minute. Each branch and tag is judged by itself,
@@ -156,6 +158,9 @@ forced onto it.
 
 **Copy now** sends everything GitHub lacks at once, whatever the rule and
 the builds say; still without force.
+
+The same token publishes [releases](BUILDS.md#releases-on-github) for
+pipelines that ask for one, on repositories whose copying is on.
 
 This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),

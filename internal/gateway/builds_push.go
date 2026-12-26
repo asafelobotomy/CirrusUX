@@ -31,9 +31,9 @@ const (
 )
 
 // pushRefs is a repository's branches and tags before a push, if its
-// builds run on push; nil otherwise.
+// builds run on push or its releases are tagged for it; nil otherwise.
 func (s *Server) pushRefs(ctx context.Context, repo string) map[string]string {
-	if s.builds == nil || !s.buildSettings.get(repo).OnPush {
+	if set := s.buildSettings.get(repo); s.builds == nil || !set.OnPush && set.TagFrom == "" {
 		return nil
 	}
 	refs, err := s.git.Refs(ctx, repo)
@@ -54,6 +54,10 @@ func (s *Server) afterPush(repo, who string, before map[string]string) {
 	after, err := s.git.Refs(ctx, repo)
 	if err != nil {
 		slog.Warn("builds on push: reading branches", "repo", repo, "err", err)
+		return
+	}
+	s.tagRelease(ctx, repo, who, before, after)
+	if !s.buildSettings.get(repo).OnPush {
 		return
 	}
 	var moved []string
@@ -141,7 +145,7 @@ func (s *Server) pushBuild(ctx context.Context, repo, ref, sha, pipeline, who st
 		}
 	}
 	run := newRun(repo, name, c, p, who)
-	run.Auto, run.File = true, pipeline
+	run.Auto, run.File, run.Tag = true, pipeline, !isBranch
 	if err != nil {
 		// A pipeline file that doesn't parse shows as a failed build, so
 		// the push that broke it is noticed.

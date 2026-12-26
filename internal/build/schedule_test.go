@@ -72,3 +72,29 @@ func TestPrivilegedStep(t *testing.T) {
 		t.Error(args)
 	}
 }
+
+func TestRelease(t *testing.T) {
+	steps := "steps:\n  - name: a\n    image: alpine:3\n    commands:\n      - true\n"
+	p, err := Parse([]byte("tags:\n  - v*\nartifacts:\n  - dist\nrelease:\n  title: Notes {version}\n  notes: dist/NOTES.md\n" + steps))
+	if err != nil || p.Release == nil || p.Release.Name("v1.2.3") != "Notes 1.2.3" || p.Release.Notes != "dist/NOTES.md" {
+		t.Fatalf("%+v %v", p.Release, err)
+	}
+	p, err = Parse([]byte("artifacts:\n  - dist\nrelease: true\n" + steps))
+	if err != nil || p.Release == nil || p.Release.Name("v2") != "v2" {
+		t.Fatalf("release: true: %+v %v", p.Release, err)
+	}
+	if p, err = Parse([]byte("release: false\n" + steps)); err != nil || p.Release != nil {
+		t.Fatalf("release: false: %+v %v", p.Release, err)
+	}
+	for _, bad := range []string{
+		"release: true\n", // nothing kept to offer
+		"artifacts:\n  - dist\nrelease: yes please\n",          // not true or a mapping
+		"artifacts:\n  - dist\nrelease:\n  draft: true\n",      // a setting there isn't
+		"artifacts:\n  - dist\nrelease:\n  notes: dist/*.md\n", // one file, not a pattern
+		"artifacts:\n  - dist\nrelease:\n  notes: ../notes\n",
+	} {
+		if _, err := Parse([]byte(bad + steps)); err == nil {
+			t.Errorf("accepted:\n%s", bad)
+		}
+	}
+}

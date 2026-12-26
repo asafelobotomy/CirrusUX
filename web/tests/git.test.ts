@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '../src/lib/git/diff.ts';
 import { fmtBytes } from '../src/lib/format.ts';
-import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
+import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
 
 test('a patch splits into numbered lines', () => {
@@ -106,8 +106,10 @@ test('the push setting is one choice of three', () => {
   assert.deepEqual(modeArgs('wait'), { on_push: 'yes', wake: 'no' });
   assert.deepEqual(modeArgs('wake'), { on_push: 'yes', wake: 'yes' });
   assert.equal(scheduleMode({ onPush: false, wake: true, onSchedule: true }), 'wake');
-  assert.deepEqual(settingsArgs('off', 'wake'), { on_push: 'no', on_schedule: 'yes', wake: 'yes' });
-  assert.deepEqual(settingsArgs('wait', 'off'), { on_push: 'yes', on_schedule: 'no', wake: 'no' });
+  assert.deepEqual(settingsArgs('off', 'wake'), { on_push: 'no', on_schedule: 'yes', wake: 'yes', tag_from: '' });
+  assert.deepEqual(settingsArgs('wait', 'off', ' VERSION '), { on_push: 'yes', on_schedule: 'no', wake: 'no', tag_from: 'VERSION' });
+  for (const ok of ['', 'VERSION', 'Cargo.toml', 'crates/app/Cargo.toml']) assert.ok(validTagFrom(ok), ok);
+  for (const bad of ['../VERSION', '/etc/passwd', 'a b', '-x']) assert.ok(!validTagFrom(bad), bad);
 });
 
 test('copies to GitHub: addresses, hours and words', () => {

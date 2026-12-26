@@ -61,6 +61,8 @@ type Pipeline struct {
 	// Artifacts are the files to keep when the build ends: paths in the
 	// workspace, which may use * and ? (artifacts.go).
 	Artifacts []string `json:"artifacts,omitempty"`
+	// Release, if set, publishes a passed build of a tag (release.go).
+	Release *Release `json:"release,omitempty"`
 	// Tags are the tags whose push starts a build, as Branches. Empty
 	// means none: tags build only where a pipeline asks.
 	Tags []string `json:"tags,omitempty"`
@@ -126,7 +128,7 @@ func Parse(src []byte) (Pipeline, error) {
 	if !ok {
 		return Pipeline{}, fmt.Errorf("the file should start with steps:")
 	}
-	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule"); err != nil {
+	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule", "release"); err != nil {
 		return Pipeline{}, err
 	}
 	p := Pipeline{Minutes: DefaultMinutes}
@@ -165,6 +167,9 @@ func Parse(src []byte) (Pipeline, error) {
 		return Pipeline{}, err
 	}
 	if p.Artifacts, err = textList(top["artifacts"], "artifacts: write a list of files or folders, one per line"); err != nil {
+		return Pipeline{}, err
+	}
+	if p.Release, err = readRelease(top["release"]); err != nil {
 		return Pipeline{}, err
 	}
 	steps, ok := top["steps"].([]any)
@@ -213,6 +218,9 @@ func (p Pipeline) Validate() error {
 		return fmt.Errorf("cache: write true, or a name of lower-case letters, digits, . _ and - (up to 32)")
 	}
 	if err := checkArtifacts(p.Artifacts); err != nil {
+		return err
+	}
+	if err := checkRelease(p.Release, p.Artifacts); err != nil {
 		return err
 	}
 	if len(p.Steps) == 0 {

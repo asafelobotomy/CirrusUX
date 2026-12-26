@@ -34,9 +34,15 @@ export interface BuildRun {
   artifactsReady?: boolean;
   /** The pipeline it ran, when that isn't build (.cirrus/<file>.yml). */
   file?: string;
+  /** It built a tag, not a branch. */
+  tag?: boolean;
+  /** A signed record of what it built can be downloaded. */
+  record?: boolean;
+  /** How publishing it on GitHub went, when its pipeline asks for a release. */
+  release?: { url?: string; files?: number; error?: string };
 }
 
-export interface BuildSettings { onPush: boolean; wake: boolean; onSchedule?: boolean }
+export interface BuildSettings { onPush: boolean; wake: boolean; onSchedule?: boolean; tagFrom?: string }
 
 /** The three choices for building on push, as one setting. */
 export type PushMode = 'off' | 'wait' | 'wake';
@@ -45,11 +51,16 @@ export const modeArgs = (m: PushMode): { on_push: string; wake: string } => ({ o
 
 /** Builds at the times pipelines list, the same three ways. Waking is one setting for both. */
 export const scheduleMode = (s: BuildSettings): PushMode => (!s.onSchedule ? 'off' : s.wake ? 'wake' : 'wait');
-export const settingsArgs = (push: PushMode, schedule: PushMode): { on_push: string; wake: string; on_schedule: string } => ({
+export const settingsArgs = (push: PushMode, schedule: PushMode, tagFrom = ''): { on_push: string; wake: string; on_schedule: string; tag_from: string } => ({
   on_push: push === 'off' ? 'no' : 'yes',
   on_schedule: schedule === 'off' ? 'no' : 'yes',
   wake: push === 'wake' || schedule === 'wake' ? 'yes' : 'no',
+  tag_from: tagFrom.trim(),
 });
+
+/** The file a release tag's version is read from: empty for none, or a path in the repository. */
+export const validTagFrom = (f: string): boolean =>
+  f.trim() === '' || (/^[A-Za-z0-9._][A-Za-z0-9._-]*(\/[A-Za-z0-9._][A-Za-z0-9._-]*){0,7}$/.test(f.trim()) && !f.includes('..') && f.trim().length <= 200);
 
 export interface BuildLog { text: string; next: number }
 

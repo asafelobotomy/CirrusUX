@@ -47,6 +47,9 @@ func (s *Server) buildRoutes(mux, api *http.ServeMux) {
 	mux.HandleFunc("GET /agent/builds/{id}/source", s.agentOnly(on(s.agentBuildSource)))
 	mux.HandleFunc("POST /agent/builds/{id}/progress", s.agentOnly(on(s.agentBuildProgress)))
 	api.HandleFunc("GET /api/git/builds/{id}/artifacts", on(s.buildArtifacts))
+	api.HandleFunc("GET /api/git/builds/{id}/record", on(s.buildRecordGet))
+	api.HandleFunc("GET /api/git/builds/{id}/record/{part}", on(s.buildRecordGet))
+	api.HandleFunc("GET /api/git/build-key", on(s.buildKeyGet))
 	mux.HandleFunc("POST /agent/builds/{id}/artifacts", s.agentOnly(on(s.agentBuildArtifacts)))
 }
 
@@ -194,6 +197,9 @@ func (s *Server) buildStart(w http.ResponseWriter, r *http.Request) {
 	run := newRun(name, ref, c, p, userOf(r))
 	if body.Pipeline != "" && body.Pipeline != "build" {
 		run.File = body.Pipeline
+	}
+	if refs, err := s.git.Refs(r.Context(), name); err == nil {
+		_, run.Tag = refs[tagsPrefix+body.Ref] // as git reads a name that is both: the tag
 	}
 	if err := s.builds.add(run); err != nil {
 		http.Error(w, "saving the build failed", http.StatusInternalServerError)

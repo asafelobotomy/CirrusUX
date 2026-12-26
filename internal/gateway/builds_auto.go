@@ -34,6 +34,9 @@ type BuildSettings struct {
 	// OnSchedule: pipelines that list times (schedule:) build at them, on
 	// the default branch.
 	OnSchedule bool `json:"onSchedule,omitempty"`
+	// TagFrom names the file that holds the version; a push that changes
+	// it on the default branch tags the commit (builds_tag.go).
+	TagFrom string `json:"tagFrom,omitempty"`
 }
 
 type buildSettingsStore struct {
@@ -116,8 +119,8 @@ func buildSettingsAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, [
 	if !s.git.Exists(a["name"]) {
 		return nil, nil, localErr("There's no repository called " + a["name"])
 	}
-	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes", OnSchedule: a["on_schedule"] == "yes"})
-	return gitUndo("git_build_settings", gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake), "on_schedule": yesNo(old.OnSchedule)}), nil, err
+	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes", OnSchedule: a["on_schedule"] == "yes", TagFrom: a["tag_from"]})
+	return gitUndo("git_build_settings", gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake), "on_schedule": yesNo(old.OnSchedule), "tag_from": old.TagFrom}), nil, err
 }
 
 func checkBuildSettings(a gitArgs, snap *snapshot.Snapshot) error {
@@ -128,6 +131,9 @@ func checkBuildSettings(a gitArgs, snap *snapshot.Snapshot) error {
 	}
 	if v := a["on_schedule"]; v != "" && v != "yes" && v != "no" {
 		return errors.New("on_schedule: yes or no")
+	}
+	if err := checkTagFrom(a["tag_from"]); err != nil {
+		return err
 	}
 	if a["wake"] == "yes" && a["on_push"] != "yes" && a["on_schedule"] != "yes" {
 		return errors.New("waking the server only means something when builds run on push or at set times")
@@ -143,13 +149,19 @@ func buildSettingsLabel(a gitArgs) string {
 	if a["on_schedule"] == "yes" {
 		when = append(when, "at the times its pipelines list")
 	}
+	tags := ""
+	if f := a["tag_from"]; f != "" {
+		tags = "; tag a release when a push changes the version in " + f
+	}
 	switch {
+	case len(when) == 0 && tags != "":
+		return "For " + a["name"] + ": no builds by themselves" + tags
 	case len(when) == 0:
 		return "Stopped running builds of " + a["name"] + " by themselves"
 	case a["wake"] == "yes":
-		return "Run builds of " + a["name"] + " " + strings.Join(when, " and ") + ", waking the server if it sleeps"
+		return "Run builds of " + a["name"] + " " + strings.Join(when, " and ") + ", waking the server if it sleeps" + tags
 	}
-	return "Run builds of " + a["name"] + " " + strings.Join(when, " and ") + ", once the server is awake"
+	return "Run builds of " + a["name"] + " " + strings.Join(when, " and ") + ", once the server is awake" + tags
 }
 
 func init() {

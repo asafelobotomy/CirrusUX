@@ -278,6 +278,41 @@ server, because with builds on push that is what a push can now do. Keep
 `privileged: true` to the steps that need it; the rest of the pipeline
 stays as closed as before.
 
+### Tests that need systemd
+
+A step's first process is its shell, so `systemctl`, `loginctl` and user
+units have nothing to talk to. A privileged step can start a container of
+its own whose first process is systemd, and run the test in that:
+
+```yaml
+steps:
+  - name: units
+    image: docker:dind
+    privileged: true
+    commands:
+      - |
+        dockerd >/tmp/dockerd.log 2>&1 &
+        until docker info >/dev/null 2>&1; do sleep 1; done
+        printf '%s\n' 'FROM debian:13' \
+          'RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd-sysv dbus dbus-user-session && useradd -m tester' \
+          > /tmp/Dockerfile
+        docker build -q -t with-systemd -f /tmp/Dockerfile /tmp
+        docker run -d --name sys --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock \
+          -v /workspace:/workspace with-systemd /sbin/init
+        until docker exec sys systemctl is-system-running 2>/dev/null | grep -Eq 'running|degraded'; do sleep 1; done
+        docker exec sys loginctl enable-linger tester
+        until docker exec sys test -S /run/user/1000/bus; do sleep 1; done
+        docker exec -u tester -w /workspace \
+          -e XDG_RUNTIME_DIR=/run/user/1000 -e DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+          sys sh tests/units.sh
+```
+
+The inner container has a system manager, and after `enable-linger` a
+user manager with its own bus, which is what a test of a user unit and its
+sandbox needs. Build the program in an earlier, ordinary step with an
+image of the same distribution, so it runs in the inner one. This needs
+the server to use cgroup v2, as every current distribution does.
+
 ## Builds at set times
 
 A pipeline can list times to build by itself:
@@ -349,8 +384,9 @@ What a push builds:
 - The repository's other pipelines build a branch only when they list it
   under `branches:`. So one push can start `build.yml` and, say,
   `nightly.yml`, each as its own build.
-- Builds a push starts never get secrets, tags included. A release that
-  uploads somewhere is started by hand.
+- Builds a push starts never get secrets, tags included. A release on
+  GitHub needs none ([Releases on GitHub](#releases-on-github)); one that
+  uploads somewhere else with a secret is started by hand.
 - A pipeline file that doesn't read shows as a failed build, with the
   reason, so the push that broke it is noticed.
 - A newer push to a branch replaces its build that is still waiting for the
@@ -362,6 +398,131 @@ Anyone who can push to the repository (every person you've allowed, and
 every read-write access token) can start builds this way, and decides what
 the steps run, as they could by pressing Run build. The steps are as
 restricted as any build (below).
+
+## Release tags
+
+A repository can tag its own releases. On its **Settings** tab, under
+**Builds by themselves**, name the file that holds the version:
+
+- `Cargo.toml` (anywhere in the repository): its first `version = "…"`
+  line;
+- `package.json`: its `version`;
+- any other file, such as `VERSION`: its first line.
+
+When a push changes that version on the default branch, the gateway tags
+the commit `v<version>`, and the tag builds like one you pushed: under
+every pipeline that lists it under `tags:`, if builds on push are on.
+The setting is confirmed and can be undone, and each tag made is in the
+Changelog.
+
+- Only a version such as `1.4.0` or `1.4.0-rc.1` is tagged.
+- A tag that exists is never moved. Delete it on the Branches tab first if
+  you mean to tag again.
+- A push that leaves the version as it was tags nothing, so turning this
+  on doesn't tag what is already there.
+
+## Signed records
+
+When a build passes and keeps files, the gateway writes a record of it
+and signs the record with its own key. The build's page offers both:
+`cirrus-build.json` and `cirrus-build.json.sig`.
+
+```json
+{
+  "cirrusuxBuildRecord": 1,
+  "server": "homeserver",
+  "repository": "notes",
+  "ref": "v1.4.0",
+  "tag": true,
+  "commit": "9f2c…",
+  "pipeline": ".cirrus/release.yml",
+  "build": "5d0e1c…",
+  "startedBy": "push",
+  "finished": "2026-12-26T03:10:00Z",
+  "files": [
+    { "path": "dist/notes-1.4.0.tar.gz", "size": 48211, "sha256": "ab34…" }
+  ]
+}
+```
+
+It says that this server built these files from that commit under that
+pipeline, which is what a build attestation on GitHub says. To check a
+file you were given:
+
+```sh
+# allowed_signers holds the line the build's page shows under "Show the key"
+ssh-keygen -Y verify -f allowed_signers -I cirrusux-builds -n cirrusux-build \
+  -s cirrus-build.json.sig < cirrus-build.json
+sha256sum notes-1.4.0.tar.gz     # the sum must be the one in cirrus-build.json
+```
+
+- The key is an Ed25519 key the gateway makes the first time it signs,
+  kept in its data folder as `build-signing-key` (mode 0600). Publish the
+  **Show the key** line where people who check your releases will find
+  it, such as the repository's README. Whoever has the gateway's data
+  folder can sign as it, so treat a backup of it like the key.
+- A record is only as good as the pipeline: it says what ran and what
+  came out, not that the commit is one you approve of. Anyone who can
+  push can get a record for what they pushed.
+- Failed and cancelled builds get no record. A record stays as long as
+  the build is listed, also after its files are dropped.
+
+## Releases on GitHub
+
+A pipeline can ask for its build to become a release on the repository's
+GitHub copy:
+
+```yaml
+# .cirrus/release.yml
+tags:
+  - v*
+artifacts:
+  - dist
+release:
+  title: Notes {version}      # {tag} is v1.4.0, {version} is 1.4.0
+  notes: dist/NOTES.md        # a kept file; GitHub writes the notes if left out
+steps:
+  - name: build
+    image: golang:1.27
+    commands:
+      - ./scripts/dist.sh     # fills dist/
+```
+
+`release: true` is enough for a release named after its tag with notes
+GitHub writes. When a build of a **tag** under such a pipeline passes and
+its files have reached the gateway, the gateway:
+
+1. copies the tag to GitHub, if it isn't there;
+2. makes a release for the tag, or takes the one that is there;
+3. uploads every kept file under its own name (`dist/a/x.tar.gz` becomes
+   `x.tar.gz`; two files of one name stop the release), and the build's
+   signed record as `cirrus-build.json` and `cirrus-build.json.sig`. A
+   file the release already has is left as it is.
+
+The build's page says where the release is, or why it wasn't published,
+and so does the Changelog.
+
+- **No step sees a token.** The gateway publishes with the token of
+  [Copies to GitHub](GIT.md#copying-to-github), which needs read and
+  write access to the repository's *Contents*. So a release needs no
+  secret, and a tag a push made can be released without anyone pressing a
+  button.
+- It happens only for a repository whose copying to GitHub is set up and
+  not set to *Never by itself*. Anyone who can push a tag a release
+  pipeline lists can then publish a release; that is the same people who
+  can already put commits on GitHub through the copy.
+- A build of a branch publishes nothing, whatever its pipeline says.
+- A step that needs the tag on GitHub while it builds (to take the
+  checksum of GitHub's own archive of it, say) can wait for it: with
+  copies set to **once all builds pass** or **whatever the builds say**,
+  the tag is copied within a minute of its commit's branch builds
+  passing, without waiting for the build the tag itself started.
+
+  ```sh
+  until git ls-remote --exit-code --tags "https://github.com/me/notes" "refs/tags/$CIRRUS_REF" >/dev/null; do sleep 15; done
+  ```
+- To publish again after a failure, press Run build on the tag with the
+  same pipeline.
 
 ## What a step can and can't do
 
@@ -450,7 +611,11 @@ counterpart.
 | `actions/upload-artifact` | [`artifacts:`](#files-a-build-keeps) |
 | `actions/download-artifact` between jobs | Not needed: later steps see earlier steps' files |
 | `secrets.NAME` | `secrets: [NAME]` on the step, in a pipeline you start by hand |
-| `secrets.GITHUB_TOKEN`, `gh release create` | A token of your own as a secret, in an image with `gh` |
+| `gh release create`, `softprops/action-gh-release` | [`release:`](#releases-on-github) in the pipeline: the gateway publishes what the build kept |
+| A workflow that tags a release when the version changes | [Release tags](#release-tags), a setting of the repository |
+| `actions/attest-build-provenance`, `gh attestation verify` | [Signed records](#signed-records), checked with `ssh-keygen -Y verify` |
+| A job that needs systemd (`loginctl enable-linger`, user units) | [A container with systemd](#tests-that-need-systemd) inside a privileged step |
+| `secrets.GITHUB_TOKEN` for anything else | A token of your own as a secret, in a pipeline you start by hand |
 | `env:`, `working-directory:` | `env:`, and `cd` in the command |
 | `timeout-minutes:` | `timeout:` for the whole pipeline |
 | `$GITHUB_SHA`, `$GITHUB_REF_NAME`, `$GITHUB_REPOSITORY` | `$CIRRUS_COMMIT`, `$CIRRUS_REF`, `$CIRRUS_REPO` |
@@ -479,13 +644,16 @@ hand:
 - **A matrix.** Write a step per variant.
 - **Jobs side by side.** Steps run one after another.
 - **Secrets in a build a push or tag starts.** Start those by hand.
-- **Pushing from a build** (a bot commit, a tag). A build has no way in
-  to this server's Git, by design.
+- **Pushing from a build** (a bot commit). A build has no way in to this
+  server's Git, by design. Release tags are made by the gateway, not by a
+  build.
 - **Services beside a job** (`services:`). Start the service in the step,
   or in a privileged step with its own container runtime.
-- **GitHub's own services**: build attestations, Pages, code scanning
-  uploads, Dependabot. Publishing a GitHub release from a step works with
-  a token, since a step can reach the internet.
+- **GitHub's own services**: Pages, code scanning uploads, Dependabot,
+  and attestations GitHub itself vouches for (a signed record is this
+  server's word, checked with its key, not GitHub's).
+- **Draft and pre-releases**, and changing a release's files after it is
+  published.
 
 CirrusUX's own `.cirrus/build.yml` and `.cirrus/release.yml` are worked
 examples of a workflow moved over.

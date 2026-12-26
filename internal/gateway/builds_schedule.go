@@ -37,6 +37,9 @@ func (s *Server) RunTimers(ctx context.Context) {
 	}
 }
 
+// scheduleWho is who a scheduled build says started it.
+const scheduleWho = "The schedule"
+
 // scheduleCache remembers which of a commit's pipelines list times, so a
 // quiet repository costs one look at its branches a minute.
 type scheduleCache struct {
@@ -73,7 +76,7 @@ func (s *Server) schedules(ctx context.Context, repo, sha string) map[string]bui
 
 // scheduledBuilds starts the builds whose time came after prev and by now.
 func (s *Server) scheduledBuilds(ctx context.Context, prev, now time.Time) {
-	const who = "The schedule"
+	const who = scheduleWho
 	for _, repo := range s.buildSettings.scheduled() {
 		ctx, cancel := context.WithTimeout(ctx, time.Minute)
 		info, err := s.git.Info(ctx, repo)

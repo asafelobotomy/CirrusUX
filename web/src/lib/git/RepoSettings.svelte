@@ -10,7 +10,7 @@
   import { go } from '../state/ui.svelte';
   import { getBuildSettings } from './api';
   import Secrets from './Secrets.svelte';
-  import { pushMode, scheduleMode, settingsArgs, type PushMode } from './builds';
+  import { pushMode, scheduleMode, settingsArgs, validTagFrom, type PushMode } from './builds';
   import Mirror from './Mirror.svelte';
   import { has, mode } from '../api.svelte';
   import { gitData } from './state.svelte';
@@ -33,9 +33,11 @@
   let push = $state<PushMode>('off');
   let schedNow = $state<PushMode>('off');
   let sched = $state<PushMode>('off');
+  let tagNow = $state('');
+  let tagFrom = $state('');
   $effect(() => {
     void gitData.v;
-    getBuildSettings(repo.name).then((s) => { pushNow = push = pushMode(s); schedNow = sched = scheduleMode(s); }, () => {});
+    getBuildSettings(repo.name).then((s) => { pushNow = push = pushMode(s); schedNow = sched = scheduleMode(s); tagNow = tagFrom = s.tagFrom ?? ''; }, () => {});
   });
 </script>
 
@@ -49,7 +51,7 @@
 
   {#if has('builds') || !mode.live}
     <Card title="Builds by themselves" subtitle="Off unless you turn it on. A push builds the branches the pipeline file names, or every branch if it names none. Set times are the ones pipelines list under schedule:, on the default branch. These builds never get secrets, and waking the server is one choice for both.">
-      <form class="stack" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_build_settings', args: { name: repo.name, ...settingsArgs(push, sched) } }, reload); }}>
+      <form class="stack" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_build_settings', args: { name: repo.name, ...settingsArgs(push, sched, tagFrom) } }, reload); }}>
         <select bind:value={push} aria-label="Builds on push">
           <option value="off">Not on push: only when I press Run build</option>
           <option value="wait">On every push, once the server is awake</option>
@@ -61,8 +63,14 @@
             <option value="wait">At the times its pipelines list, once the server is awake</option>
             <option value="wake">At the times its pipelines list, waking the server if it sleeps</option>
           </select>
-          <Button size="sm" type="submit" disabled={push === pushNow && sched === schedNow}>Save…</Button>
         </div>
+        <label class="stack">
+          <span class="gx-small">Tag a release when a push changes the version in this file, on the default branch. Leave empty for no tags.</span>
+          <div class="gx-row">
+            <input type="text" bind:value={tagFrom} maxlength="200" placeholder="VERSION, Cargo.toml or package.json" aria-label="The file that holds the version" />
+            <Button size="sm" type="submit" disabled={!validTagFrom(tagFrom) || (push === pushNow && sched === schedNow && tagFrom.trim() === tagNow)}>Save…</Button>
+          </div>
+        </label>
       </form>
     </Card>
     <Secrets {repo} />

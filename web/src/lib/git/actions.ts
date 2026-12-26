@@ -60,13 +60,17 @@ const COPY: Record<string, (a: Args) => Copy> = {
   git_build_settings: (a) => {
     const when = [a.on_push === 'yes' ? 'on push' : '', a.on_schedule === 'yes' ? 'at the times its pipelines list' : ''].filter(Boolean).join(' and ');
     const wake = a.wake === 'yes' ? ', waking the server if it sleeps' : '';
+    const tags = a.tag_from ? ` A push that changes the version in ${a.tag_from} on the default branch tags that commit v<version>.` : '';
+    if (!when && tags) {
+      return { title: `Tag releases of ${a.name} from ${a.tag_from}?`, body: tags.trim() + ' No builds start by themselves.', confirmLabel: 'Save', changelog: `For ${a.name}: no builds by themselves; tag a release when a push changes the version in ${a.tag_from}`, undo: 'Put it back' };
+    }
     return {
       title: when ? `Build ${a.name} ${when}?` : `Stop building ${a.name} by itself?`,
       body: when
-        ? `Builds start ${when}, without asking again. They wait until the server is awake${a.wake === 'yes' ? ', and wake it if it sleeps' : ''}. These builds never get secrets.`
+        ? `Builds start ${when}, without asking again. They wait until the server is awake${a.wake === 'yes' ? ', and wake it if it sleeps' : ''}. These builds never get secrets.${tags}`
         : 'Builds start only when you press Run build.',
       confirmLabel: 'Save',
-      changelog: when ? `Run builds of ${a.name} ${when}${wake || ', once the server is awake'}` : `Stopped running builds of ${a.name} by themselves`,
+      changelog: when ? `Run builds of ${a.name} ${when}${wake || ', once the server is awake'}${a.tag_from ? `; tag a release when a push changes the version in ${a.tag_from}` : ''}` : `Stopped running builds of ${a.name} by themselves`,
       undo: 'Put the old setting back',
     };
   },
