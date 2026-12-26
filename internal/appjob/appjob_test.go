@@ -15,6 +15,7 @@ import (
 type fakeRuntime struct {
 	calls []string
 	pull  error
+	last  catalogue.Plan // what Up ran last
 }
 
 func (f *fakeRuntime) Name() string { return "fake" }
@@ -25,6 +26,7 @@ func (f *fakeRuntime) Pull(_ context.Context, ref string, progress func(string))
 }
 func (f *fakeRuntime) Up(_ context.Context, p catalogue.Plan, _ string) error {
 	f.calls = append(f.calls, "up "+p.Name+" "+p.App.Tag)
+	f.last = p
 	return nil
 }
 func (f *fakeRuntime) Down(_ context.Context, id, _ string) error {
@@ -53,7 +55,7 @@ func testEnv(t *testing.T) (*Env, *fakeRuntime, string) {
 	return &Env{
 		Runtime: rt, Catalogue: cat, Now: func() time.Time { return now },
 		Host:       catalogue.Host{AppsDir: filepath.Join(root, "apps"), TZ: "UTC", UID: 990, GID: 990, MediaRoots: []string{media}},
-		ArchiveDir: filepath.Join(root, "archive"), RecordsDir: filepath.Join(root, "records"), StatusDir: filepath.Join(root, "jobs"),
+		ArchiveDir: filepath.Join(root, "archive"), RecordsDir: filepath.Join(root, "records"), SecretsDir: filepath.Join(root, "secrets"), StatusDir: filepath.Join(root, "jobs"),
 		PortFree:      func(int, string) bool { return true },
 		Healthy:       func(context.Context, string) error { return nil },
 		HealthTimeout: 3 * time.Second,

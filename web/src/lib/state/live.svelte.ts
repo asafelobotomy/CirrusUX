@@ -4,11 +4,13 @@ import * as data from '../demo/data';
 import { mode } from '../api.svelte';
 import { agentRuns } from './agentActions';
 import type { BuildLimits } from '../git/builds';
+import type { BackupCopy } from '../backups/copy';
+import type { Disk } from '../storage/disks';
 import type { Install } from '../release';
 import type { AccessInfo, NetEdit, NetworkInfo } from '../access';
 import { access as sampleAccess, netEdit as sampleNetEdit, network as sampleNetwork } from '../demo/access';
 
-export type Health = 'healthy' | 'running' | 'starting' | 'unhealthy' | 'exited';
+export type Health = 'healthy' | 'running' | 'starting' | 'paused' | 'unhealthy' | 'exited';
 
 export interface BackupRun { start: Date; end: Date; ok: boolean; sizeGb: number; running: boolean; summary?: string }
 export interface DiskInfo { totalGb: number; usedGb: number; linkMbps: number }
@@ -20,6 +22,9 @@ export interface SecurityInfo {
   clamav: { at: Date; files: number; infected: number } | null;
 }
 
+/** What the whole machine uses; the rates are averages since the report before. */
+export interface Usage { cpu?: number; cpus: number; memTotal: number; memUsed: number; swapTotal?: number; swapUsed?: number; netIn?: number; netOut?: number }
+
 export const live = $state({
   containers: data.containers.map((c) => ({ ...c })),
   changelog: data.changelog.map((c) => ({ ...c })),
@@ -27,6 +32,8 @@ export const live = $state({
   backups: data.backups.map((b) => ({ ...b })),
   /** When the backup timer fires next; null when unknown. */
   nextBackup: data.nextBackup as Date | null,
+  /** The second place backups are copied to; null when that is off. */
+  backupCopy: null as BackupCopy | null,
   nextWakes: [
     { at: data.nextBackup, unit: 'system-backup.timer' },
     { at: data.nextAvScan, unit: 'clamav-weekly-scan.timer' },
@@ -34,6 +41,10 @@ export const live = $state({
   disk: { ...data.disk } as DiskInfo | null,
   folders: data.folders.map((f) => ({ ...f })),
   temps: [...data.temps],
+  /** Null from an older agent. */
+  usage: { ...data.usage } as Usage | null,
+  /** Each disk's own health reading. */
+  disks: structuredClone(data.smart) as Disk[],
   timeline: data.timeline.map((s) => ({ ...s })),
   security: {
     banned: data.security.fail2ban.banned,
@@ -42,6 +53,8 @@ export const live = $state({
   } as SecurityInfo | null,
   updates: data.updates.map((u) => ({ ...u })),
   idle: { ...data.idleConf },
+  /** Notices not read yet (pages/Notices). */
+  unread: 1,
   /** Sections the agent could not collect. */
   problems: [] as string[],
   /** Version of the agent that sent the last snapshot. */

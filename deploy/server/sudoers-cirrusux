@@ -2,8 +2,8 @@
 # The agent may run only these helper command lines as root, exactly as
 # written. The wildcards are checked again by the helper: journal's unit
 # against cirrusux-<name>.service, archive-delete's name against the archive,
-# self-upgrade's release against vX.Y.Z, build-job's and build-cancel's
-# build against a job ID.
+# self-upgrade's release against vX.Y.Z, and the job IDs that build-job,
+# build-cancel, copy-set and backup-open take.
 
 Defaults:cirrusux !lecture, env_reset
 # The helper runs system tools by name, so root's PATH is set here rather
@@ -20,6 +20,8 @@ Cmnd_Alias CIRRUS_READ = /usr/local/sbin/cirrusux-helper features, \
                          /usr/local/sbin/cirrusux-helper backup-last, \
                          /usr/local/sbin/cirrusux-helper av-last, \
                          /usr/local/sbin/cirrusux-helper security-status, \
+                         /usr/local/sbin/cirrusux-helper disk-health, \
+                         /usr/local/sbin/cirrusux-helper copy-status, \
                          /usr/local/sbin/cirrusux-helper egress-report, \
                          /usr/local/sbin/cirrusux-helper access-status, \
                          /usr/local/sbin/cirrusux-helper net-status, \
@@ -35,6 +37,10 @@ Cmnd_Alias CIRRUS_ACT = /usr/local/sbin/cirrusux-helper stay-awake 30, \
                         /usr/local/sbin/cirrusux-helper nudge-awake, \
                         /usr/local/sbin/cirrusux-helper sleep-now, \
                         /usr/local/sbin/cirrusux-helper backup-run, \
+                        /usr/local/sbin/cirrusux-helper copy-set *, \
+                        /usr/local/sbin/cirrusux-helper copy-off, \
+                        /usr/local/sbin/cirrusux-helper copy-now, \
+                        /usr/local/sbin/cirrusux-helper backup-open *, \
                         /usr/local/sbin/cirrusux-helper av-run, \
                         /usr/local/sbin/cirrusux-helper app-job *, \
                         /usr/local/sbin/cirrusux-helper os-check, \

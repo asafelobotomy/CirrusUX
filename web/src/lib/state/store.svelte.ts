@@ -30,7 +30,7 @@ export interface InstalledApp {
 
 export interface Job {
   id: string;
-  action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback';
+  action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback' | 'restore' | 'backup-check';
   app: string;
   name: string;
   state: 'running' | 'done' | 'failed';

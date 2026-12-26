@@ -25,6 +25,10 @@ import (
 // Saved, checked requests wait here for their job (root only).
 const jobsQueue = "/var/lib/cirrusux/jobs"
 
+// Apps' generated secrets (root only), in the folder the system backup
+// takes with the rest of CirrusUX's state.
+const appSecretsDir = "/var/lib/cirrusux/app-secrets"
+
 // appEnv builds the job runner for this machine from the helper's config.
 func appEnv(c conf) (*appjob.Env, error) {
 	cat, err := catalogue.Load()
@@ -49,7 +53,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
 			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, BindAddress: c.AppsBind,
 		},
-		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, StatusDir: helperapi.JobsDir,
+		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir,
 		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Chown, Free: appjob.DiskFree,
 	}, nil
 }

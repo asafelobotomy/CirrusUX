@@ -28,12 +28,17 @@ import (
 type ActionReq struct {
 	Action string            `json:"action"`
 	Args   map[string]string `json:"args,omitempty"`
+	// secret is a key the owner typed for this one action. It goes to the
+	// agent and nowhere else: not in the log, the queue's answers or a file.
+	secret string
 }
 
 type actionSpec struct {
 	label func(args map[string]string) string
 	check func(args map[string]string, snap *snapshot.Snapshot) error
 	undo  func(args map[string]string) *ActionReq
+	// secret checks the key an action takes and tidies it; nil: it takes none.
+	secret func(args map[string]string, key string) (string, error)
 	// Read-only actions (reports) don't go in the audit log or changelog.
 	readOnly bool
 	// local actions run on the gateway itself, not on the server (Git
@@ -200,7 +205,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	// "signed" is never taken from the panel: postAction adds it from the
 	// verified cache.
 	for _, k := range []string{"minutes", "name", "app", "store", "options", "tag", "digest", "source", "lines", "confirm",
-		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "secrets", "max_file", "blocked", "copy"} {
+		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "secrets", "max_file", "blocked", "copy", "region", "bucket", "port", "keep"} {
 		if v, ok := q.Args[k]; ok {
 			if clean.Args == nil {
 				clean.Args = map[string]string{}
@@ -210,6 +215,12 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	}
 	if spec.check != nil {
 		if err := spec.check(clean.Args, snap); err != nil {
+			return clean, spec, err
+		}
+	}
+	if spec.secret != nil {
+		var err error
+		if clean.secret, err = spec.secret(clean.Args, q.secret); err != nil {
 			return clean, spec, err
 		}
 	}
@@ -224,11 +235,16 @@ func (s *Server) label(spec actionSpec, args map[string]string) string {
 // ---- HTTP ----
 
 func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
-	var req ActionReq
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
+	var body struct {
+		ActionReq
+		Secret string `json:"secret"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&body); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
+	req := body.ActionReq
+	req.secret = body.Secret
 	snap := s.store.Snapshot()
 	clean, spec, err := req.Validate(snap)
 	if err != nil {
@@ -328,7 +344,11 @@ func (s *Server) agentCommands(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	writeJSON(w, map[string]any{"id": c.ID, "action": c.Action, "args": c.Args})
+	out := map[string]any{"id": c.ID, "action": c.Action, "args": c.Args}
+	if c.secret != "" {
+		out["secret"] = c.secret
+	}
+	writeJSON(w, out)
 }
 
 func (s *Server) agentResults(w http.ResponseWriter, r *http.Request) {
@@ -348,6 +368,9 @@ func (s *Server) agentResults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.recordCommand(c)
+	if c.Action == "container_stop" && res.OK {
+		s.notices.stoppedOnPurpose(c.Args["name"])
+	}
 	s.buildResult(c)
 	w.WriteHeader(http.StatusNoContent)
 }

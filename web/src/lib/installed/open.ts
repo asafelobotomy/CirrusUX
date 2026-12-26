@@ -16,6 +16,7 @@ export function appState(id: string): { tone: Tone; word: string } {
   const c = live.containers.find((x) => x.name === id);
   if (!c || c.health === 'exited') return { tone: 'bad', word: 'Stopped' };
   if (c.health === 'unhealthy') return { tone: 'bad', word: 'Not answering' };
+  if (c.health === 'paused') return { tone: 'info', word: 'Paused' };
   return c.health === 'starting' ? { tone: 'warn', word: 'Starting' } : { tone: 'ok', word: 'Running' };
 }
 

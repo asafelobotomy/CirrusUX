@@ -30,11 +30,14 @@ func TestAllow(t *testing.T) {
 		"GET /v1.47/containers/json",
 		"GET /containers/abc123def456/json",
 		"GET /_ping",
+		"GET /containers/abc/stats?stream=false&one-shot=true",
 	}
 	denied := []string{
 		"POST /containers/create",
 		"GET /containers/abc/logs?follow=1",
 		"GET /containers/abc/archive",
+		"GET /containers/abc/stats",
+		"GET /containers/abc/stats?stream=true",
 		"GET /images/json",
 		"DELETE /containers/abc",
 		"GET /containers/../images/json",
