@@ -18,6 +18,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   and that for an administrator this is a way to root.
 - `make lint` runs staticcheck and deadcode at pinned versions, and CI
   runs it.
+- `make ci` runs everything the test workflow runs, and
+  `make release-local V=x.y.z` builds a release from its tag on your own
+  machine (and publishes it with `PUBLISH=1`), for when GitHub Actions
+  can't run. Sign such a release with
+  `scripts/sign-release.sh vX.Y.Z --no-attestation` (CONTRIBUTING.md).
 
 ### Changed
 

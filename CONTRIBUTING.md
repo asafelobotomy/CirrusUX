@@ -17,6 +17,7 @@ You need Go (the version in `go.mod`), Node.js 26, and for the host scripts
 make web        # build the UI (the gateway embeds web/dist)
 make test       # file lengths, gofmt, go vet, Go tests, svelte-check, UI tests
 make lint       # staticcheck and deadcode, fetched at pinned versions (CI runs it)
+make ci         # everything CI runs, in one go, for when GitHub Actions can't
 make test-host  # the host setup scripts, in a user namespace
 make build      # all binaries into bin/ (they print their version with -version)
 ```
@@ -60,6 +61,20 @@ CPU with `scripts/bundle.sh` (bin/, deploy/, install.sh and the docs) and
 attests the bundles. It then publishes them, with `install.sh` and
 `SHA256SUMS`, as the GitHub release that `install.sh` and
 `cirrusux-setup upgrade` download.
+
+If the release workflow can't run, build and publish the same files from
+your own machine, from a clean checkout of the tag:
+
+```bash
+make release-local V=x.y.z            # builds dist/ and stops: look it over
+make release-local V=x.y.z PUBLISH=1  # the same, then creates the GitHub release (dist/ must be empty)
+scripts/sign-release.sh vX.Y.Z --no-attestation
+scripts/verify-release.sh vX.Y.Z
+```
+
+`--no-attestation` because GitHub attests only what its own workflow
+built. The release key's signature is what `install.sh` checks, so sign
+only what you built yourself from a checkout you trust.
 
 A release installs nowhere until it is signed: `install.sh` and the panel's
 Upgrade button accept it only with a `SHA256SUMS.sig` made by the release

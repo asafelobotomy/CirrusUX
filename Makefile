@@ -12,7 +12,7 @@ LDFLAGS := -s -w $(STAMP)
 # Development only: a fixed token for the local gateway and agent.
 DEV_TOKEN := dev-only-token-not-a-secret-0123456789
 
-.PHONY: all web web-stub build build-go test test-host dev-gateway dev-agent store-site bump clean
+.PHONY: all web web-stub build build-go test lint ci release-local test-host dev-gateway dev-agent store-site bump clean
 
 all: build
 
@@ -54,6 +54,26 @@ DEADCODE    ?= golang.org/x/tools/cmd/deadcode@v0.54.0
 lint: web-stub
 	$(GO) run $(STATICCHECK) ./...
 	scripts/check-deadcode.sh $(GO) $(DEADCODE)
+
+# Everything .github/workflows/test.yml runs, in its order, for when CI
+# can't: the UI build, tests, lint, the race detector, known
+# vulnerabilities, the host scripts and a build. It needs the network (npm,
+# the pinned tools) and what test-host needs.
+GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@v1.9.0
+ci: web test lint
+	$(GO) test -race ./...
+	$(GO) run $(GOVULNCHECK) ./...
+	cd web && npm audit --omit=dev --audit-level=high
+	$(MAKE) test-host
+	$(MAKE) build-go
+	@echo "ci: everything passed"
+
+# Builds a release here when the release workflow can't (see the script).
+# make release-local V=x.y.z            builds into dist/, publishes nothing
+# make release-local V=x.y.z PUBLISH=1  also creates the GitHub release
+release-local:
+	@test -n "$(V)" || { echo "usage: make release-local V=x.y.z [PUBLISH=1]"; exit 1; }
+	scripts/release-local.sh v$(V) $(if $(PUBLISH),--publish)
 
 # The host setup scripts: shellcheck, then each module in a private user
 # namespace (never as real root). The firewall test needs nft.
