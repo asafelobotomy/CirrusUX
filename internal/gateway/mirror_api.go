@@ -63,6 +63,7 @@ func (s *Server) mirrorRoutes(api routes) {
 		}
 	}
 	api.HandleFunc("GET /api/git/mirror", on(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.mirror.view("")) }))
+	api.HandleFunc("GET /api/git/github/repos", on(s.gitHubList))
 	api.HandleFunc("PUT /api/git/mirror/token", on(s.mirrorTokenPut))
 	api.HandleFunc("DELETE /api/git/mirror/token", on(s.mirrorTokenDelete))
 	api.HandleFunc("GET /api/git/repos/{name}/mirror", on(func(w http.ResponseWriter, r *http.Request) {

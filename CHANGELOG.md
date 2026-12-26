@@ -11,6 +11,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 - **Copies to any Git server.** A repository's copy address can be on GitLab, Codeberg, Forgejo, Gitea or any other Git server reached over HTTPS, not only GitHub. Each repository can have its own token, which is sent to that host alone (docs/GIT.md "Another Git server").
 - **Bring in by the clock.** A repository can bring in what its copy elsewhere has every so many hours, only ever forwards, in place of pressing **Bring in**.
+- **Move from GitHub.** **Import → Many from GitHub…** lists an account's repositories, private ones too when the GitHub token is set, and imports the ticked ones one after another. Each can keep GitHub as its copy (docs/GIT.md "Moving a whole account from GitHub").
 - **Push rules.** A push that adds a private key or an access token is refused, with the file and line named; `git push -o allow-secrets` lets one through. A repository can also set a largest file size and blocked file names (docs/GIT.md "Push rules", `CG-212` to `CG-214`).
 - **Notices.** The Repositories page lists builds that failed, copies and timed bring-ins that stopped, and damage a health check found. They can also be posted to an ntfy topic or any address that takes JSON; nothing is sent until an address is set (docs/GIT.md "Notices").
 - **Search across repositories.** The Repositories page has a search box that looks for words in the files of every repository's default branch, and in file names. Each match links to its file (docs/GIT.md "Search and blame").

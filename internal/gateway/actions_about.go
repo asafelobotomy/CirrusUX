@@ -79,6 +79,7 @@ var actionAbouts = map[string]actionAbout{
 	"files_purge":   {About: "Delete a deleted file for good", Args: "trash file", Final: func(a map[string]string) string { return path.Base(a["file"]) }},
 
 	"git_create":         {About: "Make an empty repository", Args: "name [description]", Undo: true},
+	"git_import_github":  {About: "Copy a repository from GitHub, once, signing in with the GitHub token set for copies if there is one. copy=on also sets it as the place the repository is copied to", Args: "name url [copy]", Undo: true},
 	"git_import":         {About: "Copy a repository from an address, once", Args: "name url", Undo: true},
 	"git_rename":         {About: "Rename a repository. Clones need its new address", Args: "name to", Undo: true},
 	"git_delete":         {About: "Delete a repository. It is kept in Deleted repositories", Args: "name", Undo: true},

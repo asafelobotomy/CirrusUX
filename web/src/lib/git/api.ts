@@ -84,6 +84,9 @@ export const readNotices = (): Promise<Notices> => api('/api/git/notices/read', 
 export const testNotices = (): Promise<Notices> => api('/api/git/notices/test', { method: 'POST' });
 export const putNoticeAddress = (url: string, format: string): Promise<Notices> => api('/api/git/notices/address', { method: 'PUT', body: JSON.stringify({ url, format }) });
 export const deleteNoticeAddress = (): Promise<Notices> => api('/api/git/notices/address', { method: 'DELETE' });
+/** One repository GitHub listed; name is what it would be called here. */
+export interface GitHubRepo { name: string; url: string; private?: boolean; fork?: boolean; archived?: boolean; description?: string; kb: number; here?: boolean; odd?: boolean }
+export const listGitHub = (owner: string): Promise<{ repos: GitHubRepo[]; more: boolean; token: boolean }> => api('/api/git/github/repos' + qs({ owner }));
 export const getActivity = (): Promise<GitActivity> => (mode.live ? api('/api/git/activity') : demoActivity.getActivity());
 export const putMe = (me: { name: string; emails: string[] }): Promise<unknown> =>
   mode.live ? api('/api/git/me', { method: 'PUT', body: JSON.stringify(me) }) : demoActivity.putMe(me);

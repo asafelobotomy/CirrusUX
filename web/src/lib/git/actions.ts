@@ -22,6 +22,11 @@ const COPY: Record<string, (a: Args) => Copy> = {
     body: `Copies ${a.url.replace(/\/\/[^/@]+@/, '//')} once. It doesn't stay in sync.`,
     confirmLabel: 'Import', changelog: `Imported ${a.name}`, undo: 'Delete it (it goes to Deleted repositories)',
   }),
+  git_import_github: (a) => ({
+    title: `Import ${a.name} from GitHub?`,
+    body: `Copies ${a.url} once, signing in with the GitHub token if one is set.` + (a.copy === 'on' ? ' Also sets it as the place this repository is copied to.' : " It doesn't stay in sync."),
+    confirmLabel: 'Import', changelog: `Imported ${a.name}`, undo: 'Delete it (it goes to Deleted repositories)',
+  }),
   git_rename: (a) => ({
     title: `Rename ${a.name} to ${a.to}?`, body: `The old address stops working. Point your clones at the new one with git remote set-url.`,
     confirmLabel: 'Rename', changelog: `Renamed repository ${a.name} to ${a.to}`, undo: `Rename it back to ${a.name}`,

@@ -17,6 +17,7 @@
   import CommitCalendar from '../lib/git/CommitCalendar.svelte';
   import ErrorCodes from '../lib/git/ErrorCodes.svelte';
   import NewRepoDialog from '../lib/git/NewRepoDialog.svelte';
+  import ImportGitHub from '../lib/git/ImportGitHub.svelte';
   import Notices from '../lib/git/Notices.svelte';
   import ProfileStrip from '../lib/git/ProfileStrip.svelte';
   import RepoList from '../lib/git/RepoList.svelte';
@@ -30,6 +31,7 @@
   const route = $derived(parseGitRoute(ui.sub));
   const front = $derived(mode.git && code === null && !route.repo);
   let dialog = $state<'create' | 'import' | null>(null);
+  let many = $state(false);
   let list = $state<RepoSummary[] | null>(null);
   let error = $state('');
 
@@ -82,4 +84,5 @@
   </div>
 {/if}
 
-<NewRepoDialog bind:kind={dialog} />
+<NewRepoDialog bind:kind={dialog} onmany={() => (many = true)} />
+<ImportGitHub bind:open={many} />

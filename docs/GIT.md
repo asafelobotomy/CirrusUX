@@ -408,6 +408,17 @@ whoever clones, are refused (`CG-429`). Afterwards, point your clones at the new
 git remote set-url origin https://homeserver.example.ts.net/git/project.git
 ```
 
+### Moving a whole account from GitHub
+
+**Import**, then **Many from GitHub…**, lists the repositories of a GitHub account. Tick the ones you want and they are imported one after another, each under its GitHub name in lower case, each its own line in Activity with its own undo.
+
+- With no GitHub token set, type the account's name: its public repositories are listed. GitHub answers only so many such questions an hour.
+- With the GitHub token set (under **Copy elsewhere** in any repository's Settings), leave the name empty to list your own, private ones included. The token needs read access to their contents. It signs the imports in too, and is never written into Activity.
+- Forks and archived repositories are listed but not ticked. One whose name is already used here, or can't be used here, is skipped.
+- **Keep copying each to GitHub** sets each one's GitHub address as its copy, with the default rule, so GitHub goes on as a copy of what is now kept here.
+
+Branches and tags come over. Issues, pull requests, releases and Actions settings stay on GitHub. Up to 500 repositories are listed.
+
 ## Copying to GitHub
 
 The gateway can push a repository on to GitHub, so GitHub stays a copy of

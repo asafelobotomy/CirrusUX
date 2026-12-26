@@ -310,7 +310,7 @@ func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 func (s *Server) keepRepoOwner(who, action string, args gitArgs) {
 	var err error
 	switch action {
-	case "git_create", "git_import":
+	case "git_create", "git_import", "git_import_github":
 		err = s.people.MadeRepo(who, args["name"])
 	case "git_rename":
 		err = s.people.RenamedRepo(args["name"], args["to"])
