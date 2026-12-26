@@ -4,7 +4,7 @@
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
   import IconTile from '../components/IconTile.svelte';
-  import { chat, askAssistant, suggestions, toolName } from '../state/assistant.svelte';
+  import { chat, askAssistant, suggestions, lookedAt, REPORT_TOOL, toolName } from '../state/assistant.svelte';
   import { ui, assistantModal } from '../state/ui.svelte';
   import { mode, sleeps } from '../api.svelte';
   import { CornerDownLeft, Database, Sparkles, X } from '../icons';
@@ -74,7 +74,8 @@
           <p class:c-bad={m.error}>{m.text}</p>
           {#if m.role === 'assistant' && (m.tools?.length || m.cached)}
             <div class="meta">
-              {#if m.tools?.length}<span class="c-eyebrow">Looked at</span>{#each m.tools as t}<Badge>{toolName(t)}</Badge>{/each}{/if}
+              {#if lookedAt(m.tools).length}<span class="c-eyebrow">Looked at</span>{#each lookedAt(m.tools) as t (t)}<Badge>{toolName(t)}</Badge>{/each}{/if}
+              {#if m.tools?.includes(REPORT_TOOL)}<a class="c-small" href="#/logs/reports">Bug report in Logs</a>{/if}
               {#if m.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}From the last report</Badge>{/if}
             </div>
           {/if}

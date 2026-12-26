@@ -46,6 +46,7 @@ func (s *Server) mcpTools(app MCPApp) []mcp.Tool {
 				return mask(string(b)), err
 			}})
 	}
+	out = append(out, s.mcpReportTool(app))
 	if app.May == mcpFull {
 		out = append(out, s.actionTools(app, snap)...)
 		out = append(out, s.commandTool(app))
