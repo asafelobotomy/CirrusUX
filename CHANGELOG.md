@@ -44,6 +44,18 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Changed
 
+- **One person only, everywhere.** Exactly one account opens the panel, the
+  owner's. If `CIRRUS_ALLOWED_USERS` holds several logins, only the first
+  counts: 0.14.0 let each in as an owner. **Before upgrading, check that
+  yours is first.** The others' passwords, access tokens and old invite
+  links open nothing, and the People page lists them for removal.
+- A Tailscale login added after you made your account with the home network
+  password now opens that same account instead of making a second one.
+- The home network password switches off once you have signed in with the
+  account you made with it. `sudo cirrusux-setup panel-passwd` sets a new one.
+- The Accounts page no longer makes login accounts on the server, or puts a
+  removed one back. Keys, locking and removing stay.
+- `cirrusux-setup init` asks for one login instead of a list.
 - A model on your own network is sent what the chat reads from the server
   as it is, but for passwords and keys, and doesn't count against the daily
   token budget. A hosted service still gets it masked.
@@ -54,6 +66,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- `cirrusux-setup tailscale` added the machine's Tailscale login to the ones
+  that open the panel, beside the owner's. It now only fills in a login when
+  there is none, and says so when the two differ.
 - The assistant no longer sends a temperature with each question, which
   Anthropic's newer models refuse.
 

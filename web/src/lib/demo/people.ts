@@ -50,7 +50,7 @@ function apply(p: Person, e: PersonEdit): void {
 export async function load(): Promise<PeopleInfo> {
   // The panel is for its owner alone, for now. The others are kept to show
   // the page for several people, when that is switched on again.
-  return mode.onePerson ? { ...copy(info), onePerson: true, people: copy(info.people.filter((p) => p.role === 'owner')), requests: [] } : copy(info);
+  return mode.onePerson ? { ...copy(info), onePerson: true, owner: 'alice', people: copy(info.people.filter((p) => p.role === 'owner')), requests: [] } : copy(info);
 }
 export async function add(e: PersonEdit): Promise<Person> {
   const p = person({ id: e.id!, name: e.name ?? '', role: e.role ?? 'member', created: ago(0) });

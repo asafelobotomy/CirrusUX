@@ -56,7 +56,7 @@ func (s *Server) systemPrompt(chat bool) string {
 func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 	client, conn := s.defaultClient()
 	if client == nil {
-		http.Error(w, "No model is set up yet. An owner adds one on the Models page, or in gateway.env (ASSISTANT_PROVIDER, ASSISTANT_MODEL and, for hosted providers, ASSISTANT_API_KEY)", http.StatusServiceUnavailable)
+		http.Error(w, "No model is set up yet. Add one on the Models page, or in gateway.env (ASSISTANT_PROVIDER, ASSISTANT_MODEL and, for hosted providers, ASSISTANT_API_KEY)", http.StatusServiceUnavailable)
 		return
 	}
 	if s.assistantLevel() == "off" {

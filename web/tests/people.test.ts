@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedAreas, folderProblem, idFrom, idProblem, levelFor, names, reaches, standing, STARTS, strangers, strength, strongRules, withLevel, type Person, type Rules } from '../src/lib/people/people.ts';
+import { changedAreas, folderProblem, idFrom, idProblem, leftOver, levelFor, names, reaches, standing, STARTS, strangers, strength, strongRules, withLevel, type Person, type Rules } from '../src/lib/people/people.ts';
 
 const person = (p: Partial<Person>): Person => ({
   id: 'sam', name: 'Sam', role: 'member', perms: {}, folders: [], tailscale: '', fromConfig: false, password: false, mustChange: false,
@@ -83,4 +83,11 @@ it('calls rules strong only when they are', () => {
   assert.equal(strongRules(r, true), false);
   assert.equal(strongRules({ ...r, twoStep: 'optional' }, false), false);
   assert.equal(strongRules({ ...r, twoStep: 'optional' }, false, false), true, 'no address where a password works');
+});
+
+it('lists accounts that open nothing on a panel for one person', () => {
+  const people = [person({ id: 'ana', role: 'owner' }), person({ id: 'bo', role: 'owner' })];
+  assert.deepEqual(leftOver({ people, owner: 'ana' }).map((p) => p.id), ['bo']);
+  assert.deepEqual(leftOver({ people, owner: '' }), []);
+  assert.deepEqual(leftOver({ people }), []);
 });

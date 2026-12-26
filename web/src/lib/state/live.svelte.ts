@@ -66,7 +66,9 @@ export const live = $state({
 /** Why a button is disabled when the agent can't run an action. */
 export const UPDATE_HINT = 'Update CirrusUX on the server to use this';
 
-export const NOT_ALLOWED = "Your account can't do this. An owner can change that on the People page";
+const NOT_ALLOWED = "Your account can't do this. An owner can change that on the People page";
+/** Why the gateway won't have an action. It refuses the owner only what would bring in someone else. */
+export const notAllowed = (): string => (mode.onePerson ? 'CirrusUX is for one person, so the panel makes no new accounts' : NOT_ALLOWED);
 
 /** Whether this action can be asked for: the server's agent knows it, and
  *  the signed-in person may. Always true for sample data. */
@@ -76,4 +78,4 @@ export function agentCan(action: string): boolean {
 
 /** A tooltip for a control that needs the action: why it can't be used, else nothing. */
 export const needsAgent = (action: string): string | undefined =>
-  mode.cannot.includes(action) ? NOT_ALLOWED : agentCan(action) ? undefined : UPDATE_HINT;
+  mode.cannot.includes(action) ? notAllowed() : agentCan(action) ? undefined : UPDATE_HINT;

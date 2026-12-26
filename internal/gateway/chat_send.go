@@ -38,7 +38,7 @@ func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request) {
 		if s.hasModel() {
 			http.Error(w, s.assistantName()+" is switched off for this panel (Settings)", http.StatusForbidden)
 		} else {
-			http.Error(w, "No model is set up yet. An owner adds one on the Models page", http.StatusServiceUnavailable)
+			http.Error(w, "No model is set up yet. Add one on the Models page", http.StatusServiceUnavailable)
 		}
 		return
 	}

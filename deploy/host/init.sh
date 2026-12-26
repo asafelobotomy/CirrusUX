@@ -43,7 +43,7 @@ _ask_ok() {
 }
 _ok_role() { [[ $1 =~ ^([123]|single|server|gateway)$ ]]; }
 _ok_tz() { [[ $1 =~ ^[A-Za-z0-9_+/-]+$ ]] && [ -e "$ROOT/usr/share/zoneinfo/$1" ]; }
-_ok_logins() { [ -z "$1" ] || [[ $1 =~ ^[A-Za-z0-9._@+\ -]+$ ]]; }
+_ok_login() { [ -z "$1" ] || [[ $1 =~ ^[A-Za-z0-9._@+-]+$ ]]; }
 _ok_name() { [[ $1 =~ ^[A-Za-z0-9.-]+$ ]]; }
 _ok_age() { case "$1" in new | none | "") ;; *) [[ $1 =~ ^age1[0-9a-z]{58}$ ]] ;; esac; }
 _ok_iface() { [ -z "$1" ] || { [[ $1 =~ ^[A-Za-z0-9._-]+$ ]] && [ -e "$ROOT/sys/class/net/$1" ]; }; }
@@ -105,17 +105,17 @@ setup_init() {
 	_init_tailscale "$role"
 	if [ "$role" != server ]; then
 		if [ "$ts" = yes ]; then
-			_ask_ok login _ok_logins "not a list of logins (letters, digits and . _ @ + - only)" \
-				"Who may sign in to the panel through Tailscale (logins, space-separated; Enter takes the one in brackets):" "$(ts_login)"
+			_ask_ok login _ok_login "not one login (letters, digits and . _ @ + - only)" \
+				"Your Tailscale login, the only one that opens the panel (Enter takes the one in brackets):" "$(ts_login)"
 			[ -z "$login" ] || { _yes "Publish the panel on your tailnet with tailscale serve?" y && serve=yes; }
 		fi
 		local def_local=n
 		[ "$serve" = yes ] || def_local=y
 		_yes "Open the panel straight from your local network too, with a password of its own (no Tailscale needed)?" "$def_local" && local_access=yes
 		if [ "$serve" = no ] && [ "$local_access" = no ] && [ -z "$login" ]; then
-			_ask_ok login _ok_logins "not a list of logins (letters, digits and . _ @ + - only)" \
-				"Then your own reverse proxy signs people in. Which of its logins may use the panel?"
-			[ -n "$login" ] || die "someone has to be able to sign in: use Tailscale, the local network, or a reverse proxy's logins"
+			_ask_ok login _ok_login "not one login (letters, digits and . _ @ + - only)" \
+				"Then your own reverse proxy signs people in. Your login there, the only one that opens the panel:"
+			[ -n "$login" ] || die "someone has to be able to sign in: use Tailscale, the local network, or a reverse proxy's login"
 		fi
 	fi
 	if [ "$role" = gateway ]; then

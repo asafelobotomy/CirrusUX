@@ -61,7 +61,7 @@ them: yes to Tailscale, and `new` for a backup key.
    and shows a link. Open it on any device and sign in, or make an account;
    setup carries on once the machine has joined. Skip it to use only your
    local network or a reverse proxy.
-3. **Who may sign in, and from where:** your tailnet, your local network
+3. **Your login, and where it works from:** your tailnet, your local network
    with a password of its own, or both.
 4. **Apps, media folder, fail2ban and the virus scan.**
 5. **Backups:** `new` makes an encryption key and shows its private half
@@ -356,7 +356,7 @@ gateway's own local address (below):
   only reach TCP can use 127.0.0.1:8064 without `CIRRUS_SOCKET`.
 
 The login in `CIRRUS_ALLOWED_USERS` is the owner's, and the panel is for
-that one person for now ([PEOPLE.md](PEOPLE.md)). Others get 403. Over HTTPS the browser offers
+that one person ([PEOPLE.md](PEOPLE.md)). Anyone else gets 403. Over HTTPS the browser offers
 to install CirrusUX as an app.
 
 ### Without Tailscale: the local address

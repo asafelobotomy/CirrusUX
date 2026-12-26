@@ -3,8 +3,10 @@ package gateway
 import (
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"cirrusux/internal/people"
 )
@@ -102,10 +104,73 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 	if w := do(front, "GET", "/api/me", "", ts); w.Code != 200 {
 		t.Errorf("after: %d", w.Code)
 	}
-	// The shared password can't make another.
+	// The home network password went off with that first sign-in.
 	b = newBrowser(t, h)
-	b.post("/signin", "shared", "1", "username", "local", "password", testPassword)
+	if code, _ := b.post("/signin", "shared", "1", "username", "local", "password", testPassword); code == 200 {
+		t.Error("the home network password still opens the panel")
+	}
+	// Root's new one works, and can't make another account.
+	if err := SetLocalPassword(s.cfg.DataDir, "a new home password"); err != nil {
+		t.Fatal(err)
+	}
+	b = newBrowser(t, h)
+	if _, got := b.post("/signin", "shared", "1", "username", "local", "password", "a new home password"); got != "signed in" {
+		t.Fatal(got)
+	}
 	if code, _ := b.api("POST", "/api/me/account", `{"id":"bo","password":"`+samPassword+`"}`); code != http.StatusConflict {
 		t.Errorf("a second account: %d", code)
+	}
+}
+
+// Two logins in the settings: the second one's header, password, token and
+// old invitation all open nothing.
+func TestSecondLoginOpensNothing(t *testing.T) {
+	cfg := testConfig()
+	cfg.DataDir, cfg.AllowedUsers = t.TempDir(), []string{"ana@example.com", "bo@example.com"}
+	st := people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers, false) // as 0.14.0 left it
+	hash, err := HashLocalPassword(samPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Update("bo@example.com", func(p *people.Person) error {
+		p.Password, p.Invite = hash, &people.Invite{Hash: hashToken("old-link"), Expires: time.Now().Add(time.Hour)}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg.ManyPeople, cfg.Local = false, LocalConfig{Listen: ":8443", User: "local", Allow: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}}
+	s, h := newTestServerWith(t, cfg)
+	for login, want := range map[string]int{"ana@example.com": 200, "bo@example.com": 403} {
+		if w := do(h, "GET", "/api/me", "", map[string]string{"Tailscale-User-Login": login}); w.Code != want {
+			t.Errorf("%s: %d", login, w.Code)
+		}
+	}
+	if _, ok := s.accessNow("bo@example.com"); ok {
+		t.Error("the second login's tokens would still work")
+	}
+	b := newBrowser(t, s.LocalHandler())
+	if code, got := b.post("/signin", "username", "bo@example.com", "password", samPassword); code != http.StatusForbidden {
+		t.Error(code, got)
+	}
+	if code, _ := b.post("/join/old-link", "new", "another long password", "again", "another long password"); code != http.StatusNotFound {
+		t.Errorf("an old invitation: %d", code)
+	}
+}
+
+// The panel makes no login accounts on the server, and offers no undo that would.
+func TestNoNewServerAccounts(t *testing.T) {
+	s, h := onePanel(t, "owner@example.com")
+	if err := s.store.SaveSnapshot(accessSnap()); err != nil {
+		t.Fatal(err)
+	}
+	if w := do(h, "POST", "/api/actions", `{"action":"account_create","args":{"user":"dave","role":"user"}}`, actor); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "one person") {
+		t.Error(w.Code, w.Body)
+	}
+	if w := do(h, "GET", "/api/me", "", actor); !strings.Contains(w.Body.String(), `"cannot":["account_create"]`) {
+		t.Error(w.Body)
+	}
+	s.record(AuditEntry{Who: "x", What: "Removed the account dave", Undo: "Undo", UndoAction: &ActionReq{Action: "account_create", Args: map[string]string{"user": "dave", "role": "user"}}})
+	if w := do(h, "GET", "/api/changelog", "", actor); strings.Contains(w.Body.String(), "account_create") {
+		t.Error("the log offers to make an account again")
 	}
 }

@@ -136,6 +136,20 @@ var manyOnly = map[string]bool{
 	"POST /api/people": true, "POST /api/people/{id}/invite": true, "PUT /api/people/roles": true, "DELETE /api/people/requests/{login}": true,
 }
 
+// manyOnlyAction reports an action that would bring in someone new, on a
+// panel for one person: making a login account on the server.
+func (s *Server) manyOnlyAction(action string) bool {
+	return s.people.One && action == "account_create"
+}
+
+// refusal says why mayAct refused an action.
+func (s *Server) refusal(action string) string {
+	if s.manyOnlyAction(action) {
+		return "CirrusUX is for one person, so the panel makes no new accounts. On the server, sudo adduser NAME does"
+	}
+	return mayNot
+}
+
 const mayNot = "Your account can't do that. An owner can change it on the People page."
 
 // routes registers /api/ handlers, each behind what its line above asks for.
@@ -225,6 +239,9 @@ func allFiles(_ *Server, a people.Access, _ map[string]string) bool {
 }
 
 func (s *Server) mayAct(a people.Access, q ActionReq) bool {
+	if s.manyOnlyAction(q.Action) {
+		return false
+	}
 	if a.Owner() {
 		return true
 	}
@@ -275,7 +292,13 @@ const areaPeople = "people"
 func (s *Server) auditFor(a people.Access, n int) []AuditEntry {
 	list := s.store.RecentAudit(auditKeep)
 	if a.Owner() {
-		return list[:min(n, len(list))]
+		list = slices.Clone(list[:min(n, len(list))])
+		for i := range list {
+			if u := list[i].UndoAction; u != nil && s.manyOnlyAction(u.Action) {
+				list[i].Undo, list[i].UndoAction = "", nil
+			}
+		}
+		return list
 	}
 	out := []AuditEntry{}
 	for _, e := range list {

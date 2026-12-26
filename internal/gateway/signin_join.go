@@ -14,6 +14,9 @@ import (
 
 // invited finds whose link a token is.
 func (s *Server) invited(token string) (people.Person, bool) {
+	if s.people.One {
+		return people.Person{}, false // a link from when there were more people
+	}
 	h := hashToken(token)
 	for _, p := range s.people.People() {
 		if p.Invite != nil && p.Invite.Hash == h && time.Now().Before(p.Invite.Expires) && p.Active(time.Now()) {
