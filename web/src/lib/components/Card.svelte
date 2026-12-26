@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  let { title, subtitle, actions, children, pad = true, tone }: {
-    title?: string; subtitle?: string; actions?: Snippet; children?: Snippet; pad?: boolean;
+  import Info from './Info.svelte';
+  let { title, subtitle, info, actions, children, pad = true, tone }: {
+    title?: string; subtitle?: string; /** A tip after the title (docs/WORDING.md). */ info?: string; actions?: Snippet; children?: Snippet; pad?: boolean;
     /** Tints the border: something to look at, or a card that can destroy things. */
     tone?: 'warn' | 'bad' | 'sleep';
   } = $props();
@@ -11,7 +12,7 @@
   {#if title || actions}
     <header>
       <div class="t">
-        {#if title}<h2>{title}</h2>{/if}
+        {#if title}<h2>{title}{#if info}{' '}<Info text={info} about={title} />{/if}</h2>{/if}
         {#if subtitle}<p>{subtitle}</p>{/if}
       </div>
       {#if actions}<div class="act">{@render actions()}</div>{/if}

@@ -52,7 +52,7 @@
     const v = token.trim();
     ask({
       title: `${view?.tokenSet ? 'Replace' : 'Set'} the GitHub token?`,
-      body: 'The gateway signs in to GitHub with it to copy repositories there, and sends it nowhere else. Give it write access to the contents of only the repositories you copy. It is kept on the gateway and never shown again.',
+      body: 'Used only to copy repositories to GitHub. It needs write access to the contents of those repositories, and no more. Never shown again.',
       command: 'set_github_token value=(hidden)',
       confirmLabel: view?.tokenSet ? 'Replace' : 'Save',
       changelog: `${view?.tokenSet ? 'Replaced' : 'Set'} the GitHub token for copies`,
@@ -114,7 +114,7 @@
   function bringIn() {
     ask({
       title: `Bring ${repo.name} in from ${where}?`,
-      body: `The gateway fetches ${view?.repo?.url} once, now. Branches ${where} has moved ahead are moved forward here, and branches and tags only ${where} has are added. Nothing here is overwritten or deleted: where the two differ, this server's stays and you are told.`,
+      body: `Fetches ${view?.repo?.url} once. New commits, branches and tags are added. Nothing here is overwritten or deleted: where the two differ, this server's stays.`,
       command: `bring_in_from_github repo=${repo.name}`,
       confirmLabel: 'Bring in',
       changelog: `Brought in what ${where} has of ${repo.name} and this server lacks`,
@@ -129,7 +129,7 @@
   function copyNow() {
     ask({
       title: `Copy ${repo.name} to ${where} now?`,
-      body: `Everything ${where} doesn't have yet is pushed to ${view?.repo?.url}, whatever the builds say. Nothing there is overwritten or deleted.`,
+      body: `Pushes what's missing to ${view?.repo?.url}, even if builds failed. Nothing there is overwritten or deleted.`,
       command: `copy_to_github repo=${repo.name}`,
       confirmLabel: 'Copy now',
       changelog: `Asked for a copy of ${repo.name} now`,
@@ -142,14 +142,14 @@
   }
 </script>
 
-<Card title="Copy elsewhere" subtitle="Off unless you set it. The gateway pushes this repository to GitHub or another Git server, and never overwrites or deletes anything there.">
+<Card title="Copy elsewhere" subtitle="To GitHub or another Git server. Never overwrites or deletes anything there.">
   <form class="c-stack" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_mirror', args: { name: repo.name, url, ...ruleArgs(url ? rule : '', hours), pull: url && pull > 0 ? String(pull) : '' } }, reload); }}>
     <label class="c-field">Address<input class="c-input mono" bind:value={url} placeholder="https://github.com/owner/repository" spellcheck="false" autocomplete="off" disabled={!all} /></label>
-    {#if url && !validRemoteURL(url)}<p class="c-warn c-small">Write it as https://host/owner/repository, with no name or password in it.</p>{/if}
+    {#if url && !validRemoteURL(url)}<p class="c-warn c-small">Use https://host/owner/repository, with no name or password in it.</p>{/if}
     {#if saved && url && validRemoteURL(url) && place(url) !== place(saved) && view?.ownSet}<p class="c-warn c-small">Saving this deletes the token set for {where}, which is another host.</p>{/if}
     <fieldset class="opts" disabled={!all || !url}>
       <legend class="sr-only">When to copy</legend>
-      <label><input type="radio" bind:group={rule} value="" />As set for every repository: {ruleWords(view?.default.mode || 'off', view?.default.hours ?? 0)}</label>
+      <label><input type="radio" bind:group={rule} value="" />Default: {ruleWords(view?.default.mode || 'off', view?.default.hours ?? 0)}</label>
       {#each MODES as m (m.value)}<label><input type="radio" bind:group={rule} value={m.value} />{m.label}</label>{/each}
     </fieldset>
     {#if rule === 'timer' && url}<label class="c-field hours">Hours between copies<input class="c-input" type="number" min="1" max="720" bind:value={hours} /></label>{/if}
@@ -166,7 +166,7 @@
       <Button type="submit" disabled={ownToken.trim().length < 8}>Save…</Button>{#if view?.ownSet}<Button variant="danger" onclick={dropOwn}>Delete…</Button>{/if}
     </form>
   {/if}
-  {#if saved && !view?.canCopy}<p class="c-warn c-small">No token is set for {where}, so nothing is copied yet.</p>{/if}
+  {#if saved && !view?.canCopy}<p class="c-warn c-small">To start copying, add a token for {where}.</p>{/if}
   {#if view?.pullError}<p class="c-warn c-small">The last timed bring-in failed: <CodeText text={view.pullError} /></p>
   {:else if view?.lastPull && view.repo?.pull}<p class="muted c-small">Last checked for new commits {fmtAgo(new Date(view.lastPull))}.</p>{/if}
   {#if view?.error}<p class="c-warn c-small">The last copy failed: <CodeText text={view.error} /></p>
@@ -174,7 +174,7 @@
 </Card>
 
 {#if all}
-  <Card title="Copies to GitHub, for every repository" subtitle="The rule for repositories with a GitHub address and no rule of their own, and the token the gateway signs in with.">
+  <Card title="Copies to GitHub" subtitle="The default for every repository with an address, and the GitHub token.">
     <div class="c-grid" style="--min: 300px">
       <form class="c-tight" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_mirror_default', args: ruleArgs(defMode, defHours) }, reload); }}>
         <label class="c-field">When to copy<select class="c-input" bind:value={defMode}>{#each MODES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}</select></label>
@@ -182,7 +182,7 @@
         <div><Button type="submit" disabled={!defChanged || (defMode === 'timer' && !validHours(defHours))}>Save…</Button></div>
       </form>
       <form class="c-tight" onsubmit={(e) => { e.preventDefault(); if (token.trim().length >= 20) saveToken(); }}>
-        <label class="c-field">GitHub token{view?.tokenSet ? `, set ${fmtDay(new Date(view.tokenSet))}` : ''}<input class="c-input mono" type="password" bind:value={token} placeholder={view?.tokenSet ? 'A new one, to replace it' : ''} autocomplete="off" /></label>
+        <label class="c-field">GitHub token{view?.tokenSet ? `, set ${fmtDay(new Date(view.tokenSet))}` : ''}<input class="c-input mono" type="password" bind:value={token} placeholder={view?.tokenSet ? 'New token' : ''} autocomplete="off" /></label>
         <div class="c-row"><Button type="submit" disabled={token.trim().length < 20}>Save…</Button>{#if view?.tokenSet}<Button variant="danger" onclick={dropToken}>Delete…</Button>{/if}</div>
       </form>
     </div>

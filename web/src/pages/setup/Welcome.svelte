@@ -21,33 +21,33 @@
   const rows = $derived(h?.managed ? [
     { name: 'Time zone', value: h.tz || mode.tz, mono: true, on: true },
     { name: 'Who may open this panel', value: v.tailscale.on ? 'You, through Tailscale' : 'Your home network, with a password', on: true },
-    h.backups ? { name: 'Backups are encrypted', value: h.keyEnd ? `With your age key ending …${h.keyEnd}` : 'With your age key', on: true } : { name: 'Backups', value: 'Not set up. They need a key to encrypt with, made in the terminal.', on: false },
+    h.backups ? { name: 'Backups are encrypted', value: h.keyEnd ? `With your age key ending …${h.keyEnd}` : 'With your age key', on: true } : { name: 'Backups', value: 'Not set up. Make a key in the terminal first.', on: false },
     h.firewall ? { name: 'Firewall', value: `Only your home network${v.tailscale.on ? ' and your tailnet' : ''} can reach ${mode.server}`, on: true } : { name: 'Firewall', value: 'Not set up', on: false },
     ...(h.mediaRoots?.length ? [{ name: h.mediaRoots.length > 1 ? 'Media folders' : 'Media folder', value: h.mediaRoots.join(', '), mono: true, on: true }] : []),
   ] : []);
 
   const LEFT = [
-    { icon: Palette, name: 'Preferences.', text: 'How the panel looks and what the assistant may see.' },
-    { icon: Users, name: 'Your sign-in.', text: 'Tailscale, a password and two-step codes, for you alone.' },
-    { icon: Server, name: 'Server.', text: 'When it sleeps, backs up and checks for updates.' },
-    { icon: LayoutGrid, name: 'Pages and apps.', text: 'Which parts of CirrusUX to turn on, and a first app or two.' },
+    { icon: Palette, name: 'Preferences.', text: 'Look and assistant.' },
+    { icon: Users, name: 'Your sign-in.', text: 'Tailscale, password and codes.' },
+    { icon: Server, name: 'Server.', text: 'Sleep, backups and update checks.' },
+    { icon: LayoutGrid, name: 'Pages and apps.', text: 'Optional pages and first apps.' },
   ];
 </script>
 
 {#if h}
   <Head title={again ? `Set up ${mode.server} again` : `Welcome. ${mode.server} is connected.`}
-    lede={again ? 'Every answer starts from how things are now. Change what you like and leave the rest.' : 'CirrusUX is installed and the panel can reach your server. A few choices are left before you start using it.'} />
+    lede={again ? 'Change what you like and leave the rest.' : 'A few choices are left.'} />
 {:else}
-  <Head title="Welcome. Waiting for {mode.server}." lede="CirrusUX is installed. The panel is waiting for the server's first report, which can take a minute. You can start already." />
+  <Head title="Welcome. Waiting for {mode.server}." lede="Its first report can take a minute. You can start now." />
 {/if}
 
 {#if h && !h.managed}
   <Note title="{mode.server} wasn't set up with cirrusux-setup init" tone="warn">
-    <span>Its schedules and optional pages are changed in the terminal. Your preferences, sign-in and apps can be set up here.</span>
+    <span>Change its schedules and optional pages in the terminal. Do the rest here.</span>
   </Note>
 {/if}
 {#if rows.length}
-  <Card title="Already done" subtitle="These were answered when CirrusUX was installed in the terminal, so they aren't asked again.">
+  <Card title="Already done" subtitle="Set when CirrusUX was installed.">
     <ul class="c-list">
       {#each rows as r (r.name)}
         <li>
@@ -60,7 +60,7 @@
   </Card>
 {/if}
 
-<Card title="What's left" subtitle="Four short steps, then a last look. Each can be skipped, and changed later.">
+<Card title="What's left" subtitle="Four short steps. You can skip any of them.">
   <div class="c-grid">
     {#each LEFT as l (l.name)}
       <p class="c-note"><l.icon /><span><strong>{l.name}</strong> {l.text}</span></p>

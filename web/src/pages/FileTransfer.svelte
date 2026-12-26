@@ -56,62 +56,62 @@
 </script>
 
 <div class="c-page">
-  <PageHead {title} lede={ftps ? 'Files come and go over SFTP and FTPS, both encrypted, or through this panel.' : 'Files come and go over SFTP, which is encrypted, or through this panel.'}>
+  <PageHead {title} lede={ftps ? 'Over SFTP, FTPS or this panel.' : 'Over SFTP or this panel.'}>
     {#snippet actions()}{#if has('files')}
-      <Button onclick={() => go('file-manager')}>{#snippet icon()}<Folder />{/snippet}Open the file manager</Button>
-      {#if can('files', 'all')}<Button variant="primary" onclick={() => go('file-manager')} title="Choose the folder first, then Upload">{#snippet icon()}<Upload />{/snippet}Send a file</Button>{/if}
+      <Button onclick={() => go('file-manager')}>{#snippet icon()}<Folder />{/snippet}File manager</Button>
+      {#if can('files', 'all')}<Button variant="primary" onclick={() => go('file-manager')}>{#snippet icon()}<Upload />{/snippet}Upload</Button>{/if}
     {/if}{/snippet}
   </PageHead>
 
   {#if !awake}<NeedsServer what="SFTP and FTPS transfers are" />{/if}
   {#if awake && ssh?.installed && ssh.sftp && ssh.sftpLogs === false}
-    <Card tone="warn" title="SFTP doesn't write down what it moves">
-      <p class="muted">So the history has only FTPS and this panel's own transfers. In <code>/etc/ssh/sshd_config</code> on {mode.server}, change the <code>Subsystem sftp</code> line to this, then run <code>sudo systemctl reload ssh</code>:</p>
-      <CodeLine text="Subsystem sftp internal-sftp -l INFO" label="Copy the line" />
+    <Card tone="warn" title="SFTP transfers aren't recorded">
+      <p class="muted">To record them, edit <code>/etc/ssh/sshd_config</code> on {mode.server}: change the <code>Subsystem sftp</code> line to this, then run <code>sudo systemctl reload ssh</code>:</p>
+      <CodeLine text="Subsystem sftp internal-sftp -l INFO" label="Copy line" />
     </Card>
   {/if}
-  {#if error}<p class="c-note c-warn" role="alert"><TriangleAlert />The server's own transfer history didn't load: {error}</p>{/if}
+  {#if error}<p class="c-note c-warn" role="alert"><TriangleAlert />Couldn't load the server's transfers: {error}</p>{/if}
 
   <div class="over">
-    <Card title="This week" subtitle={busiest.files ? `How much moved each day. ${dayName(busiest.start)} was the busiest, at ${fmtBytes(busiest.received + busiest.sent, true)}.` : 'Nothing moved in the last seven days.'}><WeekChart {days} /></Card>
+    <Card title="This week" subtitle={busiest.files ? `Busiest: ${dayName(busiest.start)}, ${fmtBytes(busiest.received + busiest.sent, true)}.` : 'Nothing in the last 7 days.'}><WeekChart {days} /></Card>
     <div class="stats">
       <Card><div class="c-stat"><h3 class="c-eyebrow">Today</h3><strong>{plural(ok.length, 'file')}</strong><span>{ok.filter((t) => t.received).length} received, {ok.filter((t) => !t.received).length} sent</span></div></Card>
-      <Card><div class="c-stat"><h3 class="c-eyebrow">Moved today</h3><strong>{fmtBytes(ok.reduce((n, t) => n + t.bytes, 0), true, true)}</strong><span>{ok.length ? `By ${[...new Set(ok.map((t) => t.who))].slice(0, 3).join(', ')}` : 'By nobody yet'}</span></div></Card>
+      <Card><div class="c-stat"><h3 class="c-eyebrow">Moved today</h3><strong>{fmtBytes(ok.reduce((n, t) => n + t.bytes, 0), true, true)}</strong><span>{ok.length ? `By ${[...new Set(ok.map((t) => t.who))].slice(0, 3).join(', ')}` : 'Nothing yet'}</span></div></Card>
       <Card><div class="c-stat"><h3 class="c-eyebrow">This week</h3><strong>{fmtBytes(days.reduce((n, d) => n + d.received + d.sent, 0), true, true)}</strong><span>In {plural(days.reduce((n, d) => n + d.files, 0), 'file')} since {fmtDay(days[0].start)}</span></div></Card>
       <Card tone={failed.length ? 'bad' : undefined}><div class="c-stat"><h3 class="c-eyebrow">Failed this week</h3><strong>{failed.length ? plural(failed.length, 'transfer') : 'None'}</strong><span class="c-wrap">{failed.length ? failed[0].path.split('/').pop() : 'Everything got through'}</span></div></Card>
     </div>
   </div>
 
-  {#if list}<TransferTable {list} note="Every file that came in or went out, newest first, as far back as the server's log goes." />{:else}<p class="muted">Looking…</p>{/if}
+  {#if list}<TransferTable {list} note="As far back as the server's log goes." />{:else}<p class="muted">Loading…</p>{/if}
   {#if drives.length}<ReachTable {drives} access={acc} />{/if}
 
   {#if !acc || !ssh}
-    <Card title="SFTP and FTPS"><p class="muted">{mode.server} hasn't reported its SSH and FTPS settings. Set <code>ACCESS=yes</code> in <code>/etc/cirrusux/helper.env</code> on it.</p></Card>
+    <Card title="SFTP and FTPS"><p class="muted">To see these, set <code>ACCESS=yes</code> in <code>/etc/cirrusux/helper.env</code> on {mode.server}.</p></Card>
   {:else}
     <div class="c-grid" style:--min="340px">
       <Card>
         <div class="c-between"><h2>SFTP <Badge tone={!ssh.installed || !ssh.sftp ? 'neutral' : ssh.running ? 'ok' : 'bad'}>{!ssh.installed || !ssh.sftp ? 'Not set up' : ssh.running ? 'On' : 'Stopped'}</Badge></h2>
-          {#if mode.terminal && sftpUsers.length && can('terminal', 'allowed')}<Button size="sm" onclick={() => go('terminal', 'sftp/' + sftpUsers[0].name)}>{#snippet icon()}<SquareTerminal />{/snippet}Open it here</Button>{/if}</div>
+          {#if mode.terminal && sftpUsers.length && can('terminal', 'allowed')}<Button size="sm" onclick={() => go('terminal', 'sftp/' + sftpUsers[0].name)}>{#snippet icon()}<SquareTerminal />{/snippet}Open here</Button>{/if}</div>
         {#if !ssh.installed || !ssh.sftp}<p class="muted">{ssh.installed ? 'sshd has no SFTP subsystem.' : "OpenSSH server isn't installed."}</p>
         {:else if sftpUsers.length}
-          {#each sftpUsers as u (u.name)}<CodeLine text={sftpURL(u.name)} label="Copy the address" />{/each}
+          {#each sftpUsers as u (u.name)}<CodeLine text={sftpURL(u.name)} label="Copy address" />{/each}
           <p class="c-small muted">Over SSH, port {port}. Same logins and keys as <a href="#/accounts">Accounts</a>. Works with FileZilla, WinSCP, Cyberduck and <code>sftp</code>.</p>
         {:else}<p class="muted">No account may log in over SSH yet: add a key on the <a href="#/accounts">Accounts</a> page.</p>{/if}
       </Card>
       <Card tone={ftps && (ftps.tls !== 3 || ftps.anonymous) ? 'bad' : undefined}>
         <h2>FTPS <Badge tone={!ftps ? 'neutral' : ftps.running ? 'ok' : 'bad'}>{!ftps ? 'Not set up' : ftps.running ? 'On' : 'Stopped'}</Badge></h2>
-        {#if !ftps}<p class="muted">For scanners and cameras that don't speak SFTP. To add it, set <code>FTPS_USER</code> and <code>FTPS_HOME</code> in host.env and run <code>sudo cirrusux-setup apply ftps</code>.</p>
+        {#if !ftps}<p class="muted">For scanners and cameras without SFTP. To add it, set <code>FTPS_USER</code> and <code>FTPS_HOME</code> in host.env and run <code>sudo cirrusux-setup apply ftps</code>.</p>
         {:else}
-          {#if ftps.tls !== 3}<p class="c-bad">Passwords and files can cross the network unencrypted. Run <code>sudo cirrusux-setup apply ftps</code> to require TLS again.</p>{/if}
-          {#if ftps.anonymous}<p class="c-bad">Anyone can log in without a password. Run <code>sudo cirrusux-setup apply ftps</code> to turn that off.</p>{/if}
-          {#if ftps.userSet}<CodeLine text="ftpes://{ftps.user}@{mode.serverHost}" label="Copy the address" />{:else}<p class="muted">Choose its password on the server: <code>sudo cirrusux-setup ftps-passwd</code>. The panel never handles it.</p>{/if}
+          {#if ftps.tls !== 3}<p class="c-bad">Passwords and files can be sent unencrypted. Run <code>sudo cirrusux-setup apply ftps</code> to fix this.</p>{/if}
+          {#if ftps.anonymous}<p class="c-bad">Anyone can log in without a password. Run <code>sudo cirrusux-setup apply ftps</code> to stop this.</p>{/if}
+          {#if ftps.userSet}<CodeLine text="ftpes://{ftps.user}@{mode.serverHost}" label="Copy address" />{:else}<p class="muted">Set its password on the server: <code>sudo cirrusux-setup ftps-passwd</code>.</p>{/if}
           <p class="c-small muted">{ftps.tls === 3 ? 'TLS required, port 21.' : 'Port 21.'}{ftps.passivePorts ? ` Data on ports ${ftps.passivePorts.replace(' ', ' to ')}.` : ''} For scanners and cameras.</p>
-          {#if ftps.certSha256}<details class="c-small muted"><summary>Fingerprint starts <code>{ftps.certSha256.slice(0, 11)}</code>, ends <code>{ftps.certSha256.slice(-5)}</code></summary><p>The certificate is self-signed, so your client asks the first time. Accept it only if it shows <code class="c-wrap">{ftps.certSha256}</code></p></details>{/if}
+          {#if ftps.certSha256}<details class="c-small muted"><summary>Fingerprint starts <code>{ftps.certSha256.slice(0, 11)}</code>, ends <code>{ftps.certSha256.slice(-5)}</code></summary><p>Your app asks about the certificate the first time. Accept it only if it shows <code class="c-wrap">{ftps.certSha256}</code></p></details>{/if}
         {/if}
       </Card>
     </div>
   {/if}
-  <p class="c-note"><Lock />Plain FTP is never offered. It sends passwords as they are.</p>
+  <p class="c-note"><Lock />Plain FTP isn't offered: it sends passwords unencrypted.</p>
 </div>
 
 <style>

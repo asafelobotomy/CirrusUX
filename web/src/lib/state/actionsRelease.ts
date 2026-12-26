@@ -16,7 +16,7 @@ const installOf = (w: Where) => (w === 'server' ? live.install : release.gateway
 
 /** What restarts, so the owner knows the panel may go quiet for a moment. */
 function restarts(w: Where): string {
-  if (w === 'gateway' || mode.setup === 'single') return ' The panel restarts with it and is out of reach for a moment; reload the page afterwards.';
+  if (w === 'gateway' || mode.setup === 'single') return ' The panel restarts: reload the page after a moment.';
   return '';
 }
 
@@ -35,13 +35,13 @@ export function confirmSelfUpgrade(w: Where, version: string): void {
   if (offline(w === 'server' ? 'self_upgrade' : undefined)) return;
   const name = nameOf(w);
   const from = installOf(w)?.current ?? 'the release in use';
-  const both = w === 'server' && mode.setup === 'single' ? ' (the gateway runs there too)' : '';
+  
   const label = `Started upgrading CirrusUX on ${name} to ${version}`;
   ask({
     title: `Upgrade CirrusUX on ${name} to ${version}?`,
     body:
-      `Downloads CirrusUX ${version} from GitHub on ${name}${both}, checks its signature and checksum, and applies it as cirrusux-setup would at a terminal: ` +
-      `new programs, service files and sudo rules, and its services restart. Your settings and data stay as they are.${restarts(w)}${w === 'server' ? d3() : ''}`,
+      `Downloads it from GitHub, checks its signature, installs it and restarts its services. ` +
+      `Your settings and data are kept.${restarts(w)}${w === 'server' ? d3() : ''}`,
     command: `cirrusux-helper self-upgrade ${version} (cirrusux-setup upgrade ${version} -y)`,
     undo: `Go back to ${from} (cirrusux-setup rollback)`,
     confirmLabel: 'Upgrade',
@@ -57,11 +57,11 @@ export function confirmUpgradeBoth(version: string): void {
   ask({
     title: `Upgrade CirrusUX on both machines to ${version}?`,
     body:
-      `Each machine downloads CirrusUX ${version} from GitHub, checks its signature and checksum, and applies it as cirrusux-setup would at a terminal. ` +
-      `Your settings and data stay as they are.${restarts('gateway')}`,
-    will: [`${mode.server} starts first`, `${mode.gateway} follows once ${mode.server} has begun; if ${mode.server} can't, ${mode.gateway} is left alone`],
+      `Each machine downloads it from GitHub, checks its signature, installs it and restarts its services. ` +
+      `Your settings and data are kept.${restarts('gateway')}`,
+    will: [`${mode.server} goes first`, `${mode.gateway} follows, unless ${mode.server} fails`],
     command: `cirrusux-helper self-upgrade ${version}, on ${mode.server} and then ${mode.gateway}`,
-    undo: 'Go back on each machine from this page (cirrusux-setup rollback)',
+    undo: 'Go back on this page, one machine at a time (cirrusux-setup rollback)',
     confirmLabel: 'Upgrade both',
     changelog: label,
     run: async () => {
@@ -85,10 +85,10 @@ export function confirmSelfRollback(w: Where): void {
   const inst = installOf(w);
   const label = `Started putting CirrusUX on ${name} back to the release before`;
   ask({
-    title: `Put CirrusUX on ${name} back to ${inst?.previous}?`,
+    title: `Go back to CirrusUX ${inst?.previous} on ${name}?`,
     body:
-      `Switches ${name} from ${inst?.current} back to ${inst?.previous}, which is still unpacked there, and applies it: nothing is downloaded. ` +
-      `Your settings and data stay as they are.${restarts(w)}${w === 'server' ? d3() : ''}`,
+      `Replaces ${inst?.current}. Nothing is downloaded. ` +
+      `Your settings and data are kept.${restarts(w)}${w === 'server' ? d3() : ''}`,
     command: 'cirrusux-helper self-rollback (cirrusux-setup rollback -y)',
     undo: `Go back again, to ${inst?.current}`,
     confirmLabel: 'Go back',

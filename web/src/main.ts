@@ -37,10 +37,10 @@ function unreachable(el: HTMLElement, why: string): void {
   const h = document.createElement('h1');
   h.textContent = "Can't reach the gateway";
   const p = document.createElement('p');
-  p.textContent = 'The panel loaded, but the gateway behind it gave no usable answer, so there is nothing real to show. It may be restarting, or it may not accept this sign-in.';
+  p.textContent = 'It may be restarting, or it may not accept this sign-in.';
   const detail = document.createElement('p');
   detail.style.opacity = '0.7';
-  detail.textContent = `What it said: ${why}`;
+  detail.textContent = `Error: ${why}`;
   const again = document.createElement('button');
   again.type = 'button';
   again.textContent = 'Try again';

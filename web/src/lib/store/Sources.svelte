@@ -24,9 +24,9 @@
   };
 </script>
 
-<Card title="Where apps come from" subtitle="Catalogues {mode.server} trusts, besides the apps built into CirrusUX. Adding one is done on the server itself, by an administrator.">
+<Card title="App sources" subtitle="Catalogues {mode.server} trusts, besides the built-in apps." info="A new source can only be added on the server itself, so nobody can do it through the panel.">
   {#if !store.sources.list.length}
-    <p class="muted">Only the built-in apps: {mode.server} hasn't reported any sources{store.host ? '' : ' yet'}.</p>
+    <p class="muted">Built-in apps only.</p>
   {:else}
     <ul class="c-list">
       {#each store.sources.list as s (s.name)}
@@ -45,12 +45,12 @@
   {/if}
   {#if can('apps', 'all')}
     <details class="add">
-      <summary>Look at a new catalogue</summary>
+      <summary>Check a new source</summary>
       <AddSource />
-      <p class="c-small faint">To stop trusting one, take it out of <code>STORE_SOURCES</code> and apply the store module again. <code>STORE_OFFICIAL=no</code> leaves CirrusStore's own catalogue out.</p>
+      <p class="c-small faint">To remove one, take it out of <code>STORE_SOURCES</code> and apply the store module again. For CirrusStore's own, set <code>STORE_OFFICIAL=no</code>.</p>
     </details>
   {/if}
-  <p class="c-note"><Info />The panel can check a catalogue, but it can't make {mode.server} trust one, on purpose.</p>
+  <p class="c-note"><Info />Sources are added on {mode.server} itself, not here.</p>
 </Card>
 
 <style>

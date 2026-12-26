@@ -58,7 +58,7 @@
 
   const href = (p: string) => gitHref({ repo: repo.name, tab: 'files', ref, path: p || undefined });
   const icons = { folder: Folder, file: FileText, link: File, submodule: FolderGit2 };
-  const PUSH = { off: 'Only by hand', wait: 'On every push', wake: 'On every push, waking the server' };
+  const PUSH = { off: 'By hand', wait: 'On every push', wake: 'On every push, waking the server' };
   const PROTECT = { default: "can't be rewritten", all: 'No branch can be rewritten', off: 'Nothing' };
 </script>
 
@@ -67,7 +67,7 @@
     <div class="c-between">
       <RefPicker {repo} {ref} tab="files" />
       {#if mode.live}
-        <Menu label="Download everything at {ref}" items={[{ label: 'Download as .zip', icon: Download, run: () => (location.href = archiveUrl(repo.name, ref, 'zip')) }, { label: 'Download as .tar.gz', icon: Download, run: () => (location.href = archiveUrl(repo.name, ref, 'tar.gz')) }]} />
+        <Menu label="Download {ref}" items={[{ label: 'Download as .zip', icon: Download, run: () => (location.href = archiveUrl(repo.name, ref, 'zip')) }, { label: 'Download as .tar.gz', icon: Download, run: () => (location.href = archiveUrl(repo.name, ref, 'tar.gz')) }]} />
       {/if}
     </div>
     {#if path}
@@ -121,8 +121,8 @@
 
   <aside class="c-stack">
     <Card title="Clone this repository">
-      <CodeLine text={`git clone ${repo.cloneUrl}`} label="Copy the clone command" />
-      <p class="muted c-small">Sign in with an access token as the password. You make one on the <a class="c-link" href="#/git">Repositories</a> page.</p>
+      <CodeLine text={`git clone ${repo.cloneUrl}`} label="Copy clone command" />
+      <p class="muted c-small">Use an access token as the password. Create one on the <a class="c-link" href="#/git">Repositories</a> page.</p>
     </Card>
     <Card>
       <div>

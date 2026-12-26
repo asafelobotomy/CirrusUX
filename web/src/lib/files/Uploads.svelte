@@ -11,7 +11,7 @@
 </script>
 
 {#if fm.sending.length}
-  <Card title={going ? `Sending ${going === 1 ? '1 file' : `${going} files`}` : 'Sent'} subtitle={going ? 'Keep this tab open until they are there.' : undefined}>
+  <Card title={going ? `Sending ${going === 1 ? '1 file' : `${going} files`}` : 'Sent'} subtitle={going ? 'Keep this tab open.' : undefined}>
     {#snippet actions()}{#if !going}<Button size="sm" variant="ghost" onclick={() => (fm.sending = [])}>Clear</Button>{/if}{/snippet}
     <ul class="c-list">
       {#each fm.sending as s}

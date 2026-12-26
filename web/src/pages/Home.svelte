@@ -42,10 +42,10 @@
   const lede = $derived.by(() => {
     const waiting = needs();
     const n = waiting.length;
-    const w = n ? ` ${n === 1 ? 'One thing is' : `${inWords(n)} things are`} waiting for you below.` : '';
-    if (power.state === 'asleep') return 'Wake it when you need it, or let the schedule do it.';
-    if (power.state === 'waking') return 'Your apps come back by themselves.';
-    if (power.state === 'unreachable') return `${power.lastSnapshot.getTime() > 0 ? `Its last report came at ${fmtTime(power.lastSnapshot)}.` : 'It has not reported yet.'} Check cirrusux-agent.service on it.`;
+    const w = n ? ` ${n === 1 ? 'One thing is' : `${inWords(n)} things are`} waiting for you.` : '';
+    if (power.state === 'asleep') return 'Wake it when you need it.';
+    if (power.state === 'waking') return 'Your apps start by themselves.';
+    if (power.state === 'unreachable') return `${power.lastSnapshot.getTime() > 0 ? `Last report ${fmtTime(power.lastSnapshot)}.` : 'No report yet.'} Check cirrusux-agent.service on it.`;
     const up = live.containers.filter((c) => c.health !== 'exited' && !c.leftover).length;
     const apps = up ? `${inWords(up)} app${up === 1 ? ' is' : 's are'} running` : 'It is up';
     return `${apps}${waiting.some((x) => x.tone === 'bad') ? '.' : ' and nothing is wrong.'}${w}`;
@@ -63,23 +63,23 @@
   {/if}
 
   {#if board}
-    <PageHead title={board.name} lede={ui.editLayout ? `Drag the grip to move a widget and the corner to resize it. This is the ${ui.boardDevice} layout; phone, tablet and desktop each keep their own.` : undefined}>
+    <PageHead title={board.name} lede={ui.editLayout ? `Drag the grip to move, the corner to resize. This is the ${ui.boardDevice} layout.` : undefined}>
       {#snippet actions()}
-        {#if ui.editLayout}<Button onclick={onAddWidget}>{#snippet icon()}<Plus />{/snippet}Add a widget</Button>{/if}
+        {#if ui.editLayout}<Button onclick={onAddWidget}>{#snippet icon()}<Plus />{/snippet}Add widget</Button>{/if}
         <Button variant={ui.editLayout ? 'primary' : 'ghost'} aria-pressed={ui.editLayout} onclick={() => (ui.editLayout = !ui.editLayout)}>{#snippet icon()}{#if ui.editLayout}<Check />{:else}<Pencil />{/if}{/snippet}{ui.editLayout ? 'Done' : 'Edit layout'}</Button>
       {/snippet}
     </PageHead>
     {#if items.length}
       <Board {items} device={ui.boardDevice} editing={ui.editLayout} />
     {:else}
-      <Card title="This board is empty" subtitle="Add widgets to build its {ui.boardDevice} layout.">
-        <div><Button variant="primary" onclick={() => { ui.editLayout = true; onAddWidget(); }}>{#snippet icon()}<Plus />{/snippet}Add a widget</Button></div>
+      <Card title="This board is empty" subtitle="This is its {ui.boardDevice} layout.">
+        <div><Button variant="primary" onclick={() => { ui.editLayout = true; onAddWidget(); }}>{#snippet icon()}<Plus />{/snippet}Add widget</Button></div>
       </Card>
     {/if}
   {:else}
     {#if !phone}
       <PageHead {title} {lede}>
-        {#snippet actions()}<Button variant="ghost" onclick={() => (editing = true)}>{#snippet icon()}<LayoutGrid />{/snippet}Edit this page</Button>{/snippet}
+        {#snippet actions()}<Button variant="ghost" onclick={() => (editing = true)}>{#snippet icon()}<LayoutGrid />{/snippet}Edit</Button>{/snippet}
       </PageHead>
     {:else}<h1 class="sr-only">{title}</h1>{/if}
 
@@ -92,8 +92,8 @@
           {:else if s.id === 'needs'}
             <NeedsCard />
           {:else if s.id === 'apps'}
-            <Card title="Your apps" subtitle={phone ? undefined : power.state === 'asleep' ? `Opening one asks to wake ${mode.server} first.` : `Open in a new tab on ${mode.serverHost}.`}>
-              {#snippet actions()}{#if has('apps') && !phone}<Button size="sm" onclick={() => go('apps')}>{#snippet icon()}<Plus />{/snippet}Add an app</Button>{/if}{/snippet}
+            <Card title="Your apps" subtitle={phone ? undefined : power.state === 'asleep' ? `Opening one asks to wake ${mode.server}.` : `Open in a new tab.`}>
+              {#snippet actions()}{#if has('apps') && !phone}<Button size="sm" onclick={() => go('apps')}>{#snippet icon()}<Plus />{/snippet}Add app</Button>{/if}{/snippet}
               {#if hasApps}<AppTiles />{:else}<p class="muted">No apps yet.{#if has('apps')}{' '}<a href="#/apps">Open CirrusStore</a> to add one.{/if}</p>{/if}
             </Card>
           {:else if s.id === 'stats'}
@@ -106,7 +106,7 @@
         </div>
       {/each}
     </div>
-    {#if phone}<Button variant="ghost" onclick={() => (editing = true)}>{#snippet icon()}<LayoutGrid />{/snippet}Edit this page</Button>{/if}
+    {#if phone}<Button variant="ghost" onclick={() => (editing = true)}>{#snippet icon()}<LayoutGrid />{/snippet}Edit</Button>{/if}
   {/if}
 </div>
 

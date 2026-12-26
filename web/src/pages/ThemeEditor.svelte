@@ -93,7 +93,7 @@
 </script>
 
 {#if !draft}
-  <Card title="Make a theme" subtitle="Start from any theme. The whole panel previews your changes live while you edit.">
+  <Card title="New theme" subtitle="Start from any theme.">
     <div class="pick">
       {#each allThemes() as t (t.id)}
         <button class="opt" class:on={baseId === t.id} onclick={() => (baseId = t.id)} aria-pressed={baseId === t.id}>
@@ -104,13 +104,13 @@
     </div>
     <div class="row">
       <Button variant="primary" onclick={start}>{#snippet icon()}<Pencil />{/snippet}{themeById(baseId).builtIn ? 'Edit a copy' : 'Edit'}</Button>
-      <label class="filebtn"><Upload size={16} /> Import a theme file<input type="file" accept="application/json" onchange={importTheme} /></label>
+      <label class="filebtn"><Upload size={16} /> Import theme<input type="file" accept="application/json" onchange={importTheme} /></label>
     </div>
   </Card>
 {:else}
   <div class="ed">
     <div class="tokens">
-      <Card title="Editing" subtitle="Live preview: the whole panel uses this theme until you save or leave.">
+      <Card title="Editing" subtitle="The panel shows this theme until you save or leave.">
         <label class="name">Name <input bind:value={draft.name} oninput={() => (dirty = true)} /></label>
         <label class="name">Scheme
           <select bind:value={draft.scheme} onchange={() => (dirty = true)}><option value="dark">Dark</option><option value="light">Light</option></select>

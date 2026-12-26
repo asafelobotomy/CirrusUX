@@ -26,8 +26,8 @@
 
   const works = $derived<{ icon: Component; title: string; text: string }[]>([
     ...(mode.git ? [{ icon: GitBranch, title: 'Git pushes and pulls', text: `Repositories live on ${mode.gateway}.` }] : []),
-    { icon: History, title: 'Activity and settings', text: 'You can read and change them.' },
-    ...(has('apps') ? [{ icon: Store, title: 'Browsing CirrusStore', text: 'Installing waits for a wake.' }] : []),
+    { icon: History, title: 'Activity and settings', text: 'View and change them.' },
+    ...(has('apps') ? [{ icon: Store, title: 'Browsing CirrusStore', text: 'Installs wait for a wake.' }] : []),
     { icon: RefreshCw, title: 'Checking for updates', text: `${mode.gateway} asks for them.` },
   ]);
   const queued = $derived(allBuilds.runs.filter((r) => r.state === 'queued').slice(0, 4));
@@ -47,21 +47,21 @@
     <span class="orb" aria-hidden="true"><Moon size={36} /></span>
     <div class="c-grow">
       <p class="big">Asleep for {fmtDuration(clock.now - power.since.getTime())}</p>
-      <p class="muted">Since {fmtTime(power.since)}. {reported ? `What you see is from its last report, at ${fmtTime(power.lastSnapshot)}.` : `${mode.server} hasn't reported yet, so there is little to show.`}</p>
+      <p class="muted">Since {fmtTime(power.since)}. {reported ? `Showing its last report, from ${fmtTime(power.lastSnapshot)}.` : 'No report yet.'}</p>
     </div>
     <div class="wake">
       {#if mode.wake}
-        <Button variant="primary" size="lg" onclick={() => confirmWake()}>{#snippet icon()}<Sun />{/snippet}Wake it…</Button>
+        <Button variant="primary" size="lg" onclick={() => confirmWake()}>{#snippet icon()}<Sun />{/snippet}Wake…</Button>
         <span class="faint c-small">Takes 20 to 30 seconds</span>
       {:else}
-        <span class="faint c-small">No wake method is set up on {mode.gateway} (CIRRUS_WAKE).</span>
+        <span class="faint c-small">Waking isn't set up on {mode.gateway} (CIRRUS_WAKE).</span>
       {/if}
     </div>
   </div>
   {#if power.notice}<p class="c-note c-warn" role="status"><TriangleAlert />{power.notice}</p>{/if}
 </Card>
 
-<Card title="Still works while it sleeps" subtitle="These run on {mode.gateway}, the small machine that is always on.">
+<Card title="Works while it sleeps" subtitle="Runs on {mode.gateway}, which is always on.">
   <div class="c-grid" style="--min: 240px">
     {#each works as w (w.title)}
       {@const Icon = w.icon}
@@ -71,7 +71,7 @@
 </Card>
 
 <div class="c-grid" style="--min: 340px">
-  <Card title="Waiting for the next wake" subtitle="These start by themselves once {mode.server} is awake.">
+  <Card title="Waiting for a wake" subtitle="Starts by itself once {mode.server} is awake.">
     {#if queued.length || live.nextWakes.length}
       <ul class="c-list">
         {#each queued as r (r.id)}
@@ -84,7 +84,7 @@
         {#each live.nextWakes.slice(0, 3) as w (w.unit)}
           <li>
             <IconTile tone="neutral">{#if /backup/i.test(w.unit)}<Archive />{:else if /av|scan/i.test(w.unit)}<ShieldCheck />{:else}<Clock />{/if}</IconTile>
-            <div class="c-item"><span class="cap">{unitName(w.unit)}</span><span>Wakes it by itself, then it sleeps again.</span></div>
+            <div class="c-item"><span class="cap">{unitName(w.unit)}</span><span>Wakes the server, then it sleeps again.</span></div>
             <Badge>{#snippet icon()}<Clock />{/snippet}{fmtDayTime(w.at)}</Badge>
           </li>
         {/each}
@@ -93,7 +93,7 @@
       <p class="muted">Nothing is waiting.</p>
     {/if}
   </Card>
-  <Card title="Needs it awake" subtitle="These pages say so, and let you wake it first.">
+  <Card title="Needs {mode.server} awake">
     <div class="chips">{#each awakeOnly as a (a.label)}<button onclick={() => go(a.route)}>{a.label}</button>{/each}</div>
   </Card>
 </div>

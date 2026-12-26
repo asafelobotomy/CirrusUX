@@ -70,8 +70,8 @@
 
 {#if error && !r}
   <div class="c-page">
-    <PageHead title="This repository can't be shown"><CodeText text={error} /></PageHead>
-    <div><Button onclick={() => (location.hash = '#/git')}>Back to the repositories</Button></div>
+    <PageHead title="Couldn't open this repository"><CodeText text={error} /></PageHead>
+    <div><Button onclick={() => (location.hash = '#/git')}>All repositories</Button></div>
   </div>
 {:else if !r}
   <p class="muted">Loading…</p>
@@ -80,12 +80,12 @@
 {:else}
   <div class="c-page">
     {#if route.tab === 'settings'}
-      <PageHead title="{r.name} settings" lede={change ? 'Every change here is confirmed first and written down in Activity.' : "You can look at these, but your account can't change this repository."} />
+      <PageHead title="{r.name} settings" lede={change ? undefined : "Your account can't change this repository."} />
     {:else}
       <PageHead title={r.name}>
-        {r.description ? r.description.replace(/([^.!?])$/, '$1.') + ' ' : ''}{#if last}The last build on <code>{last.ref}</code> {last.state} {fmtAgo(new Date(last.created))}.{:else if r.empty}Nothing has been pushed to it yet.{/if}
+        {r.description ? r.description.replace(/([^.!?])$/, '$1.') + ' ' : ''}{#if last}The last build on <code>{last.ref}</code> {last.state} {fmtAgo(new Date(last.created))}.{:else if r.empty}Nothing pushed yet.{/if}
         {#snippet actions()}
-          {#if builds && change && !r!.empty}<Button variant={active === 'builds' ? 'primary' : 'secondary'} onclick={() => (running = true)}>{#snippet icon()}<Play />{/snippet}Run a build</Button>{/if}
+          {#if builds && change && !r!.empty}<Button variant={active === 'builds' ? 'primary' : 'secondary'} onclick={() => (running = true)}>{#snippet icon()}<Play />{/snippet}Run build…</Button>{/if}
         {/snippet}
       </PageHead>
     {/if}
@@ -97,14 +97,14 @@
     </nav>
 
     {#if r.unreadable && active !== 'settings'}
-      <Card title="Git can't read this repository" subtitle="Its files on the disk are damaged or missing, so nothing can be shown or cloned.">
+      <Card title="Git can't read this repository" subtitle="Its files on the disk are damaged or missing.">
         <p><a class="c-link" href={gitHref({ repo: r.name, tab: 'settings' })}>Settings</a> lists what the health check found. <a class="c-link" href={codeHref('CG-315')}>CG-315</a> says how to get the repository back.</p>
       </Card>
     {:else if r.empty && (active === 'files' || active === 'commits')}
-      <Card title="Nothing here yet" subtitle="Push an existing project to it from your computer.">
-        <CodeLine wrap label="Copy the commands" text={`cd my-project\ngit remote add ${mode.server} ${r.cloneUrl}\ngit push ${mode.server} main`} />
+      <Card title="Empty repository" subtitle="Push a project from your computer:">
+        <CodeLine wrap label="Copy commands" text={`cd my-project\ngit remote add ${mode.server} ${r.cloneUrl}\ngit push ${mode.server} main`} />
         <p class="muted c-small">Or start fresh:</p>
-        <CodeLine text={`git clone ${r.cloneUrl}`} label="Copy the clone command" />
+        <CodeLine text={`git clone ${r.cloneUrl}`} label="Copy clone command" />
       </Card>
     {:else if route.tab === 'files'}
       <Files repo={r} {ref} path={route.path ?? ''} {runs} />

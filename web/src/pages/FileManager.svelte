@@ -62,20 +62,20 @@
     if (why || !e.dataTransfer) return;
     const items = [...e.dataTransfer.items].filter((i) => i.kind === 'file');
     const files = items.filter((i) => !i.webkitGetAsEntry()?.isDirectory).map((i) => i.getAsFile()).filter((f) => !!f);
-    if (files.length < items.length) toast('Folders are left out. Make the folder here, then drop its files in.', 'warn');
+    if (files.length < items.length) toast("Folders can't be uploaded. Make the folder here, then drop its files in.", 'warn');
     void send(files);
   }
 </script>
 
 <div class="c-page">
-  <PageHead title="File manager" lede={mode.may.files === 'own' ? `The folders on ${mode.server} you may use.` : `Browse, move and tidy the files on every drive ${mode.server} has.`} />
+  <PageHead title="File manager" lede={mode.may.files === 'own' ? `The folders on ${mode.server} you may use.` : `Every drive on ${mode.server}.`} />
 
   {#if !on}
-    <Card title="Not switched on yet" subtitle="It can read and change files as root, so it is off until you switch it on.">
-      {#snippet actions()}<Button size="sm" onclick={() => go('settings')}>Open Settings</Button>{/snippet}
-      <p class="muted">Run setup from Settings and choose File transfer and File manager under Pages and apps. If setup can't switch it on, allow that for 7 days first, on {mode.server}:</p>
+    <Card title="Off" subtitle="It can read and change files as root, so you have to switch it on.">
+      {#snippet actions()}<Button size="sm" onclick={() => go('settings')}>Settings</Button>{/snippet}
+      <p class="muted">In Settings, run setup and choose File transfer and File manager under Pages and apps. If setup can't switch it on, run this on {mode.server} first (it lasts 7 days):</p>
       <CodeLine text="sudo cirrusux-setup panel-setup" label="Copy" wrap />
-      <p class="muted">docs/FILES.md says which folders it opens, and how to let it only look.</p>
+      <p class="muted">To choose folders or make it view only, see docs/FILES.md.</p>
     </Card>
   {:else if !awake}<NeedsServer what="Files are" />
   {:else if fm.places}
@@ -98,7 +98,7 @@
             <div class="c-end">
               <Button size="sm" variant="primary" disabled={!!why} title={why || undefined} onclick={() => input.click()}>{#snippet icon()}<Upload />{/snippet}Upload</Button>
               <Button size="sm" disabled={!!why || fm.busy} title={why || undefined} onclick={() => (newFolder = true)}>{#snippet icon()}<Plus />{/snippet}New folder</Button>
-              <Button size="sm" variant="ghost" aria-label="Look again" title="Look again" onclick={() => void reload()}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
+              <Button size="sm" variant="ghost" aria-label="Refresh" title="Refresh" onclick={() => void reload()}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
               {#if pick.length}
                 <span class="c-small picked"><b>{pick.length} picked</b>{pick.some((e) => e.type === 'folder') ? '' : ` · ${sum(pick)}`}</span>
                 {#if pick.length === 1 && pick[0].type === 'file'}<Button size="sm" onclick={() => download(pick[0])}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
@@ -114,23 +114,23 @@
             {:else if fm.list}
               {#if fm.list.entries.length}<div class:loading={fm.loading}><FileTable {path} entries={fm.list.entries} bind:picked={fm.picked} {grid} /></div>
               {:else}<div class="c-empty"><FolderPlus size={22} /><p>{fm.match ? `Nothing here has “${fm.match}” in its name.` : 'This folder is empty.'}</p></div>{/if}
-              <p class="c-small faint">{fm.list.total === 1 ? '1 item' : `${fm.list.total} items`} · {sum(fm.list.entries)} in files{fm.list.total > fm.list.entries.length ? `. The first ${fm.list.entries.length} are shown: search to find the others` : ''}{why ? '' : ' · drop files anywhere here to upload'}</p>
-            {:else}<p class="muted">Looking…</p>{/if}
+              <p class="c-small faint">{fm.list.total === 1 ? '1 item' : `${fm.list.total} items`} · {sum(fm.list.entries)} in files{fm.list.total > fm.list.entries.length ? `. The first ${fm.list.entries.length} are shown. Search for the rest` : ''}{why ? '' : ' · drop files here to upload'}</p>
+            {:else}<p class="muted">Loading…</p>{/if}
           </Card>
         </div>
         {#if fm.list && !fm.error}<FilePanel list={fm.list} picked={pick} {why} busy={fm.busy} {history} {permit} />{/if}
       </div>
     {/if}
     <div class="c-grid" style:--min="240px">
-      <p class="c-note"><RotateCcw />Deleting moves things to Deleted files first. They stay there until you empty it.</p>
-      <p class="c-note"><History />Moving, renaming, deleting and permission changes are confirmed, written to Activity, and can be undone.</p>
-      <p class="c-note"><Lock />App folders and system files are shown but locked. Change those from the app's own page.</p>
+      <p class="c-note"><RotateCcw />Deleted things stay in Deleted files until you empty it.</p>
+      <p class="c-note"><History />Moves, renames, deletes and permission changes can be undone.</p>
+      <p class="c-note"><Lock />App folders and system files are locked. Change those from the app's own page.</p>
     </div>
-  {:else if fm.error}<Card tone="warn" title="The drives didn't load"><p class="muted">{fm.error}</p><div><Button onclick={() => void loadPlaces()}>Try again</Button></div></Card>
-  {:else}<p class="muted">Looking…</p>{/if}
+  {:else if fm.error}<Card tone="warn" title="Couldn't load the drives"><p class="muted">{fm.error}</p><div><Button onclick={() => void loadPlaces()}>Try again</Button></div></Card>
+  {:else}<p class="muted">Loading…</p>{/if}
 </div>
 
-<NameDialog bind:open={newFolder} title="New folder" taken={names} label="Make it" done={makeFolder} />
+<NameDialog bind:open={newFolder} title="New folder" taken={names} label="Create" done={makeFolder} />
 {#if pick.length === 1}<NameDialog bind:open={renaming} title="Rename {pick[0].name}" start={pick[0].name} taken={names} label="Rename…" done={(n) => rename(pick[0], n)} />{/if}
 {#if fm.list && pick.length}<MoveDialog bind:open={moving} from={fm.list} things={pick} done={(to) => move(pick, to)} />{/if}
 

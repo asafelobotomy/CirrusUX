@@ -16,7 +16,7 @@
       {#if live.temps.length > 1}
         <Sparkline values={live.temps} label="CPU temperature over the last two hours, {Math.round(cur)} degrees now" tone={peak > 70 ? 'warn' : 'accent'} />
       {:else}
-        <p class="faint small">The chart fills in as the agent reports.</p>
+        <p class="faint small">The chart fills in over time.</p>
       {/if}
     </div>
   </div>

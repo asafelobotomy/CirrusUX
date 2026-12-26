@@ -45,12 +45,12 @@ export function trail(label: string, place: string, path: string): { label: stri
 
 /** What is wrong with a new name, or ''. */
 export function nameProblem(name: string, taken: string[]): string {
-  if (!name) return 'Give it a name.';
+  if (!name) return 'Enter a name.';
   if (name === '.' || name === '..' || name.includes('/')) return "A name can't hold a slash.";
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(name)) return 'That name has characters nobody can see.';
+  if (/[\u0000-\u001f\u007f]/.test(name)) return 'That name has invisible characters.';
   if (new TextEncoder().encode(name).length > 255) return 'That name is too long.';
-  if (taken.includes(name)) return 'Something here has that name already.';
+  if (taken.includes(name)) return 'That name is taken here.';
   return '';
 }
 

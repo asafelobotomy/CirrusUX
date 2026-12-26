@@ -61,9 +61,9 @@
   {#key route.repo}<RepoView {route} />{/key}
 {:else}
   <div class="c-page">
-    <PageHead {title} lede="Clone, push and pull them like any Git remote.{mode.setup === 'split' ? ` Builds run on ${mode.server} when it is awake.` : ''}">
+    <PageHead {title} lede={mode.setup === 'split' ? `Builds run when ${mode.server} is awake.` : undefined}>
       {#snippet actions()}
-        <Button onclick={() => (dialog = 'import')}>{#snippet icon()}<Download />{/snippet}Bring in from GitHub</Button>
+        <Button onclick={() => (dialog = 'import')}>{#snippet icon()}<Download />{/snippet}Import</Button>
         <Button variant="primary" onclick={() => (dialog = 'create')}>{#snippet icon()}<Plus />{/snippet}New repository</Button>
       {/snippet}
     </PageHead>
@@ -71,14 +71,14 @@
       <ProfileStrip f={mine} />
       {#if list?.some((r) => !r.empty)}<CommitCalendar data={activity.data} />{/if}
     {:else if activity.error}
-      <p class="c-warn">Couldn't count the commits: <CodeText text={activity.error} /></p>
+      <p class="c-warn">Couldn't count commits: <CodeText text={activity.error} /></p>
     {/if}
     {#if mode.live && list?.some((r) => !r.empty)}<Search />{/if}
     <RepoList {list} {error} />
     <Notices />
     <Tokens />
     <Trash />
-    <p class="c-note"><Info /><span>Got a message with a code such as <code>CG-301</code>? <a href={codeHref()}>Error codes</a> says what each one means and what to do.</span></p>
+    <p class="c-note"><Info /><span>Got a code such as <code>CG-301</code>? <a href={codeHref()}>Error codes</a> says what to do.</span></p>
   </div>
 {/if}
 

@@ -49,7 +49,7 @@
 </script>
 
 <div class="c-page">
-  <PageHead {title}>Only finished releases are offered: never betas, never <code>:latest</code>.</PageHead>
+  <PageHead {title} info="Only finished releases are offered, never betas or :latest." />
 
   {#if updateJobs.length}
     <Card title={updateJobs.some((j) => j.state === 'running') ? 'In progress' : 'Recent updates'}><JobList /></Card>
@@ -58,12 +58,12 @@
   <ReleaseCard />
 
   {#if has('apps')}
-    <Card title="Apps" subtitle="{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Not checked yet.'} Checking asks the registries from the gateway, so a sleeping server isn't woken.">
+    <Card title="Apps" subtitle="{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Not checked yet.'} Checking doesn't wake the server.">
       {#snippet actions()}
         <Button size="sm" disabled={checking || !store.installed.length} onclick={check}>{#snippet icon()}<RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check now'}</Button>
       {/snippet}
       {#if !store.installed.length}
-        <p class="muted">No apps from CirrusStore yet.</p>
+        <p class="muted">No CirrusStore apps yet.</p>
       {:else}
         <ul class="c-list">
           {#each rows as { a, u } (a.id)}
@@ -91,26 +91,26 @@
             </li>
           {/each}
         </ul>
-        {#if !canAct}<p class="muted c-small">{mode.server} is asleep. Checking works; updating needs it awake.</p>{/if}
-        <p class="c-note"><History />An update backs up the app's settings first. If the new version doesn't answer, the old one and its settings come back by themselves.</p>
+        {#if !canAct}<p class="muted c-small">Wake {mode.server} to update.</p>{/if}
+        <p class="c-note"><History />Settings are backed up first. If the new version doesn't start, the old one comes back.</p>
       {/if}
     </Card>
   {/if}
 
   {#if has('os')}
-    <Card title="Operating system" subtitle={store.os ? `Checked ${fmtAgo(store.os.checked)} (${fmtDayTime(store.os.checked)}).` : 'Not checked yet. Nothing is checked or installed unless you ask.'}>
+    <Card title="Operating system" subtitle={store.os ? `Checked ${fmtAgo(store.os.checked)} (${fmtDayTime(store.os.checked)}).` : 'Not checked yet.'}>
       {#snippet actions()}
         <Button size="sm" disabled={!canAct || !!osJob || !agentCan('os_check')} title={needsAgent('os_check')} onclick={checkOS}>{#snippet icon()}<RefreshCw />{/snippet}{osJob?.action === 'os-check' ? 'Checking…' : 'Check now'}</Button>
       {/snippet}
       {#if store.os}
-        {#if store.os.rebootRequired}<p class="c-note c-warn"><TriangleAlert />A restart is needed to finish the last upgrade. Restart {mode.server} when it suits you.</p>{/if}
+        {#if store.os.rebootRequired}<p class="c-note c-warn"><TriangleAlert />Restart {mode.server} to finish the last upgrade.</p>{/if}
         {#if store.os.packages.length}
           <div class="c-between">
             <p><strong>{countWords(store.os.packages.length, 'package update is', 'package updates are')} waiting</strong>{#if security}, {security} for security{/if}.</p>
-            <Button disabled={!canAct || !!osJob || !agentCan('os_upgrade')} title={needsAgent('os_upgrade')} onclick={() => confirmOSUpgrade(store.os!.packages.length)}>Install them…</Button>
+            <Button disabled={!canAct || !!osJob || !agentCan('os_upgrade')} title={needsAgent('os_upgrade')} onclick={() => confirmOSUpgrade(store.os!.packages.length)}>Install…</Button>
           </div>
           <details>
-            <summary>Show the packages</summary>
+            <summary>Show packages</summary>
             <ul class="pkgs">
               {#each store.os.packages as p}
                 <li><span>{p.name}{#if p.security}{' '}<Badge tone="warn">Security</Badge>{/if}</span><span class="muted"><code>{p.from}</code> to <code>{p.to}</code></span></li>
@@ -118,7 +118,7 @@
             </ul>
           </details>
         {:else}
-          <p>The system is up to date.</p>
+          <p>Up to date.</p>
         {/if}
         {#if store.os.upgraded}<p class="faint c-small">Last upgrade {fmtAgo(store.os.upgraded)}: {store.os.upgradedCount} package{store.os.upgradedCount === 1 ? '' : 's'}.</p>{/if}
       {/if}

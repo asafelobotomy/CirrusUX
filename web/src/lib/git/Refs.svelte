@@ -32,7 +32,7 @@
 </script>
 
 {#if kind === 'tags' && mayChange && !repo.empty}
-  <div class="c-between"><p class="muted">A tag is a name for one commit, such as a version.</p><Button variant="primary" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}New tag</Button></div>
+  <div class="c-between"><p class="muted">A tag names one commit, such as a version.</p><Button variant="primary" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}New tag</Button></div>
   <NewTagDialog bind:open={making} {repo} />
 {/if}
 <Card>
@@ -46,7 +46,7 @@
           {#if kind === 'branches'}
             {@const pull = openFor(pulls, r.name)}
             {#if pull}<a class="c-link c-small" href={gitHref({ repo: repo.name, tab: 'pull', pull: pull.number })}>Pull request #{pull.number}</a>
-            {:else if mayChange}<Button size="sm" variant="ghost" onclick={() => (location.hash = gitHref({ repo: repo.name, tab: 'pull-new', ref: r.name }))}>Open a pull request</Button>{/if}
+            {:else if mayChange}<Button size="sm" variant="ghost" onclick={() => (location.hash = gitHref({ repo: repo.name, tab: 'pull-new', ref: r.name }))}>Pull request</Button>{/if}
           {/if}
           {#if mayChange}<Button size="sm" variant="ghost" aria-label="Delete {r.name}" onclick={() => del(r.name)}>Delete…</Button>{/if}
         {/if}
@@ -57,7 +57,7 @@
   </ul>
 </Card>
 {#if kind === 'branches' && repo.others?.length}
-  <Card title="Other refs" subtitle="Made by a push, and neither branches nor tags. A clone doesn't fetch them, and nothing protects them. Delete one with git push origin :<its name>.">
+  <Card title="Other refs" subtitle="Pushed, but neither branches nor tags. Not protected." info="A clone doesn't fetch these. To delete one, run git push origin :NAME.">
     <ul class="c-list">
       {#each repo.others as o (o.name)}
         <li><div class="c-item"><code>{o.name}</code><span><code>{o.commit.slice(0, 8)}</code></span></div></li>

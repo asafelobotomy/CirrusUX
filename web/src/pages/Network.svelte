@@ -18,12 +18,12 @@
   const stub = (d: string) => d === '127.0.0.53' || d === '127.0.0.1';
   const states: Record<string, string> = { up: 'Up', down: 'Down', unknown: 'Up' };
   const title = $derived(
-    !net ? 'No network details yet' : power.state !== 'awake' && mode.live ? `${mode.server} is offline for now` : trial ? 'Connected, with one change on trial' : net.gateway ? 'Connected' : 'No way out to the internet',
+    !net ? 'No network details yet' : power.state !== 'awake' && mode.live ? `${mode.server} is offline for now` : trial ? 'Connected, trying a change' : net.gateway ? 'Connected' : 'No internet connection',
   );
 </script>
 
 <div class="c-page">
-  <PageHead {title} lede={live.netEdit ? "Network changes are tried for two minutes and go back by themselves unless you keep them, so a mistake can't lock you out." : `How ${mode.server} is connected. This page only reads.`} />
+  <PageHead {title} lede={live.netEdit ? 'Changes undo themselves after 2 minutes unless you keep them.' : undefined} info={live.netEdit ? "So a mistake can't lock you out." : undefined} />
 
   {#if !net}
     <Card><p class="muted">Update CirrusUX on {mode.server} to see its network here.</p></Card>
@@ -34,14 +34,14 @@
       <Card><div class="fact"><h2 class="c-eyebrow">Gateway</h2><strong>{net.gateway || 'None'}</strong>
         <span>{#if net.gateway}Through <code>{net.gatewayIface}</code>{:else}No IPv4 default route{/if}</span></div></Card>
       <Card><div class="fact"><h2 class="c-eyebrow">DNS</h2><strong>{net.dns.join(', ') || 'None'}</strong>
-        <span>{trial?.kind === 'dns' ? 'On trial' : net.dns.some(stub) ? 'A resolver on the server answers and forwards' : net.dns.length ? 'Set on the server' : 'No name servers in /etc/resolv.conf'}{net.search?.length ? ` · searches ${net.search.join(', ')}` : ''}</span></div></Card>
+        <span>{trial?.kind === 'dns' ? 'On trial' : net.dns.some(stub) ? 'Forwarded by the server itself' : net.dns.length ? 'Set on the server' : 'None in /etc/resolv.conf'}{net.search?.length ? ` · searches ${net.search.join(', ')}` : ''}</span></div></Card>
     </div>
   {/if}
 
   <NetSettings />
 
   {#if net}
-    <Card title="Interfaces" subtitle={net.hidden ? `${net.hidden} container link${net.hidden === 1 ? ' is' : 's are'} left out.` : undefined}>
+    <Card title="Interfaces" subtitle={net.hidden ? `${net.hidden} container link${net.hidden === 1 ? '' : 's'} hidden.` : undefined}>
       <div class="c-scroll"><table class="c-table" style="--min-table: 640px">
         <thead><tr><th scope="col">Interface</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col">Addresses</th><th scope="col">Hardware</th></tr></thead>
         <tbody>
@@ -59,8 +59,8 @@
     </Card>
   {/if}
 
-  <p class="c-note"><Lock /><span>Addresses and Wake-on-LAN are set on the server itself, because a wrong address can't undo itself from here (<code>NET_*</code> in host.env, then <code>sudo cirrusux-setup apply network</code>).
-    {#if !live.netEdit}To change DNS and Tailscale from here, set <code>NETWORK_EDIT=yes</code> in <code>/etc/cirrusux/helper.env</code>.{/if}
+  <p class="c-note"><Lock /><span>To change addresses or Wake-on-LAN, edit <code>NET_*</code> in host.env on the server, then run <code>sudo cirrusux-setup apply network</code>.
+    {#if !live.netEdit}To change DNS and Tailscale here, set <code>NETWORK_EDIT=yes</code> in <code>/etc/cirrusux/helper.env</code>.{/if}
     {#if power.lastSnapshot}Last report {fmtDayTime(power.lastSnapshot)}.{/if}</span></p>
 </div>
 

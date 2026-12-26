@@ -53,7 +53,7 @@
           {#each repo.branches.filter((b) => b.name !== pull.head) as b (b.name)}<option value={b.name}>{b.name}</option>{/each}
           {#if !repo.branches.some((b) => b.name === base)}<option value={base}>{base}</option>{/if}
         </select>
-        <small>Changing this changes which commits and changes the pull request shows.</small>
+        <small>Changes which commits are shown.</small>
       </label>
     {/if}
     {#if failed}<p class="c-warn"><CodeText text={failed} /></p>{:else if problem}<p class="c-warn c-small">{problem}</p>{/if}

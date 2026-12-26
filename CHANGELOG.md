@@ -15,8 +15,23 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Search across repositories.** The Repositories page has a search box that looks for words in the files of every repository's default branch, and in file names. Each match links to its file (docs/GIT.md "Search and blame").
 - **Blame.** A file's page has "Show blame", which puts beside each line who last changed it and when, linked to that commit.
 
+### Changed
+
+- The panel's text is shorter and plainer: titles, buttons, descriptions,
+  confirmations, errors, and the sign-in pages. The same thing has the same
+  name everywhere. Some renames: **Full access** and **View only** for
+  connected apps, **Import** and **Require passing builds** for Git,
+  **Automatic builds**, and **Restore**.
+- Background moved into tips: an ⓘ after a title opens on hover, tap or
+  keyboard focus. A button that can't be pressed says why the same way.
+- docs/WORDING.md has the rules for text in the panel.
+
 ### Fixed
 
+- Git access tokens made while signed in with the home network password are
+  deleted when that password is switched off. They used to work again once a
+  new password was set, without showing in the owner's list, which now has
+  every token.
 - Git hosting: the page of a repository too damaged for git to read opens again, with a notice and its Settings, where the health check's findings are. It answered `CG-904` before.
 
 ## [0.15.0] - 2026-12-26

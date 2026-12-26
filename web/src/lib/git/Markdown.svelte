@@ -28,7 +28,7 @@
     {:else if b.kind === 'para'}<p>{@render words(b.text)}</p>
     {:else if b.kind === 'quote'}<blockquote>{@render words(b.text)}</blockquote>
     {:else if b.kind === 'code'}
-      {#if copy}<div class="code"><pre class="c-pre">{b.text}</pre><button class="copy" onclick={() => copyCode(n, b.text)} aria-label={copied === n ? 'Copied' : 'Copy this code'} title={copied === n ? 'Copied' : 'Copy'}>{#if copied === n}<Check size={14} />{:else}<Copy size={14} />{/if}</button></div>
+      {#if copy}<div class="code"><pre class="c-pre">{b.text}</pre><button class="copy" onclick={() => copyCode(n, b.text)} aria-label={copied === n ? 'Copied' : 'Copy code'} title={copied === n ? 'Copied' : 'Copy'}>{#if copied === n}<Check size={14} />{:else}<Copy size={14} />{/if}</button></div>
       {:else}<pre class="c-pre">{b.text}</pre>{/if}
     {:else if b.kind === 'rule'}<hr />
     {:else if b.kind === 'list'}

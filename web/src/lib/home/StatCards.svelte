@@ -17,8 +17,8 @@
       const r = live.lastBackupRun;
       out.push({
         id: 'backups', icon: Archive, label: 'Backups', href: '#/backups', bad: !!r && !r.ok && !r.running,
-        value: !r ? 'None yet' : r.running ? 'Running now' : r.ok ? 'The last one worked' : 'The last one failed',
-        detail: r ? [fmtAgo(r.end), ...(r.sizeGb ? [fmtGb(r.sizeGb, true)] : []), ...(live.backups[0]?.encrypted ? ['encrypted'] : [])].join(' · ') : 'Nothing has been backed up',
+        value: !r ? 'None yet' : r.running ? 'Running now' : r.ok ? 'Worked' : 'Failed',
+        detail: r ? [fmtAgo(r.end), ...(r.sizeGb ? [fmtGb(r.sizeGb, true)] : []), ...(live.backups[0]?.encrypted ? ['encrypted'] : [])].join(' · ') : 'No backups yet',
       });
     }
     const sec = live.security;

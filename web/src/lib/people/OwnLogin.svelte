@@ -15,7 +15,7 @@
     try {
       await putPerson(mode.user, { tailscale: value.trim() });
       await onsaved();
-      toast(value.trim() ? 'Tailscale opens the panel for you now' : 'Tailscale login removed', 'ok');
+      toast(value.trim() ? 'Tailscale login saved' : 'Tailscale login removed', 'ok');
     } catch (x) {
       toast((x as Error).message, 'warn');
     }
@@ -23,10 +23,10 @@
   }
 </script>
 
-<Card title="Your Tailscale login" subtitle="Whoever is signed in to Tailscale with it opens the panel as you, without a password.">
+<Card title="Tailscale login" subtitle="Anyone signed in to Tailscale with it opens the panel as you.">
   <form class="c-row" onsubmit={save}>
     <label class="c-field c-grow">Login<input class="c-input mono" bind:value placeholder="you@example.com" autocapitalize="none" autocomplete="off" spellcheck="false" /></label>
-    <Button type="submit" disabled={busy || value.trim() === login}>Save login</Button>
+    <Button type="submit" disabled={busy || value.trim() === login}>Save</Button>
   </form>
 </Card>
 

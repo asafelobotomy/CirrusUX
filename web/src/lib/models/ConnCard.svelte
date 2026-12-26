@@ -41,7 +41,7 @@
     else if (why !== 'stopped') pullError = why;
   }
   const said = (r: TestResult): string =>
-    r.error ? `It didn't answer: ${r.error}.` : r.tools ? 'It answers, and it can look things up on the server.' : 'It answers, but it can’t use tools, so it can’t look things up on the server. General questions work.';
+    r.error ? `No answer: ${r.error}.` : r.tools ? 'Works, and can look things up on the server.' : 'Works for general questions. It can’t use tools, so it can’t look things up on the server.';
 </script>
 
 <Card>
@@ -52,7 +52,7 @@
         <span>{kindLabel(conn.kind)} at <code>{conn.base}</code>{conn.hasKey ? ` · key${conn.keyHint ? ` ending in ${conn.keyHint}` : ' set'}` : ''}</span>
       </div>
       <div class="c-end">
-        {#if conn.local}<Badge tone="ok">{#snippet icon()}<Cpu />{/snippet}Stays on your network</Badge>
+        {#if conn.local}<Badge tone="ok">{#snippet icon()}<Cpu />{/snippet}On your network</Badge>
         {:else}<Badge tone="info">{#snippet icon()}<Cloud />{/snippet}Hosted</Badge>{/if}
         {#if conn.fromFile}<Badge>{#snippet icon()}<FileText />{/snippet}Set in gateway.env</Badge>
         {:else}<Menu label="More for {conn.name}" items={[{ label: 'Change…', icon: Pencil, run: onedit }, { label: 'Remove…', icon: Trash2, danger: true, run: onremove }]} />{/if}
@@ -65,25 +65,25 @@
           {@const first = sameModel(models.fallback, { conn: conn.id, model: m })}
           <li>
             <div class="c-item">
-              <span class="name">{m}{#if first}<Badge tone="accent">Used first</Badge>{/if}</span>
+              <span class="name">{m}{#if first}<Badge tone="accent">Default</Badge>{/if}</span>
               {#if tried[m]}<span class:c-bad={!!tried[m].error} class:c-ok={!tried[m].error && tried[m].tools}>{said(tried[m])}</span>{/if}
             </div>
             <div class="c-end">
               <Button size="sm" variant="ghost" disabled={!!trying} onclick={() => tryModel(m)}>{#snippet icon()}{#if trying === m}<Loader />{:else}<CircleCheck />{/if}{/snippet}{trying === m ? 'Asking it…' : 'Try it'}</Button>
-              {#if !first}<Button size="sm" variant="ghost" onclick={() => setDefault({ conn: conn.id, model: m })}>Use first</Button>{/if}
+              {#if !first}<Button size="sm" variant="ghost" onclick={() => setDefault({ conn: conn.id, model: m })}>Make default</Button>{/if}
             </div>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="c-note"><CircleAlert /><span>No model is offered from here yet.{conn.fromFile ? '' : conn.kind === 'ollama' ? ' Download one below, or pick from what it has under Change.' : ' Pick some under Change.'}</span></p>
+      <p class="c-note"><CircleAlert /><span>No models yet.{conn.fromFile ? '' : conn.kind === 'ollama' ? ' Download one below, or pick some under Change.' : ' Pick some under Change.'}</span></p>
     {/if}
 
     {#if conn.kind === 'ollama' && !conn.fromFile}
       <form class="pull" onsubmit={download}>
-        <label class="c-field c-grow">Get a model
+        <label class="c-field c-grow">Download a model
           <input class="c-input mono" bind:value={want} placeholder="qwen3:8b" autocomplete="off" spellcheck="false" disabled={!!progress} />
-          <small>A name from ollama.com/library. Ollama downloads it from there onto the machine it runs on; a model is often several gigabytes.</small>
+          <small>A name from ollama.com/library. Often several gigabytes.</small>
         </label>
         {#if progress}<Button type="button" onclick={() => stopper?.abort()}>Stop</Button>
         {:else}<Button type="submit" disabled={!want.trim()}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
@@ -91,12 +91,12 @@
       {#if progress}
         <div class="c-tight">
           <Meter value={progress.completed ?? 0} max={progress.total || 1} label="Download progress" />
-          <span class="c-small muted">{progress.total ? `${fmtBytes(progress.completed ?? 0)} of ${fmtBytes(progress.total)}` : progress.status}. Leaving this page stops it; it carries on from here next time.</span>
+          <span class="c-small muted">{progress.total ? `${fmtBytes(progress.completed ?? 0)} of ${fmtBytes(progress.total)}` : progress.status}. Leaving this page pauses it.</span>
         </div>
       {/if}
-      {#if pullError}<p class="c-note c-bad"><CircleAlert /><span>The download didn't finish: {pullError}.</span></p>{/if}
+      {#if pullError}<p class="c-note c-bad"><CircleAlert /><span>Download failed: {pullError}.</span></p>{/if}
     {/if}
-    {#if conn.fromFile}<p class="c-small muted">This one comes from <code>gateway.env</code> on {mode.gateway} (ASSISTANT_PROVIDER and the lines after it). Change it there and restart the gateway.</p>{/if}
+    {#if conn.fromFile}<p class="c-small muted">Set in <code>gateway.env</code> on {mode.gateway} (ASSISTANT_PROVIDER). Change it there, then restart the gateway.</p>{/if}
   </div>
 </Card>
 

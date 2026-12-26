@@ -148,15 +148,15 @@ func TestJoinByLink(t *testing.T) {
 		t.Error(b)
 	}
 	_, page := sam.post(inv.Path, "new", samPassword, "again", samPassword)
-	sam.want(page, "Set up codes")
+	sam.want(page, "Set up sign-in codes")
 	if code, _ := sam.api("GET", "/api/me", ""); code != http.StatusUnauthorized {
 		t.Fatalf("in before the codes were set up: %d", code)
 	}
 	secret := strings.ReplaceAll(secretRe.FindStringSubmatch(page)[1], " ", "")
 	_, page = sam.post("/signin/next", "code", "000000")
-	sam.want(page, "right")
+	sam.want(page, "Wrong code")
 	_, page = sam.post("/signin/next", "code", codeNow(t, secret, 0))
-	sam.want(page, "Keep these recovery codes")
+	sam.want(page, "Save your recovery codes")
 	recovery := regexp.MustCompile(`<li>([a-z0-9-]+)</li>`).FindAllStringSubmatch(page, -1)
 	if len(recovery) != people.RecoveryCodes {
 		t.Fatal(page)
@@ -176,7 +176,7 @@ func TestJoinByLink(t *testing.T) {
 	}
 
 	// Elsewhere, the password alone isn't enough, a recovery code works once.
-	for i, want := range []string{"signed in", "right"} {
+	for i, want := range []string{"signed in", "Wrong or expired"} {
 		b := newBrowser(t, h)
 		_, page := b.post("/signin", "username", " Sam ", "password", samPassword)
 		b.want(page, "Enter your code")
@@ -203,7 +203,7 @@ func TestTemporaryPassword(t *testing.T) {
 	person(t, s, "sam", func(p *people.Person) { p.MustChange = true })
 	b := newBrowser(t, h)
 	_, page := b.post("/signin", "username", "sam", "password", samPassword)
-	b.want(page, "Choose a password of your own")
+	b.want(page, "Choose your password")
 	_, page = b.post("/signin/next", "new", samPassword, "again", samPassword)
 	b.want(page, "choose another")
 	if _, got := b.post("/signin/next", "new", "a brand new password", "again", "a brand new password"); got != "signed in" {

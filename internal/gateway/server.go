@@ -166,6 +166,9 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.notices = openNotices(filepath.Join(cfg.DataDir, "git-notices.json"))
 		}
 	}
+	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {
+		s.dropShared() // it was switched off by a version that kept them, or with Git hosting off
+	}
 	return s
 }
 

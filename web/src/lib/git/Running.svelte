@@ -28,17 +28,17 @@
 </script>
 
 {#if running.length || waiting.length}
-  <Card title={running.length ? 'Running now' : 'Waiting'} subtitle={atOnce ? `${countWords(atOnce, 'build')} can run at once. The rest wait their turn.` : undefined}>
+  <Card title={running.length ? 'Running now' : 'Waiting'} subtitle={atOnce ? `${countWords(atOnce, 'build')} can run at once.` : undefined}>
     {#snippet actions()}
       {#if running.length}<Badge tone="info">{#snippet icon()}<Loader size={13} />{/snippet}{running.length} running</Badge>{/if}
       {#if waiting.length}<Badge tone="sleep">{#snippet icon()}<Moon size={13} />{/snippet}{waiting.length} waiting</Badge>{/if}
     {/snippet}
     {#each [...running, ...waiting] as r (r.id)}
       <div class="run" class:on={r.state === 'running'}>
-        <div class="c-item"><span>{r.subject || 'Build'}</span><span><code>{r.repo}</code> · <code>{r.ref}</code> · <code>{r.commit.slice(0, 8)}</code> · {r.state === 'queued' ? `in line since ${fmtAgo(r.at)}` : startedBy(r)}</span></div>
+        <div class="c-item"><span>{r.subject || 'Build'}</span><span><code>{r.repo}</code> · <code>{r.ref}</code> · <code>{r.commit.slice(0, 8)}</code> · {r.state === 'queued' ? `waiting since ${fmtAgo(r.at)}` : startedBy(r)}</span></div>
         <div class="how muted c-small">
           {#if r.state === 'running'}<StepBars steps={r.steps} /><span>{progress(r)}</span>
-          {:else}<span>{power.state === 'awake' ? (running.length ? 'It starts when there is room.' : 'It starts in a moment.') : `It starts when ${mode.server} is awake.`}</span>{/if}
+          {:else}<span>{power.state === 'awake' ? (running.length ? 'Next in line.' : 'Starts in a moment.') : `Starts when ${mode.server} is awake.`}</span>{/if}
         </div>
         <div class="c-end">
           <Button size="sm" onclick={() => (location.hash = gitHref({ repo: r.repo, tab: 'build', build: r.id }))}>{#snippet icon()}<Eye />{/snippet}Watch</Button>

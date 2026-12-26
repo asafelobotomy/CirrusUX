@@ -15,7 +15,7 @@
 
 <h2 class="c-eyebrow">{countWords(files.length, 'file', 'files')} changed{#if files.length > 1}{' · '}<span class="plus">+{added}</span> <span class="minus">−{removed}</span>{/if}</h2>
 {#if truncated}
-  <p class="c-warn c-small">{what} is large, so only part of it is shown. Clone it to see all of it.</p>
+  <p class="c-warn c-small">{what} is large, so only part is shown. Clone to see the rest.</p>
 {/if}
 {#each files as f (f.path)}
   <Card pad={false}>
@@ -38,7 +38,7 @@
           {/each}
         </div>
       {:else}
-        <p class="muted note">No line changes (a mode change or an empty file).</p>
+        <p class="muted note">No line changes.</p>
       {/if}
     {/if}
   </Card>

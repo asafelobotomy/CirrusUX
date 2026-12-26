@@ -189,8 +189,18 @@ func (s *Server) gitTrash(w http.ResponseWriter, r *http.Request) {
 	gitReply(w, list, err)
 }
 
+// tokensOf is whose tokens a person sees and may revoke: their own. On a
+// panel for one person that is every token there is, so none made under
+// another sign-in, such as the home network password, goes unseen.
+func (s *Server) tokensOf(r *http.Request) string {
+	if s.people.One {
+		return ""
+	}
+	return userOf(r)
+}
+
 func (s *Server) gitTokenList(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.gitTokens.List(userOf(r)))
+	writeJSON(w, s.gitTokens.List(s.tokensOf(r)))
 }
 
 func (s *Server) gitTokenCreate(w http.ResponseWriter, r *http.Request) {
@@ -223,7 +233,7 @@ func (s *Server) gitTokenCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) gitTokenRevoke(w http.ResponseWriter, r *http.Request) {
-	tok, err := s.gitTokens.Revoke(userOf(r), r.PathValue("id"))
+	tok, err := s.gitTokens.Revoke(s.tokensOf(r), r.PathValue("id"))
 	if err != nil {
 		gitError(w, err)
 		return

@@ -15,7 +15,7 @@
 <Card tone={away ? 'warn' : 'sleep'}>
   <div class="c-row">
     <IconTile tone={away ? 'warn' : 'sleep'} size={44}>{#if away}<TriangleAlert />{:else}<Moon />{/if}</IconTile>
-    <div class="c-item"><span>{away ? `${mode.server} isn't reporting` : power.state === 'waking' ? `${mode.server} is waking up` : `${mode.server} is asleep`}</span><span>{what} read from {mode.server} itself, so {away ? 'this page waits until it answers' : power.state === 'waking' ? 'this page opens in a moment' : 'it has to be awake'}.</span></div>
-    {#if power.state === 'asleep' && mode.wake}<Button variant="primary" onclick={() => confirmWake()}>{#snippet icon()}<Sun />{/snippet}Wake it…</Button>{/if}
+    <div class="c-item"><span>{away ? `${mode.server} isn't reporting` : power.state === 'waking' ? `${mode.server} is waking up` : `${mode.server} is asleep`}</span><span>{away ? 'This page opens when it answers.' : power.state === 'waking' ? 'This page opens in a moment.' : `${what} only available while it's awake.`}</span></div>
+    {#if power.state === 'asleep' && mode.wake}<Button variant="primary" onclick={() => confirmWake()}>{#snippet icon()}<Sun />{/snippet}Wake…</Button>{/if}
   </div>
 </Card>

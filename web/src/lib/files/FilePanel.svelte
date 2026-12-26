@@ -33,11 +33,11 @@
 <Card>
   <div class="top">
     <span class="tile"><EntryIcon entry={about[0]} size={20} /></span>
-    <div class="c-item"><strong>{one ? one.name : `${about.length} things picked`}</strong><span>{!picked.length ? 'This folder' : folder && one ? 'Folder' : fmtBytes(total, true, true)}</span></div>
+    <div class="c-item"><strong>{one ? one.name : `${about.length} selected`}</strong><span>{!picked.length ? 'This folder' : folder && one ? 'Folder' : fmtBytes(total, true, true)}</span></div>
   </div>
   {#if one && picked.length}<p class="c-small muted">Changed {fmtDayTime(new Date(one.modified))}</p>{/if}
   <div class="who">
-    <h3 class="c-eyebrow">Who can do what</h3>
+    <h3 class="c-eyebrow">Permissions</h3>
     {#if same}
       <table>
         <thead><tr><td></td><th scope="col">Read</th><th scope="col">Change</th></tr></thead>
@@ -51,13 +51,13 @@
           {/each}
         </tbody>
       </table>
-      <p class="c-small faint">In server terms: <code>{rwx(draft || about[0].mode)}</code> · <code>{about[0].owner}:{about[0].group}</code></p>
-    {:else}<p class="c-small muted">They don't have the same owner and permissions. Pick them one at a time to change those.</p>{/if}
+      <p class="c-small faint">Mode: <code>{rwx(draft || about[0].mode)}</code> · <code>{about[0].owner}:{about[0].group}</code></p>
+    {:else}<p class="c-small muted">These have different permissions. Change them one at a time.</p>{/if}
   </div>
   {#if why}<p class="c-note"><Lock />{why}</p>
-  {:else if same}<div class="c-end"><Button size="sm" disabled={!words.length || busy} onclick={() => permit(about, draft, words)}>{#snippet icon()}<Lock />{/snippet}Change permissions…</Button>{#if words.length}<Button size="sm" variant="ghost" onclick={() => (draft = about[0].mode)}>Put back</Button>{/if}</div>{/if}
+  {:else if same}<div class="c-end"><Button size="sm" disabled={!words.length || busy} onclick={() => permit(about, draft, words)}>{#snippet icon()}<Lock />{/snippet}Change permissions…</Button>{#if words.length}<Button size="sm" variant="ghost" onclick={() => (draft = about[0].mode)}>Reset</Button>{/if}</div>{/if}
   {#if came}
-    <div class="c-tight"><h3 class="c-eyebrow">History</h3><p class="c-small muted">{came.received ? 'Received' : 'Sent'} over {came.via === 'Panel' ? 'this panel' : came.via} by {came.who}, {fmtDayTime(new Date(came.at))}.</p><a class="c-link" href="#/files">See in File transfer</a></div>
+    <div class="c-tight"><h3 class="c-eyebrow">History</h3><p class="c-small muted">{came.received ? 'Received' : 'Sent'} over {came.via === 'Panel' ? 'this panel' : came.via} by {came.who}, {fmtDayTime(new Date(came.at))}.</p><a class="c-link" href="#/files">File transfer</a></div>
   {/if}
 </Card>
 

@@ -8,14 +8,14 @@
   let my = $state<MySignIn | null>(null);
   const lede = $derived.by(() => {
     if (!my?.account || !my.passwords) return `You're signed in as ${mode.name || mode.user || 'yourself'}.`;
-    if (my.tailscale && !my.password) return "You sign in with Tailscale today. Add a second way in, so a Tailscale outage can't lock you out.";
-    if (!my.twoStep) return 'You have a password. Codes from an app would keep others out even if they learn it.';
-    return my.tailscale ? 'You can get in with Tailscale, or with your password and a code.' : 'You get in with your password and a code.';
+    if (my.tailscale && !my.password) return "You sign in with Tailscale. Add a password too, so an outage can't lock you out.";
+    if (!my.twoStep) return 'You sign in with a password. Add codes for better protection.';
+    return my.tailscale ? 'You sign in with Tailscale, or a password and a code.' : 'You sign in with a password and a code.';
   });
 </script>
 
 <div class="c-page">
-  <PageHead title="Your own sign-in" {lede}>
+  <PageHead title="Your sign-in" {lede}>
     {#snippet actions()}{#if mode.local}<Button onclick={signOut}>{#snippet icon()}<LogOut />{/snippet}Sign out</Button>{/if}{/snippet}
   </PageHead>
   <OwnSignIn onready={(m) => (my = m)} />

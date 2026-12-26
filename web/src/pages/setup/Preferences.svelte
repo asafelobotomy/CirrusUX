@@ -13,8 +13,8 @@
   const panel = $derived(wizard.view!.panel);
   const LEVELS: { id: AssistantLevel; label: string }[] = [
     { id: 'off', label: 'Off' },
-    { id: 'summaries', label: 'On, with summaries only' },
-    { id: 'logs', label: 'On, and it may read log lines I select' },
+    { id: 'summaries', label: 'On, summaries only' },
+    { id: 'logs', label: 'On, and log lines I select' },
   ];
   function pick(id: string) {
     settings.followSystem = false;
@@ -22,7 +22,7 @@
   }
 </script>
 
-<Head title="Make it yours" lede={mode.live ? 'The look is saved as you choose it, and follows you to every device you open the panel on.' : 'The look is saved as you choose it. This is the demo, so only in this browser.'} />
+<Head title="Make it yours" lede={mode.live ? 'Saved as you choose, on all your devices.' : 'Saved as you choose, in this browser.'} />
 
 <Card title="Theme" subtitle="You can make your own later.">
   <div class="themes" role="radiogroup" aria-label="Theme">
@@ -34,12 +34,12 @@
       </button>
     {/each}
   </div>
-  <Toggle bind:checked={settings.followSystem} label="Follow my device's light or dark setting" hint="Switches between {themeById(settings.lightThemeId).name} and {themeById(settings.darkThemeId).name}." />
+  <Toggle bind:checked={settings.followSystem} label="Match system" hint="Switches between {themeById(settings.lightThemeId).name} and {themeById(settings.darkThemeId).name}." />
 </Card>
 
 <Card>
   <div>
-    <Row title="Density" hint="How much fits on a page.">
+    <Row title="Density">
       <Segmented label="Density" bind:value={settings.density} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} />
     </Row>
     <Row title="Text size">
@@ -48,7 +48,7 @@
     <Row title="Clock" hint="Times are shown in {mode.tz}.">
       <Segmented label="Clock" bind:value={settings.clock} options={[{ value: '24', label: '24 hour' }, { value: '12', label: '12 hour' }]} />
     </Row>
-    <Row title={panel.assistantName || 'Assistant'} hint={panel.assistantReady ? 'Answers questions about the server in plain words, with the model that is set up. This one waits for the last step.' : 'Answers questions about the server in plain words. It needs a model first: add one in Settings, under Models, once setup is done.'} last>
+    <Row title={panel.assistantName || 'Assistant'} hint={panel.assistantReady ? 'Answers questions about the server. Applied on the last step.' : 'Answers questions about the server. Add a model for it in Settings after setup.'} last>
       <div class="radios" role="radiogroup" aria-label="Assistant">
         {#each LEVELS as l (l.id)}
           <label class:off={l.id !== 'off' && !panel.assistantReady}>

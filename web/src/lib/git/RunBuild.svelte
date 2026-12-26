@@ -38,14 +38,14 @@
   }
 </script>
 
-<Dialog bind:open label="Run a build">
+<Dialog bind:open label="Run build">
   <form class="c-stack" onsubmit={submit}>
-    <h2>Run a build</h2>
+    <h2>Run build</h2>
     {#if !fixed}
       <label class="c-field">Repository<select class="c-input" bind:value={name}>{#each repos as r (r)}<option>{r}</option>{/each}</select></label>
     {/if}
     {#if info?.empty}
-      <p class="muted">Nothing has been pushed to {name} yet.</p>
+      <p class="muted">Nothing pushed to {name} yet.</p>
     {:else}
       <label class="c-field">Branch or tag
         <select class="c-input" bind:value={ref} disabled={!info}>
@@ -55,10 +55,10 @@
       </label>
       <label class="c-field">Pipeline
         <select class="c-input" bind:value={pipeline} disabled={!pipelines?.length}>{#each pipelines ?? [] as p (p)}<option value={p}>{pipelineFile(p)}</option>{/each}</select>
-        {#if pipelines && !pipelines.length}<small>There's no {PIPELINE_FILE} on {ref} yet. It says what to run; docs/BUILDS.md has examples.</small>{/if}
+        {#if pipelines && !pipelines.length}<small>Add {PIPELINE_FILE} on {ref} to say what to run. Examples: docs/BUILDS.md.</small>{/if}
       </label>
     {/if}
-    <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!ref || !pipelines?.length}>Run it…</Button></div>
+    <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!ref || !pipelines?.length}>Run…</Button></div>
   </form>
 </Dialog>
 

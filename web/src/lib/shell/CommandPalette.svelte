@@ -15,7 +15,7 @@
   type Group = 'Do' | 'Go to' | 'Look' | 'Ask';
   /** more: words that find it besides its label and second line. */
   interface Cmd { id: string; label: string; group: Group; icon: Component; detail: string; more?: string; run: () => void }
-  const ASKS = 'Asks you to confirm first';
+  const ASKS = 'Asks first';
 
   let q = $state('');
   let sel = $state(0);
@@ -42,13 +42,13 @@
       }
       if (live.install?.previous && agentCan('self_rollback')) act('rollback', `Go back to CirrusUX ${live.install.previous}`, I.RotateCcw, () => confirmSelfRollback('server'), 'rollback version');
     }
-    for (const g of NAV) for (const n of g.items.filter(shown)) list.push({ id: 'go-' + n.route, label: n.label, group: 'Go to', icon: n.icon, detail: g.title || 'The first page', run: () => go(n.route) });
+    for (const g of NAV) for (const n of g.items.filter(shown)) list.push({ id: 'go-' + n.route, label: n.label, group: 'Go to', icon: n.icon, detail: g.title || '', run: () => go(n.route) });
     for (const r of ['git-profile', 'my-sign-in'] as const) {
       const c = crumbs(r);
       if (r === 'my-sign-in' || (mode.git && can('code', 'look'))) list.push({ id: 'go-' + r, label: c.at(-1)!.label, group: 'Go to', icon: I.User, detail: c.at(-2)?.label ?? '', run: () => go(r) });
     }
-    for (const b of boards.list) list.push({ id: 'b-' + b.id, label: b.name, group: 'Go to', icon: I.LayoutDashboard, detail: 'A board of yours', run: () => { boards.active = b.id; go('home'); } });
-    list.push({ id: 'edit', label: 'Edit the Home page', group: 'Look', icon: I.Pencil, detail: 'Choose what it shows, and in what order', run: () => { go('home'); ui.editLayout = true; } });
+    for (const b of boards.list) list.push({ id: 'b-' + b.id, label: b.name, group: 'Go to', icon: I.LayoutDashboard, detail: 'Board', run: () => { boards.active = b.id; go('home'); } });
+    list.push({ id: 'edit', label: 'Edit Home', group: 'Look', icon: I.Pencil, detail: '', run: () => { go('home'); ui.editLayout = true; } });
     for (const t of allThemes()) list.push({ id: 't-' + t.id, label: `Use the ${t.name} theme`, group: 'Look', icon: t.scheme === 'dark' ? I.Moon : I.Sun, detail: t.scheme === 'dark' ? 'Dark' : 'Light', more: 'appearance colour', run: () => { settings.followSystem = false; settings.themeId = t.id; } });
     return list;
   });
@@ -63,7 +63,7 @@
       .map((e, i): Cmd => ({ id: `c-${i}`, label: `Activity: ${e.what}`, group: 'Go to', icon: I.History, detail: fmtDayTime(e.at), run: () => go('activity') }));
     const at = hits.filter((c) => c.group === 'Do' || c.group === 'Go to').length;
     hits.splice(at, 0, ...changes);
-    hits.push({ id: 'assistant', label: `Ask the assistant: “${q.trim()}”`, group: 'Ask', icon: I.Sparkles, detail: 'It answers from summaries, with addresses masked', run: () => askAssistant(q.trim()) });
+    hits.push({ id: 'assistant', label: `Ask the assistant: “${q.trim()}”`, group: 'Ask', icon: I.Sparkles, detail: 'Answers from summaries', run: () => askAssistant(q.trim()) });
     return hits;
   });
 
@@ -96,13 +96,13 @@
 
 <svelte:window onkeydown={globalKey} />
 
-<dialog bind:this={dlg} onclose={() => (ui.paletteOpen = false)} onclick={(e) => e.target === dlg && (ui.paletteOpen = false)} aria-label="Search or do something">
+<dialog bind:this={dlg} onclose={() => (ui.paletteOpen = false)} onclick={(e) => e.target === dlg && (ui.paletteOpen = false)} aria-label="Search">
   <div class="box">
     <div class="in">
       <I.Search size={18} />
       <input
         bind:this={input} bind:value={q} onkeydown={key}
-        placeholder="Search, or say what to do"
+        placeholder="Search pages and actions"
         role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-activedescendant={filtered[sel] ? 'cmd-' + filtered[sel].id : undefined}
       />
       <kbd>Esc</kbd>

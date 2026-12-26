@@ -26,7 +26,7 @@
   const to = (name: string, tab: 'commits' | 'builds') => () => (location.hash = gitHref({ repo: name, tab }));
 </script>
 
-<Card title="Repositories" subtitle="Kept on {host}{mode.setup === 'split' ? `, so pushing works while ${mode.server} sleeps` : ''}. The gear opens a repository's settings without leaving this page.">
+<Card title="Repositories" subtitle="Kept on {host}{mode.setup === 'split' ? `, so pushing works while ${mode.server} sleeps` : ''}.">
   {#if error}
     <p class="c-warn"><CodeText text={error} /></p>
   {:else if !list}
@@ -58,7 +58,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="muted">No repositories yet. Make a new one, or bring one in from GitHub or anywhere else that speaks Git.</p>
+    <p class="muted">No repositories yet. Create or import one.</p>
   {/if}
 </Card>
 

@@ -25,7 +25,7 @@ export async function change(req: ActionReq): Promise<void> {
   const { id } = await api<{ id: string }>('/api/actions', { method: 'POST', body: JSON.stringify(req) });
   // A folder on a slow disk can take a while to go to the deleted files.
   const r = await pollCommand(() => api<Command>(`/api/actions/${id}`), { waitMs: 5 * 60_000, intervalMs: 400, maxErrors: 6 });
-  if (r.kind === 'lost') throw new ApiError(0, "Lost contact with the gateway, so the result isn't known. Check Activity");
+  if (r.kind === 'lost') throw new ApiError(0, "Lost contact with the gateway. Check Activity to see if it worked");
   if (r.command.state !== 'done') throw new ApiError(409, r.command.error ?? `${mode.server} didn't answer`);
 }
 

@@ -383,7 +383,7 @@ func (s *Server) agentBuildProgress(w http.ResponseWriter, r *http.Request) {
 	}
 	if build.Finished(b.State) {
 		go s.pullWaitsSoon(b.Repo) // a pull request may be waiting for it
-		go s.noticeBuilds()
+		s.noticeBuilds()
 	}
 	size := b.LogSize
 	if p.From >= 0 {

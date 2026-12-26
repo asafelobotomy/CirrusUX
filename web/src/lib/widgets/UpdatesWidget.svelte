@@ -20,7 +20,7 @@
   {:else if store.updates.checked}
     <p class="muted">Up to date, as of {fmtAgo(store.updates.checked)}.</p>
   {:else}
-    <p class="muted">Not checked yet. Checks run only when you ask.</p>
+    <p class="muted">Not checked yet.</p>
   {/if}
   <Button size="sm" onclick={() => go('updates')}>Review</Button>
 </div>

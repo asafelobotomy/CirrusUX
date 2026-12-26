@@ -33,7 +33,7 @@
         <li>
           <details open={i < 3}>
             <summary><span class="c-item"><code>{f.name}</code>{#if f.suite}<span>{f.suite}</span>{/if}</span>{#if before}<Badge tone={before.fresh ? 'bad' : 'neutral'}>{before.fresh ? 'New' : 'Seen before'}</Badge>{/if}</summary>
-            {#if f.message}<pre>{f.message}</pre>{:else}<p class="muted c-small">It gave no message. The log may say more.</p>{/if}
+            {#if f.message}<pre>{f.message}</pre>{:else}<p class="muted c-small">No message. See the log.</p>{/if}
             {#if before}<p class="muted c-small">{before.text}.</p>{/if}
           </details>
         </li>
@@ -47,7 +47,7 @@
       <ul class="c-list">{#each t.slowest as s, i (i)}<li><div class="c-item"><code>{s.name}</code><span>{s.suite}</span></div><span class="muted c-small nw">{secs(s.seconds ?? 0)}</span></li>{/each}</ul>
     </details>
   {/if}
-  {#if reports.problem}<p class="c-note"><Info />Not everything could be read: {reports.problem}.</p>{/if}
+  {#if reports.problem}<p class="c-note"><Info />Couldn't read everything: {reports.problem}.</p>{/if}
 </Card>
 
 <style>

@@ -37,7 +37,7 @@ test('the next backup, by the server’s own clock', () => {
 test('a schedule that can’t run is said, not sent', () => {
   assert.equal(scheduleError({ every: 'week', days: [], times: ['03:30'] }), 'Choose at least one day.');
   assert.equal(scheduleError({ every: 'day', times: [''] }), 'Fill in every time.');
-  assert.equal(scheduleError({ every: 'day', times: ['03:30', '03:30'] }), 'Each time once.');
+  assert.equal(scheduleError({ every: 'day', times: ['03:30', '03:30'] }), 'Each time only once.');
   assert.equal(scheduleError({ every: 'day', times: ['03:30'] }), '');
 });
 

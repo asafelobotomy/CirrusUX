@@ -22,15 +22,15 @@
 
   const n = $derived(connect.apps.filter((a) => !a.ended).length);
   const heading = $derived(
-    !connect.loaded ? 'Connected apps' : !connect.on ? 'No app can connect' : !n ? 'Ready for your first app' : n === 1 ? 'One app is connected' : `${n} apps are connected`,
+    !connect.loaded ? 'Connected apps' : !connect.on ? 'Connected apps are off' : !n ? 'Ready for your first app' : n === 1 ? '1 app connected' : `${n} apps connected`,
   );
 
   function off() {
     ask({
-      title: 'Stop every app from connecting?',
-      body: 'They are all refused at once, and commands they have running are stopped. The list is kept, so they work again when you switch this back on.',
+      title: 'Switch connected apps off?',
+      body: 'Every app is cut off now, and commands they are running stop. The list is kept for when you switch this back on.',
       command: 'switch connected apps off',
-      confirmLabel: 'Switch it off',
+      confirmLabel: 'Switch off',
       danger: true,
       changelog: 'Stopped apps connecting to the panel',
       run: () => void setOn(false),
@@ -39,24 +39,24 @@
 </script>
 
 <div class="c-page">
-  <PageHead title={heading} lede="Use {mode.server} from the AI app on your own computer. The model can be one that runs there, as in LM Studio, or a hosted one, as in Claude. You let each app in yourself, and choose what it may do.">
-    {#snippet actions()}{#if connect.loaded && connect.on}<Button variant="danger" onclick={off}>Switch it off…</Button>{/if}{/snippet}
+  <PageHead title={heading} lede="Use {mode.server} from an AI app on your computer, such as Claude or LM Studio.">
+    {#snippet actions()}{#if connect.loaded && connect.on}<Button variant="danger" onclick={off}>Switch off…</Button>{/if}{/snippet}
   </PageHead>
 
   {#if !isOwner()}
-    <Card><p class="c-note"><Lock /><span>Only the owner of this panel connects apps.</span></p></Card>
+    <Card><p class="c-note"><Lock /><span>Only the panel's owner can connect apps.</span></p></Card>
   {:else if connect.loaded && !connect.on}
-    <Card title="Let apps connect" subtitle="It uses MCP, the way most AI apps reach outside tools. Nothing can connect until you switch it on, and even then each app has to be let in by you.">
-      <p class="c-note"><TriangleAlert /><span>An app with a hosted model sends what it reads here to that company. Passwords and keys that are recognised are masked, but names, logs and file contents are not.</span></p>
-      <div><Button variant="primary" onclick={() => void setOn(true)}>Switch it on</Button></div>
+    <Card title="Let apps connect" subtitle="You approve each app, and choose what it may do." info="Apps connect over MCP, the way most AI apps reach outside tools.">
+      <p class="c-note"><TriangleAlert /><span>An app with a hosted model sends what it reads here to that company. Recognised passwords and keys are masked. Names, logs and files are not.</span></p>
+      <div><Button variant="primary" onclick={() => void setOn(true)}>Switch on</Button></div>
     </Card>
   {:else if connect.loaded}
-    <Card title="Set up an app" subtitle="The app has to be able to open this address itself, so its computer must be on your network or your tailnet.">
-      {#if connect.selfSigned}<p class="c-note"><TriangleAlert /><span>You have the panel open at its local address, whose certificate it made itself. Most apps refuse that. Open the panel at its Tailscale or reverse proxy address to get one that works.</span></p>{/if}
-      <CodeLine text={connect.url} label="Copy the address" />
-      <label class="c-field app">The app<select class="c-input" bind:value={picked}>{#each SETUPS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select></label>
+    <Card title="Set up an app" subtitle="Its computer must be on your network or tailnet.">
+      {#if connect.selfSigned}<p class="c-note"><TriangleAlert /><span>Most apps refuse this local address, because its certificate is self-made. Open the panel at its Tailscale or proxy address and copy that one.</span></p>{/if}
+      <CodeLine text={connect.url} label="Copy address" />
+      <label class="c-field app">App<select class="c-input" bind:value={picked}>{#each SETUPS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select></label>
       <p class="muted">{setup.steps}</p>
-      {#if setup.id !== 'address'}<CodeLine text={setup.text(connect.url)} label="Copy the settings" wrap />{/if}
+      {#if setup.id !== 'address'}<CodeLine text={setup.text(connect.url)} label="Copy settings" wrap />{/if}
     </Card>
     <AppList />
     <CommandAccount />

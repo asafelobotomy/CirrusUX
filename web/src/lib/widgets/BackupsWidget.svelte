@@ -25,10 +25,10 @@
       </div>
     {:else if live.backups.length}
       <span class="ic failed"><TriangleAlert size={22} /></span>
-      <div><strong>No backup run found</strong><p class="muted small">There are archives, but nothing in the backup unit's journal.</p></div>
+      <div><strong>No backup run found</strong><p class="muted small">There are backup files, but no run in the log.</p></div>
     {:else}
       <span class="ic none"><Archive size={22} /></span>
-      <div><strong>No backups yet</strong><p class="muted small">{next ? `The first one runs ${fmtDayTime(next)}, or press Run now.` : 'Press Run now for the first one.'}</p></div>
+      <div><strong>No backups yet</strong><p class="muted small">{next ? `First run: ${fmtDayTime(next)}.` : 'Press Run now to start.'}</p></div>
     {/if}
   </div>
   <div class="foot">

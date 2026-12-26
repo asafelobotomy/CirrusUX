@@ -20,22 +20,22 @@ export const KEY_HERE = 'PASTE-THE-KEY-HERE';
 export const SETUPS: AppSetup[] = [
   {
     id: 'lmstudio', label: 'LM Studio',
-    steps: 'In LM Studio, open the Program tab, choose Install, then Edit mcp.json, and paste this. It opens a page here that asks you to let it in. The model itself runs on your computer.',
+    steps: 'In LM Studio, open Program, Install, Edit mcp.json and paste this. A page here then asks you to approve it.',
     text: (url) => servers({ url }),
   },
   {
     id: 'claude', label: 'Claude Desktop',
-    steps: "In Claude Desktop, open Settings, Developer, Edit Config, paste this and restart the app. It needs Node.js on that computer, because Claude's own connectors only reach servers on the open internet. A page here then asks you to let in 'MCP CLI Proxy', which is the bridge this uses.",
+    steps: "In Claude Desktop, open Settings, Developer, Edit Config, paste this and restart. It needs Node.js on that computer. A page here then asks you to approve 'MCP CLI Proxy', the bridge it uses.",
     text: (url) => servers({ command: 'npx', args: ['-y', 'mcp-remote', url] }),
   },
   {
-    id: 'address', label: 'Any app that takes an address',
-    steps: 'Paste the address where the app asks for a remote MCP server (Streamable HTTP). If it can sign in, it opens a page here that asks you to let it in.',
+    id: 'address', label: 'Another app, with sign-in',
+    steps: 'Paste the address where the app asks for a remote MCP server (Streamable HTTP). A page here then asks you to approve it.',
     text: (url) => url,
   },
   {
-    id: 'key', label: 'An app that takes a key', needsKey: true,
-    steps: "For an app that can't open a sign-in page. Make a key below, and give it to the app as a bearer token. The names in its settings file may differ a little.",
+    id: 'key', label: 'Another app, with a key', needsKey: true,
+    steps: "For an app that can't open a sign-in page. Create a key below and use it as the bearer token. Setting names may differ.",
     text: (url, key = KEY_HERE) => servers({ url, headers: { Authorization: `Bearer ${key}` } }),
   },
 ];

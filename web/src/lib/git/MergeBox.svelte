@@ -31,34 +31,34 @@
   <!-- An older gateway, or the demo: merged on a computer. -->
 {:else if pull.wait}
   <div class="c-tight">
-    <p><strong>Set to merge {mergeHow(pull.wait.method)} once its builds pass.</strong></p>
-    <p class="muted c-small">What would land on <code>{pull.base}</code> is commit <code>{pull.wait.sha.slice(0, 8)}</code>. When every build of it passes, <code>{pull.base}</code> moves to exactly that commit. If one fails, nothing moves. A push to either branch starts the builds over.</p>
+    <p><strong>Merges {mergeHow(pull.wait.method)} once its builds pass.</strong></p>
+    <p class="muted c-small">What would land on <code>{pull.base}</code> is commit <code>{pull.wait.sha.slice(0, 8)}</code>. When every build of it passes, <code>{pull.base}</code> moves to that commit. If one fails, nothing moves. A new push restarts the builds.</p>
     {#if waitRuns.length}<PullBuilds {repo} runs={waitRuns} of="the merged result" />{/if}
     {#if mayChange}<div class="c-row"><Button onclick={unwait}>Stop waiting…</Button></div>{/if}
   </div>
 {:else if ways.length && method}
   <div class="c-tight">
-    <p class="ok"><strong>{check.forward ? `${pull.base} has nothing new, so this merges without a join.` : 'The two branches merge cleanly.'}</strong></p>
+    <p class="ok"><strong>{check.forward ? `${pull.base} has nothing new, so this is a simple merge.` : 'Ready to merge, with no conflicts.'}</strong></p>
     {#if mayChange}
-      {#if pull.mustWait}<p class="muted c-small"><code>{pull.base}</code> only takes commits that passed their builds, so the merged result is built first.</p>
+      {#if pull.mustWait}<p class="muted c-small"><code>{pull.base}</code> only takes commits that passed, so the merged result is built first.</p>
       {:else if warning}<p class="c-warn c-small">{warning}</p>{/if}
       <div class="c-row">
         {#if ways.length > 1}<Segmented bind:value={picked} label="How to merge" options={MERGE_WAYS.filter((w) => ways.includes(w.value))} />{/if}
         {#if !pull.mustWait}<Button variant="primary" onclick={merge}>{#snippet icon()}<GitMerge />{/snippet}Merge…</Button>{/if}
         {#if pull.canWait}<Button variant={pull.mustWait ? 'primary' : undefined} onclick={wait}>{#snippet icon()}<Clock />{/snippet}Merge when builds pass…</Button>{/if}
       </div>
-      <p class="muted c-small">{MERGE_WAYS.find((w) => w.value === method)?.lands} It lands on <code>{pull.base}</code>{method === 'forward' ? '' : ', made in the name on your Git profile'}.{#if check.oldGit} git on the gateway is older than 2.38, so the other ways aren't on offer.{/if}</p>
+      <p class="muted c-small">{MERGE_WAYS.find((w) => w.value === method)?.lands} It lands on <code>{pull.base}</code>{method === 'forward' ? '' : ', made in the name on your Git profile'}.{#if check.oldGit} Other ways need git 2.38 on the gateway.{/if}</p>
     {:else}
-      <p class="muted c-small">Your account can read this repository, not merge into it.</p>
+      <p class="muted c-small">Your account can't merge here.</p>
     {/if}
   </div>
 {:else}
   <div class="c-tight">
-    <p class="c-warn"><strong>It can't be merged here yet.</strong> {block}</p>
+    <p class="c-warn"><strong>Can't merge yet.</strong> {block}</p>
     {#if check.clashes.length}
       <ul class="files mono c-small">{#each check.clashes.slice(0, 20) as f (f)}<li>{f}</li>{/each}{#if check.clashes.length > 20}<li class="muted">and {check.clashes.length - 20} more</li>{/if}</ul>
-      <p class="muted c-small">Settle it on your computer and push. This page then offers the merge.</p>
-      <CodeLine wrap label="Copy the commands" text={settleCommands(pull, mode.server)} />
+      <p class="muted c-small">Fix this on your computer and push:</p>
+      <CodeLine wrap label="Copy commands" text={settleCommands(pull, mode.server)} />
     {/if}
   </div>
 {/if}
@@ -67,7 +67,7 @@
   <summary class="muted">{pull.merge ? 'Or merge on your computer' : 'To merge it, run these on your computer'}</summary>
   <div class="c-tight inner">
     <p class="muted">Once <code>{pull.base}</code> holds these commits here, this pull request is marked merged by itself.</p>
-    <CodeLine wrap label="Copy the commands" text={mergeCommands(pull, mode.server)} />
+    <CodeLine wrap label="Copy commands" text={mergeCommands(pull, mode.server)} />
   </div>
 </details>
 

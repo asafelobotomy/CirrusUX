@@ -11,7 +11,7 @@ export type Opts = { source?: 'assistant' };
 export interface ActionReq { action: string; args?: Record<string, string> }
 
 /** Decision D3, for servers that sleep. */
-export const d3 = () => (sleeps() ? ` Keeps ${mode.server} awake for at least 10 minutes afterwards.` : '');
+export const d3 = () => (sleeps() ? ` ${mode.server} stays awake for at least 10 minutes after.` : '');
 
 /** True (with a toast) when the action can't go ahead: offline, or the server's agent doesn't know it. */
 export function offline(action?: string): boolean {
@@ -24,7 +24,7 @@ export function offline(action?: string): boolean {
     return true;
   }
   if (mode.live && action && !agentCan(action)) {
-    toast(`${UPDATE_HINT}: upgrade it on the Updates page, or run sudo cirrusux-setup upgrade there.`, 'warn');
+    toast(`${UPDATE_HINT}. Upgrade it on the Updates page.`, 'warn');
     return true;
   }
   return false;
@@ -45,12 +45,12 @@ export async function sendAction(req: ActionReq, label: string, quiet = false, o
     refreshSoon();
     if (r.kind === 'lost') {
       // The action may well have run: don't say it failed.
-      if (!quiet) toast(`${label}: lost contact with the gateway, so the result isn't known. Check Activity to see whether it went through.`, 'warn');
+      if (!quiet) toast(`${label}: lost contact with the gateway. Check Activity to see if it worked.`, 'warn');
       return null;
     }
     const c = r.command;
     if (!quiet) {
-      if (c.state === 'done') toast(`${label}. Written down in Activity.`, 'ok');
+      if (c.state === 'done') toast(`${label}. Saved in Activity.`, 'ok');
       else toast(`${label} failed: ${c.error ?? `no answer from ${opts.where ?? mode.server}`}`, 'warn');
     }
     return c;

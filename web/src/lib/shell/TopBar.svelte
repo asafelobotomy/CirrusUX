@@ -30,14 +30,14 @@
 
   <div class="right">
     {#if mode.offline}
-      <span class="tag" title="The gateway is out of reach. Showing the data saved on this device."><WifiOff size={13} />{phone ? 'Offline' : 'Offline, saved data'}</span>
+      <span class="tag" title="Can't reach the gateway. Showing saved data"><WifiOff size={13} />{phone ? 'Offline' : 'Offline, saved data'}</span>
     {/if}
     {#if !mode.live && !phone}
-      <span class="tag demo" title="No gateway answered, so the panel shows sample data"><FlaskConical size={13} />Sample data</span>
+      <span class="tag demo" title="No gateway answered"><FlaskConical size={13} />Sample data</span>
     {/if}
     {#if !phone}
-      <button class="search" onclick={() => (ui.paletteOpen = true)} aria-label="Search or do something">
-        <Search size={15} /><span>Search or do something</span><kbd>{#if mac}<Command size={11} />{:else}Ctrl{/if} K</kbd>
+      <button class="search" onclick={() => (ui.paletteOpen = true)} aria-label="Search">
+        <Search size={15} /><span>Search</span><kbd>{#if mac}<Command size={11} />{:else}Ctrl{/if} K</kbd>
       </button>
     {/if}
     <button class="ask" aria-label="Ask {mode.assistant.name}" aria-expanded={ui.assistantOpen} onclick={() => (ui.assistantOpen = !ui.assistantOpen)}><Sparkles size={16} />{#if !phone}Ask{/if}</button>

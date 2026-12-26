@@ -20,10 +20,10 @@
   const editable = $derived(user.uid >= 1000 && user.canLogin);
 
   const sentence = $derived(
-    user.locked ? "No login works while it's locked."
+    user.locked ? "Locked: no login works."
       : methods.length ? `Logs in with ${methods.join(' and ')}.`
-        : user.uid === 0 ? `No way to log in over SSH. Root logins are ${ssh.rootLogin === 'no' ? 'off' : ssh.rootLogin === 'yes' ? 'on, but it has no way in' : 'keys only, and it has none'}.`
-          : 'No way to log in over SSH yet: add a key.',
+        : user.uid === 0 ? `No SSH login. Root logins are ${ssh.rootLogin === 'no' ? 'off' : ssh.rootLogin === 'yes' ? 'on, but no key or password is set' : 'keys only, and none is added'}.`
+          : 'No SSH login yet. Add a key.',
   );
   const isPanel = (pub: string) => !!panelKey && pub === panelKey.split(/\s+/).slice(0, 2).join(' ');
 
@@ -78,37 +78,37 @@
 
   {#if editable && adding}
     <div class="c-tight">
-      <label class="c-field">Public key (the .pub file, one line)
+      <label class="c-field">Public key (.pub file)
         <textarea class="c-input mono" bind:value={pasted} rows="3" spellcheck="false" placeholder="ssh-ed25519 AAAA… you@laptop"></textarea>
       </label>
       {#if problem}<p class="c-warn c-small">{problem}</p>{/if}
       <div class="c-row">
-        <Button size="sm" variant="primary" disabled={!pasted || !!problem} onclick={add}>Add this key…</Button>
+        <Button size="sm" variant="primary" disabled={!pasted || !!problem} onclick={add}>Add key…</Button>
         <Button size="sm" variant="ghost" onclick={() => { adding = false; pasted = ''; }}>Cancel</Button>
       </div>
     </div>
   {/if}
   {#if editable && user.locked && !user.lockedByPanel}
-    <p class="faint c-small">It expired on a date set on the server (<code>chage -E</code>), so the panel leaves it as it is.</p>
+    <p class="faint c-small">It expired on a date set on the server (<code>chage -E</code>), so unlock it there.</p>
   {/if}
   {#if editable && (!user.locked || user.createdByPanel)}
     <div class="c-between">
       <div class="c-row">
         {#if !adding && !user.locked}
           <Button size="sm" disabled={asleep || !agentCan('ssh_key_add')} title={needsAgent('ssh_key_add')} onclick={() => (adding = true)}>
-            {#snippet icon()}<Plus />{/snippet}Add a key
+            {#snippet icon()}<Plus />{/snippet}Add key
           </Button>
         {/if}
         {#if panelKey && !panelKeyAdded && !user.locked}
           <Button size="sm" disabled={asleep || !agentCan('ssh_key_add')} title={needsAgent('ssh_key_add') ?? "Lets this panel's Terminal log in as this account with the gateway's own key"}
             onclick={() => confirmAddKey(user.name, panelKey, { terminal: true })}>
-            {#snippet icon()}<SquareTerminal />{/snippet}Allow the panel's terminal…
+            {#snippet icon()}<SquareTerminal />{/snippet}Allow Terminal…
           </Button>
         {/if}
       </div>
       <div class="c-row">
         {#if user.createdByPanel}
-          <Button size="sm" variant="ghost" title={needsAgent('account_remove') ?? 'Keeps the home folder and its files'} disabled={asleep || !agentCan('account_remove')} onclick={() => confirmRemoveAccount(user.name)}>Remove account…</Button>
+          <Button size="sm" variant="ghost" title={needsAgent('account_remove') ?? 'Keeps the home folder and its files'} disabled={asleep || !agentCan('account_remove')} onclick={() => confirmRemoveAccount(user.name)}>Remove…</Button>
         {/if}
         {#if !user.locked}
           <Button size="sm" variant="danger" disabled={asleep || !agentCan('account_lock')} title={needsAgent('account_lock')} onclick={() => confirmLock(user.name, true)}>Lock…</Button>

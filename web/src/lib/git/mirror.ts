@@ -20,10 +20,10 @@ export interface MirrorView {
 }
 
 export const MODES: { value: MirrorMode; label: string }[] = [
-  { value: 'off', label: 'Never by itself' },
-  { value: 'timer', label: 'Every so many hours, what has passed its builds' },
-  { value: 'green', label: 'When changes are detected, once all builds pass' },
-  { value: 'always', label: 'When changes are detected, whatever the builds say' },
+  { value: 'off', label: 'Never' },
+  { value: 'timer', label: 'Every few hours, if builds passed' },
+  { value: 'green', label: 'On every change, once builds pass' },
+  { value: 'always', label: 'On every change, even if builds fail' },
 ];
 
 /** A rule in words, for the confirmation and Activity. */

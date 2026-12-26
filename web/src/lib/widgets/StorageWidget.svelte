@@ -40,7 +40,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="faint small">Folder sizes come from the Storage page's “Measure now”: measuring reads every file, so it runs only when you ask.</p>
+      <p class="faint small">For folder sizes, press Measure now on the Storage page.</p>
     {/if}
   </div>
 {:else}

@@ -118,7 +118,7 @@ export function keepDraft(): void {
 
 /** "Leave and finish later". */
 export async function leaveSetup(): Promise<void> {
-  if (!(await saveDraft())) toast("Your answers couldn't be kept: the gateway isn't answering.", 'warn');
+  if (!(await saveDraft())) toast("Couldn't save your answers: the gateway isn't answering.", 'warn');
   if (mode.live) {
     try {
       await api('/api/setup/leave', { method: 'POST' });
@@ -146,8 +146,8 @@ export function review(): Group[] {
   const v = wizard.view!, a = wizard.a, panel = panelChanges(a, v);
   const assistant = { off: 'Assistant off', summaries: 'Assistant on, with summaries only', logs: 'Assistant on, and it may read log lines you select' }[a.assistant];
   return [
-    { step: 'preferences', title: 'Preferences', lines: [{ text: 'Your theme, text size and clock are saved already', change: false }, { text: assistant, change: 'assistant' in panel }] },
-    { step: 'people', title: 'Your sign-in', lines: [{ text: 'Your account, password and codes are saved as you set them', change: false }] },
+    { step: 'preferences', title: 'Preferences', lines: [{ text: 'Theme, text size and clock: already saved', change: false }, { text: assistant, change: 'assistant' in panel }] },
+    { step: 'people', title: 'Your sign-in', lines: [{ text: 'Account, password and codes: already saved', change: false }] },
     { step: 'server', title: 'Server', lines: serverLines(a, v, when) },
     { step: 'pages', title: 'Pages and apps', lines: pageLines(a, v, chosenApps()) },
   ];
