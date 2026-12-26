@@ -1,17 +1,18 @@
 #!/bin/bash
-# release-local.sh vX.Y.Z [--publish]: build a release on this machine, for
-# when .github/workflows/release.yml can't run. It does what that workflow
-# does: checks the tag against VERSION and that install.sh holds a release
-# key, builds the UI and a bundle for each CPU, and writes SHA256SUMS.
+# release-local.sh vX.Y.Z [--publish [NOTES]]: build a release on this
+# machine. It checks the tag against VERSION and that install.sh holds a
+# release key, builds the UI and a bundle for each CPU, and writes
+# SHA256SUMS.
 #
 # Without --publish it stops there, with everything in dist/ to look at.
 # With --publish it also creates the GitHub release from those files (gh,
-# signed in). Nothing is signed here: afterwards run
+# signed in), with the text of the file NOTES if one is given; keep that
+# file outside the checkout. Nothing is signed here: afterwards run
 #
 #   scripts/sign-release.sh vX.Y.Z --no-attestation
 #   scripts/verify-release.sh vX.Y.Z
 #
-# --no-attestation because GitHub attests only what its own workflow built.
+# --no-attestation because GitHub attests only what its own workflows build.
 # Your signature is what install.sh checks, so sign only a release you built
 # yourself from a checkout you trust.
 #
@@ -28,13 +29,16 @@ die() {
 	exit 1
 }
 
-usage="usage: scripts/release-local.sh vX.Y.Z [--publish]"
-version="" publish=no
+usage="usage: scripts/release-local.sh vX.Y.Z [--publish [NOTES]]"
+version="" publish=no notes=""
 for a; do
 	case "$a" in
 	--publish) publish=yes ;;
 	v[0-9]*) version=$a ;;
-	*) die "$usage" ;;
+	*)
+		if [ "$publish" = no ] || [ -n "$notes" ] || [ ! -s "$a" ]; then die "$usage"; fi
+		notes=$(realpath "$a")
+		;;
 	esac
 done
 [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "$usage"
@@ -66,8 +70,9 @@ if [ "$publish" != yes ]; then
 	echo "Built $version in $dist/. Nothing was published; add --publish to create the release."
 	exit 0
 fi
+text=(--notes "Ready-to-install bundles (static binaries and setup, amd64 and arm64). Install with install.sh, which checks their signature (SHA256SUMS.sig, added once the maintainers have signed the release) and SHA256SUMS; see docs/INSTALL.md.")
+[ -z "$notes" ] || text=(--notes-file "$notes")
 gh release create "$version" "$dist"/*.tar.gz "$dist/install.sh" "$dist/SHA256SUMS" -R "$REPO" \
-	--title "CirrusUX ${version#v}" --verify-tag \
-	--notes "Ready-to-install bundles (static binaries and setup, amd64 and arm64). Install with install.sh, which checks their signature (SHA256SUMS.sig, added once the maintainers have signed the release) and SHA256SUMS; see docs/INSTALL.md."
+	--title "CirrusUX ${version#v}" --verify-tag "${text[@]}"
 echo "Published $version. It installs nowhere until it is signed:"
 echo "  scripts/sign-release.sh $version --no-attestation && scripts/verify-release.sh $version"

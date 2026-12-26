@@ -12,6 +12,7 @@
   import { lastBuild } from './allBuilds.svelte';
   import { confirmGit } from './actions';
   import { gitHref } from './diff';
+  import { codeHref } from './codes';
   import { reload } from './state.svelte';
   import { has, mode } from '../api.svelte';
   import { fmtAgo, fmtDayTime } from '../time.svelte';
@@ -43,7 +44,8 @@
           </div>
           <div class="c-end">
             {#if w && !r.empty}<Bars weeks={w} />{/if}
-            {#if r.empty}<Badge>Empty</Badge>{:else if b}<a class="plain" href={gitHref({ repo: r.name, tab: 'build', build: b.id })}><BuildBadge state={b.state} /></a>{/if}
+            {#if r.unreadable || (r.health && !r.health.ok)}<a class="plain" href={r.unreadable ? codeHref('CG-315') : gitHref({ repo: r.name, tab: 'settings' })} title={r.health?.problems?.join('\n') ?? 'git can\'t read this repository'}><Badge tone="bad">Damaged</Badge></a>{/if}
+            {#if r.unreadable}{:else if r.empty}<Badge>Empty</Badge>{:else if b}<a class="plain" href={gitHref({ repo: r.name, tab: 'build', build: b.id })}><BuildBadge state={b.state} /></a>{/if}
             <span class="when muted c-small" title={r.lastCommit ? `${fmtDayTime(new Date(r.lastCommit))}, ${fmtBytes(r.size)}` : undefined}>{r.lastCommit ? fmtAgo(new Date(r.lastCommit)) : 'No commits'}</span>
             <button class="gear" aria-label="Settings for {r.name}" title="Settings for {r.name}" onclick={() => (quick = r.name)}><Settings size={17} /></button>
             <Menu label="More for {r.name}" items={[

@@ -1,7 +1,7 @@
 #!/bin/bash
 # sign-release.sh vX.Y.Z: sign a published release so install.sh and
-# `cirrusux-setup upgrade` accept it. Run it once the release workflow has
-# finished; until then the release installs nowhere.
+# `cirrusux-setup upgrade` accept it. Run it once the release is
+# published; until then the release installs nowhere.
 #
 # It downloads the release, checks every file against SHA256SUMS and against
 # GitHub's build attestation (so what gets signed is what the workflow built
@@ -119,7 +119,7 @@ for tool in gh sha256sum curl; do
 done
 
 gh release download "$version" -R "$REPO" -D "$tmp/r" || die "couldn't download $version from $REPO"
-[ -f "$tmp/r/SHA256SUMS" ] || die "$version has no SHA256SUMS: has the release workflow finished?"
+[ -f "$tmp/r/SHA256SUMS" ] || die "$version has no SHA256SUMS: was it published whole?"
 (cd "$tmp/r" && sha256sum -c --quiet SHA256SUMS) || die "a file in $version doesn't match SHA256SUMS: not signed"
 # Every file the release offers is in SHA256SUMS, so nothing rides along unsigned.
 for f in "$tmp"/r/*; do

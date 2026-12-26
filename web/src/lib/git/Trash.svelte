@@ -10,6 +10,10 @@
   import { fmtBytes } from '../format';
   import { fmtDayTime } from '../time.svelte';
   import { RotateCcw } from '../icons';
+  import { can } from '../api.svelte';
+
+  // What "Delete older" offers to remove.
+  const keepDays = 30;
 
   const trash = $derived.by(() => {
     void gitData.v;
@@ -19,7 +23,9 @@
 
 {#await trash then list}
   {#if list.length}
-    <Card title="Deleted repositories" subtitle="Kept until you delete them for good.">
+    {@const old = list.filter((t) => Date.now() - new Date(t.deletedAt).getTime() > keepDays * 86_400_000)}
+    <Card title="Deleted repositories" subtitle="Kept until you delete them for good. Total: {fmtBytes(list.reduce((n, t) => n + t.size, 0))}.">
+      {#snippet actions()}{#if old.length && can('code', 'all')}<Button size="sm" variant="danger" onclick={() => confirmGit({ action: 'git_trash_empty', args: { days: String(keepDays) } }, reload)}>Delete {old.length} older than {keepDays} days…</Button>{/if}{/snippet}
       <ul class="c-list">
         {#each list as t (t.id)}
           <li>

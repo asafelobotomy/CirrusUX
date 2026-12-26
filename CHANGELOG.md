@@ -7,8 +7,30 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Changed
+
+- The panel's text is shorter and plainer: titles, buttons, descriptions,
+  confirmations, errors, and the sign-in pages. The same thing has the same
+  name everywhere. Some renames: **Full access** and **View only** for
+  connected apps, **Import** and **Require passing builds** for Git,
+  **Automatic builds**, and **Restore**.
+- Background moved into tips: an ⓘ after a title opens on hover, tap or
+  keyboard focus. A button that can't be pressed says why the same way.
+- docs/WORDING.md has the rules for text in the panel.
+
+## [0.15.0] - 2026-12-26
+
 ### Added
 
+- Git hosting: a **health check**. The gateway reads every repository whole
+  once a week (`git fsck`), tidies the ones that pass, and marks a damaged
+  one in the list, on its Settings tab and in Activity (`CG-315`). **Check
+  now…** does it at once. `CIRRUS_GIT_CHECK_DAYS` sets how often; `0` stops
+  it (docs/GIT.md).
+- Git hosting: Deleted repositories says how much room they take together,
+  and can delete for good everything deleted more than 30 days ago.
+- Git hosting: the Branches tab lists refs a push made that are neither
+  branches nor tags, such as `refs/notes/commits`.
 - Git hosting: **releases** kept on this server. A tag gets a title, notes
   and files to download, on the repository's new Releases tab, with drafts,
   pre-releases and notes written from the commits. A pipeline's `release:`
@@ -96,12 +118,20 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   word, where it used to give up on a model that took over a minute.
 - The model settings in `gateway.env` keep working, and now show on the
   Models page.
+- The GitHub Actions workflows are gone: `make ci` runs every check, and
+  releases are built and signed on the maintainer's machine, as they have
+  been since 0.12.0.
 
 ### Fixed
 
 - `cirrusux-setup tailscale` added the machine's Tailscale login to the ones
   that open the panel, beside the owner's. It now only fills in a login when
   there is none, and says so when the two differ.
+- Git hosting: an import is checked as a push is. Damaged objects, and the
+  file names and `.gitmodules` tricks that attack whoever clones, are
+  refused (`CG-429`).
+- Git hosting: one repository git can't read no longer takes the whole list
+  of repositories away. It is listed as damaged, and the others open.
 - The assistant no longer sends a temperature with each question, which
   Anthropic's newer models refuse.
 

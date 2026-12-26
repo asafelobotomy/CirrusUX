@@ -18,6 +18,12 @@ type Summary struct {
 	Size          int64      `json:"size"`
 	LastCommit    *time.Time `json:"lastCommit"`
 	Empty         bool       `json:"empty"`
+	// Health is what the last health check found (health.go); nil before
+	// the first one.
+	Health *Health `json:"health,omitempty"`
+	// Unreadable: git couldn't read the repository, so the fields above
+	// that come from it are empty.
+	Unreadable bool `json:"unreadable,omitempty"`
 }
 
 type Branch struct {
@@ -49,6 +55,8 @@ type Repo struct {
 	Protect string `json:"protect"`
 	// ProtectTags says which tags a push can't move or delete.
 	ProtectTags string `json:"protectTags"`
+	// Others are refs that are neither branches nor tags (health.go).
+	Others []OtherRef `json:"others"`
 }
 
 const refsLimit = 4 << 20

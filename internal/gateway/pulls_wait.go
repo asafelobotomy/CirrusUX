@@ -154,12 +154,14 @@ func (s *Server) pullWaits(ctx context.Context, repo string) {
 		waiting = true
 		if !s.git.WaitStands(ctx, repo, p) {
 			again, err := s.git.WaitMerge(ctx, repo, p.Number, s.mergeAs(p.Wait.Who, p.Wait.Method))
-			if e := gitCoded(err); err != nil && (e.Kind == githost.Busy || e.Code == githost.CodeMergeMoved) {
-				// A push is still being answered, or one just landed: look
-				// again once it is done.
-				time.AfterFunc(2*time.Second, func() { s.pullWaitsSoon(repo) })
-				continue
-			} else if err != nil {
+			if err != nil {
+				e := gitCoded(err)
+				if e.Kind == githost.Busy || e.Code == githost.CodeMergeMoved {
+					// A push is still being answered, or one just landed:
+					// look again once it is done.
+					time.AfterFunc(2*time.Second, func() { s.pullWaitsSoon(repo) })
+					continue
+				}
 				s.stopWait(ctx, repo, p, "after a branch moved, "+lowerFirst(e.Msg))
 				continue
 			}

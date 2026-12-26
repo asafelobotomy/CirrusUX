@@ -236,7 +236,8 @@ var actionNeeds = map[string]actionNeed{
 	"git_restore": func(s *Server, a people.Access, args map[string]string) bool {
 		return a.At(people.Code, people.All) || a.At(people.Code, people.Own) && s.undoes(a.ID, "git_restore", args["trash"], "")
 	},
-	"git_purge": act(allCode),
+	"git_purge": act(allCode), "git_trash_empty": act(allCode),
+	"git_check": changesRepo,
 	// These choose what the one GitHub token writes to.
 	"git_mirror": act(allCode), "git_mirror_default": act(allCode),
 }

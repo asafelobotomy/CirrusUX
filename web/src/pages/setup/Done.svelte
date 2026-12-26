@@ -54,7 +54,7 @@
     <div class="c-grid" style="--min: 320px">
       <button class="next" onclick={() => openPanel('home')}><IconTile size={38}><House /></IconTile><span class="c-item"><span>Go to Home</span><span>See {mode.server} at a glance</span></span><ChevronRight size={16} /></button>
       {#if v.pages.on.includes('git')}
-        <button class="next" onclick={() => openPanel('git')}><IconTile size={38}><GitBranch /></IconTile><span class="c-item"><span>Bring in a repository from GitHub</span><span>Git hosting is on</span></span><ChevronRight size={16} /></button>
+        <button class="next" onclick={() => openPanel('git')}><IconTile size={38}><GitBranch /></IconTile><span class="c-item"><span>Import a repository from GitHub</span><span>Git hosting is on</span></span><ChevronRight size={16} /></button>
       {/if}
       {#if backup}
         <button class="next" onclick={() => openPanel('backups')}><IconTile size={38}><Archive /></IconTile><span class="c-item"><span>Run a first backup</span><span>Or wait for {backup}</span></span><ChevronRight size={16} /></button>
