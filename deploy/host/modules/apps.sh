@@ -6,6 +6,9 @@
 #   APPS_DIR=/srv/cirrusux/apps    each app's own folders
 #   APPS_ARCHIVE=/srv/cirrusux/archive   removed apps' folders go here
 #   APPS_MEDIA_ROOTS="/srv/media"  folders media may be chosen from
+#   APPS_PLACES=""                 more folders for apps' data and cache, on
+#                                  other disks, e.g. "/mnt/big/apps"; each
+#                                  is root's, and picked in the panel
 #   APPS_BIND=""                   publish apps' ports on this address only
 #                                  (e.g. the LAN address); empty: all
 #   APPS_OWN=no                    yes: the panel may run images no catalogue
@@ -21,13 +24,15 @@
 
 module_apps() {
 	local rt=${APPS_RUNTIME:-podman} dir=${APPS_DIR:-/srv/cirrusux/apps} archive=${APPS_ARCHIVE:-/srv/cirrusux/archive}
-	local roots=${APPS_MEDIA_ROOTS:-/srv/media} r
+	local roots=${APPS_MEDIA_ROOTS:-/srv/media} places=${APPS_PLACES:-} r
 	case "$rt" in podman | docker) ;; *) die "APPS_RUNTIME must be podman or docker" ;; esac
 	[ -z "${APPS_BIND:-}" ] || valid_ip "$APPS_BIND" || die "APPS_BIND must be an IP address"
 	case "${APPS_OWN:-no}" in yes | no) ;; *) die "APPS_OWN must be yes or no" ;; esac
-	for r in "$dir" "$archive" $roots; do
+	for r in "$dir" "$archive" $roots $places; do
 		valid_path "$r" || die "$r: an absolute path without spaces, special characters, \"..\" or a trailing /"
 	done
+
+	_apps_places_apart "$places" "$dir $archive $roots"
 
 	if [ "$rt" = podman ]; then
 		# Installed without "recommends", so name what rootful Podman needs:
@@ -76,6 +81,7 @@ EOF2
 			change "create $r" "rmdir $r" mkdir -p -m 755 "$ROOT$r"
 		fi
 	done
+	for r in $places; do _apps_place "$r"; done
 	# The default media folder is made here, for the apps' user. One you name
 	# must exist: it may be on a disk that isn't mounted right now.
 	if [ -z "${APPS_MEDIA_ROOTS:-}" ] && [ ! -d "$ROOT/srv/media" ]; then
@@ -92,6 +98,7 @@ APPS_DIR=$dir
 APPS_ARCHIVE=$archive
 APPS_USER=cirrusux-apps
 MEDIA_ROOTS=$roots
+${places:+APPS_PLACES=$places}
 ${APPS_BIND:+APPS_BIND=$APPS_BIND}
 $([ "${APPS_OWN:-no}" = no ] || echo APPS_OWN=yes)
 EOF2
@@ -128,6 +135,42 @@ _apps_user() {
 		change "create system user cirrusux-apps (apps run as it)" "userdel cirrusux-apps" \
 			useradd --system --no-create-home --shell /usr/sbin/nologin cirrusux-apps
 	fi
+}
+
+# _apps_places_apart PLACES OTHERS: a place shares no folder with the rest.
+# Apps can write in the media folders, so a place inside one could be
+# swapped for a link that leads root elsewhere.
+_apps_places_apart() {
+	local p o
+	for p in $1; do
+		for o in $2; do
+			[[ $p/ != "$o"/* && $o/ != "$p"/* ]] ||
+				die "APPS_PLACES: $p and $o are one inside the other; pick a folder of its own, such as $(dirname "$o")/cirrusux-apps"
+		done
+	done
+}
+
+# _apps_place FOLDER: made if its disk is there, and root's alone.
+_apps_place() {
+	local at=$1 mount
+	mount=$(awk -v p="$1" '$1 !~ /^#/ && $2 ~ /^\// && $2 != "/" && index(p "/", $2 "/") == 1 && length($2) > length(m) { m = $2 } END { print m }' "$ROOT/etc/fstab" 2>/dev/null || true)
+	if [ -n "$mount" ] && [ -z "$ROOT" ] && ! mountpoint -q "$mount"; then
+		warn "the disk for $1 isn't mounted ($mount): mount it, then apply again"
+		return 0
+	fi
+	if [ -d "$ROOT$1" ]; then
+		ok "$1"
+	else
+		change "create $1 (for apps' data and cache)" "rmdir $1" mkdir -p -m 755 "$ROOT$1"
+	fi
+	[ -z "$ROOT" ] || return 0
+	while [ -d "$at" ]; do
+		if [ "$(stat -c %u "$at")" != 0 ] || [ $((0$(stat -c %a "$at") & 022)) -ne 0 ]; then
+			warn "apps can't use $1 yet: $at must belong to root, and nobody else may change it (chown root: $at; chmod go-w $at)"
+		fi
+		[ "$at" != / ] || break
+		at=$(dirname "$at")
+	done
 }
 
 _apps_media() {

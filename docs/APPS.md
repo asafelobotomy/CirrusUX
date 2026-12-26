@@ -146,6 +146,7 @@ At least one. Each:
 | `container` | yes | The port inside the container |
 | `host` | yes | The suggested port on the server, 1024–65535; the owner can change it before installing |
 | `protocol` | no | `tcp` (the default) or `udp` |
+| `same` | no | `true` if the port inside the container must be the one on the server, whatever the owner picks. Tell the app with `{{port:name}}` (below). For apps that check the address they are opened at, or tell others their port: qBittorrent does both |
 | `https` | no | `true` if the app serves HTTPS itself on this port, so its tile opens `https://` |
 | `main` | no | The port the app's tile opens. At most one; without one, the first port |
 
@@ -168,14 +169,60 @@ Each:
 | Kind | Lives in | Backed up before an update | Kept when the app is removed |
 |---|---|---|---|
 | `config` | `APPS_DIR/<id>/<name>` | yes | yes, in the archive |
-| `data` | `APPS_DIR/<id>/<name>` | yes | yes, in the archive |
-| `cache` | `APPS_DIR/<id>/<name>` | no | yes, in the archive |
+| `data` | `APPS_DIR/<id>/<name>`, or the same on [another disk](#data-and-cache-on-another-disk) | yes | yes, in the archive |
+| `cache` | as `data` | no | yes, in the archive |
 | `media` | a folder the owner picks, inside `APPS_MEDIA_ROOTS` | no | untouched |
 
 Media is read-only unless the app has to write there (a sync folder, a
-download folder). Ask for `writable` only then. The owner picks the folder,
-which must already exist; a writable one must belong to the apps' user
-(`cirrusux-apps`), and the app's `notes` should say so.
+download folder). Ask for `writable` only then. The owner picks the folder.
+One that doesn't exist is made at the install, for the apps' user
+(`cirrusux-apps`). One that does is left as it is: if that user can't read
+it, or can't write where the app has to, the install is refused and says so.
+A folder on a disk that isn't mounted is refused too, so an app never fills
+the system disk by mistake.
+
+### Names for media folders
+
+The owner sets one folder for each kind of media (below), and a `media`
+volume with one of these names starts from it:
+
+| Name | For | Suggested |
+|---|---|---|
+| `media` | Films and series, or everything | the first media folder itself |
+| `data` | Apps that download **and** file away: one folder that holds both, so a finished file moves without being copied | the first media folder itself |
+| `music`, `books`, `audiobooks`, `podcasts`, `photos` | That kind | a folder of that name in it |
+| `sync` | Folders kept in sync | `sync` in it |
+
+Any other name gets a folder of that name.
+
+### Storage for new apps
+
+**CirrusStore → Storage for new apps** holds the owner's choices: a folder
+for each kind above, and the disk for apps' data and for their cache. Every
+install starts with them, from the panel, the setup wizard, the command line
+tool or a connected AI app, and each can still be changed at the install.
+Installed apps keep what they have.
+
+### Data and cache on another disk
+
+Apps' settings are always in `APPS_DIR`. Data and cache may be on another
+disk that root has offered:
+
+```sh
+sudo nano /etc/cirrusux/host.env    # APPS_PLACES="/mnt/big/cirrusux-apps"
+sudo cirrusux-setup apply apps
+```
+
+- Such a folder is root's alone, as is every folder above it, and it isn't
+  inside a media folder. Setup makes it and checks it.
+- An app's folder there is `<place>/<id>/<name>`. What is set aside from it
+  (before an update, or when the app is removed) goes to `.archive` on the
+  same disk, and shows on the Storage page with the rest.
+- With Podman, an app waits for its disks at boot.
+- The nightly backup takes such a folder only if `BACKUP_PATHS` names it.
+  The card and the app's page say when it doesn't.
+- The disk is picked at the install. An installed app can't be moved to
+  another one yet.
 
 ## Devices
 
@@ -198,7 +245,7 @@ Each variable has either a fixed `value` or a list of `choices`, not both.
 | Field | What it is |
 |---|---|
 | `name` | A unique `UPPER_CASE` name |
-| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user), and `{{secret:name}}` (below) |
+| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user), `{{secret:name}}` (below), and `{{port:name}}`: the port of that name as the owner picked it |
 | `choices` | The values the owner can pick from |
 | `default` | With `choices`: which one is picked first; must be one of them |
 | `label` | With `choices`: what the owner is asked |
@@ -234,6 +281,15 @@ own database, or a key the app signs its sessions with.
 - A definition that uses one must set `minVersion` to `0.16.0` or later;
   an older CirrusUX then says the app needs a newer one.
 
+### The apps' user
+
+Files should belong to the apps' user, so apps that share a folder can use
+each other's. Use `runAsUser` for an image that runs as any user, or
+`{{uid}}` and `{{gid}}` for one that takes `PUID` and `PGID`. If such an
+image also takes `UMASK`, set it to `002` where the app writes media. An app
+that changes from root to the apps' user in a newer definition is given its
+own files at the update.
+
 The owner picks from `choices` when installing, and can change the pick
 later: **Settings** on the installed app's page restarts it with the new
 choices, ports and folders, on the same version and data. So a choice such
@@ -248,6 +304,30 @@ as "Allow new accounts" can be open for the first visit and closed after.
 
 Every container restarts unless stopped, and carries the labels
 `io.cirrusux.app` and `io.cirrusux.version`.
+
+## Apps that work together
+
+Each app has a network to itself, and with the firewall on, a container
+can't reach another app by the server's own address. Apps that have to talk
+to each other name the same `network`, a lower-case word:
+
+```json
+"network": "media",
+"minVersion": "0.16.0"
+```
+
+They then reach each other by `id`, on the port **inside** the container:
+Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
+`http://sabnzbd:8080`. Say so in `notes`, because the owner types it there.
+
+- Only the main container joins; an app's `services` stay on their own
+  network.
+- Every app on a shared network can reach every port of the others on it,
+  published or not. Use one network for apps that need each other, and none
+  for an app that doesn't.
+- The official catalogue has one, `media`: the Arr apps, their download
+  apps, Seerr and Jellyfin.
+- `network`, `same` and `{{port:name}}` need `minVersion` 0.16.0 or later.
 
 ## Several containers
 
@@ -332,8 +412,6 @@ you confirm.
    check its folders are where this page says.
 4. For the official catalogue, send it as a pull request to its repository,
    saying which tag you tested.
-
-Apps that need several containers (Immich, for one) can't be described yet.
 
 ## The signed catalogue
 

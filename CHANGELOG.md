@@ -9,6 +9,17 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Storage for new apps.** CirrusStore has one place to set where apps keep
+  things: a folder for each kind of media, and the disk for apps' data and
+  cache. Every install starts with them (docs/APPS.md "Storage for new
+  apps").
+- **Apps' data and cache on another disk.** Name a folder on it with
+  `APPS_PLACES` in host.env, then pick it in the panel (docs/APPS.md "Data
+  and cache on another disk").
+- **Apps that work together** can share a private network and reach each
+  other by name, such as `http://qbittorrent:8090`. A definition says so with
+  `network`; `same` and `{{port:name}}` keep an app's own port in step with
+  the one you picked. All need `minVersion` 0.16.0.
 - **A better terminal.** Up to four in tabs; nine color schemes, one of them
   the panel's own theme; text size, cursor and scroll-back; find; copy and
   paste with Ctrl+C and Ctrl+V; shortcuts you can change; saved commands;
@@ -138,6 +149,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Changed
 
+- A media folder that doesn't exist is made at the install. An install is
+  refused, with the reason, when a folder's disk isn't mounted or the apps'
+  user can't use the folder.
+- Audiobookshelf runs as the apps' own user. The next update or change of
+  settings gives it its files.
+- With Podman, apps wait for the disks of all their folders at boot.
+- The firewall lets containers look up names on Podman's own networks. Run
+  `sudo cirrusux-setup apply firewall`, then confirm it.
 - Familiar buttons such as edit, delete, download, refresh and undo are now
   icons. Hover, focus or hold one to see its name. Main actions, dialogs and
   risky or unusual actions keep their words.

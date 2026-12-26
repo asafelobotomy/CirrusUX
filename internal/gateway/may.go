@@ -95,6 +95,7 @@ var routeNeeds = map[string]need{
 	"GET /api/catalogue":      seeApps,
 	"GET /api/store":          seeApps,
 	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps, "POST /api/apps/pin": allApps,
+	"GET /api/apps/defaults": seeApps, "PUT /api/apps/defaults": allApps,
 	"GET /api/updates":        anyOf(seeApps, seeServer),
 	"POST /api/updates/check": anyOf(allApps, allServer),
 	"GET /api/notices":        owners, "POST /api/notices/read": owners, "POST /api/notices/test": owners,

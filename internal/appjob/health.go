@@ -61,16 +61,9 @@ func (e *Env) waitHealthy(ctx context.Context, url string) error {
 
 func hostPortOf(p catalogue.Plan, port catalogue.Port) int {
 	for _, pm := range p.Ports {
-		if pm.Container == port.Container && pm.Protocol == protoOr(port.Protocol) {
+		if pm.Name == port.Name {
 			return pm.Host
 		}
 	}
 	return port.Host
-}
-
-func protoOr(p string) string {
-	if p == "" {
-		return "tcp"
-	}
-	return p
 }

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"time"
 
+	"cirrusux/internal/catalogue"
 	"cirrusux/internal/store"
 )
 
@@ -238,6 +239,29 @@ type AppsInfo struct {
 	Sources []store.Info `json:"sources"`
 	// OwnApps: root allows apps the owner described themselves.
 	OwnApps bool `json:"ownApps,omitempty"`
+	// Places are where apps' data and cache may go, AppsDir first.
+	Places []Place `json:"places,omitempty"`
+}
+
+// Place is a folder for apps' own files.
+type Place struct {
+	Path string `json:"path"`
+	Free uint64 `json:"free"` // bytes left on its disk
+	// BackedUp: the nightly backup takes it.
+	BackedUp bool `json:"backedUp,omitempty"`
+	// Problem is why it can't be used now.
+	Problem string `json:"problem,omitempty"`
+}
+
+// Host is what these facts say an install resolves an app with.
+func (i AppsInfo) Host() catalogue.Host {
+	h := catalogue.Host{AppsDir: i.AppsDir, TZ: i.TZ, UID: i.UID, GID: i.GID, Groups: i.Groups, MediaRoots: i.MediaRoots, BindAddress: i.Bind}
+	for _, p := range i.Places {
+		if p.Path != i.AppsDir {
+			h.Places = append(h.Places, p.Path)
+		}
+	}
+	return h
 }
 
 // BackupLast is the backup unit's recent journal.

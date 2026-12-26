@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 
 	"cirrusux/internal/catalogue"
@@ -25,7 +26,10 @@ func (e *Env) configurePlans(app catalogue.App, rec Record, o catalogue.Options,
 	return oldPlan, newPlan, err
 }
 
-func (e *Env) checkConfigure(app catalogue.App, rec Record, o catalogue.Options) error {
+func (e *Env) checkConfigure(app catalogue.App, rec Record, o catalogue.Options, inJob bool) error {
+	if !maps.Equal(e.elsewhere(rec.Options), e.elsewhere(o)) {
+		return fmt.Errorf("%s's files can't move to another disk by changing its settings", app.Name)
+	}
 	oldPlan, newPlan, err := e.configurePlans(app, rec, o, false)
 	if err != nil {
 		return err
@@ -33,7 +37,18 @@ func (e *Env) checkConfigure(app catalogue.App, rec Record, o catalogue.Options)
 	if oldPlan.Compose() == newPlan.Compose() {
 		return fmt.Errorf("%s already has those settings", app.Name)
 	}
-	return e.newNeeds(oldPlan, newPlan)
+	return e.newNeeds(oldPlan, newPlan, inJob)
+}
+
+// elsewhere is what these choices keep outside AppsDir.
+func (e *Env) elsewhere(o catalogue.Options) map[string]string {
+	out := map[string]string{}
+	for k, v := range o.Places {
+		if v != e.Host.AppsDir {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o catalogue.Options) error {
@@ -47,8 +62,20 @@ func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o ca
 	}
 	appDir := filepath.Join(e.Host.AppsDir, app.ID)
 
+	if err := e.makeMedia(st, newPlan); err != nil {
+		return err
+	}
 	e.step(st, "Restarting "+app.Name+" with the new settings", "")
-	err = e.Runtime.Up(ctx, newPlan, appDir)
+	if e.strangers(newPlan) {
+		// Stopped, so nothing can put a link in the way.
+		if err := e.Runtime.Stop(ctx, app.ID, appDir); err != nil {
+			return fmt.Errorf("stop: %w", err)
+		}
+		err = e.adopt(newPlan)
+	}
+	if err == nil {
+		err = e.Runtime.Up(ctx, newPlan, appDir)
+	}
 	if err == nil {
 		if url := e.healthURL(newPlan.App, newPlan); url != "" {
 			e.step(st, "Waiting for "+app.Name+" to answer", url)
@@ -66,7 +93,7 @@ func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o ca
 	e.step(st, "Recording the settings", "")
 	main := newPlan.App.MainPort()
 	rec.Options, rec.MainPort, rec.HTTPS = o, hostPortOf(newPlan, main), main.HTTPS
-	if rec.Options.Ports == nil && rec.Options.Media == nil && rec.Options.Env == nil && rec.Options.Devices == nil {
+	if rec.Options.Ports == nil && rec.Options.Media == nil && rec.Options.Env == nil && rec.Options.Devices == nil && rec.Options.Places == nil {
 		rec.Options = catalogue.Options{}
 	}
 	if err := fsutil.WriteJSON(filepath.Join(e.RecordsDir, app.ID+".json"), rec, 0o644); err != nil {

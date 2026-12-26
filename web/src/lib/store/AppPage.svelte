@@ -2,7 +2,7 @@
   // One app's page: what it can reach, the owner's choices, the exact file
   // an install writes (from the gateway, with the server's own settings),
   // then Install or Remove. Everything is checked again on the server.
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Card from '../components/Card.svelte';
   import IconTile from '../components/IconTile.svelte';
   import PageHead from '../components/PageHead.svelte';
@@ -14,6 +14,9 @@
   import * as Icons from '../icons';
   import { api, can, mode } from '../api.svelte';
   import { appKey, BUILT_IN, cleanOptions, OWN, defaultOptions, needsMessage, runningOptions, sourceLabel, type AppOptions, type CatalogueApp } from '../catalogue';
+  import { movable, ownFolders, placeLabel } from '../catalogue';
+  import { defaults, loadDefaults } from '../state/appDefaults.svelte';
+  import { fmtBytes } from '../format';
   import { findApp, isInstalled, runningJob, store } from '../state/store.svelte';
   import { agentCan, needsAgent, UPDATE_HINT } from '../state/live.svelte';
   import { power } from '../state/power.svelte';
@@ -33,6 +36,7 @@
   // #/apps/<id>, or #/apps/<source>/<id>.
   const parts = $derived(ui.sub.split('/').map(decodeURIComponent));
   const app = $derived(draft ?? (parts.length > 1 ? (findApp(parts[1], parts[0]) ?? store.catalogue.find((a) => a.id === parts[1] && a.source === parts[0])) : findApp(parts[0])));
+  onMount(() => void loadDefaults());
   useCrumbs(() => [{ label: app?.name ?? parts[parts.length - 1] }]);
   const installed = $derived(app && !draft ? isInstalled(app.id) : false);
   const job = $derived(app ? runningJob(app.id) : undefined);
@@ -49,10 +53,10 @@
   const running = $derived(app && rec?.options ? runningOptions(app, rec.options, store.host?.mediaRoots[0]) : null);
   let lastId = '';
   $effect.pre(() => {
-    const key = app ? `${appKey(app)} ${rec?.options ? JSON.stringify(rec.options) : ''}` : '';
+    const key = app ? `${appKey(app)} ${rec?.options ? JSON.stringify(rec.options) : ''} ${!rec && !!defaults.now}` : '';
     if (app && key !== lastId) {
       lastId = key;
-      options = untrack(() => (running ? structuredClone($state.snapshot(running)) : defaultOptions(app, store.host?.mediaRoots[0])));
+      options = untrack(() => (running ? structuredClone($state.snapshot(running)) : defaultOptions(app, store.host?.mediaRoots[0], defaults.now)));
       preview = null;
     } else if (!app) lastId = '';
   });
@@ -98,12 +102,14 @@
   const openUrl = $derived(rec ? `${rec.https ? 'https' : 'http'}://${mode.serverHost}:${rec.mainPort}/` : '');
   const memory = $derived(!app?.minMemoryMB ? '' : app.minMemoryMB >= 1024 ? `${app.minMemoryMB / 1024} GB` : `${app.minMemoryMB} MB`);
   const media = $derived(app?.volumes.filter((v) => v.kind === 'media') ?? []);
-  const own = $derived(app?.volumes.filter((v) => v.kind !== 'media') ?? []);
+  const places = $derived((defaults.now?.places.length ?? 0) > 1 && app ? movable(app) : []);
   const choices = $derived((app?.env ?? []).filter((e) => e.choices));
   const extras = $derived((app?.devices ?? []).filter((d) => d.optional));
   const fixedDevices = $derived((app?.devices ?? []).filter((d) => !d.optional || ((installed && running ? running : options).devices?.[d.path] ?? false)));
   // An installed app's list shows what it runs with, not what is being typed.
   const shown = $derived(installed && running ? running : options);
+  // Without recorded choices, never the disk a new app would get.
+  const own = $derived(app ? ownFolders(app, installed ? (running ?? {}) : options, appsDir) : []);
   const port = (p: { name: string; host: number }) => shown.ports?.[p.name] ?? p.host;
   const jobsHere = $derived(store.jobs.some((j) => j.app === app?.id));
 </script>
@@ -123,13 +129,14 @@
           <ol>
             <li><div class="c-item"><span>{installed ? 'Its image' : 'Downloads the image'}</span><span><code>{app.image}:{rec?.tag ?? app.tag}</code>, pinned by its digest.</span></div></li>
             {#each app.services ?? [] as s}<li><div class="c-item"><span>Runs its {s.name} beside it</span><span><code>{s.image}:{s.tag}</code>. Only {app.name} can reach it.</span></div></li>{/each}
-            {#if own.length}<li><div class="c-item"><span>{installed ? 'Its folder' : 'Creates its folder'}</span><span><code>{appsDir}/{app.id}</code>, for its {own.map((v) => ({ config: 'settings', cache: 'cache', data: 'data', media: '' })[v.kind]).filter((v, i, l) => l.indexOf(v) === i).join(' and ')}.</span></div></li>{/if}
+            {#each own as f (f.dir)}<li><div class="c-item"><span>{installed ? 'Its folder' : 'Creates its folder'}{own.length > 1 ? ` for ${f.holds}` : ''}</span><span><code>{f.dir}</code>{own.length > 1 ? '' : `, for its ${f.holds}`}.</span></div></li>{/each}
             {#each media as v}
               <li><div class="c-item"><span>{installed ? 'Uses' : 'Gives it'} the {(v.label ?? v.name).toLowerCase()}, {v.writable ? 'to read and change' : 'read-only'}</span><span>{#if !installed || running}<code>{shown.media?.[v.name]}</code>.{' '}{/if}{v.writable ? 'It can add, change and delete files there.' : "It can't change or delete them."}</span></div></li>
             {/each}
             {#each app.ports as p}
               <li><div class="c-item"><span>{installed ? 'Its port' : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && !running && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. Not open to the internet.</span></div></li>
             {/each}
+            {#if app.network}<li><div class="c-item"><span>{installed ? 'Shares' : 'Joins'} a private network, {app.network}</span><span>Apps on it reach {app.name} at <code>{app.id}:{app.ports.find((p) => p.main)?.same ? port(app.ports.find((p) => p.main) ?? app.ports[0]) : (app.ports.find((p) => p.main) ?? app.ports[0]).container}</code>.</span></div></li>{/if}
             {#each fixedDevices as d}<li><div class="c-item"><span>{d.why}</span><span><code>{d.path}</code>{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}</span></div></li>{/each}
           </ol>
         </Card>
@@ -138,7 +145,8 @@
           <Card title="Your choices" subtitle="The defaults fit most servers.">
             <div class="c-grid" style:--min="240px">
               {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} /></label>{/each}
-              {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'}</small></label>{/each}
+              {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'} Made if missing.</small></label>{/each}
+              {#each places as v}<label class="c-field">{placeLabel(app, v)}<select class="c-input mono" bind:value={options.places![v.name]}>{#each defaults.now?.places ?? [] as p}<option value={p.path} disabled={!!p.problem}>{p.path} ({p.problem ? 'not usable now' : `${fmtBytes(p.free)} free`})</option>{/each}</select><small>{defaults.now?.places.find((p) => p.path === options.places?.[v.name])?.backedUp || v.kind === 'cache' ? 'Stays there once installed.' : 'Stays there once installed. Not in the nightly backup.'}</small></label>{/each}
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
             {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}
@@ -155,7 +163,7 @@
           <Card title="Settings" subtitle="Changing them restarts {app.name}. Its version and data stay.">
             <div class="c-grid" style:--min="240px">
               {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} /></label>{/each}
-              {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'}</small></label>{/each}
+              {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'} Made if missing.</small></label>{/each}
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
             {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}

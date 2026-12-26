@@ -57,7 +57,7 @@ func checkOwn(a map[string]string, snap *snapshot.Snapshot) error {
 
 // enqueueOwn sends a checked app_own on as the install or update it is.
 func (s *Server) enqueueOwn(q ActionReq, spec actionSpec, snap *snapshot.Snapshot, who, note string) (*Command, int, error) {
-	q, err := ownAction(q, snap)
+	q, err := s.ownAction(q, snap)
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
@@ -67,7 +67,7 @@ func (s *Server) enqueueOwn(q ActionReq, spec actionSpec, snap *snapshot.Snapsho
 }
 
 // ownAction turns a checked app_own into the install or the update it is.
-func ownAction(q ActionReq, snap *snapshot.Snapshot) (ActionReq, error) {
+func (s *Server) ownAction(q ActionReq, snap *snapshot.Snapshot) (ActionReq, error) {
 	def, err := catalogue.Parse([]byte(q.Args["definition"]))
 	if err != nil {
 		return q, err
@@ -89,6 +89,11 @@ func ownAction(q ActionReq, snap *snapshot.Snapshot) (ActionReq, error) {
 		return q, err
 	}
 	out.Args["signed"] = encodeSigned(&f)
+	if out.Action == "app_install" {
+		if err := s.fillArgs(def, out.Args); err != nil {
+			return q, err
+		}
+	}
 	knownNames.Store(def.ID, def.Name)
 	return out, nil
 }

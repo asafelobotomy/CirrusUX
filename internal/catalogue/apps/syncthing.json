@@ -58,6 +58,10 @@
       "value": "{{gid}}"
     },
     {
+      "name": "UMASK",
+      "value": "002"
+    },
+    {
       "name": "TZ",
       "value": "{{tz}}"
     }

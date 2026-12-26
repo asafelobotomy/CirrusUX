@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -46,6 +47,9 @@ func (c conf) fileRules() files.Rules {
 			p.Locked = files.WhyBackups
 		case archive:
 			p.Locked = files.WhyArchive
+		}
+		if slices.Contains(c.AppsPlaces, root.Path) {
+			p.Locked = files.WhyApps
 		}
 		r.Places = append(r.Places, p)
 	}

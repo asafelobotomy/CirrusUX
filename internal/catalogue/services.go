@@ -121,7 +121,7 @@ func (a App) checkServices(vols map[string]bool) error {
 			case e.Value == "" || len(e.Choices) > 0 || e.Default != "":
 				return bad("env %s: a fixed value", e.Name)
 			}
-			if p, ok := checkPlaceholders(e.Value); !ok {
+			if p, ok := a.checkPlaceholders(e.Value); !ok {
 				return bad("env %s: unknown placeholder %s", e.Name, p)
 			}
 			names[e.Name] = true
@@ -166,13 +166,13 @@ func (p Plan) AllMounts() []Mount {
 }
 
 // resolveServices turns the app's services into boxes.
-func resolveServices(a App, h Host, vars map[string]string) []Box {
+func resolveServices(a App, o Options, h Host, vars map[string]string) []Box {
 	var out []Box
 	for _, s := range a.Services {
 		b := Box{Name: a.ID + "." + s.Name, Alias: s.Name, Image: s.ImageRef(), Command: s.Command, ShmMB: s.ShmMB,
 			Labels: [][2]string{{"io.cirrusux.app", a.ID}, {"io.cirrusux.service", s.Name}, {"io.cirrusux.version", s.Tag}}}
 		for _, v := range s.Volumes {
-			b.Mounts = append(b.Mounts, Mount{Host: path.Join(h.AppsDir, a.ID, v.Name), Container: v.Path})
+			b.Mounts = append(b.Mounts, Mount{Host: o.OwnFolder(h, a.ID, v), Container: v.Path})
 		}
 		for _, e := range s.Env {
 			b.Env = append(b.Env, [2]string{e.Name, fill(e.Value, vars, h.Secrets)})

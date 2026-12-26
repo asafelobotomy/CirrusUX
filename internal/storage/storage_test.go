@@ -143,3 +143,37 @@ func TestForgetAndWriteDoNotRace(t *testing.T) {
 		t.Errorf("after forgetting: %+v", r)
 	}
 }
+
+// What an app left on two disks has one name: one entry, deleted from both.
+func TestArchivesOnOtherDisks(t *testing.T) {
+	p := places(t)
+	p.MoreArchives = []string{filepath.Join(t.TempDir(), ".archive"), "/nowhere/.archive"}
+	name := "navidrome-20261101-120000"
+	other := filepath.Join(p.MoreArchives[0], name)
+	os.MkdirAll(other, 0o755)
+	os.WriteFile(filepath.Join(other, "big"), make([]byte, 256<<10), 0o644)
+	res, err := Scan(context.Background(), p, realDu, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range res.Archive {
+		if e.Name == name {
+			n++
+			if e.Bytes < 264<<10 {
+				t.Errorf("only %d bytes counted", e.Bytes)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d entries for one app", n)
+	}
+	if _, err := Delete(p, name); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{other, filepath.Join(p.ArchiveDir, name)} {
+		if _, err := os.Stat(d); err == nil {
+			t.Errorf("%s is still there", d)
+		}
+	}
+}

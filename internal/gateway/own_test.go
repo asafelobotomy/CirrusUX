@@ -70,7 +70,7 @@ func TestOwnApp(t *testing.T) {
 	if u := s.checkApp(t.Context(), snap.Apps[len(snap.Apps)-1]); u.Latest != "" || u.Error != "" {
 		t.Errorf("checked for a version: %+v", u)
 	}
-	q, err := ownAction(ActionReq{Action: "app_own", Args: good}, &snap)
+	q, err := (&Server{}).ownAction(ActionReq{Action: "app_own", Args: good}, &snap)
 	if err != nil || q.Action != "app_update" || q.Args["tag"] != "v4.0.1" {
 		t.Errorf("changing it: %+v %v", q, err)
 	}

@@ -12,7 +12,7 @@
   "ports": [
     {
       "name": "web",
-      "container": 80,
+      "container": 13378,
       "host": 13378,
       "main": true
     }
@@ -46,8 +46,13 @@
     {
       "name": "TZ",
       "value": "{{tz}}"
+    },
+    {
+      "name": "PORT",
+      "value": "13378"
     }
   ],
+  "runAsUser": true,
   "check": {
     "port": "web",
     "path": "/healthcheck"

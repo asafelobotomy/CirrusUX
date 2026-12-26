@@ -70,7 +70,7 @@ func (s *Server) installApp(args map[string]string) error {
 	if app.signed != nil {
 		args["signed"] = encodeSigned(app.signed)
 	}
-	return nil
+	return s.fillArgs(app.App, args)
 }
 
 // previewApp renders the file an install would write, with the facts the
@@ -114,9 +114,12 @@ func (s *Server) previewApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hi := snap.AppsHost
-	host := catalogue.Host{AppsDir: hi.AppsDir, TZ: hi.TZ, UID: hi.UID, GID: hi.GID, Groups: hi.Groups, MediaRoots: hi.MediaRoots, BindAddress: hi.Bind}
+	installed := slices.ContainsFunc(snap.Apps, func(x snapshot.App) bool { return x.ID == app.ID })
+	if !installed {
+		body.Options = s.fillOptions(app, body.Options, snap)
+	}
 	out := map[string]any{"runtime": hi.Runtime, "mediaRoots": hi.MediaRoots}
-	p, err := catalogue.Resolve(app, body.Options, host)
+	p, err := catalogue.Resolve(app, body.Options, hi.Host())
 	if err != nil {
 		out["error"] = err.Error()
 		writeJSON(w, out)
@@ -129,7 +132,6 @@ func (s *Server) previewApp(w http.ResponseWriter, r *http.Request) {
 	}
 	// Ports another container already publishes: the job would refuse them.
 	var clash []string
-	installed := slices.ContainsFunc(snap.Apps, func(x snapshot.App) bool { return x.ID == app.ID })
 	for _, pm := range p.Ports {
 		for _, c := range snap.Containers {
 			if slices.Contains(c.Ports, pm.Host) && (c.Name != app.ID || !installed) {

@@ -50,6 +50,9 @@ type App struct {
 	// instead of the image's default.
 	RunAsUser bool   `json:"runAsUser,omitempty"`
 	Check     *Check `json:"check,omitempty"`
+	// Network is a private network the app shares with others that name the
+	// same one, e.g. "media": there they reach each other by id (network.go).
+	Network string `json:"network,omitempty"`
 	// Services run beside the main container (services.go).
 	Services []Service `json:"services,omitempty"`
 	// MinMemoryMB is shown before installing; not enforced.
@@ -69,6 +72,9 @@ type Port struct {
 	Protocol  string `json:"protocol,omitempty"`
 	// HTTPS: the app serves HTTPS itself on this port.
 	HTTPS bool `json:"https,omitempty"`
+	// Same: inside the container the port has the number the owner picked,
+	// for an app that checks or announces its own (network.go).
+	Same bool `json:"same,omitempty"`
 	// Main is the port the app's tile opens.
 	Main bool `json:"main,omitempty"`
 }
@@ -94,7 +100,7 @@ type Device struct {
 }
 
 // Env is one environment variable: a fixed Value, which may use {{tz}},
-// {{uid}}, {{gid}} and {{secret:name}} (secrets.go), or a choice from Choices.
+// {{uid}}, {{gid}}, {{port:name}} and {{secret:name}} (secrets.go), or a choice from Choices.
 type Env struct {
 	Name    string   `json:"name"`
 	Value   string   `json:"value,omitempty"`
@@ -259,6 +265,9 @@ func (a App) Validate() error {
 	if err := a.checkServices(vols); err != nil {
 		return bad("%v", err)
 	}
+	if err := a.checkNetwork(); err != nil {
+		return bad("%v", err)
+	}
 
 	for _, d := range a.Devices {
 		if !allowedDevice(d.Path) {
@@ -286,8 +295,8 @@ func (a App) Validate() error {
 		case strings.ContainsAny(e.Value, "\n\r\x00"):
 			return bad("env %s: one line only", e.Name)
 		}
-		if p, ok := checkPlaceholders(e.Value); !ok {
-			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}} or {{secret:name}}", e.Name, p)
+		if p, ok := a.checkPlaceholders(e.Value); !ok {
+			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}}, {{port:name}} or {{secret:name}}", e.Name, p)
 		}
 		names[e.Name] = true
 	}

@@ -27,6 +27,10 @@ func (c conf) places() storage.Places {
 	if c.AppsDir != "" {
 		p.ArchiveDir = c.archiveDir()
 		add(p.ArchiveDir, "Archive")
+		for _, a := range c.AppsPlaces {
+			add(a, "Apps")
+			p.MoreArchives = append(p.MoreArchives, appjob.PlaceArchive(a))
+		}
 	}
 	for _, r := range c.StorageRoots {
 		add(r, "Folder")

@@ -239,6 +239,17 @@ $H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 1 ] && { cat $T/out; fail "a 
 grep -q APPS_OWN $ROOT/etc/cirrusux/helper.d/apps.env && fail "APPS_OWN written though it's off: an older helper doesn't know it"
 printf 'APPS_MEDIA_ROOTS="/srv/media /mnt/disk"\nAPPS_OWN=yes\n' > $CONFIG
 $H/cirrusux-setup apply apps > $T/out 2>&1 && grep -qx "APPS_OWN=yes" $ROOT/etc/cirrusux/helper.d/apps.env || { cat $T/out; fail "APPS_OWN not passed to the helper"; }
+grep -q APPS_PLACES $ROOT/etc/cirrusux/helper.d/apps.env && fail "APPS_PLACES written though it's empty: an older helper doesn't know it"
+printf 'APPS_MEDIA_ROOTS="/srv/media /mnt/disk"\nAPPS_PLACES="/mnt/big/apps"\n' > $CONFIG
+$H/cirrusux-setup apply apps > $T/out 2>&1 && grep -qx "APPS_PLACES=/mnt/big/apps" $ROOT/etc/cirrusux/helper.d/apps.env && [ -d $ROOT/mnt/big/apps ] || { cat $T/out; fail "APPS_PLACES not made or not passed to the helper"; }
+$H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 0 ] || { cat $T/out; fail "re-check with APPS_PLACES"; }
+# A place that shares a folder with the media could be swapped for a link.
+for bad in /mnt/disk/apps /mnt /srv/cirrusux/apps/x /srv/media 'relative' '/mnt/a/../b'; do
+	printf 'APPS_MEDIA_ROOTS="/srv/media /mnt/disk"\nAPPS_PLACES="%s"\n' "$bad" > $CONFIG
+	$H/cirrusux-setup check apps > /dev/null 2>&1 && fail "APPS_PLACES=$bad accepted"
+done
+printf 'APPS_MEDIA_ROOTS="/srv/media /mnt/disk"\nAPPS_OWN=yes\n' > $CONFIG
+$H/cirrusux-setup apply apps > $T/out 2>&1 || { cat $T/out; fail "apps apply without places"; }
 echo "apps: Podman with its socket, the filter pointed at it, folders, user and panel hookup; re-check clean"
 
 # APPS_MEDIA_UID/GID: a fresh user gets the media's IDs and a media group;

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/store"
@@ -60,41 +62,71 @@ func (e *Env) restore(ctx context.Context, st *Status, backup string, unpack Unp
 	}
 	st.Name = rec.Name
 	appDir := filepath.Join(e.Host.AppsDir, st.App)
-	if err := e.roomFor([]string{appDir}, e.ArchiveDir); err != nil {
-		return err
+	stamp := st.App + "-before-restore-" + e.Now().Format("20060102-150405")
+	swaps := []*swap{}
+	for _, h := range e.homes(st.App, rec.Options) {
+		if err := e.roomFor([]string{h.dir}, h.archive); err != nil {
+			return err
+		}
+		swaps = append(swaps, &swap{home: h, aside: filepath.Join(h.archive, stamp)})
 	}
 
 	// Unpacked beside the archive first, while the app still runs: a wrong
 	// key or a damaged backup changes nothing.
-	e.step(st, "Unpacking "+rec.Name+" from "+backup, "It keeps running meanwhile")
-	if err := os.MkdirAll(e.ArchiveDir, 0o750); err != nil {
-		return err
+	left, found := "", false
+	for _, w := range swaps {
+		e.step(st, "Unpacking "+rec.Name+" from "+backup, "It keeps running meanwhile")
+		if err := os.MkdirAll(w.archive, 0o750); err != nil {
+			return err
+		}
+		staging, err := os.MkdirTemp(w.archive, ".restore-"+st.App+"-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(staging)
+		w.fresh, err = unpack(ctx, w.dir, staging)
+		if len(swaps) > 1 && errors.Is(err, fs.ErrNotExist) {
+			// A disk this backup doesn't take, or an app with nothing in
+			// AppsDir itself.
+			w.fresh = ""
+			if _, err := os.Stat(w.dir); err == nil {
+				left += ". The backup doesn't hold " + w.dir + ", which stays as it is"
+			}
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("%w; nothing was changed", err)
+		}
+		if fi, err := os.Lstat(w.fresh); err != nil || !fi.IsDir() {
+			return errors.New("the backup holds no folder of this app; nothing was changed")
+		}
+		found = true
 	}
-	staging, err := os.MkdirTemp(e.ArchiveDir, ".restore-"+st.App+"-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(staging)
-	fresh, err := unpack(ctx, appDir, staging)
-	if err != nil {
-		return fmt.Errorf("%w; nothing was changed", err)
-	}
-	if fi, err := os.Lstat(fresh); err != nil || !fi.IsDir() {
+	if !found {
 		return errors.New("the backup holds no folder of this app; nothing was changed")
 	}
 
 	back := context.WithoutCancel(ctx)
-	aside := filepath.Join(e.ArchiveDir, st.App+"-before-restore-"+e.Now().Format("20060102-150405"))
 	e.step(st, "Stopping "+rec.Name, "")
 	if err := e.Runtime.Stop(ctx, st.App, appDir); err != nil {
 		return fmt.Errorf("stop: %w", err)
 	}
-	if err := os.Rename(appDir, aside); err != nil {
-		return errors.Join(fmt.Errorf("putting the current files aside: %w", err), e.Runtime.Up(back, plan, appDir))
+	for _, w := range swaps {
+		if err = w.put(); err != nil {
+			break
+		}
 	}
-	err = os.Rename(fresh, appDir)
+	set := []string{} // where the files it had went
+	for _, w := range swaps {
+		if w.moved {
+			set = append(set, w.aside)
+		}
+	}
 	if err == nil {
-		err = e.ownFolders(plan, appDir)
+		err = e.ownFolders(plan)
+	}
+	if err == nil {
+		err = e.adopt(plan)
 	}
 	if err == nil {
 		e.step(st, "Starting "+rec.Name+" with the restored files", "")
@@ -107,22 +139,53 @@ func (e *Env) restore(ctx context.Context, st *Status, backup string, unpack Unp
 		}
 	}
 	if err == nil {
-		st.Detail = "the files it had are in " + aside
+		st.Detail = "the files it had are in " + strings.Join(set, " and ") + left
 		return nil
 	}
 
 	e.step(st, rec.Name+" didn't start with the restored files: going back", err.Error())
 	_ = e.Runtime.Stop(back, st.App, appDir)
-	if rerr := os.RemoveAll(appDir); rerr == nil {
-		rerr = os.Rename(aside, appDir)
-		if rerr != nil {
-			return fmt.Errorf("the restore failed (%v), and so did putting the files back (%v); they're whole in %s", err, rerr, aside)
+	for _, w := range swaps {
+		if rerr := w.back(); rerr != nil {
+			return fmt.Errorf("the restore failed (%v), and so did putting the files back (%v); they're whole in %s", err, rerr, w.aside)
 		}
-	} else {
-		return fmt.Errorf("the restore failed (%v), and the restored files can't be cleared (%v); the ones from before are whole in %s", err, rerr, aside)
 	}
 	if rerr := e.Runtime.Up(back, plan, appDir); rerr != nil {
 		return fmt.Errorf("the restore failed (%v). The files from before are back, but %s didn't start: %v", err, rec.Name, rerr)
 	}
 	return fmt.Errorf("the restore failed (%v); %s has its files from before", err, rec.Name)
+}
+
+// swap puts a restored folder in the place of an app's own, and back.
+type swap struct {
+	home
+	fresh, aside string // fresh is "" for a folder that stays
+	moved, in    bool   // the current files are aside; the restored ones are in
+}
+
+func (w *swap) put() error {
+	if w.fresh == "" {
+		return nil
+	}
+	// It may have none now: an app needn't have a folder on every disk.
+	if err := os.Rename(w.dir, w.aside); err == nil {
+		w.moved = true
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("putting the current files aside: %w", err)
+	}
+	err := os.Rename(w.fresh, w.dir)
+	w.in = err == nil
+	return err
+}
+
+func (w *swap) back() error {
+	if w.in {
+		if err := os.RemoveAll(w.dir); err != nil {
+			return err
+		}
+	}
+	if !w.moved {
+		return nil
+	}
+	return os.Rename(w.aside, w.dir)
 }

@@ -66,6 +66,7 @@ type conf struct {
 	ContainerRuntime string
 	AppsDir          string
 	AppsArchive      string
+	AppsPlaces       []string // other folders for apps' data and cache
 	AppsUser         string
 	MediaRoots       []string
 	AppsBind         string // publish apps' ports on this address only
@@ -136,6 +137,7 @@ var keys = map[string]func(c *conf, v string) error{
 	},
 	"APPS_DIR":     path(func(c *conf) *string { return &c.AppsDir }),
 	"APPS_ARCHIVE": path(func(c *conf) *string { return &c.AppsArchive }),
+	"APPS_PLACES":  paths(func(c *conf) *[]string { return &c.AppsPlaces }),
 	"APPS_USER":    word(func(c *conf) *string { return &c.AppsUser }),
 	"APPS_BIND": func(c *conf, v string) error {
 		if _, err := netip.ParseAddr(v); err != nil {

@@ -19,6 +19,9 @@ type Host struct {
 	UID, GID   int            // the apps' own user, for {{uid}}, {{gid}} and RunAsUser
 	Groups     map[string]int // host group name → gid, for devices' HostGroups
 	MediaRoots []string       // folders media may be chosen from
+	// Places are other folders apps may keep their data or cache in, each on
+	// a disk root chose (places.go).
+	Places []string
 	// BindAddress publishes ports on one address only (a LAN or tailnet
 	// address, or 127.0.0.1); empty publishes on all of them.
 	BindAddress string
@@ -35,6 +38,7 @@ type Options struct {
 	Media   map[string]string `json:"media,omitempty"`   // media volume name → host folder
 	Env     map[string]string `json:"env,omitempty"`     // env name → one of its choices
 	Devices map[string]bool   `json:"devices,omitempty"` // optional device path → on
+	Places  map[string]string `json:"places,omitempty"`  // data or cache volume name → one of Host.Places
 }
 
 // ParseOptions reads options sent by the panel: one JSON object, unknown
@@ -67,12 +71,15 @@ type Plan struct {
 	User     string
 	Labels   [][2]string
 	Services []Box // the containers beside the main one
+	// Network is the one it shares with other apps (network.go), or "".
+	Network string
 	// Secrets: a variable holds a generated secret, so the files this plan
 	// is written to are for root only.
 	Secrets bool
 }
 
 type PortMap struct {
+	Name            string // the definition's name for it
 	Bind            string // address to publish on; empty: all
 	Host, Container int
 	Protocol        string
@@ -109,6 +116,7 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 			return bad("no port named %q", k)
 		}
 	}
+	vars := map[string]string{"tz": h.TZ, "uid": strconv.Itoa(h.UID), "gid": strconv.Itoa(h.GID)}
 	used := map[string]bool{}
 	for _, port := range a.Ports {
 		host := port.Host
@@ -124,7 +132,12 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 			return bad("port %s: host port %d must be 1024–65535 and not used twice", port.Name, host)
 		}
 		used[key] = true
-		p.Ports = append(p.Ports, PortMap{Bind: h.BindAddress, Host: host, Container: port.Container, Protocol: proto})
+		inside := port.Container
+		if port.Same {
+			inside = host
+		}
+		p.Ports = append(p.Ports, PortMap{Name: port.Name, Bind: h.BindAddress, Host: host, Container: inside, Protocol: proto})
+		vars["port:"+port.Name] = strconv.Itoa(host)
 	}
 
 	if h.BindAddress != "" {
@@ -140,25 +153,24 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 			return bad("no media folder named %q", k)
 		}
 	}
+	if err := o.checkPlaces(a, h); err != nil {
+		return bad("%v", err)
+	}
 	for _, v := range a.Volumes {
 		if v.Kind != KindMedia {
-			p.Mounts = append(p.Mounts, Mount{Host: path.Join(h.AppsDir, a.ID, v.Name), Container: v.Path})
+			p.Mounts = append(p.Mounts, Mount{Host: o.OwnFolder(h, a.ID, v), Container: v.Path})
 			continue
 		}
 		folder, ok := o.Media[v.Name]
 		if !ok {
 			return bad("choose a folder for %s", labelOr(v.Label, v.Name))
 		}
-		if !hostPathRe.MatchString(folder) || path.Clean(folder) != folder {
-			return bad("%s: %q must be an absolute path without spaces or special characters", labelOr(v.Label, v.Name), folder)
-		}
-		if !slices.ContainsFunc(h.MediaRoots, func(r string) bool { return folder == r || strings.HasPrefix(folder, strings.TrimSuffix(r, "/")+"/") }) {
-			return bad("%s: %s isn't inside the media folders (%s)", labelOr(v.Label, v.Name), folder, strings.Join(h.MediaRoots, ", "))
+		if err := mediaFolder(labelOr(v.Label, v.Name), folder, h); err != nil {
+			return bad("%v", err)
 		}
 		p.Mounts = append(p.Mounts, Mount{Host: folder, Container: v.Path, ReadOnly: !v.Writable})
 	}
 
-	vars := map[string]string{"tz": h.TZ, "uid": strconv.Itoa(h.UID), "gid": strconv.Itoa(h.GID)}
 	for k := range o.Env {
 		if !slices.ContainsFunc(a.Env, func(e Env) bool { return e.Name == k && len(e.Choices) > 0 }) {
 			return bad("no choice named %q", k)
@@ -201,7 +213,10 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 	}
 
 	p.Secrets = len(a.SecretNames()) > 0
-	p.Services = resolveServices(a, h, vars)
+	p.Services = resolveServices(a, o, h, vars)
+	if a.Network != "" {
+		p.Network = "cirrusux." + a.Network
+	}
 	if a.RunAsUser {
 		p.User = fmt.Sprintf("%d:%d", h.UID, h.GID)
 	}
