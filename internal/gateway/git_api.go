@@ -35,6 +35,8 @@ func (s *Server) gitRoutes(api routes) {
 	api.HandleFunc("GET /api/git/repos/{name}/archive", on(s.gitArchive))
 	api.HandleFunc("GET /api/git/repos/{name}/last", on(s.gitLast))
 	s.pullRoutes(api, on)
+	s.todoRoutes(api, on)
+	s.webhookRoutes(api, on)
 	api.HandleFunc("GET /api/git/repos/{name}/blame", on(s.gitBlame))
 	api.HandleFunc("PUT /api/git/repos/{name}/file", on(s.gitFilePut))
 	api.HandleFunc("GET /api/git/search", on(s.gitSearch))

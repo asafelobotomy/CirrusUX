@@ -24,6 +24,7 @@ import (
 	"cirrusux/internal/selfupgrade"
 	"cirrusux/internal/snapshot"
 	"cirrusux/internal/storage"
+	"cirrusux/internal/store"
 	"cirrusux/internal/sysinfo"
 )
 
@@ -274,7 +275,15 @@ func installedApps() []snapshot.App {
 	builtIn, _ := catalogue.Load()
 	for _, r := range appjob.Records(helperapi.AppRecordsDir) {
 		opts := r.Options
-		apps = append(apps, snapshot.App{Image: r.Image(builtIn), Options: &opts, ID: r.App, Name: r.Name, Tag: r.Tag, Digest: r.Digest, PreviousTag: r.PreviousTag, PreviousDigest: r.PreviousDigest, Runtime: r.Runtime, MainPort: r.MainPort, HTTPS: r.HTTPS, Installed: r.Installed, Source: r.Source, Serial: r.Serial})
+		def, known := r.Def(builtIn)
+		a := snapshot.App{Image: def.Image, Options: &opts, ID: r.App, Name: r.Name, Tag: r.Tag, Digest: r.Digest, PreviousTag: r.PreviousTag, PreviousDigest: r.PreviousDigest, Runtime: r.Runtime, MainPort: r.MainPort, HTTPS: r.HTTPS, Installed: r.Installed, Source: r.Source, Serial: r.Serial}
+		for _, s := range def.Services {
+			a.Services = append(a.Services, s.Name)
+		}
+		if known && r.Source == store.Own {
+			a.Own = &def
+		}
+		apps = append(apps, a)
 	}
 	return apps
 }

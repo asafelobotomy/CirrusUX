@@ -57,16 +57,23 @@ type Record struct {
 // Image is the image the record's definition names: the signed one it
 // kept, or the built-in catalogue's. "" when neither can be read.
 func (r Record) Image(builtIn []catalogue.App) string {
+	a, _ := r.Def(builtIn)
+	return a.Image
+}
+
+// Def is the definition an app runs with, at the version it runs: the one
+// its record kept, or the built-in catalogue's.
+func (r Record) Def(builtIn []catalogue.App) (catalogue.App, bool) {
 	if r.Definition != nil {
-		a, _ := store.Recorded(r.App, *r.Definition)
-		return a.Def.Image
+		a, err := store.Recorded(r.App, *r.Definition)
+		return a.Def.WithPin(r.Tag, r.Digest), err == nil
 	}
 	for _, a := range builtIn {
 		if a.ID == r.App {
-			return a.Image
+			return a.WithPin(r.Tag, r.Digest), true
 		}
 	}
-	return ""
+	return catalogue.App{}, false
 }
 
 func (e *Env) record(id string) (Record, error) {

@@ -8,6 +8,8 @@
 #   APPS_MEDIA_ROOTS="/srv/media"  folders media may be chosen from
 #   APPS_BIND=""                   publish apps' ports on this address only
 #                                  (e.g. the LAN address); empty: all
+#   APPS_OWN=no                    yes: the panel may run images no catalogue
+#                                  signed, within the same limits
 #   APPS_MEDIA_UID="" APPS_MEDIA_GID=""   the media's owner: cirrusux-apps is
 #                                  created with these IDs (and a "media"
 #                                  group with the GID, if none has it), so
@@ -22,6 +24,7 @@ module_apps() {
 	local roots=${APPS_MEDIA_ROOTS:-/srv/media} r
 	case "$rt" in podman | docker) ;; *) die "APPS_RUNTIME must be podman or docker" ;; esac
 	[ -z "${APPS_BIND:-}" ] || valid_ip "$APPS_BIND" || die "APPS_BIND must be an IP address"
+	case "${APPS_OWN:-no}" in yes | no) ;; *) die "APPS_OWN must be yes or no" ;; esac
 	for r in "$dir" "$archive" $roots; do
 		valid_path "$r" || die "$r: an absolute path without spaces, special characters, \"..\" or a trailing /"
 	done
@@ -90,6 +93,7 @@ APPS_ARCHIVE=$archive
 APPS_USER=cirrusux-apps
 MEDIA_ROOTS=$roots
 ${APPS_BIND:+APPS_BIND=$APPS_BIND}
+$([ "${APPS_OWN:-no}" = no ] || echo APPS_OWN=yes)
 EOF2
 }
 

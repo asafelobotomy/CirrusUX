@@ -88,6 +88,7 @@ type Server struct {
 	started, downSince time.Time
 	usage              *usageHistory // usage_history.go
 	gitHooks           string        // the folder of the push rules' hook; empty when it couldn't be written
+	webhooks           *webhookStore // webhooks.go
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore
 	// ctx lives as long as the server; Close cancels it, and with it any
@@ -192,6 +193,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
+			s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
 		}
 	}
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {
@@ -232,6 +234,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/store/refresh", s.refreshStore)
 	api.HandleFunc("POST /api/store/preview", s.previewSource)
 	api.HandleFunc("POST /api/apps/preview", s.previewApp)
+	api.HandleFunc("POST /api/apps/pin", s.pinImage)
 	api.HandleFunc("GET /api/updates", s.getUpdates)
 	api.HandleFunc("POST /api/updates/check", s.checkUpdates)
 	api.HandleFunc("GET /api/release", s.getRelease)

@@ -30,15 +30,14 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	prevDigest := current.Digest
 	appDir := filepath.Join(e.Host.AppsDir, app.ID)
 
-	e.step(st, "Downloading "+app.Image+":"+tag, "")
-	if err := e.Runtime.Pull(ctx, next.ImageRef(), func(line string) { e.step(st, st.Step, line) }); err != nil {
-		return fmt.Errorf("download: %w", err)
+	if err := e.download(ctx, st, next); err != nil {
+		return err
 	}
 
 	// Settings and data are copied aside first; the cache isn't worth it.
 	backup := filepath.Join(e.ArchiveDir, fmt.Sprintf("%s-before-%s-%s", app.ID, rec.Tag, e.Now().Format("20060102-150405")))
 	var names, dirs []string
-	for _, v := range current.Volumes {
+	for _, v := range current.AllVolumes() {
 		src := filepath.Join(appDir, v.Name)
 		if v.Kind != catalogue.KindConfig && v.Kind != catalogue.KindData {
 			continue
@@ -104,18 +103,15 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 		if rerr := e.Runtime.Up(back, oldPlan, appDir); rerr != nil {
 			return fmt.Errorf("update failed (%v), and so did going back: %v; the backup is in %s", err, rerr, backup)
 		}
-		if digest != prevDigest {
-			e.dropImage(back, app, digest) // the version that didn't work
-		}
+		// The version that didn't work.
+		e.dropImages(back, images(next), append(images(current), e.previousImages(rec)...))
 		return fmt.Errorf("update failed (%v); %s is back on %s", err, app.Name, rec.Tag)
 	}
 
 	e.step(st, "Recording the update", "")
 	// Only the version before this one is kept, to go back to: the one
 	// before that has no use any more.
-	if d := rec.PreviousDigest; d != "" && d != prevDigest && d != digest {
-		e.dropImage(ctx, app, d)
-	}
+	e.dropImages(ctx, e.previousImages(rec), append(images(current), images(next)...))
 	rec.PreviousTag, rec.PreviousDigest = rec.Tag, prevDigest
 	rec.PreviousSource, rec.PreviousSerial, rec.PreviousDefinition = rec.Source, rec.Serial, rec.Definition
 	rec.Tag, rec.Digest, rec.Updated = tag, digest, e.Now()
@@ -150,10 +146,4 @@ func (e *Env) copy(src, dst string) error {
 		return e.Copy(src, dst)
 	}
 	return CopyTree(src, dst)
-}
-
-// dropImage removes one version's image, if nothing else uses it. Failing
-// to (another container shares it) never fails the job.
-func (e *Env) dropImage(ctx context.Context, app catalogue.App, digest string) {
-	_ = e.Runtime.RemoveImage(context.WithoutCancel(ctx), app.Image+"@"+digest)
 }

@@ -20,6 +20,8 @@ export interface CatalogueApp {
   runAsUser?: boolean;
   check?: { port: string; path: string };
   minMemoryMB?: number;
+  /** The containers it runs beside its main one (catalogue.Service). */
+  services?: { name: string; image: string; tag: string; digest: string; command?: string[]; volumes?: { name: string; path: string; kind: string }[]; env?: { name: string; value?: string }[]; runAsUser?: boolean; shmMB?: number }[];
   /** Where it comes from: 'built-in', 'cirrusstore' (official) or a third-party source. */
   source?: string;
   /** Its signed definition's serial. */
@@ -37,12 +39,14 @@ export const needsMessage = (version: string) => `This app needs CirrusUX ${vers
 
 export const BUILT_IN = 'built-in';
 export const OFFICIAL = 'cirrusstore';
+/** Apps the owner described themselves (store.Own). */
+export const OWN = 'own';
 
 /** An app's unique key in the merged catalogue. */
 export const appKey = (a: { id: string; source?: string }) => `${a.source || BUILT_IN}/${a.id}`;
 
 /** A source's name as the panel shows it. */
-export const sourceLabel = (name?: string) => (!name || name === BUILT_IN ? 'Built in' : name === OFFICIAL ? 'CirrusStore' : name);
+export const sourceLabel = (name?: string) => (!name || name === BUILT_IN ? 'Built in' : name === OFFICIAL ? 'CirrusStore' : name === OWN ? 'Your own' : name);
 
 /** One source as the Sources card shows it (gateway.SourceStatus). */
 export interface StoreSource {
@@ -55,6 +59,19 @@ export interface StoreSource {
   detail?: string;
   checked?: string;
   apps: number;
+  /** When its cached catalogue stops being valid. */
+  expires?: string;
+  /** The address it came from, when not its own. */
+  via?: string;
+}
+
+/** Days before a catalogue's signature ends from which the panel warns. */
+export const EXPIRY_WARNING_DAYS = 30;
+
+/** Whole days until a source's catalogue expires; null when unknown. */
+export function daysLeft(s: Pick<StoreSource, 'expires'>, now: Date): number | null {
+  if (!s.expires) return null;
+  return Math.floor((new Date(s.expires).getTime() - now.getTime()) / 86_400_000);
 }
 
 /** The owner's choices on an app's page (catalogue.Options). */

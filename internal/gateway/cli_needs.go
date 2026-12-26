@@ -37,6 +37,7 @@ var cliNeeds = func() map[string]int {
 		"GET /api/git/repos", "GET /api/git/repos/{name}", "GET /api/git/repos/{name}/commits", "GET /api/git/repos/{name}/last", "GET /api/git/activity",
 		"GET /api/git/repos/{name}/pulls", "GET /api/git/repos/{name}/pulls/{number}", "GET /api/git/trash", "GET /api/git/tokens",
 		"GET /api/git/repos/{name}/releases", "GET /api/git/repos/{name}/release-notes", "GET /api/git/mirror", "GET /api/git/repos/{name}/mirror",
+		"GET /api/git/repos/{name}/todo", "GET /api/git/repos/{name}/webhooks",
 		"GET /api/git/repos/{name}/builds", "GET /api/git/repos/{name}/build-settings", "GET /api/git/builds", "GET /api/git/pipelines", "GET /api/git/builds/{id}",
 		"GET /api/git/builds/{id}/record", "GET /api/git/builds/{id}/record/{part}", "GET /api/git/build-key", "GET /api/git/repos/{name}/starter",
 		"GET /api/usage", "GET /api/notices", // only the host of the address is told
@@ -46,7 +47,7 @@ var cliNeeds = func() map[string]int {
 		"PUT /api/ui", "PUT /api/wallpaper", "POST /api/wake", "POST /api/assistant", "GET /api/chat", "POST /api/chat", "DELETE /api/chat",
 		"GET /api/chat/{id}", "PATCH /api/chat/{id}", "DELETE /api/chat/{id}", "POST /api/chat/{id}/messages", "POST /api/models",
 		"PUT /api/models/default", "PUT /api/models/{id}", "DELETE /api/models/{id}", "POST /api/models/probe", "POST /api/models/test",
-		"POST /api/models/{id}/pull", "POST /api/store/refresh", "POST /api/store/preview", "POST /api/apps/preview", "POST /api/updates/check",
+		"POST /api/models/{id}/pull", "POST /api/store/refresh", "POST /api/store/preview", "POST /api/apps/preview", "POST /api/apps/pin", "POST /api/updates/check",
 		"POST /api/release/check", "GET /api/changelog/{id}", "GET /api/gateway-log", "GET /api/model-use", "GET /api/model-reports", "GET /api/files/transfers", "GET /api/files/download", "PUT /api/files/upload", "GET /api/terminal",
 		"POST /api/terminal", "GET /api/terminal/{id}/output", "POST /api/terminal/{id}/input", "POST /api/terminal/{id}/resize",
 		"DELETE /api/terminal/{id}", "GET /api/git/repos/{name}/tree", "GET /api/git/repos/{name}/blob", "GET /api/git/repos/{name}/commit/{sha}",
@@ -56,6 +57,8 @@ var cliNeeds = func() map[string]int {
 		"POST /api/git/repos/{name}/releases", "PUT /api/git/repos/{name}/releases/{id}", "POST /api/git/repos/{name}/releases/{id}/github",
 		"PUT /api/git/repos/{name}/releases/{id}/files/{file}", "PUT /api/git/me", "DELETE /api/git/tokens/{id}", "PUT /api/git/mirror/token",
 		"PUT /api/git/repos/{name}/mirror/token", "DELETE /api/git/repos/{name}/mirror/token", "PUT /api/git/repos/{name}/file", "GET /api/git/search", "GET /api/git/repos/{name}/blame", "GET /api/git/github/repos",
+		"POST /api/git/repos/{name}/todo", "PUT /api/git/repos/{name}/todo/{id}", "DELETE /api/git/repos/{name}/todo/{id}",
+		"POST /api/git/repos/{name}/webhooks", "DELETE /api/git/repos/{name}/webhooks/{id}", "POST /api/git/repos/{name}/webhooks/{id}/test",
 		"DELETE /api/git/mirror/token", "POST /api/git/repos/{name}/mirror/copy", "POST /api/git/repos/{name}/mirror/pull", "GET /api/git/builds/{id}/log",
 		"GET /api/git/builds/{id}/artifacts", "POST /api/git/repos/{name}/builds", "POST /api/git/builds/{id}/cancel", "POST /api/git/builds/{id}/again",
 		"POST /api/notices/read", "POST /api/notices/test", "PUT /api/notices/address", "DELETE /api/notices/address", "PUT /api/notices/kinds",
@@ -68,7 +71,7 @@ var cliNeeds = func() map[string]int {
 var cliQuiet = map[string]bool{
 	"POST /api/cli/git": true, // git asks every time; what it does is logged
 	"POST /api/actions": true, "POST /api/actions/check": true, "POST /api/wake": true,
-	"POST /api/models/probe": true, "POST /api/models/test": true, "POST /api/store/preview": true, "POST /api/apps/preview": true,
+	"POST /api/models/probe": true, "POST /api/models/test": true, "POST /api/store/preview": true, "POST /api/apps/preview": true, "POST /api/apps/pin": true,
 	"POST /api/chat": true, "PATCH /api/chat/{id}": true, "POST /api/chat/{id}/messages": true, "POST /api/assistant": true,
 	"POST /api/terminal/{id}/input": true, "POST /api/terminal/{id}/resize": true, "PUT /api/ui": true,
 }

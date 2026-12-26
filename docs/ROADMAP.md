@@ -38,17 +38,18 @@ What carries forward:
 | Releases | Binaries with checksums, an install script, upgrade and rollback | Done: bundles, `install.sh`, `upgrade` and `rollback` since v0.7.0; v0.7.1 is the first published release. Upgrading from the panel, the daily release check and signed releases since v0.9.0. `.deb` packages moved to after 1.0 |
 | Clean first commit | The public repository starts from a scrubbed tree | Done (9 November 2026); the repository is public |
 | Official catalogue | CirrusStore's signed catalogue at `asafelobotomy.github.io/cirrusstore/` | Done (11 November 2026): 19 apps (the 11 built in, and a Downloads group), each installed, opened and removed through a panel on a Debian 13 test VM first; the signed site verified, and a 0.7.1 panel installed an app from it |
+| Bigger apps | Apps with several containers, and images of the owner's own where root allows them ([APPS.md](APPS.md)) | Built, not released yet. Tried on Docker with small stand-in images, not with Immich itself or on Podman |
 | Access | Accounts (SSH keys, security keys, one-time codes, locking), File transfer (SFTP, FTPS), Network (DNS and Tailscale changes that undo themselves unless kept) and Terminal (SSH and SFTP in the browser) pages | Done: the pages in 0.10.0 (19 November 2026); creating and removing accounts and the network changes in 0.11.0 |
 | Interface | A new look with a grouped menu, a page for every build, a file manager ([FILES.md](FILES.md)) and an account of the panel's own for its one user ([PEOPLE.md](PEOPLE.md)) | Built, not released yet |
 | Chat | A Chat page with saved conversations and answers that appear as they are written, and a Models page where the owner sets up a model on their own hardware or a hosted one ([CHAT.md](CHAT.md)) | Built, not released yet. Tried against stand-in model servers only |
 | Connected apps | Desktop AI apps use the server over MCP, each let in by the owner, to look or to act and run commands ([MCP.md](MCP.md)) | Built, not released yet. Tried with the official TypeScript and Python clients and `mcp-remote`, not with LM Studio or Claude Desktop themselves |
-| Command line | `cirrusux`: apps and CirrusStore, files, updates, network, models, backups, power, logs, Git, builds and every other action from a terminal or a script, let in by the owner ([CLI.md](CLI.md)) | Built, not released yet. Next: downloads for macOS and Windows |
+| Command line | `cirrusux`: apps and CirrusStore, files, updates, network, models, backups, power, logs, Git, builds and every other action from a terminal or a script, let in by the owner ([CLI.md](CLI.md)) | Built, not released yet. Downloads for Linux, macOS and Windows are made with a release. Not tried on a Mac, or on Windows itself (only under Wine) |
 | 8 | Reinstall a real server on the public tooling | Private; its outcome gates 1.0 (§5) |
 | 1.0 | The first stable release | Not started; what is left is in §5 |
 
 Later, not started: `.deb` packages, passkeys (D11), a wake-on-LAN
-proxy on an always-on LAN device, an AVI re-encode
-queue, and multi-container apps (for example Immich).
+proxy on an always-on LAN device, and an AVI re-encode
+queue.
 
 ## 2. Phases
 

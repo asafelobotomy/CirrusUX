@@ -151,6 +151,7 @@ func (s *Server) RunDigest(ctx context.Context) {
 
 func (s *Server) makeDigest(ctx context.Context, now time.Time) Digest {
 	d := buildDigest(s.zone, now, s.store.Snapshot(), s.store.RecentAudit(auditKeep))
+	d.Lines = append(d.Lines, s.storeDigestLines(now)...)
 	if client, conn := s.defaultClient(); s.cfg.DigestAssistant && client != nil && s.assistantLevel() != "off" && (conn.Local() || s.store.AssistantUsage(0) < s.cfg.AssistantDailyTokens) {
 		began := time.Now()
 		gctx, cancel := context.WithTimeout(ctx, 60*time.Second)

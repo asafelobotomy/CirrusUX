@@ -9,6 +9,17 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- The **App sources** card shows until when each catalogue is signed, and
+  warns from 30 days before it ends. The daily digest says so too.
+- A second address for the official CirrusStore catalogue, read when the
+  first gives nothing usable, and `CIRRUS_STORE_MIRRORS` for more. Every
+  file is checked against the official key wherever it came from.
+- `cirrusstore newest DEF.json…` for catalogue publishers: the releases
+  after each pinned image, by the rule the panel's update check uses.
+  `-write` puts the newest tag and digest in the file.
+- **To-do list.** Each repository has a **To do** tab: lines of what is left, ticked when done. Kept beside the repository, so it is in every backup (docs/GIT.md "To-do list").
+- **Webhooks.** A repository can tell up to five addresses about pushes and builds that end, signed with a secret if you set one (docs/GIT.md "Webhooks").
+- **Start a build with a token.** `POST /git/<repo>/builds` with a read and write access token starts a build, and `GET /git/<repo>/builds/<id>` says how it went. Such a build gets no secrets (docs/BUILDS.md).
 - Generated secrets for apps: a definition can use `{{secret:name}}` for a
   password the server makes at install, such as the one between an app and
   its database. It stays the same through updates and changed settings, is
@@ -28,6 +39,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Resources**: a page with processor, memory and network use over the last
   day or week, for the server and for each app. The Home page has cards for
   processor and memory. The history stays on the gateway for 7 days.
+- **Apps with several containers.** A definition can list a database and
+  other helpers in `services`, on a network of their own, installed, backed
+  up, updated and removed as one app. docs/examples/immich.json is one.
+  Such a definition needs `minVersion` 0.16.0 (docs/APPS.md).
+- **Your own images.** CirrusStore can run an image no catalogue has, from a
+  form or a definition you paste, with the same limits as every app. Off
+  until root sets `APPS_OWN=yes` (docs/APPS.md "Your own images").
 - **Backup copies in a second place.** Each encrypted backup can also be
   sent to another machine over SFTP, or to an S3 bucket, with its own number
   of copies to keep. Off until you choose a place (docs/BACKUPS.md).
@@ -58,6 +76,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   `updates`, `network`, `models`, `ask` and `chats`. `--wait` follows an
   install or update to its end, and `cirrusux completion` lets bash, zsh and
   fish complete commands with Tab.
+- `cirrusux` has downloads of its own in a release, for Linux, macOS and
+  Windows, and keeps its key in the computer's password store where there is
+  one: macOS's keychain, Windows' Credential Manager or a Linux keyring.
 - Git can sign in through `cirrusux`, with a password that works for git
   only and for an hour: `cirrusux repos clone`, or `cirrusux git setup`.
 - **Settings → Command line** lists its keys, sets each to **Full access**

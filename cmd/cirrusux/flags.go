@@ -21,6 +21,7 @@ var flagAbout = map[string]string{
 	"name":         "What to call this computer in the panel",
 	"key":          "Read a key from standard input",
 	"fingerprint":  "Accept the certificate with this fingerprint",
+	"in-file":      "Keep the key in the settings file, not in the password store",
 	"wait":         "Wait until it is finished",
 	"lines":        "How many lines, up to 1000",
 	"limit":        "How many entries, up to 1000",

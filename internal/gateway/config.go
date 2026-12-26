@@ -95,6 +95,9 @@ type Config struct {
 	// StorePreviewPrivate lets Add a source check a catalogue on this
 	// machine or its network (CIRRUS_STORE_PREVIEW_PRIVATE=1).
 	StorePreviewPrivate bool
+	// StoreMirrors are more addresses for the official catalogue, tried
+	// when its own doesn't give one (CIRRUS_STORE_MIRRORS).
+	StoreMirrors []string
 
 	// Terminal: SSH and SFTP in the browser (terminal.go), off by default.
 	Terminal TerminalConfig
@@ -151,6 +154,10 @@ func ConfigFromEnv() (Config, error) {
 		StorePreviewPrivate:  os.Getenv("CIRRUS_STORE_PREVIEW_PRIVATE") == "1",
 	}
 	c.ServerHost = env("CIRRUS_SERVER_HOST", c.ServerName)
+	var merr error
+	if c.StoreMirrors, merr = mirrorList(os.Getenv("CIRRUS_STORE_MIRRORS")); merr != nil {
+		return c, merr
+	}
 
 	if c.Dev && !loopbackListen(c.Listen) {
 		return c, fmt.Errorf("CIRRUS_DEV=1 signs everyone in, so CIRRUS_LISTEN must be a loopback address (127.0.0.1:port), not %q", c.Listen)

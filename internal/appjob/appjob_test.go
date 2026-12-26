@@ -16,6 +16,7 @@ type fakeRuntime struct {
 	calls []string
 	pull  error
 	last  catalogue.Plan // what Up ran last
+	onUp  func(catalogue.Plan)
 }
 
 func (f *fakeRuntime) Name() string { return "fake" }
@@ -27,6 +28,9 @@ func (f *fakeRuntime) Pull(_ context.Context, ref string, progress func(string))
 func (f *fakeRuntime) Up(_ context.Context, p catalogue.Plan, _ string) error {
 	f.calls = append(f.calls, "up "+p.Name+" "+p.App.Tag)
 	f.last = p
+	if f.onUp != nil {
+		f.onUp(p)
+	}
 	return nil
 }
 func (f *fakeRuntime) Down(_ context.Context, id, _ string) error {
@@ -236,7 +240,7 @@ func TestRuntimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(appDir, "compose.yml")
-	if len(ran) != 2 || ran[0] != "docker compose -p uptime-kuma -f "+file+" up -d" || !strings.HasSuffix(ran[1], " down") {
+	if len(ran) != 2 || ran[0] != "docker compose -p uptime-kuma -f "+file+" up -d --remove-orphans" || !strings.HasSuffix(ran[1], " down") {
 		t.Errorf("docker ran %v", ran)
 	}
 }

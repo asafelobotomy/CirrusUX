@@ -13,7 +13,7 @@ LDFLAGS := -s -w $(STAMP)
 # Development only: a fixed token for the local gateway and agent.
 DEV_TOKEN := dev-only-token-not-a-secret-0123456789
 
-.PHONY: all web web-stub build build-go test test-go test-web lint ci release-local test-host dev-gateway dev-agent bump clean
+.PHONY: all web web-stub build build-go build-cli test test-go test-web lint ci release-local test-host dev-gateway dev-agent bump clean
 
 all: build
 
@@ -40,6 +40,11 @@ build: web build-go
 build-go:
 	mkdir -p $(BIN)
 	$(foreach b,$(BINARIES),CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN)/$(word 1,$(subst :, ,$(b))) ./cmd/$(word 2,$(subst :, ,$(b)))$(newline))
+
+# build-cli builds the command line tool alone, for GOOS and GOARCH, as CLI.
+CLI ?= $(BIN)/cirrusux
+build-cli:
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(CLI) ./cmd/cirrusux
 
 # test is both halves; each also runs alone, as a step of .cirrus/build.yml
 # does in an image that has only Go or only Node.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appKey, cleanOptions, needsMessage, newFolders, runningOptions, sourceLabel, type CatalogueApp } from '../src/lib/catalogue.ts';
+import { appKey, cleanOptions, daysLeft, needsMessage, newFolders, runningOptions, sourceLabel, type CatalogueApp } from '../src/lib/catalogue.ts';
 
 test('apps are keyed by source and id, so a taken id still lists', () => {
   assert.equal(appKey({ id: 'jellyfin' }), 'built-in/jellyfin');
@@ -38,4 +38,12 @@ test('an installed app starts from the choices it runs with', () => {
 test('an update sends a folder only for what a newer definition adds', () => {
   assert.deepEqual(newFolders(vault, { media: { films: '/mnt/films' } }), {});
   assert.deepEqual(newFolders(vault, {}, '/mnt/'), { films: '/mnt/films' });
+});
+
+test('days until a catalogue expires', () => {
+  const now = new Date('2027-01-01T12:00:00Z');
+  assert.equal(daysLeft({}, now), null);
+  assert.equal(daysLeft({ expires: '2027-01-31T12:00:00Z' }, now), 30);
+  assert.equal(daysLeft({ expires: '2027-01-02T11:00:00Z' }, now), 0);
+  assert.equal(daysLeft({ expires: '2026-12-31T12:00:00Z' }, now), -1);
 });

@@ -107,7 +107,17 @@ func (s *Server) storeCatalogue() []StoreApp {
 		at[a.ID] = len(out)
 		out = append(out, StoreApp{App: a, Source: store.BuiltIn})
 	}
-	srcs, _ := trustedSources(s.store.Snapshot())
+	snap := s.store.Snapshot()
+	if snap != nil {
+		// The installed apps of the owner's own keep their ids.
+		for _, x := range snap.Apps {
+			if _, taken := at[x.ID]; x.Own != nil && !taken {
+				at[x.ID] = len(out)
+				out = append(out, StoreApp{App: *x.Own, Source: store.Own, Serial: x.Serial})
+			}
+		}
+	}
+	srcs, _ := trustedSources(snap)
 	now := time.Now()
 	for _, src := range srcs {
 		for _, a := range s.cachedApps(src, now) {
@@ -141,6 +151,8 @@ func sourceLabel(name string) string {
 		return "CirrusUX's built-in catalogue"
 	case store.Official:
 		return "CirrusStore"
+	case store.Own:
+		return "this server"
 	}
 	return "the source " + name
 }
@@ -230,6 +242,11 @@ type SourceStatus struct {
 	Detail  string     `json:"detail,omitempty"`
 	Checked *time.Time `json:"checked,omitempty"`
 	Apps    int        `json:"apps"`
+	// Expires is when the first of its cached files stops being valid;
+	// checking again before then gets a fresh copy.
+	Expires *time.Time `json:"expires,omitempty"`
+	// Via: the catalogue came from this address, not the source's own.
+	Via string `json:"via,omitempty"`
 }
 
 // StoreView is the state of CirrusStore's sources.
@@ -254,7 +271,7 @@ func (s *Server) storeView() StoreView {
 			continue
 		}
 		if rec, ok := st.Sources[in.Name]; ok {
-			ss.Status, ss.Detail = rec.Status, rec.Detail
+			ss.Status, ss.Detail, ss.Via = rec.Status, rec.Detail, rec.Via
 			t := rec.Checked
 			ss.Checked = &t
 		}
@@ -262,6 +279,9 @@ func (s *Server) storeView() StoreView {
 			ss.Apps = len(s.cachedApps(src, now))
 			if ss.Status == "ok" && ss.Apps == 0 && s.cachedIndexExpired(src, now) {
 				ss.Status, ss.Detail = "expired", "its catalogue has expired: check again"
+			}
+			if t := s.cacheExpires(src, now); !t.IsZero() {
+				ss.Expires = &t
 			}
 		}
 		v.Sources = append(v.Sources, ss)

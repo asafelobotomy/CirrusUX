@@ -62,6 +62,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_POWER_CHECK_SECS` | `60` | How often the power check runs |
 | `CIRRUS_CHANGELOG` | — | Also append every action to this Markdown file |
 | `HTTPS_PROXY` | — (direct) | **Check for new apps** in CirrusStore fetches catalogues through this proxy. Only when the owner presses it; verified files are cached in `CIRRUS_DATA_DIR/store/` |
+| `CIRRUS_STORE_MIRRORS` | — | More `https` addresses for the official CirrusStore catalogue, split with spaces. They are tried in order when its own address gives no usable catalogue, before the built-in second address (the `gh-pages` branch of the catalogue's repository). Every file is checked against the official key wherever it came from |
 | `CIRRUS_STORE_PREVIEW_PRIVATE` | off | Add a source checks a catalogue someone typed in, so it won't fetch one from this machine or its own network. `1` allows it, for a source you host at home. Sources root trusted on the server aren't affected |
 | `ASSISTANT_PROVIDER` | — | `xai`, `openai`, `anthropic`, `ollama` or `custom`. These five lines set one model for the chat and the assistant from this file. Models are easier added in the panel, on **Settings → Models** ([CHAT.md](CHAT.md)); one set here is shown there and changed here |
 | `ASSISTANT_MODEL` | — | The model; nothing is set from this file without one |
@@ -137,7 +138,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |
 | storage | any of the folders above, `STORAGE_ROOTS` | The Storage page: folder sizes on request, and archive review |
 | disks | none: on when `smartctl` is installed | Disk health on the Storage page, and a notice when a disk starts to fail |
-| apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_BIND`) | CirrusStore: installs and removals as background jobs |
+| apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_BIND`, `APPS_OWN`) | CirrusStore: installs and removals as background jobs |
 | builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_MAX_PARALLEL`, `BUILD_SUBNET`, `BUILD_CACHE_MB`, `BUILD_ARTIFACTS_MB`, `BUILD_ROOT`, `BUILD_PRIVILEGED`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
 | store | `STORE_OFFICIAL` (`yes`), and the sources in `/etc/cirrusux/store.d/` | CirrusStore's online catalogues: the keys every app from one is checked against before it runs |
 | network-edit | `NETWORK_EDIT=yes` | The Network page's DNS and Tailscale settings. Needs the sudoers `CIRRUS_NETWORK` rules. Every change undoes itself after two minutes unless kept ([below](#network-changes)) |
@@ -230,7 +231,8 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `FTPS_USER` | `media` | ftps: the one login, a pure-ftpd virtual user. Its password is set with `sudo cirrusux-setup ftps-passwd`, which asks for it; it's never in a file of ours |
 | `FTPS_HOME` | `/mnt/media` | ftps: where the user lands, and all it can see |
 | `FTPS_PASSIVE_PORTS` | `39000 40000` | ftps: the passive data ports, first and last. The firewall module already allows every port from the LAN and the tailnet. If `SLEEP_WATCH_PORTS` is set, add `21` to it |
-| `FTPS_UID`, `FTPS_GID` | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | ftps: the IDs files uploaded over FTPS get |
+| `FTPS_UID`, `FTPS_GID` | `APPS_OWN` | `no` | apps: `yes` lets the panel run images of your own, which no catalogue signed, within the same limits. See APPS.md, "Your own images" |
+| `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | ftps: the IDs files uploaded over FTPS get |
 | `SEC_AV` | `yes` | security: weekly ClamAV scan; signatures update just before it |
 | `SEC_AV_PATHS` | `/home /srv /usr/local /tmp /var/tmp` | security: what the scan covers |
 | `SEC_AV_SCHEDULE` | `Sun *-*-* 04:00` | security: when it runs, as systemd `OnCalendar`; `off`: only when you ask |

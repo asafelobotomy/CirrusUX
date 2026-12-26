@@ -2,18 +2,18 @@
 // (wherever it runs), never a sleeping server, and only while the tab is visible.
 import { api, ApiError, mode } from './api.svelte';
 import type { AccessInfo, NetEdit, NetworkInfo } from './access';
-import type { AppOptions } from './catalogue';
+import { OWN, type AppOptions } from './catalogue';
 import type { BuildLimits } from './git/builds';
 import { readCopy, type WireCopy } from './backups/copy';
 import { live } from './state/live.svelte';
 import { power, type PowerState } from './state/power.svelte';
 import { settings } from './state/settings.svelte';
 import { boards, migrateBoards, OVERVIEW } from './state/layout.svelte';
-import { runningJob, store, type AppsHost, type ArchiveEntry, type StorageResult } from './state/store.svelte';
+import { loadCatalogue, runningJob, store, type AppsHost, type ArchiveEntry, type StorageResult } from './state/store.svelte';
 import { toast } from './state/ui.svelte';
 import { fmtTime, useRealClock } from './time.svelte';
 import { setPersistence } from './demo/store';
-import { appName } from './apps';
+import { containerLabel } from './apps';
 import { createSaveQueue, type SaveOutcome } from './saveQueue';
 import type { Health, Usage } from './state/live.svelte';
 import type { Disk } from './storage/disks';
@@ -104,7 +104,7 @@ function apply(st: StateResp): void {
   live.idle = { idleMin: s.power.idleMin, graceMin: s.power.graceMin };
   live.nextWakes = s.power.nextWakes.map((w) => ({ at: new Date(w.at), unit: w.unit }));
   live.containers = s.containers.map((c) => ({
-    id: c.name, name: c.name, app: appName(c.name), image: c.image, tag: c.tag,
+    id: c.name, name: c.name, app: containerLabel(c.name, s.apps ?? []), image: c.image, tag: c.tag,
     port: c.ports[0] ?? null, health: c.health as Health, upSince: d(c.upSince),
     restart: '', memMb: (c.memBytes ?? 0) / 1e6, cpu: c.cpu ?? null, netIn: c.netIn ?? null, netOut: c.netOut ?? null, leftover: c.tag === 'latest' && c.state !== 'running',
   }));
@@ -137,9 +137,19 @@ function apply(st: StateResp): void {
   mode.features = s.features ?? [];
   store.installed = (s.apps ?? []).map((a) => ({ ...a, installed: new Date(a.installed) }));
   store.jobs = (s.jobs ?? []).map((j) => ({ ...j, started: new Date(j.started), finished: d(j.finished) }));
+  reloadOwn();
   store.host = s.appsHost ?? null;
   store.storage = s.storage ? { ...s.storage, measured: new Date(s.storage.measured), archive: (s.storage.archive ?? []).map((e) => ({ ...e, modified: new Date(e.modified) })) } : null;
   store.os = s.osUpdates ? { ...s.osUpdates, checked: new Date(s.osUpdates.checked), upgraded: d(s.osUpdates.upgraded) } : null;
+}
+
+/** An app of the owner's own is listed by the gateway once it's installed:
+ *  the catalogue is read again when one comes, changes or goes. */
+let ownApps: string | null = null;
+function reloadOwn(): void {
+  const now = store.installed.filter((a) => a.source === OWN).map((a) => `${a.id} ${a.serial} ${a.tag}`).join();
+  if (ownApps !== null && ownApps !== now) void loadCatalogue(true);
+  ownApps = now;
 }
 
 export async function refresh(): Promise<void> {

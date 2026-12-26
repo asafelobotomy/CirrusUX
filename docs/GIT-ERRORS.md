@@ -488,6 +488,18 @@ The gateway posted a notice to the address set for them, and it couldn't be reac
 
 **What to do:** Check the address and that the gateway can reach it, then press Send a test on the Repositories page.
 
+### CG-541: That address can't take webhooks
+
+A webhook goes to an http or https address with a host, without a name or password in it, and a repository can have up to five.
+
+**What to do:** Write it as https://host/path. A key belongs in the Secret field, which signs each message.
+
+### CG-542: The webhook wasn't taken
+
+The address couldn't be reached from the gateway's machine within 10 seconds, or answered with something other than success. Redirects aren't followed.
+
+**What to do:** Check the address and that the gateway's machine can reach it, then press Send a test.
+
 ## Pull requests
 
 ### CG-701: There's no pull request with that number
@@ -597,6 +609,24 @@ Merge when builds pass builds what the merge would put on the branch, with the p
 The pull request has no note with that number. It may have been deleted already.
 
 **What to do:** Reload the pull request's page.
+
+### CG-731: That to-do can't be saved
+
+A to-do is one line of up to 500 characters, and a repository's list holds up to 500 of them.
+
+**What to do:** Shorten it, or delete the ones that are done.
+
+### CG-732: No to-do with that number
+
+The list has no to-do with that number. It may have been deleted already.
+
+**What to do:** Reload the page.
+
+### CG-733: The to-do list couldn't be read or saved
+
+The file cirrus-todo.json in the repository's folder is damaged or can't be written: the disk is full, or the folder isn't the gateway's.
+
+**What to do:** Check the free space and the owner of the repositories folder. The gateway's log names the file.
 
 ## The server
 

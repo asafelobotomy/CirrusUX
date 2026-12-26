@@ -38,6 +38,7 @@ export function demoStoreCatalogue(): CatalogueApp[] {
 
 export function demoSources(fetched: Date): StoreSource[] {
   const checked = fetched.toISOString();
+  const inDays = (n: number) => new Date(fetched.getTime() + n * 86_400_000).toISOString();
   return [
     {
       name: OFFICIAL,
@@ -47,6 +48,7 @@ export function demoSources(fetched: Date): StoreSource[] {
       status: 'ok',
       checked,
       apps: 1,
+      expires: inDays(142),
     },
     {
       name: 'friends',
@@ -55,6 +57,7 @@ export function demoSources(fetched: Date): StoreSource[] {
       status: 'ok',
       checked,
       apps: 2,
+      expires: inDays(12),
     },
   ];
 }

@@ -236,6 +236,8 @@ type AppsInfo struct {
 	// keys: the gateway checks what it fetches against them, and the
 	// helper checks every install again.
 	Sources []store.Info `json:"sources"`
+	// OwnApps: root allows apps the owner described themselves.
+	OwnApps bool `json:"ownApps,omitempty"`
 }
 
 // BackupLast is the backup unit's recent journal.
