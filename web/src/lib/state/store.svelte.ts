@@ -3,7 +3,7 @@
 // (sync.svelte.ts); in demo mode they're simulated.
 import { demoStoreCatalogue } from '../demo/cirrusstore';
 import { api, mode } from '../api.svelte';
-import { BUILT_IN, type CatalogueApp, type StoreSource } from '../catalogue';
+import { BUILT_IN, type AppOptions, type CatalogueApp, type StoreSource } from '../catalogue';
 import { now } from '../time.svelte';
 import { toast } from './ui.svelte';
 
@@ -22,11 +22,15 @@ export interface InstalledApp {
   /** The CirrusStore source it came from; empty for the built-in catalogue. */
   source?: string;
   serial?: number;
+  /** The image its own definition names (newer agents report it). */
+  image?: string;
+  /** The choices it runs with (newer agents report them). */
+  options?: AppOptions;
 }
 
 export interface Job {
   id: string;
-  action: 'install' | 'remove' | 'update' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback';
+  action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback';
   app: string;
   name: string;
   state: 'running' | 'done' | 'failed';
@@ -198,10 +202,27 @@ export const installedApp = (id: string) => {
   const rec = store.installed.find((a) => a.id === id);
   return findApp(id, rec?.source || undefined) ?? findApp(id);
 };
+/** What an update needs to know about an installed app: its definition, or,
+ *  when no catalogue lists it any more, a stand-in from the server's report. */
+export const updatable = (a: InstalledApp): CatalogueApp | undefined =>
+  installedApp(a.id) ??
+  (a.image
+    ? { id: a.id, name: a.name, description: '', website: '', icon: 'Package', color: '', group: '', image: a.image, tag: a.tag, digest: a.digest ?? '', ports: [], volumes: [], source: a.source }
+    : undefined);
 export const isInstalled = (id: string) => store.installed.some((a) => a.id === id);
 export const runningJob = (id?: string) => store.jobs.find((j) => j.state === 'running' && (!id || j.app === id));
 
 // ---- demo jobs: the same steps the server's job reports ----
+
+/** Demo mode: an installed app runs with other choices at once. */
+export function demoConfigure(app: CatalogueApp, options: AppOptions): void {
+  const rec = store.installed.find((a) => a.id === app.id);
+  if (!rec) return;
+  const main = app.ports.find((p) => p.main) ?? app.ports[0];
+  rec.options = options;
+  rec.mainPort = options.ports?.[main.name] ?? main.host;
+  store.jobs.unshift({ id: Math.random().toString(16).slice(2, 10), action: 'configure', app: app.id, name: app.name, state: 'done', step: `${app.name} has its new settings`, started: now(), finished: now() });
+}
 
 export function demoJob(action: 'install' | 'remove' | 'update', app: CatalogueApp, tag?: string): void {
   const job: Job = { id: Math.random().toString(16).slice(2, 10), action, app: app.id, name: app.name, state: 'running', step: '', started: now(), finished: null };
