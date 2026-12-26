@@ -15,12 +15,19 @@ export interface RepoSummary {
   size: number;
   lastCommit: string | null;
   empty: boolean;
+  /** What the last health check found; absent before the first one and from an older gateway. */
+  health?: Health;
+  /** git couldn't read it (it is damaged): only its name, size and health are known. */
+  unreadable?: boolean;
 }
+export interface Health { checked: string; ok: boolean; problems?: string[]; tidied: boolean; seconds: number }
+/** Something a push made that is neither a branch nor a tag. */
+export interface OtherRef { name: string; commit: string }
 export interface Branch { name: string; commit: string; subject: string; time: string }
 /** annotated: made with a message, which says who made it. signed isn't checked here. */
 export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
-export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off' }
+export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[] }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
 export interface Blob { path: string; size: number; binary: boolean; tooLarge: boolean; text: string }

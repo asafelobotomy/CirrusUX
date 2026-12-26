@@ -50,12 +50,15 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 	tmp := filepath.Join(h.Dir, ".tmp-"+name+"-"+hex.EncodeToString(b))
 	defer os.RemoveAll(tmp)
 	extra := []string{"GIT_ALLOW_PROTOCOL=https"}
+	// What comes in is checked like a push: damaged objects, and the file
+	// names and .gitmodules tricks that attack whoever clones, are refused.
+	params := append([]string{}, checkIncoming...)
 	switch {
 	case u.User != nil:
 		pw, _ := u.User.Password()
 		auth := "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(u.User.Username()+":"+pw))
 		// Not followed to another address: the header would go along.
-		extra = append(extra, "GIT_CONFIG_PARAMETERS="+configParams("http.extraHeader", auth, "http.followRedirects", "false"))
+		params = append(params, "http.extraHeader", auth, "http.followRedirects", "false")
 		u.User = nil
 	case !h.AllowPrivateImport:
 		// git would follow a redirect into this network without asking, so
@@ -64,8 +67,9 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 		if u, err = h.followImport(ctx, u); err != nil {
 			return err
 		}
-		extra = append(extra, "GIT_CONFIG_PARAMETERS="+configParams("http.followRedirects", "false"))
+		params = append(params, "http.followRedirects", "false")
 	}
+	extra = append(extra, "GIT_CONFIG_PARAMETERS="+configParams(params...))
 	err = h.exec(ctx, h.Dir, nil, extra, "clone", "--bare", "-q", "--", u.String(), tmp)
 	if err != nil {
 		var e *Error
@@ -82,6 +86,12 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 	}
 	return os.Rename(tmp, h.path(name))
 }
+
+// checkIncoming is the config a fetch from outside is checked with, as a
+// push is (gateway/git_push.go).
+var checkIncoming = []string{"fetch.fsckObjects", "true",
+	"fetch.fsck.zeroPaddedFilemode", "warn", "fetch.fsck.badTimezone", "warn",
+	"fetch.fsck.missingSpaceBeforeDate", "warn", "fetch.fsck.missingSpaceBeforeEmail", "warn"}
 
 // configParams is GIT_CONFIG_PARAMETERS for key, value pairs: each entry
 // single-quoted as git writes it.
@@ -146,6 +156,8 @@ func importFailed(stderr string) *Error {
 	switch {
 	case has("authentication failed", "could not read username", "could not read password", "returned error: 401", "returned error: 403"):
 		code = CodeImportSignIn
+	case has("fsck error", "fsckobjects", "did not receive expected object", "bad object"):
+		return Errf(CodeImportDamaged, "The import was refused: what that address sent didn't pass git's checks")
 	case has("certificate", "ssl peer"):
 		code = CodeImportCert
 	case has("could not resolve", "failed to connect", "couldn't connect", "timed out", "connection refused", "no route to host", "network is unreachable"):

@@ -13,6 +13,7 @@ import (
 func (c *Config) gitFromEnv() error {
 	c.Git = os.Getenv("CIRRUS_GIT") == "1"
 	c.GitImportPrivate = os.Getenv("CIRRUS_GIT_IMPORT_PRIVATE") == "1"
+	c.GitCheckDays = max(envInt("CIRRUS_GIT_CHECK_DAYS", 7), 0)
 	c.GitDir = env("CIRRUS_GIT_DIR", filepath.Join(c.DataDir, "git"))
 	mb, err := strconv.Atoi(env("CIRRUS_GIT_MAX_PUSH_MB", "1024"))
 	if err != nil || mb < 1 {

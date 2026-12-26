@@ -37,6 +37,14 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Delete ${trashName(a.trash)} for good?`, body: 'Its files and history are removed from the gateway. This can\'t be undone.',
     confirmLabel: 'Delete for good', danger: true, typed: trashName(a.trash), changelog: `Deleted ${trashName(a.trash)} for good`,
   }),
+  git_trash_empty: (a) => ({
+    title: `Delete for good what was deleted more than ${a.days} days ago?`, body: 'Every repository that has waited in Deleted repositories longer than that is removed from the gateway, with its history, releases and pull requests. This can\'t be undone.',
+    confirmLabel: 'Delete for good', danger: true, changelog: `Deleted for good the repositories that were deleted more than ${a.days} days ago`,
+  }),
+  git_check: (a) => ({
+    title: `Check the health of ${a.name} now?`, body: 'git reads every object of the repository and, if nothing is wrong, tidies it. Pushes and clones go on meanwhile. A large repository can take some minutes.',
+    confirmLabel: 'Check', changelog: `Checked the health of ${a.name}`,
+  }),
   git_describe: (a) => ({
     title: `Change the description of ${a.name}?`, body: a.description ? `New description: ${a.description}` : 'The description is cleared.',
     confirmLabel: 'Save', changelog: `Changed the description of ${a.name}`, undo: 'Put the old description back',
@@ -149,7 +157,7 @@ export function confirmGit(req: ActionReq, onDone?: () => void, o: { source?: 'a
         return;
       }
       const full = c.typed ? { ...req, args: { ...args, confirm: c.typed } } : req;
-      const wait = req.action === 'git_import' ? 31 * 60_000 : 3 * 60_000;
+      const wait = req.action === 'git_import' || req.action === 'git_check' ? 31 * 60_000 : 3 * 60_000;
       void sendAction(full, c.changelog, false, { where: 'the gateway', waitMs: wait }).then((cmd) => {
         if (cmd?.state === 'done') onDone?.();
       });

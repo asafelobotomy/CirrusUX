@@ -56,6 +56,7 @@ const (
 	CodeEmpty        Code = "CG-312"
 	CodeNoTrash      Code = "CG-313"
 	CodePurgeConfirm Code = "CG-314"
+	CodeDamaged      Code = "CG-315"
 
 	CodeNoRelease         Code = "CG-321"
 	CodeReleaseExists     Code = "CG-322"
@@ -81,6 +82,7 @@ const (
 	CodeImportReach    Code = "CG-426"
 	CodeImportCert     Code = "CG-427"
 	CodeImport         Code = "CG-428"
+	CodeImportDamaged  Code = "CG-429"
 
 	CodeCopyAddress     Code = "CG-521"
 	CodeCopyNoToken     Code = "CG-522"

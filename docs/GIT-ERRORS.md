@@ -250,6 +250,12 @@ Deleting for good asks for the repository's name, and something else was typed.
 
 **What to do:** Type the name exactly as it is shown.
 
+### CG-315: The health check found damage
+
+git read every object of the repository and found one missing or damaged, usually after a disk fault or a restore that left files out. The repository's Settings tab lists what git said.
+
+**What to do:** Don't delete your clones. If a clone on your computer is complete, make a new repository here and push everything to it (git push --mirror). Otherwise restore the repository's folder from a backup, then check the disk.
+
 ### CG-321: There's no such release
 
 The tag has no release here, or the release was deleted.
@@ -383,6 +389,12 @@ Its certificate has expired, is for another name, or was signed by an authority 
 git couldn't copy the repository, for a reason that has no code of its own. The message ends with git's own words.
 
 **What to do:** Try again. If it keeps failing, clone it on your computer and push it to a new, empty repository here.
+
+### CG-429: What the address sent didn't pass git's checks
+
+git found a damaged or unsafe object in the repository being imported, so nothing was kept.
+
+**What to do:** Run git fsck in a clone from that address to find the object. If the repository is yours, repair it there and import again.
 
 ## Copies and releases on GitHub
 

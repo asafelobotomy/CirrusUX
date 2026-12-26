@@ -48,6 +48,15 @@
     {/each}
   </ul>
 </Card>
+{#if kind === 'branches' && repo.others?.length}
+  <Card title="Other refs" subtitle="Made by a push, and neither branches nor tags. A clone doesn't fetch them, and nothing protects them. Delete one with git push origin :<its name>.">
+    <ul class="c-list">
+      {#each repo.others as o (o.name)}
+        <li><div class="c-item"><code>{o.name}</code><span><code>{o.commit.slice(0, 8)}</code></span></div></li>
+      {/each}
+    </ul>
+  </Card>
+{/if}
 
 <style>
   a { color: inherit; text-decoration: none; } a:hover { text-decoration: underline; }

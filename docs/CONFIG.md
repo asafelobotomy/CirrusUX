@@ -76,6 +76,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_GIT_URL` | the panel's address | The address in clone URLs, e.g. `https://homeserver.example.ts.net` (no path) |
 | `CIRRUS_GIT_MAX_PUSH_MB` | `1024` | The most one push may send |
 | `CIRRUS_GIT_IMPORT_PRIVATE` | off | `1` lets Git import copy from addresses inside your own network (loopback, private, link-local, 100.64.0.0/10); off, those are refused |
+| `CIRRUS_GIT_CHECK_DAYS` | `7` | How often each Git repository gets a health check (docs/GIT.md); `0` never by itself |
 | `CIRRUS_TERMINAL` | `off` | `on` adds the Terminal page: SSH and SFTP to the server in the browser (below) |
 | `CIRRUS_TERMINAL_HOST` | `CIRRUS_SERVER_HOST` | Where the terminal's `ssh` connects, as the gateway sees it (`localhost` in a single setup) |
 | `CIRRUS_TERMINAL_PORT` | `22` | sshd's port there |

@@ -9,6 +9,16 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Git hosting: a **health check**. The gateway reads every repository whole
+  once a week (`git fsck`), tidies the ones that pass, and marks a damaged
+  one in the list, on its Settings tab and in Activity (`CG-315`). **Check
+  now…** does it at once. `CIRRUS_GIT_CHECK_DAYS` sets how often; `0` stops
+  it (docs/GIT.md).
+- Git hosting: Deleted repositories says how much room they take together,
+  and can delete for good everything deleted more than 30 days ago.
+- Git hosting: the Branches tab lists refs a push made that are neither
+  branches nor tags, such as `refs/notes/commits`.
+
 - Git hosting: **releases** kept on this server. A tag gets a title, notes
   and files to download, on the repository's new Releases tab, with drafts,
   pre-releases and notes written from the commits. A pipeline's `release:`
@@ -54,6 +64,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- Git hosting: an import is checked as a push is. Damaged objects, and the
+  file names and `.gitmodules` tricks that attack whoever clones, are
+  refused (`CG-429`).
+- Git hosting: one repository git can't read no longer takes the whole list
+  of repositories away. It is listed as damaged, and the others open.
 - The assistant no longer sends a temperature with each question, which
   Anthropic's newer models refuse.
 
