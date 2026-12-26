@@ -50,7 +50,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, BindAddress: c.AppsBind,
 		},
 		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, StatusDir: helperapi.JobsDir,
-		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Chown,
+		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Chown, Free: appjob.DiskFree,
 	}, nil
 }
 

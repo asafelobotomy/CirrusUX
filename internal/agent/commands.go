@@ -131,7 +131,7 @@ var containerVerbs = map[string]string{"container_start": "start", "container_st
 // come on top. Actions() reports both, and execute() refuses anything else, so
 // what the agent says it can do and what it does stay one list.
 var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_report", "storage_scan",
-	"archive_delete", "os_check", "os_upgrade", "logs", "app_install", "app_remove", "app_update",
+	"archive_delete", "os_check", "os_upgrade", "logs", "app_install", "app_remove", "app_update", "app_configure",
 	"self_upgrade", "self_rollback", "build_run", "build_cancel", "ssh_key_add", "ssh_key_remove", "account_lock", "account_unlock",
 	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
 	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put",
@@ -234,7 +234,7 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 			return nil, fmt.Errorf("bad build %q", c.Args["run"])
 		}
 		return helper(helperapi.CmdBuildCancel, c.Args["run"])
-	case "app_install", "app_remove", "app_update":
+	case "app_install", "app_remove", "app_update", "app_configure":
 		if err := writeRequest(c); err != nil {
 			return nil, err
 		}
@@ -271,7 +271,7 @@ func writeRequest(c command) error {
 	}
 	// The source and its signed definition go on as they came; the helper
 	// verifies the signature itself.
-	if req.Action != "remove" {
+	if req.Action == "install" || req.Action == "update" {
 		req.Source = c.Args["store"]
 		if signed := c.Args["signed"]; signed != "" {
 			var f store.Signed
@@ -281,7 +281,7 @@ func writeRequest(c command) error {
 			req.Definition = &f
 		}
 	}
-	if opts := c.Args["options"]; opts != "" && req.Action == "install" {
+	if opts := c.Args["options"]; opts != "" && req.Action != "remove" {
 		o, err := catalogue.ParseOptions(opts)
 		if err != nil {
 			return fmt.Errorf("app options: %v", err)

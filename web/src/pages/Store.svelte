@@ -33,7 +33,7 @@
   const groups = $derived(['All', ...new Set(store.catalogue.map((a) => a.group))]);
   const words = $derived(q.toLowerCase().split(/\s+/).filter(Boolean));
   const shown = $derived(store.catalogue.filter((a) => (group === 'All' || a.group === group) && words.every((w) => `${a.name} ${a.description} ${a.group}`.toLowerCase().includes(w))));
-  const recentJobs = $derived(store.jobs.filter((j) => ['install', 'remove', 'update'].includes(j.action) && (j.state === 'running' || (j.finished && clock.now - j.finished.getTime() < 3600_000))));
+  const recentJobs = $derived(store.jobs.filter((j) => ['install', 'remove', 'update', 'configure'].includes(j.action) && (j.state === 'running' || (j.finished && clock.now - j.finished.getTime() < 3600_000))));
   const icon = (name: string) => Icons[name as keyof typeof Icons] ?? Icons.Package;
 </script>
 

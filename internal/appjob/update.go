@@ -17,28 +17,17 @@ import (
 //
 // app is the definition to move to: the installed one with another pin, a
 // newer signed definition (from), or the previous one, to roll back.
-func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, digest string, from origin) error {
+func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, digest string, from origin, more catalogue.Options) error {
 	rec, err := e.record(app.ID)
 	if err != nil {
 		return err
 	}
-	current, err := e.installedApp(rec)
-	if err != nil {
-		current = app // its definition is gone from the catalogue: the best guess
-	}
-	prevDigest := rec.Digest
-	if prevDigest == "" && rec.Tag == current.Tag {
-		prevDigest = current.Digest // installed before records kept the digest
-	}
-	old, next := current.WithPin(rec.Tag, prevDigest), app.WithPin(tag, digest)
-	oldPlan, err := catalogue.Resolve(old, rec.Options, e.Host)
+	oldPlan, newPlan, err := e.updatePlans(app, rec, tag, digest, more, false)
 	if err != nil {
 		return err
 	}
-	newPlan, err := catalogue.Resolve(next, rec.Options, e.Host)
-	if err != nil {
-		return err
-	}
+	current, next := oldPlan.App, newPlan.App
+	prevDigest := current.Digest
 	appDir := filepath.Join(e.Host.AppsDir, app.ID)
 
 	e.step(st, "Downloading "+app.Image+":"+tag, "")
@@ -48,38 +37,56 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 
 	// Settings and data are copied aside first; the cache isn't worth it.
 	backup := filepath.Join(e.ArchiveDir, fmt.Sprintf("%s-before-%s-%s", app.ID, rec.Tag, e.Now().Format("20060102-150405")))
-	e.step(st, "Backing up "+app.Name+"'s settings and data", backup)
-	var saved []string
+	var names, dirs []string
 	for _, v := range current.Volumes {
+		src := filepath.Join(appDir, v.Name)
 		if v.Kind != catalogue.KindConfig && v.Kind != catalogue.KindData {
 			continue
 		}
-		src := filepath.Join(appDir, v.Name)
-		if _, err := os.Stat(src); err != nil {
-			continue
+		if _, err := os.Stat(src); err == nil {
+			names, dirs = append(names, v.Name), append(dirs, src)
 		}
-		if err := os.MkdirAll(backup, 0o750); err != nil {
-			return err
+	}
+	if err := e.roomFor(dirs, e.ArchiveDir); err != nil {
+		return err
+	}
+
+	// Stopped while it's copied: a copy of files an app is writing (its
+	// database, say) may be one nothing can be restored from.
+	back := context.WithoutCancel(ctx)
+	e.step(st, "Stopping "+app.Name+" to back up its settings and data", backup)
+	if err := e.Runtime.Stop(ctx, app.ID, appDir); err != nil {
+		return fmt.Errorf("stop: %w", err)
+	}
+	for _, name := range names {
+		err := os.MkdirAll(backup, 0o750)
+		if err == nil {
+			err = e.copy(filepath.Join(appDir, name), filepath.Join(backup, name))
 		}
-		if err := e.copy(src, filepath.Join(backup, v.Name)); err != nil {
-			return fmt.Errorf("backup: %w", err)
+		if err != nil {
+			if rerr := e.Runtime.Up(back, oldPlan, appDir); rerr != nil {
+				return fmt.Errorf("backup: %v; and starting %s again failed: %v", err, app.Name, rerr)
+			}
+			return fmt.Errorf("backup: %w; %s runs on %s as before", err, app.Name, rec.Tag)
 		}
-		saved = append(saved, v.Name)
 	}
 
 	e.step(st, fmt.Sprintf("Starting %s %s", app.Name, tag), "")
-	err = e.Runtime.Up(ctx, newPlan, appDir)
+	if err = e.ownFolders(newPlan, appDir); err == nil {
+		err = e.Runtime.Up(ctx, newPlan, appDir)
+	}
 	if err == nil {
-		if url := e.healthURL(app, newPlan); url != "" {
+		if url := e.healthURL(next, newPlan); url != "" {
 			e.step(st, "Waiting for "+app.Name+" to answer", url)
 			err = e.waitHealthy(ctx, url)
 		}
 	}
 	if err != nil {
 		e.step(st, fmt.Sprintf("%s %s didn't work: going back to %s", app.Name, tag, rec.Tag), err.Error())
-		ctx := context.WithoutCancel(ctx)
+		// The version that didn't work may still be running and writing.
+		_ = e.Runtime.Stop(back, app.ID, appDir)
 		var restoreErrs []string
-		for _, name := range saved {
+		for _, name := range names {
 			dst := filepath.Join(appDir, name)
 			rerr := os.RemoveAll(dst)
 			if rerr == nil {
@@ -94,11 +101,11 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 			return fmt.Errorf("update failed (%v), and putting %s's folders back failed too (%s); they're whole in %s",
 				err, app.Name, strings.Join(restoreErrs, "; "), backup)
 		}
-		if rerr := e.Runtime.Up(ctx, oldPlan, appDir); rerr != nil {
+		if rerr := e.Runtime.Up(back, oldPlan, appDir); rerr != nil {
 			return fmt.Errorf("update failed (%v), and so did going back: %v; the backup is in %s", err, rerr, backup)
 		}
 		if digest != prevDigest {
-			e.dropImage(ctx, app, digest) // the version that didn't work
+			e.dropImage(back, app, digest) // the version that didn't work
 		}
 		return fmt.Errorf("update failed (%v); %s is back on %s", err, app.Name, rec.Tag)
 	}
@@ -114,8 +121,28 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	rec.Tag, rec.Digest, rec.Updated = tag, digest, e.Now()
 	rec.Source, rec.Serial, rec.Definition = from.Source, from.Serial, from.Signed
 	rec.Name, rec.MainPort, rec.HTTPS = app.Name, hostPortOf(newPlan, app.MainPort()), app.MainPort().HTTPS
+	rec.Options = optionsOf(newPlan, rec.Options, more)
 	st.Detail = "backup in " + backup
 	return fsutil.WriteJSON(filepath.Join(e.RecordsDir, app.ID+".json"), rec, 0o644)
+}
+
+// optionsOf are the choices an updated app runs with: the recorded ones the
+// new definition still has, and any the update brought.
+func optionsOf(p catalogue.Plan, recorded, more catalogue.Options) catalogue.Options {
+	o := withOptions(fitOptions(p.App, recorded), more)
+	if len(o.Ports) == 0 {
+		o.Ports = nil
+	}
+	if len(o.Media) == 0 {
+		o.Media = nil
+	}
+	if len(o.Env) == 0 {
+		o.Env = nil
+	}
+	if len(o.Devices) == 0 {
+		o.Devices = nil
+	}
+	return o
 }
 
 func (e *Env) copy(src, dst string) error {

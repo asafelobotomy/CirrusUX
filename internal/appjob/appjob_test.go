@@ -31,6 +31,10 @@ func (f *fakeRuntime) Down(_ context.Context, id, _ string) error {
 	f.calls = append(f.calls, "down "+id)
 	return nil
 }
+func (f *fakeRuntime) Stop(_ context.Context, id, _ string) error {
+	f.calls = append(f.calls, "stop "+id)
+	return nil
+}
 func (f *fakeRuntime) RemoveImage(_ context.Context, ref string) error {
 	f.calls = append(f.calls, "rmi "+ref)
 	return nil
@@ -253,7 +257,7 @@ func TestUpdateAndRollback(t *testing.T) {
 	if err := e.Run(ctx, up); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if strings.Join(rt.calls, ",") != "pull docker.io/deluan/navidrome:0.65.0@"+newDigest+",up navidrome 0.65.0" {
+	if strings.Join(rt.calls, ",") != "pull docker.io/deluan/navidrome:0.65.0@"+newDigest+",stop navidrome,up navidrome 0.65.0" {
 		t.Errorf("calls = %v", rt.calls)
 	}
 	if s := status(t, e, "dddd1111"); s.Step != "Navidrome is updated" || !strings.Contains(s.Detail, "backup in") {

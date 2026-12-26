@@ -2,6 +2,7 @@
 // (wherever it runs), never a sleeping server, and only while the tab is visible.
 import { api, ApiError, mode } from './api.svelte';
 import type { AccessInfo, NetEdit, NetworkInfo } from './access';
+import type { AppOptions } from './catalogue';
 import type { BuildLimits } from './git/builds';
 import { live } from './state/live.svelte';
 import { power, type PowerState } from './state/power.svelte';
@@ -37,10 +38,10 @@ interface Snap {
   features?: string[];
   timeline: { from: string; to?: string; state: 'awake' | 'asleep'; reason?: string }[];
   errors?: string[];
-  apps?: { id: string; name: string; tag: string; digest?: string; previousTag?: string; previousDigest?: string; runtime: string; mainPort: number; https?: boolean; installed: string; source?: string; serial?: number }[];
+  apps?: { id: string; name: string; tag: string; digest?: string; previousTag?: string; previousDigest?: string; runtime: string; mainPort: number; https?: boolean; installed: string; source?: string; serial?: number; image?: string; options?: AppOptions }[];
   storage?: { measured: string; roots: StorageResult['roots']; archive: (Omit<ArchiveEntry, 'modified'> & { modified: string })[] };
   osUpdates?: { checked: string; packages: { name: string; from: string; to: string; security?: boolean }[]; rebootRequired?: boolean; upgraded?: string; upgradedCount?: number };
-  jobs?: { id: string; action: 'install' | 'remove' | 'update' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback'; app: string; name: string; state: 'running' | 'done' | 'failed'; step: string; detail?: string; error?: string; started: string; finished?: string }[];
+  jobs?: { id: string; action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback'; app: string; name: string; state: 'running' | 'done' | 'failed'; step: string; detail?: string; error?: string; started: string; finished?: string }[];
   appsHost?: AppsHost;
   access?: AccessInfo;
   network?: NetworkInfo;

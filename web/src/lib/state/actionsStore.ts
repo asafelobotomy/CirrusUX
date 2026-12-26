@@ -3,8 +3,8 @@ import { ask } from './ui.svelte';
 import { now } from '../time.svelte';
 import { mode } from '../api.svelte';
 import { refreshSoon } from '../sync.svelte';
-import { BUILT_IN, cleanOptions, sourceLabel, type AppOptions, type CatalogueApp } from '../catalogue';
-import { demoJob, store, type ArchiveEntry } from './store.svelte';
+import { BUILT_IN, cleanOptions, newFolders, sourceLabel, type AppOptions, type CatalogueApp } from '../catalogue';
+import { demoConfigure, demoJob, store, type ArchiveEntry } from './store.svelte';
 import { d3, offline, sendAction } from './send';
 
 
@@ -27,6 +27,25 @@ export function confirmInstall(app: CatalogueApp, options: AppOptions, preview: 
       void sendAction({ action: 'app_install', args: { app: app.id, store: app.source || BUILT_IN, options: JSON.stringify(cleanOptions(app, options)) } }, `Started installing ${app.name}`).then(() =>
         refreshSoon(),
       );
+    },
+  });
+}
+
+/** Changes an installed app's choices: it restarts with them, on the same
+ *  version and data. */
+export function confirmConfigure(app: CatalogueApp, options: AppOptions): void {
+  if (offline()) return;
+  const clean = cleanOptions(app, options);
+  ask({
+    title: `Change ${app.name}'s settings?`,
+    body: `Restarts ${app.name} with the new choices. Its version and data stay. If it doesn't start, the old settings come back.${d3()}`,
+    command: `cirrusux-helper app-job (configure ${app.id})`,
+    undo: `Put ${app.name}'s settings back`,
+    confirmLabel: 'Change',
+    changelog: `Started changing ${app.name}'s settings`,
+    run: () => {
+      if (!mode.live) return demoConfigure(app, clean);
+      void sendAction({ action: 'app_configure', args: { app: app.id, options: JSON.stringify(clean) } }, `Started changing ${app.name}'s settings`).then(() => refreshSoon());
     },
   });
 }
@@ -54,13 +73,18 @@ export function confirmRemove(app: CatalogueApp): void {
 export function confirmUpdate(app: CatalogueApp, from: string, tag: string, digest: string, rollback = false, definition?: { source: string }): void {
   if (offline()) return;
   const what = definition && tag === from ? `${app.name}'s new definition` : tag;
+  // A newer definition may use a folder the installed app has no choice for.
+  const rec = store.installed.find((a) => a.id === app.id);
+  const folders = definition && rec?.options ? newFolders(app, rec.options, store.host?.mediaRoots[0]) : {};
+  const added = Object.values(folders).length ? `It newly uses ${Object.values(folders).join(' and ')}, which must exist. ` : '';
   ask({
     title: rollback ? `Put ${app.name} back to ${tag}?` : `Update ${app.name} to ${what}?`,
     body:
       (definition
         ? `Uses the newer settings and ports signed by ${sourceLabel(definition.source)}. `
         : '') +
-      `Downloads ${app.image}:${tag}, backs up settings and data, then restarts ${app.name}. ` +
+      added +
+      `Downloads ${app.image}:${tag}, stops ${app.name} to back up its settings and data, then starts it. ` +
       `If that fails, ${from} comes back with its settings.${d3()}`,
     command: `cirrusux-helper app-job (update ${app.id}: ${from} → ${tag})`,
     undo: tag === from ? undefined : `Update ${app.name} back to ${from}`,
@@ -70,6 +94,7 @@ export function confirmUpdate(app: CatalogueApp, from: string, tag: string, dige
       if (!mode.live) return demoJob('update', app, tag);
       const args: Record<string, string> = { app: app.id, tag, digest };
       if (definition) args.store = definition.source;
+      if (Object.keys(folders).length) args.options = JSON.stringify({ media: folders });
       void sendAction({ action: 'app_update', args }, `Started updating ${app.name} to ${tag}`).then(() => refreshSoon());
     },
   });
