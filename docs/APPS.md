@@ -184,14 +184,41 @@ Each variable has either a fixed `value` or a list of `choices`, not both.
 | Field | What it is |
 |---|---|
 | `name` | A unique `UPPER_CASE` name |
-| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user) |
+| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user), and `{{secret:name}}` (below) |
 | `choices` | The values the owner can pick from |
 | `default` | With `choices`: which one is picked first; must be one of them |
 | `label` | With `choices`: what the owner is asked |
 
-There is no free-text variable, and no field for secrets: an app that
-needs an admin password should ask for it on its first visit (say so in
-`notes`).
+There is no free-text variable, and nothing the owner types is a secret:
+an app that needs an admin password should ask for it on its first visit
+(say so in `notes`).
+
+### Generated secrets
+
+`{{secret:name}}` in a `value` is a password the server makes itself: 40
+random letters and digits, made when the app is installed. Use it for a
+secret nobody needs to know, such as the password between an app and its
+own database, or a key the app signs its sessions with.
+
+```json
+{ "name": "DB_PASSWORD", "value": "{{secret:db}}" },
+{ "name": "DATABASE_URL", "value": "postgres://app:{{secret:db}}@db/app" }
+```
+
+- The name is yours: lower-case letters, digits, `-` and `_`, up to 31
+  characters. Every `{{secret:db}}` in one app is the same value; another
+  app's `db` is a different one.
+- The value stays the same through updates, changed settings and a rollback,
+  so the data made with it still opens.
+- It is kept in `/var/lib/cirrusux/app-secrets/<id>.json`, which only root
+  reads and which the system backup takes. It stays when the app is
+  removed, because the archived folder is only usable with it.
+- The panel never gets it: the preview shows `********`. The compose file
+  or unit of an app with a secret is readable by root only. The owner can't
+  look a secret up in the panel, so don't use one for a password the owner
+  has to type.
+- A definition that uses one must set `minVersion` to `0.16.0` or later;
+  an older CirrusUX then says the app needs a newer one.
 
 The owner picks from `choices` when installing, and can change the pick
 later: **Settings** on the installed app's page restarts it with the new

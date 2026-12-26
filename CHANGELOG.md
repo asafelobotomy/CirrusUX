@@ -9,6 +9,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Generated secrets for apps: a definition can use `{{secret:name}}` for a
+  password the server makes at install, such as the one between an app and
+  its database. It stays the same through updates and changed settings, is
+  kept where only root reads it, and never reaches the panel. Such a
+  definition needs `minVersion` 0.16.0. Guide: docs/APPS.md.
 - **Copies to any Git server.** A repository's copy address can be on GitLab, Codeberg, Forgejo, Gitea or any other Git server reached over HTTPS, not only GitHub. Each repository can have its own token, which is sent to that host alone (docs/GIT.md "Another Git server").
 - **Bring in by the clock.** A repository can bring in what its copy elsewhere has every so many hours, only ever forwards, in place of pressing **Bring in**.
 - **Changes in the panel.** Make a branch, edit a text file, revert a commit and rebase a branch without a clone. Each is confirmed, logged, and starts builds as a push does (docs/GIT.md "Changes in the panel").
