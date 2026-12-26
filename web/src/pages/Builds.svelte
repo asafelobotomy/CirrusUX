@@ -87,7 +87,7 @@
                 <td class="starts">{#each startsWords(p) as w (w)}<span>{w}</span>{/each}</td>
                 <td>{#if runs[0]}<a href={gitHref({ repo: p.repo, tab: 'build', build: runs[0].id })}><BuildBadge state={runs[0].state} /></a>{:else}Never{/if}</td>
                 <td>{t ? fmtBuildTime(t) : 'Not known yet'}</td>
-                <td class="r"><Button size="sm" disabled={!on || !!p.error} onclick={() => confirmRun(p.repo, p.branch, p.name)}>{#snippet icon()}<Play />{/snippet}Run…</Button></td>
+                <td class="r"><Button size="sm" variant="ghost" label="Run…" aria-label="Run {pipelineFile(p.name)} of {p.repo}" disabled={!on || !!p.error} onclick={() => confirmRun(p.repo, p.branch, p.name)}>{#snippet icon()}<Play />{/snippet}</Button></td>
               </tr>
             {/each}
           </tbody>
@@ -136,7 +136,7 @@
         {#each kept.slice(0, 6) as r (r.id)}
           <li>
             <div class="c-item"><a href={gitHref({ repo: r.repo, tab: 'build', build: r.id })}>{plural(r.artifacts!.files, 'file')} from {r.repo}</a><span>“{r.subject}” · {fmtBytes(r.artifacts!.bytes)}{r.record ? ' · signed record' : ''}{r.release?.url ? ' · also on GitHub' : ''}</span></div>
-            <Button size="sm" disabled={!mode.live} onclick={() => (location.href = artifactsUrl(r.id))}>{#snippet icon()}<Download />{/snippet}Download</Button>
+            <Button size="sm" variant="ghost" label="Download" aria-label="Download the files from {r.repo}" disabled={!mode.live} onclick={() => (location.href = artifactsUrl(r.id))}>{#snippet icon()}<Download />{/snippet}</Button>
           </li>
         {:else}<li class="muted">No files yet.</li>{/each}
       </ul>

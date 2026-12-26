@@ -36,11 +36,11 @@
       </div>
       <div class="acts">
         {#if c.health === 'exited'}
-          <Button size="sm" variant="ghost" aria-label="Start {c.app}" disabled={!awake || !agentCan('container_start')} title={needsAgent('container_start')} onclick={() => confirmContainer(c.id, 'start')}>{#snippet icon()}<Play />{/snippet}</Button>
+          <Button size="sm" variant="ghost" label="Start…" aria-label="Start {c.app}" disabled={!awake || !agentCan('container_start')} title={needsAgent('container_start')} onclick={() => confirmContainer(c.id, 'start')}>{#snippet icon()}<Play />{/snippet}</Button>
         {:else}
-          <Button size="sm" variant="ghost" aria-label="Restart {c.app}" disabled={!awake || !agentCan('container_restart')} title={needsAgent('container_restart')} onclick={() => confirmContainer(c.id, 'restart')}>{#snippet icon()}<RotateCcw />{/snippet}</Button>
+          <Button size="sm" variant="ghost" label="Restart…" aria-label="Restart {c.app}" disabled={!awake || !agentCan('container_restart')} title={needsAgent('container_restart')} onclick={() => confirmContainer(c.id, 'restart')}>{#snippet icon()}<RotateCcw />{/snippet}</Button>
           {#if full}
-            <Button size="sm" variant="ghost" aria-label="Stop {c.app}" disabled={!awake || !agentCan('container_stop')} title={needsAgent('container_stop')} onclick={() => confirmContainer(c.id, 'stop')}>{#snippet icon()}<Square />{/snippet}</Button>
+            <Button size="sm" variant="ghost" label="Stop…" aria-label="Stop {c.app}" disabled={!awake || !agentCan('container_stop')} title={needsAgent('container_stop')} onclick={() => confirmContainer(c.id, 'stop')}>{#snippet icon()}<Square />{/snippet}</Button>
           {/if}
         {/if}
       </div>

@@ -19,7 +19,7 @@
   import { calendar, countWords, figures, plural, span, years } from '../lib/git/people';
   import { ask, toast } from '../lib/state/ui.svelte';
   import { fmtAgo } from '../lib/time.svelte';
-  import { GitCommit, Info, KeyRound, Pencil, Plus, ShieldCheck } from '../lib/icons';
+  import { GitCommit, Info, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from '../lib/icons';
 
   let tokens = $state<GitToken[]>([]);
   let key = $state<BuildKey | null>(null);
@@ -83,7 +83,7 @@
           <p class="c-state">{myName()}</p>
           <p class="muted c-wrap">{#if mode.user}<code>{mode.user}</code>{/if}{mode.user && since ? ' · ' : ''}{since ? `commits here since ${since}` : ''}</p>
         </div>
-        <Button size="sm" onclick={() => ((name = data?.me.name ?? ''), (editing = true))}>{#snippet icon()}<Pencil />{/snippet}Edit profile</Button>
+        <Button size="sm" variant="ghost" label="Edit profile" onclick={() => ((name = data?.me.name ?? ''), (editing = true))}>{#snippet icon()}<Pencil />{/snippet}</Button>
       </div>
       <div class="stats">
         <div class="c-stat"><strong>{all.year.toLocaleString('en-GB')}</strong><span>commits this year</span></div>
@@ -125,9 +125,9 @@
       <Card title="Your emails" subtitle="Commits with these count as yours." info="This is only for counting. It gives nobody access.">
         {#snippet actions()}<Button size="sm" onclick={() => (adding = true)}>{#snippet icon()}<Plus />{/snippet}Add email</Button>{/snippet}
         <ul class="c-list">
-          <li><div class="c-item"><span>Name</span><span>{data.me.name || 'Not set'}</span></div><Button size="sm" variant="ghost" onclick={() => ((name = data?.me.name ?? ''), (editing = true))}>Change…</Button></li>
+          <li><div class="c-item"><span>Name</span><span>{data.me.name || 'Not set'}</span></div><Button size="sm" variant="ghost" label="Edit" aria-label="Edit your name" onclick={() => ((name = data?.me.name ?? ''), (editing = true))}>{#snippet icon()}<Pencil />{/snippet}</Button></li>
           {#each emails as e (e.email)}
-            <li><div class="c-item"><code>{e.email}</code><span>{plural(e.n, 'commit')}</span></div><Button size="sm" variant="ghost" onclick={() => forget(e.email)}>Forget…</Button></li>
+            <li><div class="c-item"><code>{e.email}</code><span>{plural(e.n, 'commit')}</span></div><Button size="sm" variant="danger" label="Forget…" aria-label="Forget {e.email}" onclick={() => forget(e.email)}>{#snippet icon()}<Trash2 />{/snippet}</Button></li>
           {/each}
         </ul>
       </Card>

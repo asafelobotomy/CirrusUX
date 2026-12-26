@@ -7,7 +7,7 @@
   import { power } from '../state/power.svelte';
   import { mode } from '../api.svelte';
   import { keyProblem, loginMethods, sshAllowed, type Account, type SSHInfo } from '../access';
-  import { KeyRound, Lock, Plus, SquareTerminal } from '../icons';
+  import { KeyRound, Lock, Plus, SquareTerminal, Trash2 } from '../icons';
 
   let { user, ssh, panelKey = '' }: { user: Account; ssh: SSHInfo; panelKey?: string } = $props();
 
@@ -67,8 +67,8 @@
             {#if k.options}<Badge tone="warn">Has options</Badge>{/if}
             {#if isPanel(k.public)}<Badge tone="info">This panel's terminal</Badge>{/if}
             {#if editable}
-              <Button size="sm" variant="ghost" aria-label={`Remove ${k.comment || k.fingerprint}`} title={needsAgent('ssh_key_remove')}
-                disabled={asleep || !agentCan('ssh_key_remove')} onclick={() => confirmRemoveKey(user.name, k)}>Remove…</Button>
+              <Button size="sm" variant="danger" label="Remove…" aria-label={`Remove ${k.comment || k.fingerprint}`} title={needsAgent('ssh_key_remove')}
+                disabled={asleep || !agentCan('ssh_key_remove')} onclick={() => confirmRemoveKey(user.name, k)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
             {/if}
           </div>
         </li>

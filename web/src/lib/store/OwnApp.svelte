@@ -114,7 +114,7 @@
                   <label class="c-field">Path inside the container<input class="c-input mono" bind:value={f.path} placeholder="/data" spellcheck="false" required /></label>
                   <label class="c-field">What it holds<select class="c-input" bind:value={f.kind} disabled={!!f.name}><option value="own">The app's own files</option><option value="media">A media folder of yours</option></select></label>
                   {#if f.kind === 'media'}<label class="c-field">The app may<select class="c-input" bind:value={f.writable}><option value={false}>Only read it</option><option value={true}>Change its files</option></select></label>{/if}
-                  <Button size="sm" variant="ghost" onclick={() => form.folders.splice(i, 1)} aria-label="Remove this folder">{#snippet icon()}<Icons.X />{/snippet}</Button>
+                  <Button size="sm" variant="ghost" onclick={() => form.folders.splice(i, 1)} label="Remove this folder">{#snippet icon()}<Icons.X />{/snippet}</Button>
                 </div>
               {/each}
               <div><Button size="sm" onclick={() => form.folders.push({ path: '', kind: 'own', writable: false })}>{#snippet icon()}<Icons.Plus />{/snippet}Add folder</Button></div>
@@ -126,7 +126,7 @@
                 <div class="row">
                   <label class="c-field">Name<input class="c-input mono" bind:value={v.name} placeholder="TZ" pattern="[A-Z_][A-Z0-9_]*" title="Capital letters, digits and _" spellcheck="false" autocapitalize="characters" required /></label>
                   <label class="c-field wide">Value<input class="c-input mono" bind:value={v.value} spellcheck="false" autocapitalize="none" required /></label>
-                  <Button size="sm" variant="ghost" onclick={() => form.env.splice(i, 1)} aria-label="Remove this setting">{#snippet icon()}<Icons.X />{/snippet}</Button>
+                  <Button size="sm" variant="ghost" onclick={() => form.env.splice(i, 1)} label="Remove this setting">{#snippet icon()}<Icons.X />{/snippet}</Button>
                 </div>
               {/each}
               <div><Button size="sm" onclick={() => form.env.push({ name: '', value: '' })}>{#snippet icon()}<Icons.Plus />{/snippet}Add setting</Button></div>

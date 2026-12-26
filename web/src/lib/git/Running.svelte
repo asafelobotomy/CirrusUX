@@ -14,7 +14,7 @@
   import { power } from '../state/power.svelte';
   import { mode } from '../api.svelte';
   import { fmtAgo, now } from '../time.svelte';
-  import { Eye, Loader, Moon, Sun } from '../icons';
+  import { Eye, Loader, Moon, Square, Sun } from '../icons';
 
   const running = $derived(allBuilds.runs.filter((r) => r.state === 'running'));
   const waiting = $derived(allBuilds.runs.filter((r) => r.state === 'queued').reverse());
@@ -41,8 +41,8 @@
           {:else}<span>{power.state === 'awake' ? (running.length ? 'Next in line.' : 'Starts in a moment.') : `Starts when ${mode.server} is awake.`}</span>{/if}
         </div>
         <div class="c-end">
-          <Button size="sm" onclick={() => (location.hash = gitHref({ repo: r.repo, tab: 'build', build: r.id }))}>{#snippet icon()}<Eye />{/snippet}Watch</Button>
-          <Button size="sm" variant="danger" onclick={() => confirmCancel(r, () => void loadAllBuilds())}>{r.state === 'queued' ? 'Cancel…' : 'Stop…'}</Button>
+          <Button size="sm" variant="ghost" label="Watch" aria-label="Watch the build of {r.repo}" onclick={() => (location.hash = gitHref({ repo: r.repo, tab: 'build', build: r.id }))}>{#snippet icon()}<Eye />{/snippet}</Button>
+          <Button size="sm" variant="danger" label={r.state === 'queued' ? 'Cancel…' : 'Stop…'} aria-label="{r.state === 'queued' ? 'Cancel' : 'Stop'} the build of {r.repo}" onclick={() => confirmCancel(r, () => void loadAllBuilds())}>{#snippet icon()}<Square />{/snippet}</Button>
         </div>
       </div>
     {/each}
