@@ -239,7 +239,8 @@ func (s *Server) checkMCPAccount(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res)
 }
 
-// dropApps disconnects a removed person's apps.
+// dropApps disconnects the apps of a person who was removed, or of the
+// home network password when it is switched off.
 func (s *Server) dropApps(who string) {
 	var ids []string
 	for _, a := range s.mcp.read().Apps {

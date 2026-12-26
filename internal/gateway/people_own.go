@@ -28,6 +28,7 @@ func (s *Server) retireShared(id string) {
 		return
 	}
 	s.endTerminals()
+	s.dropApps(s.cfg.Local.User)
 	s.recordPeople(id, "Turned the home network password off, now that the owner has a sign-in of their own")
 }
 

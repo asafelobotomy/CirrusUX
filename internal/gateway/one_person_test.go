@@ -85,6 +85,13 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 	if code, got := b.api("POST", "/api/me/account", `{"id":"ana","name":"Ana","password":"`+samPassword+`"}`); code != http.StatusCreated || !strings.Contains(got, "/signin/next") {
 		t.Fatal(code, got)
 	}
+	// An app connected with the home network password goes with it.
+	if code, got := b.api("PUT", "/api/mcp", `{"on":true}`); code != 200 {
+		t.Fatal(code, got)
+	}
+	if code, got := b.api("POST", "/api/mcp/apps", `{"name":"Desk","may":"look","days":30}`); code != http.StatusCreated {
+		t.Fatal(code, got)
+	}
 	page := b.want(b.do("GET", "/signin/next", "", nil).Body.String(), "Set up codes")
 	secret := strings.ReplaceAll(secretRe.FindStringSubmatch(page)[1], " ", "")
 	b.post("/signin/next", "code", codeNow(t, secret, 0))
@@ -103,6 +110,9 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 	}
 	if w := do(front, "GET", "/api/me", "", ts); w.Code != 200 {
 		t.Errorf("after: %d", w.Code)
+	}
+	if n := len(s.mcp.read().Apps); n != 0 {
+		t.Errorf("%d apps still connected", n)
 	}
 	// The home network password went off with that first sign-in.
 	b = newBrowser(t, h)
@@ -147,6 +157,16 @@ func TestSecondLoginOpensNothing(t *testing.T) {
 	}
 	if _, ok := s.accessNow("bo@example.com"); ok {
 		t.Error("the second login's tokens would still work")
+	}
+	if err := s.mcp.change(func(d *mcpDoc) error { d.On = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	key, _, err := s.mcp.addKey("bo@example.com", "Desk", mcpLook, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := do(h, "POST", "/mcp", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, bearer(key)); w.Code != http.StatusUnauthorized {
+		t.Errorf("their app: %d", w.Code)
 	}
 	b := newBrowser(t, s.LocalHandler())
 	if code, got := b.post("/signin", "username", "bo@example.com", "password", samPassword); code != http.StatusForbidden {

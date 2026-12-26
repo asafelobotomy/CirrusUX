@@ -65,6 +65,9 @@ func (s *Server) sharedPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.endTerminals()
+	if !body.On {
+		s.dropApps(s.cfg.Local.User)
+	}
 	s.recordPeople(userOf(r), what)
 	w.WriteHeader(http.StatusNoContent)
 }
