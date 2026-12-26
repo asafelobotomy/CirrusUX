@@ -61,8 +61,13 @@ steps:
         npm test
 ```
 
-- **steps** run in order, up to 20. A step that fails stops the build; the
+- **steps** run in order, up to 50. A step that fails stops the build; the
   steps after it are skipped.
+- **always**: `true` runs the step even when an earlier one failed, for
+  clearing up or collecting reports. It doesn't run when the build is
+  cancelled or runs out of time. The build still fails.
+- **allow_failure**: `true` lets the build carry on, and pass, when this
+  step fails. The step shows as failed.
 - **name**: lower-case letters, digits, `.`, `_` and `-`.
 - **image**: any image with `/bin/sh`, by tag or digest. Pin a digest
   (`node:24@sha256:…`) to be sure what runs.
@@ -157,8 +162,38 @@ build's binaries; a cancelled build keeps nothing.
 others beside it, such as `.cirrus/release.yml` or `.cirrus/nightly.yml`
 (lower-case letters, digits, `_` and `-`). When the branch or tag you
 picked has any, the Builds tab shows a **Pipeline** choice next to it.
-These run only when you press Run build, so they are where steps that use
-secrets belong: a release, a deploy, a package upload.
+These run when you press Run build, so they are where steps that use
+secrets belong: a release, a deploy, a package upload. A push starts one
+only if the file names what it builds, with `branches:` or `tags:` (see
+[Builds on push](#builds-on-push)).
+
+## History and other repositories
+
+A build's source is the commit's files and nothing else, unless the
+pipeline asks for more at the top of the file:
+
+```yaml
+git: true               # a .git folder with the last 50 commits
+sources:
+  - repo: shared-checks # another repository on this CirrusUX
+    ref: v1.4.0         # a branch, tag or commit; the default branch if left out
+    path: deps/shared-checks
+steps: …
+```
+
+- **git**: `true` adds a `.git` folder holding the commit and the 49
+  before it, so `git ls-files`, `git diff --exit-code` and `git log` work
+  in an image that has git. `full` brings every branch and tag, for `git
+  describe` and changelog tools; on a big repository that is slow. The
+  folder has no remote and no hooks, and `HEAD` is the commit, not a
+  branch. A build can't push.
+- **sources**: up to 10 other repositories kept here, each unpacked into
+  its own folder of the workspace before the first step, without history.
+  This is how several repositories share scripts: keep them in one
+  repository and name it here. Pin a tag or commit for a build that
+  doesn't change when the other repository does. Whoever can push to one
+  repository here can already read the others, so this opens nothing new.
+  A build can't start if a repository it names isn't here.
 
 ## Steps that install packages
 
@@ -216,7 +251,7 @@ Both are confirmed once, logged, and can be undone from the Changelog.
 What a push builds:
 
 - A branch it moved, and only if the commit has a `.cirrus/build.yml`.
-  Tags and deleted branches don't build.
+  Deleted branches don't build.
 - Only branches the file lists under `branches:` (a name, or a prefix with
   `*` at the end), or every branch if it has no list:
 
@@ -228,11 +263,29 @@ What a push builds:
   ```
 
   Pressing **Run build** ignores the list.
+- A tag it made or moved, only under a pipeline that lists it under
+  `tags:` (the same kind of list). A pipeline with no `tags:` builds no
+  tags.
+
+  ```yaml
+  # .cirrus/release.yml
+  tags:
+    - v*
+  artifacts:
+    - dist
+  steps: …
+  ```
+- The repository's other pipelines build a branch only when they list it
+  under `branches:`. So one push can start `build.yml` and, say,
+  `nightly.yml`, each as its own build.
+- Builds a push starts never get secrets, tags included. A release that
+  uploads somewhere is started by hand.
 - A pipeline file that doesn't read shows as a failed build, with the
   reason, so the push that broke it is noticed.
 - A newer push to a branch replaces its build that is still waiting for the
   server. A build already sent to the server isn't stopped.
-- At most 5 branches per push, however many it moved.
+- At most 5 builds per push, however much it moved. The Changelog says
+  when some were left out.
 
 Anyone who can push to the repository (every person you've allowed, and
 every read-write access token) can start builds this way, and decides what
@@ -264,14 +317,12 @@ their own network, and each container is removed after its step.
 
 The source is the commit as `git archive` makes it: no `.git` folder, and
 no submodules. A script that asks git which files are the project's
-(`git ls-files`, `git diff --exit-code`) works after
-
-```sh
-git init -q . && git add -A
-```
-
-in an image that has git. The commit is in `CIRRUS_COMMIT`; history, tags
-and `git describe` aren't there.
+(`git ls-files`, `git diff --exit-code`), or wants history, tags or `git
+describe`, needs `git: true` or `git: full` in the pipeline ([History and
+other repositories](#history-and-other-repositories)) and an image that
+has git. A submodule kept on this CirrusUX can be named under `sources:`
+with the submodule's folder as its `path:`. The commit is always in
+`CIRRUS_COMMIT`.
 
 ## While it runs
 
@@ -308,6 +359,12 @@ counterpart.
 | `.github/workflows/ci.yml` | `.cirrus/build.yml` |
 | Other workflows (`release.yml`, …), `workflow_dispatch` | [Other pipelines](#more-than-one-pipeline), started with Run build |
 | `on: push`, `branches:` | [Builds on push](#builds-on-push), `branches:` in the pipeline |
+| `on: push: tags:` | `tags:` in the pipeline |
+| `if: always()`, `if: failure()` clean-up steps | `always: true` on the step |
+| `continue-on-error: true` | `allow_failure: true` on the step |
+| `fetch-depth: 0`, `git describe` | `git: full`; `git: true` for the last 50 commits |
+| A workflow or scripts shared between repositories (`uses: you/shared/.github/workflows/x.yml@v1`) | Keep the scripts in one repository here and name it under [`sources:`](#history-and-other-repositories) |
+| Submodules, a second `actions/checkout` of another repository | `sources:` |
 | `on: pull_request` | There are no pull requests: push the branch, and it builds |
 | `jobs:` side by side, `needs:` | Steps, one after another, sharing `/workspace` |
 | `runs-on:` + `container:` | Each step's `image:` |
@@ -345,14 +402,11 @@ What has no counterpart yet, so those jobs stay where they are or run by
 hand:
 
 - **Scheduled runs** (`on: schedule`). Nothing here starts by the clock.
-- **Tags starting a build.** Pick the tag and press Run build.
 - **A matrix.** Write a step per variant.
-- **Steps that run after a failure** (`if: always()`), other than keeping
-  files, and steps that may fail (`continue-on-error`).
-- **Another repository's source, or a workflow shared between
-  repositories.** A step can clone a public repository from the internet,
-  but can't reach this server's own Git, so it can't fetch a private
-  repository kept here.
+- **Jobs side by side.** Steps run one after another.
+- **Secrets in a build a push or tag starts.** Start those by hand.
+- **Pushing from a build** (a bot commit, a tag, a mirror to GitHub). A
+  build has no way in to this server's Git, by design.
 - **Anything that needs the machine itself**: kernel modules
   (`modprobe vkms`), `docker build` or `docker run` inside a step,
   Flatpak's builder, extra capabilities (`--cap-add`), user namespaces.

@@ -6,6 +6,8 @@
 # test-host), which need user namespaces a build step doesn't get.
 timeout: 30m
 cache: true
+# check-file-length.sh asks git which files are the project's.
+git: true
 steps:
   - name: web
     image: node:26
@@ -24,9 +26,6 @@ steps:
       GOPATH: /cache/go
       GOFLAGS: -buildvcs=false
     commands:
-      # The source comes without its .git folder; check-file-length.sh asks
-      # git which files are the project's.
-      - git init -q . && git add -A
       - make test-go
       - make lint
       - go test -race ./...

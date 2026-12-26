@@ -141,6 +141,16 @@ func (s *Server) prepareBuild(ctx context.Context, name, ref, pipeline string) (
 	if err != nil {
 		return c, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest, msg: file + ": " + err.Error()}
 	}
+	for _, x := range p.Sources {
+		if got, err := s.git.Commits(ctx, x.Repo, x.Ref, "", 1); err != nil || len(got) == 0 {
+			at := ""
+			if x.Ref != "" {
+				at = " at " + x.Ref
+			}
+			return c, build.Pipeline{}, ref, &buildProblem{code: http.StatusBadRequest,
+				msg: file + ": sources: there's no repository called " + x.Repo + at + " here, or it has no commits"}
+		}
+	}
 	return c, p, ref, nil
 }
 
@@ -310,7 +320,19 @@ func (s *Server) agentBuildSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/gzip")
-	if err := s.git.Archive(r.Context(), b.Repo, b.Commit, "tar.gz", w); err != nil {
+	spec := githost.SourceSpec{Repo: b.Repo, Commit: b.Commit}
+	if p := b.Pipeline; p != nil {
+		switch p.Git {
+		case build.GitShallow:
+			spec.Depth = build.GitShallowDepth
+		case build.GitFull:
+			spec.Depth = -1
+		}
+		for _, x := range p.Sources {
+			spec.Extra = append(spec.Extra, githost.ExtraSource{Repo: x.Repo, Ref: x.Ref, Path: x.Path})
+		}
+	}
+	if err := s.git.Source(r.Context(), spec, w); err != nil {
 		gitError(w, err)
 	}
 }

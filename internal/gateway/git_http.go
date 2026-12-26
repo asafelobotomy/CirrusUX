@@ -146,9 +146,9 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		env = append(env, "GIT_PROTOCOL="+p)
 	}
 
-	var before map[string]string // branches, for builds on push
+	var before map[string]string // branches and tags, for builds on push
 	if push && r.Method == http.MethodPost {
-		before = s.pushHeads(ctx, repo)
+		before = s.pushRefs(ctx, repo)
 	}
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)

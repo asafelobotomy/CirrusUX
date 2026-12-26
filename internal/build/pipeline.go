@@ -6,14 +6,10 @@
 package build
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
-	"sort"
-	"strconv"
 	"strings"
-	"time"
 )
 
 // File is where a repository keeps its pipeline.
@@ -36,7 +32,7 @@ func FileFor(name string) (string, error) {
 
 // Limits on a pipeline. The helper has its own, smaller, time limit.
 const (
-	MaxSteps       = 20
+	MaxSteps       = 50
 	MaxCommands    = 50
 	MaxCommandLen  = 4096
 	MaxEnv         = 30
@@ -65,6 +61,14 @@ type Pipeline struct {
 	// Artifacts are the files to keep when the build ends: paths in the
 	// workspace, which may use * and ? (artifacts.go).
 	Artifacts []string `json:"artifacts,omitempty"`
+	// Tags are the tags whose push starts a build, as Branches. Empty
+	// means none: tags build only where a pipeline asks.
+	Tags []string `json:"tags,omitempty"`
+	// Git is how much history the workspace's .git folder holds: "",
+	// GitShallow or GitFull. Sources are other repositories to put in the
+	// workspace (sources.go).
+	Git     string   `json:"git,omitempty"`
+	Sources []Source `json:"sources,omitempty"`
 }
 
 // Step runs its commands, in order, in a fresh container of Image, with
@@ -81,6 +85,11 @@ type Step struct {
 	// Root runs the step as root inside its container, so it can install
 	// packages. Only a server that allows it (BUILD_ROOT=yes) runs one.
 	Root bool `json:"root,omitempty"`
+	// Always runs the step even when an earlier one failed (not when the
+	// build was cancelled or ran out of time). AllowFailure lets the build
+	// carry on, and pass, when this step fails.
+	Always       bool `json:"always,omitempty"`
+	AllowFailure bool `json:"allowFailure,omitempty"`
 }
 
 var (
@@ -111,7 +120,7 @@ func Parse(src []byte) (Pipeline, error) {
 	if !ok {
 		return Pipeline{}, fmt.Errorf("the file should start with steps:")
 	}
-	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "cache", "artifacts"); err != nil {
+	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources"); err != nil {
 		return Pipeline{}, err
 	}
 	p := Pipeline{Minutes: DefaultMinutes}
@@ -137,6 +146,15 @@ func Parse(src []byte) (Pipeline, error) {
 		}
 		p.Cache = name
 	}
+	if p.Tags, err = textList(top["tags"], "tags: write a list, one tag per line, such as v*"); err != nil {
+		return Pipeline{}, err
+	}
+	if p.Git, err = readGit(top["git"]); err != nil {
+		return Pipeline{}, err
+	}
+	if p.Sources, err = readSources(top["sources"]); err != nil {
+		return Pipeline{}, err
+	}
 	if p.Artifacts, err = textList(top["artifacts"], "artifacts: write a list of files or folders, one per line"); err != nil {
 		return Pipeline{}, err
 	}
@@ -154,117 +172,6 @@ func Parse(src []byte) (Pipeline, error) {
 	return p, p.Validate()
 }
 
-func readStep(i int, raw any) (Step, error) {
-	where := fmt.Sprintf("step %d", i+1)
-	m, ok := raw.(map[string]any)
-	if !ok {
-		return Step{}, fmt.Errorf("%s: write name:, image: and commands:", where)
-	}
-	if n, ok := m["name"].(string); ok {
-		where = "step " + n
-	}
-	if err := onlyKeys(m, where, "name", "image", "commands", "env", "secrets", "root"); err != nil {
-		return Step{}, err
-	}
-	var st Step
-	for _, f := range []struct {
-		key string
-		to  *string
-	}{{"name", &st.Name}, {"image", &st.Image}} {
-		s, ok := m[f.key].(string)
-		if !ok {
-			return Step{}, fmt.Errorf("%s: %s: is needed, as text", where, f.key)
-		}
-		*f.to = s
-	}
-	switch c := m["commands"].(type) {
-	case []any:
-		for j, x := range c {
-			s, ok := x.(string)
-			if !ok {
-				return Step{}, fmt.Errorf("%s: command %d isn't a line of text; put it in quotes if it holds \": \"", where, j+1)
-			}
-			st.Commands = append(st.Commands, s)
-		}
-	case string:
-		st.Commands = []string{c}
-	default:
-		return Step{}, fmt.Errorf("%s: commands: is needed, as a list", where)
-	}
-	var err error
-	if st.Secrets, err = textList(m["secrets"], where+": secrets: write a list of names such as DEPLOY_TOKEN, one per line"); err != nil {
-		return Step{}, err
-	}
-	switch m["root"] {
-	case nil, "false":
-	case "true":
-		st.Root = true
-	default:
-		return Step{}, fmt.Errorf("%s: root: true or false", where)
-	}
-	if e, ok := m["env"]; ok && e != nil {
-		em, ok := e.(map[string]any)
-		if !ok {
-			return Step{}, fmt.Errorf("%s: env: write NAME: value, one per line", where)
-		}
-		st.Env = map[string]string{}
-		for k, v := range em {
-			s, ok := v.(string)
-			if !ok {
-				return Step{}, fmt.Errorf("%s: env %s: write the value as text", where, k)
-			}
-			st.Env[k] = s
-		}
-	}
-	return st, nil
-}
-
-// textList reads an optional list of plain text values.
-func textList(v any, problem string) ([]string, error) {
-	if v == nil {
-		return nil, nil
-	}
-	list, ok := v.([]any)
-	if !ok {
-		return nil, errors.New(problem)
-	}
-	var out []string
-	for _, x := range list {
-		s, ok := x.(string)
-		if !ok {
-			return nil, errors.New(problem)
-		}
-		out = append(out, s)
-	}
-	return out, nil
-}
-
-func onlyKeys(m map[string]any, where string, allowed ...string) error {
-	var bad []string
-	for k := range m {
-		if !slices.Contains(allowed, k) {
-			bad = append(bad, k)
-		}
-	}
-	if len(bad) > 0 {
-		sort.Strings(bad)
-		return fmt.Errorf("%s: unknown setting %q (known: %s)", where, bad[0], strings.Join(allowed, ", "))
-	}
-	return nil
-}
-
-func parseMinutes(s string) (int, error) {
-	d, err := time.ParseDuration(s)
-	if err != nil || d%time.Minute != 0 {
-		if n, err2 := strconv.Atoi(s); err2 == nil {
-			d, err = time.Duration(n)*time.Minute, nil
-		} else {
-			return 0, fmt.Errorf("timeout: write whole minutes or hours, such as 30m or 2h")
-		}
-	}
-	return int(d / time.Minute), nil
-}
-
 // Validate checks a pipeline however it arrived: from the file, or as
 // JSON from the gateway.
 func (p Pipeline) Validate() error {
@@ -278,6 +185,17 @@ func (p Pipeline) Validate() error {
 		if !branchPatternRe.MatchString(b) {
 			return fmt.Errorf("branches: %q isn't a branch name, or a prefix ending in *", b)
 		}
+	}
+	if len(p.Tags) > MaxBranches {
+		return fmt.Errorf("tags: up to %d", MaxBranches)
+	}
+	for _, t := range p.Tags {
+		if !branchPatternRe.MatchString(t) {
+			return fmt.Errorf("tags: %q isn't a tag name, or a prefix ending in *", t)
+		}
+	}
+	if err := checkSources(p.Git, p.Sources); err != nil {
+		return err
 	}
 	if p.Cache != "" && !cacheNameRe.MatchString(p.Cache) {
 		return fmt.Errorf("cache: write true, or a name of lower-case letters, digits, . _ and - (up to 32)")
@@ -334,15 +252,7 @@ func (p Pipeline) Validate() error {
 // BuildsOnPush reports whether a push to branch starts a build under this
 // pipeline.
 func (p Pipeline) BuildsOnPush(branch string) bool {
-	if len(p.Branches) == 0 {
-		return true
-	}
-	for _, b := range p.Branches {
-		if prefix, star := strings.CutSuffix(b, "*"); star && strings.HasPrefix(branch, prefix) || b == branch {
-			return true
-		}
-	}
-	return false
+	return len(p.Branches) == 0 || matchAny(p.Branches, branch)
 }
 
 // ReservedName reports whether CirrusUX sets an environment variable

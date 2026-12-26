@@ -120,13 +120,14 @@ func (h *Host) RestoreRef(ctx context.Context, name, ref, sha string) error {
 	return err
 }
 
-// Heads is every branch of a repository with the commit it points at.
-// It is cheaper than Info, for work done on every push.
-func (h *Host) Heads(ctx context.Context, name string) (map[string]string, error) {
+// Refs is every branch and tag of a repository, by its full name
+// (refs/heads/main, refs/tags/v1), with the object it points at. It is
+// cheaper than Info, for work done on every push.
+func (h *Host) Refs(ctx context.Context, name string) (map[string]string, error) {
 	if err := h.need(name); err != nil {
 		return nil, err
 	}
-	out, err := h.run(ctx, h.path(name), refsLimit, "for-each-ref", "--format=%(refname:short)%00%(objectname)", "refs/heads")
+	out, err := h.run(ctx, h.path(name), refsLimit, "for-each-ref", "--format=%(refname)%00%(objectname)", "refs/heads", "refs/tags")
 	if err != nil {
 		return nil, err
 	}

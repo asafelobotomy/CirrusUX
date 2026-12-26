@@ -9,6 +9,19 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Builds: `git: true` in a pipeline adds a `.git` folder with the last 50
+  commits to the workspace (`git: full` for every branch and tag), so
+  `git ls-files`, `git describe` and the like work in a step.
+- Builds: `sources:` puts other repositories kept on this CirrusUX into
+  the workspace, each in its own folder, so repositories can share
+  scripts (docs/BUILDS.md).
+- Builds: pushing a tag starts a build under any pipeline that lists it
+  under `tags:`, and a pipeline other than `build.yml` builds the
+  branches it lists under `branches:`. As before, builds a push starts
+  get no secrets.
+- Builds: a step marked `always: true` runs even after an earlier step
+  failed, and one marked `allow_failure: true` doesn't fail the build.
+  A pipeline can have up to 50 steps (was 20).
 - Builds keep files: `artifacts:` in a pipeline names files and folders to
   keep when the build ends, passed or failed, and the build's page offers
   them as one download. Up to `BUILD_ARTIFACTS_MB` (256 MB) a build; the

@@ -158,12 +158,25 @@ func (b *builder) run(ctx context.Context) error {
 	if err := b.prepare(ctx); err != nil {
 		return err
 	}
+	// After a step fails, only steps marked always: still run; a step
+	// marked allow_failure: fails by itself.
+	var failed error
 	for i, s := range b.req.Pipeline.Steps {
-		if err := b.step(ctx, i, s); err != nil {
-			return err
+		if failed != nil && !s.Always {
+			b.st.Steps[i].State = build.Skipped
+			continue
+		}
+		err := b.step(ctx, i, s)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case err != nil && s.AllowFailure:
+			b.logf("%v. The pipeline lets this step fail, so the build carries on.\n", err)
+		case err != nil && failed == nil:
+			failed = err
 		}
 	}
-	return nil
+	return failed
 }
 
 // prepare sets up the network and its firewall, then unpacks the source

@@ -6,6 +6,9 @@
 # maintainer (CONTRIBUTING.md, Releases); this only saves building by hand.
 timeout: 30m
 cache: true
+# Pushing a version tag builds the bundles; it publishes nothing.
+tags:
+  - v*
 artifacts:
   - dist
 steps:
