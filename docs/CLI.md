@@ -64,6 +64,8 @@ it may do, in **Settings → Command line**; both take hold at once.
 | `wake [--wait]`, `sleep`, `awake 30\|120\|forever\|off` | Power |
 | `logs NAME [--lines N]` | An app's recent log |
 | `activity [--limit N]` | What was changed lately |
+| `repos`, `repos create NAME`, `repos clone NAME [FOLDER]` | Git repositories |
+| `pr`, `builds`, `releases`, `secrets`, `git` | [Below](#repositories) |
 | `actions [ACTION]` | Every action, or what one does and takes |
 | `do ACTION [NAME=VALUE…]` | Take any action by name |
 | `api [METHOD] PATH [--data FILE]` | Call any of the panel's addresses |
@@ -73,10 +75,49 @@ it may do, in **Settings → Command line**; both take hold at once.
 The two at the end reach what has no command of its own yet:
 
 ```sh
-cirrusux actions git_create
-cirrusux do git_create name=notes
-cirrusux api /api/git/repos
+cirrusux actions git_rename
+cirrusux do git_rename name=notes to=journal
+cirrusux api /api/git/trash
 ```
+
+## Repositories
+
+`cirrusux repos clone NAME` clones a repository, and git signs in through
+the tool there from then on. For clones you already have, or to use `git
+clone` itself, run `cirrusux git setup` once: it adds the tool to your own
+git settings for this server's address. `cirrusux git remove` takes it out.
+
+Git never gets the tool's key. Each time it asks, the tool gets it a
+password that works for git only, for an hour, and ends when the key is
+removed or set to **View only**. Other password helpers aren't used for
+this address, so none keeps it.
+
+Inside a clone, the commands below are about that repository. Elsewhere,
+or for another one, add `--repo NAME`.
+
+| Command | |
+|---|---|
+| `pr [--all]` | Open pull requests, or all |
+| `pr create [--title TEXT] [--body TEXT] [--base BRANCH] [--head BRANCH]` | Open one. It brings the branch checked out into the default one, and takes its title from the last commit |
+| `pr show N`, `pr comment N TEXT`, `pr close N`, `pr reopen N` | One pull request |
+| `pr merge N [--method merge\|squash\|forward] [--after-builds]` | Merge it, now or once its builds pass |
+| `builds [--all]` | The builds of this repository, or of all |
+| `builds run [--ref REF] [--pipeline NAME] [--wait]` | Build the default branch, or REF, as it is on the server |
+| `builds show\|log\|again\|cancel\|files [BUILD]` | One build, or the newest. `log --follow` goes on until it ends; `files` downloads what it kept |
+| `releases` | The releases |
+| `releases create TAG [FILE…] [--ref REF] [--title TEXT] [--notes FILE] [--draft]` | Release, with these files. Without `--notes`, the notes are written from the commits |
+| `releases show\|publish\|delete TAG`, `releases upload TAG FILE…`, `releases download TAG [FILE…]` | One release; `latest` works as TAG |
+| `secrets`, `secrets set NAME`, `secrets remove NAME` | Values the builds can use. `set` asks for the value, or reads it from standard input with `--yes` |
+
+`builds run --wait` prints the log and exits with 1 if the build doesn't
+pass, so a script can go by it:
+
+```sh
+git push && cirrusux builds run --wait --yes && cirrusux releases create v1.4.0 --yes
+```
+
+`--output FILE` says where a download goes, `-` for standard output.
+Without it a download never replaces a file.
 
 ## Before it changes something
 
@@ -117,7 +158,7 @@ access tokens, because those would go on working after the key is removed.
 ## Keys
 
 - A key works for `cirrusux` only: not for the panel's pages, connected
-  apps or Git. Theirs don't work for it either.
+  apps or, directly, Git. Theirs don't work for it either.
 - The panel keeps a hash of it. Your computer keeps the key in
   `~/.config/cirrusux/config.json` (macOS: `~/Library/Application
   Support/cirrusux`, Windows: `%AppData%\cirrusux`), which only your
@@ -133,8 +174,9 @@ the panel (Authelia, Authentik and the like), let these through without it:
 
 - `/cli/api/` (and what is under it)
 - `/cli/key`
+- `/git/`, for git itself ([GIT.md](GIT.md))
 
-The panel checks the tool's own key there and believes no sign-in header.
+The panel checks the tool's key or git's password there and believes no sign-in header.
 Keep `/cli/signin` and `/oauth/approve` behind the login: that is where you
 say yes.
 

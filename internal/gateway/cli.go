@@ -43,6 +43,7 @@ func (s *Server) cliRoutes(mux *http.ServeMux, apiMux *http.ServeMux, api routes
 	mux.Handle("POST "+cliPrefix+"/key", s.hostGate(http.HandlerFunc(s.cliKey)))
 	mux.Handle("DELETE "+cliPrefix+"/key", s.hostGate(http.HandlerFunc(s.cliLeave)))
 	api.HandleFunc("GET /api/cli", s.getCLI)
+	api.HandleFunc("POST /api/cli/git", s.cliGitPass)
 	api.HandleFunc("POST /api/cli/keys", s.postCLIKey)
 	api.HandleFunc("PUT /api/cli/keys/{id}", s.putCLIKey)
 	api.HandleFunc("DELETE /api/cli/keys/{id}", s.deleteCLIKey)

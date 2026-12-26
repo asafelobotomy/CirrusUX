@@ -15,6 +15,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   through the browser with a key of its own, asks before each change, and
   has `--json` and `--yes` for scripts. Setup installs it as
   `/usr/local/bin/cirrusux`. Guide: docs/CLI.md.
+- `cirrusux` has commands for Git: `repos`, `pr`, `builds`, `releases` and
+  `secrets`. Inside a clone they know which repository is meant, and
+  `builds run --wait` follows a build to its end for scripts.
+- Git can sign in through `cirrusux`, with a password that works for git
+  only and for an hour: `cirrusux repos clone`, or `cirrusux git setup`.
 - **Settings → Command line** lists its keys, sets each to **Full access**
   or **View only**, and removes them.
 - **Language models can report bugs.** A model in Chat, in the Ask panel or
