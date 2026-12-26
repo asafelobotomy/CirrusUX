@@ -13,15 +13,15 @@
 
 <style>
   .seg {
-    display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-sm);
-    background: var(--surface-2); border: 1px solid var(--border);
+    display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: calc(var(--radius-sm) + 1px);
+    background: var(--bg); border: 1px solid var(--border);
   }
   button {
-    border: 0; background: transparent; color: var(--text-muted);
-    height: 28px; padding: 0 12px; border-radius: calc(var(--radius-sm) - 3px);
-    font-size: 0.86rem; font-weight: 550;
+    border: 1px solid transparent; background: transparent; color: var(--text-muted);
+    min-height: 32px; padding: 0 12px; border-radius: calc(var(--radius-sm) - 2px);
+    font-size: 0.867rem; font-weight: 600;
     transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
   }
   button:hover { color: var(--text); }
-  .on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+  .on { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
 </style>

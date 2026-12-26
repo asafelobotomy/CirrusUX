@@ -44,37 +44,37 @@
   }
 </script>
 
-<Dialog bind:open label={kind === 'import' ? 'Import a repository' : 'New repository'}>
-  <form onsubmit={submit} class="gx">
-    <h2>{kind === 'import' ? 'Import a repository' : 'New repository'}</h2>
+<Dialog bind:open label={kind === 'import' ? 'Bring in a repository' : 'New repository'}>
+  <form onsubmit={submit} class="c-stack">
+    <h2>{kind === 'import' ? 'Bring in a repository' : 'New repository'}</h2>
     {#if kind === 'import'}
-      <label class="gx-field">
+      <label class="c-field">
         Address to copy from
-        <input type="text" bind:value={url} placeholder="https://github.com/you/project.git" autocomplete="off" spellcheck="false" />
-        <span class="faint gx-small">Fetched once, now, over https. For a private repository, put an access token in the address (https://user:token@…); it isn't kept.</span>
+        <input class="c-input" type="text" bind:value={url} placeholder="https://github.com/you/project.git" autocomplete="off" spellcheck="false" />
+        <small>GitHub or anywhere else that speaks Git. Fetched once, now, over https. For a private repository, put an access token in the address (https://user:token@…); it isn't kept.</small>
       </label>
     {/if}
-    <label class="gx-field">
+    <label class="c-field">
       Name
-      <input type="text" bind:value={name} placeholder="my-project" autocomplete="off" spellcheck="false" />
+      <input class="c-input" type="text" bind:value={name} placeholder="my-project" autocomplete="off" spellcheck="false" />
       {#if name && !nameOk}
-        <span class="gx-warn gx-small">Lower-case letters, digits, dots, dashes and underscores; starts with a letter or digit; up to 64; not ending in .git.</span>
+        <span class="c-warn">Lower-case letters, digits, dots, dashes and underscores; starts with a letter or digit; up to 64; not ending in .git.</span>
       {/if}
     </label>
     {#if kind === 'create'}
-      <label class="gx-field">
+      <label class="c-field">
         Description (optional)
-        <input type="text" bind:value={description} maxlength="200" />
+        <input class="c-input" type="text" bind:value={description} maxlength="200" />
       </label>
     {/if}
-    <div class="gx-end">
-      <Button variant="ghost" type="button" onclick={() => (open = false)}>Cancel</Button>
-      <Button variant="primary" type="submit" disabled={!ready}>{kind === 'import' ? 'Import…' : 'Create…'}</Button>
+    <div class="end">
+      <Button type="button" onclick={() => (open = false)}>Cancel</Button>
+      <Button variant="primary" type="submit" disabled={!ready}>{kind === 'import' ? 'Bring it in…' : 'Create…'}</Button>
     </div>
   </form>
 </Dialog>
 
 <style>
-  h2 { font-size: 1.2rem; }
-  form { min-width: min(440px, 80vw); }
+  h2 { font-size: 1.334rem; font-weight: 700; }
+  .end { display: flex; justify-content: flex-end; gap: 10px; }
 </style>

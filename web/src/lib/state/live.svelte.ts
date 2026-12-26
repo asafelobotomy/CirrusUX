@@ -2,6 +2,7 @@
 // is replaced from the gateway's snapshot in live mode (lib/sync.svelte.ts).
 import * as data from '../demo/data';
 import { agentRuns } from './agentActions';
+import type { BuildLimits } from '../git/builds';
 import type { Install } from '../release';
 import type { AccessInfo, NetEdit, NetworkInfo } from '../access';
 import { access as sampleAccess, netEdit as sampleNetEdit, network as sampleNetwork } from '../demo/access';
@@ -50,10 +51,12 @@ export const live = $state({
   actions: [] as string[],
   /** Accounts, SSH keys, SFTP and FTPS (the access module); null when not reported. */
   access: structuredClone(sampleAccess) as AccessInfo | null,
-  /** The server's interfaces, gateway and DNS; null from an older agent. */
   /** DNS and Tailscale settings the panel can change (the network-edit module); null when not reported. */
   netEdit: structuredClone(sampleNetEdit) as NetEdit | null,
+  /** The server's interfaces, gateway and DNS; null from an older agent. */
   network: structuredClone(sampleNetwork) as NetworkInfo | null,
+  /** What a build may use there; null when it can't build. */
+  buildLimits: { memoryMB: 2048, cpus: 2, minutes: 60, parallel: 2, cacheMB: 5120, artifactsMB: 256, root: false } as BuildLimits | null,
   /** The agent speaks an older protocol than the gateway, or a newer one. */
   agentTooOld: false,
   gatewayTooOld: false,

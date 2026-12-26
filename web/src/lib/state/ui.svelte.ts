@@ -5,16 +5,18 @@ import { mode } from '../api.svelte';
 import { splitCode } from '../git/codes';
 
 export type Route =
-  | 'home' | 'services' | 'apps' | 'backups' | 'storage' | 'security'
-  | 'updates' | 'media' | 'logs' | 'changelog' | 'git'
-  | 'accounts' | 'network' | 'files' | 'terminal'
-  | 'settings' | 'theme-editor' | 'gallery';
+  | 'home' | 'installed' | 'apps' | 'backups' | 'storage' | 'file-manager' | 'files'
+  | 'git' | 'git-profile' | 'builds' | 'security' | 'accounts' | 'network' | 'terminal'
+  | 'updates' | 'logs' | 'activity' | 'settings' | 'theme-editor' | 'gallery';
+
+/** Pages that moved: old addresses, in bookmarks and saved links, still work. */
+const MOVED: Record<string, Route> = { services: 'installed', media: 'installed', changelog: 'activity' };
 
 /** The page is the address's first part; the rest (ui.sub) is for the
  *  page itself, e.g. #/git/notes/commits. */
 function routeFromHash(): Route {
-  const r = location.hash.replace(/^#\/?/, '').split('/')[0] as Route;
-  return r || 'home';
+  const r = location.hash.replace(/^#\/?/, '').split('/')[0];
+  return MOVED[r] ?? ((r || 'home') as Route);
 }
 
 function subFromHash(): string {
@@ -28,6 +30,8 @@ export const ui = $state({
   sub: subFromHash(),
   paletteOpen: false,
   assistantOpen: false,
+  /** The phone's sheet with every page. */
+  menuOpen: false,
   editLayout: false,
   device: 'desktop' as Device,
   /** Layout used by the board: follows the board's own width, so opening
@@ -38,6 +42,7 @@ export const ui = $state({
 addEventListener('hashchange', () => {
   ui.route = routeFromHash();
   ui.sub = subFromHash();
+  ui.menuOpen = false;
 });
 
 export function go(route: Route, sub = ''): void {
@@ -63,8 +68,13 @@ export const assistantModal = (): boolean => ui.assistantOpen && ui.device !== '
 export interface Confirm {
   title: string;
   body: string;
+  /** What happens, one line each, when a sentence isn't enough. */
+  will?: string[];
   command: string;
+  /** The command or action that takes it back. */
   undo?: string;
+  /** What undoing means here, in words; without it the undo line is general. */
+  undoNote?: string;
   confirmLabel: string;
   danger?: boolean;
   /** When set, the user must type this word to confirm. */
@@ -90,7 +100,7 @@ export function runConfirmed(): void {
   // Live, the gateway writes the changelog and the action reports back.
   if (mode.live) return;
   live.changelog.unshift({ at: now(), who: c.source === 'assistant' ? 'you (proposed by the assistant)' : 'you', what: c.changelog, undo: c.undo });
-  toast(`${c.changelog}. Logged to CHANGELOG.`, 'ok');
+  toast(`${c.changelog}. Written down in Activity.`, 'ok');
 }
 
 // ---- toasts ----

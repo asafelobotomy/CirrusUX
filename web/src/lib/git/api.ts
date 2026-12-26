@@ -3,7 +3,9 @@
 import { api, mode } from '../api.svelte';
 import * as demo from '../demo/git';
 import * as demoBuilds from '../demo/builds';
-import type { BuildLog, BuildRun, BuildSettings, SecretInfo } from './builds';
+import * as demoActivity from '../demo/gitActivity';
+import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo } from './builds';
+import type { GitActivity } from './people';
 import type { MirrorView } from './mirror';
 
 export interface RepoSummary {
@@ -53,6 +55,12 @@ export const getCommits = (name: string, ref = '', path = '', page = 1): Promise
   mode.live ? api(repoPath(name) + '/commits' + qs({ ref, path, page })) : demo.getCommits(name, page);
 export const getCommit = (name: string, sha: string): Promise<CommitDetail> =>
   mode.live ? api(repoPath(name) + '/commit/' + encodeURIComponent(sha)) : demo.getCommit(name, sha);
+/** The newest commit that touched each entry of a folder. */
+export const getLast = (name: string, ref = '', path = ''): Promise<Record<string, { sha: string; subject: string; time: string }>> =>
+  mode.live ? api(repoPath(name) + '/last' + qs({ ref, path })) : demo.getLast(name, path);
+export const getActivity = (): Promise<GitActivity> => (mode.live ? api('/api/git/activity') : demoActivity.getActivity());
+export const putMe = (me: { name: string; emails: string[] }): Promise<unknown> =>
+  mode.live ? api('/api/git/me', { method: 'PUT', body: JSON.stringify(me) }) : demoActivity.putMe(me);
 export const listTrash = (): Promise<Trashed[]> => (mode.live ? api('/api/git/trash') : demo.listTrash());
 export const listTokens = (): Promise<GitToken[]> => (mode.live ? api('/api/git/tokens') : demo.listTokens());
 
@@ -69,6 +77,9 @@ export function revokeToken(id: string): Promise<void> {
 
 // Builds (docs/BUILDS.md). Starting and cancelling are confirmed first;
 // demo mode shows sample builds and starts nothing.
+export const listAllBuilds = (): Promise<BuildRun[]> => (mode.live ? api('/api/git/builds') : demoBuilds.listAllBuilds());
+export const listPipelines = (): Promise<{ pipelines: Pipeline[]; secrets: Record<string, string[]> }> =>
+  mode.live ? api('/api/git/pipelines') : demoBuilds.listPipelines();
 export const listBuilds = (name: string): Promise<BuildRun[]> =>
   mode.live ? api(repoPath(name) + '/builds') : demoBuilds.listBuilds(name);
 export const getBuild = (id: string): Promise<BuildRun> =>

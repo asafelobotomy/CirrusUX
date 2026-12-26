@@ -73,15 +73,22 @@ func nudgeAwake(ctx context.Context, c conf) (helperapi.Result, error) {
 const jobUnits = "cirrusux-job-*"
 
 // sleepNow suspends the server a few seconds from now, which leaves time to
-// say so. It doesn't sleep on a running job. Timers that wake the server
+// say so. It doesn't sleep on a running job or backup. Timers that wake the server
 // still do: systemd sets their alarm as it suspends.
-func sleepNow(ctx context.Context) (helperapi.Result, error) {
-	out, err := execx.Run(ctx, execx.Options{}, "systemctl", "list-units", "--no-legend", "--plain", "--state=active,activating", jobUnits)
+func sleepNow(ctx context.Context, c conf) (helperapi.Result, error) {
+	units := []string{"list-units", "--no-legend", "--plain", "--state=active,activating", jobUnits}
+	if u := c.BackupUnit; u != "" {
+		if !strings.Contains(u, ".") {
+			u += ".service"
+		}
+		units = append(units, u)
+	}
+	out, err := execx.Run(ctx, execx.Options{}, "systemctl", units...)
 	if err != nil {
 		return helperapi.Result{}, err
 	}
 	if strings.TrimSpace(string(out)) != "" {
-		return helperapi.Result{}, errors.New("a job is still running (an install, an update, a build or a measurement). Try again when it is done")
+		return helperapi.Result{}, errors.New("a job is still running (an install, an update, a backup, a build or a measurement). Try again when it is done")
 	}
 	if _, err := run(ctx, "systemd-run", "--quiet", "--collect", "--on-active=5", "--unit=cirrusux-sleep-now", "systemctl", "suspend"); err != nil {
 		return helperapi.Result{}, err

@@ -144,7 +144,7 @@ func main() {
 		out, err = nudgeAwake(ctx, c)
 	case helperapi.CmdSleepNow:
 		need(helperapi.ModSleep)
-		out, err = sleepNow(ctx)
+		out, err = sleepNow(ctx, c)
 	case helperapi.CmdBackupRun:
 		need(helperapi.ModBackup)
 		out, err = run(ctx, "systemctl", "start", "--no-block", c.BackupUnit)

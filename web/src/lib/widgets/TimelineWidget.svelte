@@ -41,8 +41,8 @@
 
 <div class="tl">
   <p class="sum">
-    <span><strong class="num">{fmtDuration(asleepMs)}</strong> <span class="muted">asleep today</span></span>
-    <span><strong class="num">{wakes}</strong> <span class="muted">wakes</span></span>
+    <span class="c-eyebrow">Today</span>
+    <span class="muted"><strong class="num">{fmtDuration(asleepMs)}</strong> asleep · <strong class="num">{wakes}</strong> wake{wakes === 1 ? '' : 's'}</span>
   </p>
   <div class="track" role="list" aria-label="Today's sleep and wake periods">
     {#each segs as s}
@@ -65,16 +65,17 @@
 </div>
 
 <style>
-  .tl { height: 100%; display: flex; flex-direction: column; gap: 8px; justify-content: center; }
-  .sum { display: flex; gap: var(--space-4); font-size: 0.9rem; }
-  .track { position: relative; height: 22px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+  .tl { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .sum { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; font-size: 0.867rem; }
+  .sum strong { color: var(--text); }
+  .track { position: relative; height: 22px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
   .seg { position: absolute; top: 0; bottom: 0; transition: filter var(--dur-1) var(--ease); }
   .seg:hover, .seg:focus-visible { filter: brightness(1.3); outline-offset: -2px; }
-  .awake { background: color-mix(in oklab, var(--ok) 70%, var(--surface)); }
-  .asleep { background: color-mix(in oklab, var(--sleep) 28%, var(--surface-2)); }
+  .awake { background: var(--ok); }
+  .asleep { background: color-mix(in oklab, var(--sleep) 32%, var(--surface-2)); }
   .now { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); border-radius: 2px; }
-  .ticks { display: flex; justify-content: space-between; font-size: 0.72rem; }
-  .legend { display: flex; gap: var(--space-4); font-size: 0.75rem; }
+  .ticks { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.734rem; }
+  .legend { display: flex; gap: var(--space-4); font-size: 0.834rem; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 </style>

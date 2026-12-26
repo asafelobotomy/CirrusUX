@@ -31,6 +31,8 @@ interface Settings {
   wallpaper: Wallpaper;
   customCss: string;
   customThemes: Theme[];
+  /** Home's sections: their order, and the ones switched off. */
+  home: { order: string[]; hidden: string[] };
 }
 
 const DEFAULTS: Settings = {
@@ -44,6 +46,7 @@ const DEFAULTS: Settings = {
   wallpaper: { kind: 'none', value: '', blur: 24, dim: 0.35 },
   customCss: '',
   customThemes: [],
+  home: { order: [], hidden: [] },
 };
 
 export const settings: Settings = $state(load('settings', DEFAULTS));

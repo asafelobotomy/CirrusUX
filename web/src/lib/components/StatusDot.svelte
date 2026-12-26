@@ -9,7 +9,6 @@
   .dot {
     position: relative; display: inline-block; flex: none;
     width: 8px; height: 8px; border-radius: 50%; background: var(--c);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 18%, transparent);
   }
   .ok { --c: var(--ok); } .warn { --c: var(--warn); } .bad { --c: var(--bad); }
   .sleep { --c: var(--sleep); } .info { --c: var(--info); } .neutral { --c: var(--text-faint); }

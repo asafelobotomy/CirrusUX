@@ -122,3 +122,101 @@ export function took(started: string | undefined, finished: string | undefined, 
 
 /** A build secret as the panel sees it: the name and when it was set, never the value. */
 export interface SecretInfo { name: string; updated: string }
+
+/** One pipeline file on a repository's default branch (GET /api/git/pipelines). */
+export interface Pipeline {
+  repo: string;
+  branch: string;
+  name: string;
+  /** Why the file can't be used. */
+  error?: string;
+  steps: string[];
+  branches?: string[];
+  tags?: string[];
+  schedule?: string[];
+  next?: string;
+  release?: boolean;
+  settings: BuildSettings;
+}
+
+/** What the server lets a build use (the snapshot's buildLimits). */
+export interface BuildLimits { memoryMB: number; cpus: number; minutes: number; parallel: number; cacheMB: number; artifactsMB: number; root: boolean }
+
+const DAYS: Record<string, string> = { sun: 'Sundays', mon: 'Mondays', tue: 'Tuesdays', wed: 'Wednesdays', thu: 'Thursdays', fri: 'Fridays', sat: 'Saturdays' };
+
+/** A schedule entry (hourly, daily 03:00, weekly mon 03:00) in words. */
+export function scheduleWords(s: string): string {
+  const [every, a, b] = s.trim().split(/\s+/);
+  if (every === 'hourly') return 'Every hour';
+  if (every === 'daily' && a) return `Every day at ${a}`;
+  if (every === 'weekly' && b && DAYS[a]) return `${DAYS[a]} at ${b}`;
+  return s;
+}
+
+/** What starts a pipeline, one sentence each. */
+export function startsWords(p: Pipeline): string[] {
+  const out: string[] = [];
+  const wake = p.settings.wake ? ', waking the server' : ', once the server is awake';
+  if (p.settings.onPush && !(p.tags?.length && !p.branches?.length)) out.push(`On every push${p.branches?.length ? ` to ${p.branches.join(', ')}` : ''}${wake}`);
+  if (p.settings.onPush && p.tags?.length) out.push(`When a ${p.tags.join(' or ')} tag is pushed${wake}`);
+  if (p.schedule?.length) out.push(p.settings.onSchedule ? p.schedule.map(scheduleWords).join('; ') + wake : 'Has set times, but they are turned off');
+  return out.length ? out : ['Only when you run it'];
+}
+
+/** The middle one of how long passed builds of a pipeline took, in ms; 0 with none. */
+export function typical(runs: BuildRun[]): number {
+  const t = runs.filter((r) => r.state === 'passed' && r.started && r.finished).map((r) => Date.parse(r.finished!) - Date.parse(r.started!)).sort((a, b) => a - b);
+  return t.length ? t[Math.floor(t.length / 2)] : 0;
+}
+
+/** The step that failed most among these builds. */
+export function worstStep(runs: BuildRun[]): { step: string; n: number } | null {
+  const by = new Map<string, number>();
+  for (const r of runs) for (const s of r.steps ?? []) if (s.state === 'failed') by.set(s.name, (by.get(s.name) ?? 0) + 1);
+  let best: { step: string; n: number } | null = null;
+  for (const [step, n] of by) if (!best || n > best.n) best = { step, n };
+  return best;
+}
+
+export interface LogLine { n: number; text: string; tone: '' | 'ok' | 'bad' | 'cmd' }
+export interface LogPart { step: number; lines: LogLine[] }
+
+/** The log cut at its step headings; step 0 is what comes before the first. Lines keep the numbers they have in the whole log. */
+export function splitLog(log: string): LogPart[] {
+  const parts: LogPart[] = [{ step: 0, lines: [] }];
+  const all = log.split('\n');
+  if (all.at(-1) === '') all.pop();
+  all.forEach((text, i) => {
+    const m = /^── Step (\d+) of \d+: /.exec(text);
+    if (m) parts.push({ step: Number(m[1]), lines: [] });
+    else parts.at(-1)!.lines.push({ n: i + 1, text, tone: lineTone(text) });
+  });
+  for (const p of parts) {
+    while (p.lines.length && !p.lines[0].text.trim()) p.lines.shift();
+    while (p.lines.length && !p.lines.at(-1)!.text.trim()) p.lines.pop();
+  }
+  return parts.filter((p) => p.step || p.lines.length);
+}
+
+function lineTone(t: string): LogLine['tone'] {
+  if (/^\$ /.test(t)) return 'cmd';
+  if (/^\s*(✔|✓|PASS\b|ok\s)/.test(t)) return 'ok';
+  if (/^\s*(✖|✗|FAIL\b|--- FAIL|not ok\b|error\b|Error:|\w*Error:|fatal:)/.test(t) || /^Step \S+ failed/.test(t)) return 'bad';
+  return '';
+}
+
+/** The gateway's name for the schedule as the one who started a build. */
+const SCHEDULE = 'The schedule';
+export const isScheduled = (b: BuildRun): boolean => b.who === SCHEDULE;
+export const startedBy = (b: BuildRun): string => (isScheduled(b) ? 'at its set time' : b.auto ? `pushed by ${b.who}` : `started by ${b.who}`);
+
+/** Builds finished on each of the last n days, oldest first. day() names a moment's day. */
+export function perDay(runs: BuildRun[], days: string[], day: (d: Date) => string): { day: string; passed: number; failed: number }[] {
+  const by = new Map(days.map((d) => [d, { day: d, passed: 0, failed: 0 }]));
+  for (const r of runs) {
+    const slot = by.get(day(new Date(r.created)));
+    if (slot && r.state === 'passed') slot.passed++;
+    else if (slot && r.state === 'failed') slot.failed++;
+  }
+  return [...by.values()];
+}

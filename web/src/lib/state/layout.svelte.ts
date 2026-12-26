@@ -32,27 +32,20 @@ function board(id: string, name: string, specs: Spec[]): Board {
   return { id, name, layouts: { desktop: make((s) => s[1]), tablet: make((s) => s[2]), phone: make((s) => s[3]) } };
 }
 
-export function defaultBoards(): Board[] {
-  return [
-    board('home', 'Home', [
-      ['power', [5, 4], [4, 4], [4, 4]],
-      ['apps', [7, 2], [4, 4], [4, 3]],
-      ['timeline', [7, 2], [8, 2], [4, 2]],
-      ['backups', [4, 2], [4, 2], [4, 2]],
-      ['security', [3, 2], [4, 2], [4, 2]],
-      ['containers', [5, 4], [8, 4], [4, 5]],
-      ['storage', [4, 2], [4, 3], [4, 3]],
-      ['temps', [3, 2], [4, 3], [4, 2]],
-      ['assistant', [5, 2], [4, 2], [4, 2]],
-      ['changelog', [7, 2], [8, 3], [4, 3]],
-    ]),
-    board('media', 'Media', [
+/** Ready-made boards to start from (Home, Edit this page). */
+export const TEMPLATES: { id: string; name: string; make: () => Board }[] = [
+  {
+    id: 'media', name: 'Media',
+    make: () => board(uid(), 'Media', [
       ['apps', [8, 2], [8, 2], [4, 3], { group: 'Watch & listen' }],
       ['storage', [4, 4], [8, 3], [4, 3]],
       ['apps', [8, 2], [8, 2], [4, 2], { group: 'Manage' }],
       ['note', [6, 2], [8, 2], [4, 2], { text: 'A note for this board. Switch on Edit layout to write here.' }],
     ]),
-    board('maintenance', 'Maintenance', [
+  },
+  {
+    id: 'maintenance', name: 'Maintenance',
+    make: () => board(uid(), 'Maintenance', [
       ['digest', [8, 3], [8, 3], [4, 4]],
       ['power', [4, 4], [4, 4], [4, 4]],
       ['backups', [4, 2], [4, 2], [4, 2]],
@@ -61,30 +54,34 @@ export function defaultBoards(): Board[] {
       ['temps', [4, 2], [4, 2], [4, 2]],
       ['changelog', [12, 3], [8, 3], [4, 3]],
     ]),
-  ];
-}
+  },
+];
 
 export { migrateBoards };
 
-const saved = load('boards', { list: defaultBoards(), active: 'home' });
+/** boards.active when Home shows its overview rather than a board. */
+export const OVERVIEW = 'overview';
+
+const saved = load('boards', { list: [] as Board[], active: OVERVIEW });
 export const boards = $state<{ list: Board[]; active: string }>({ ...saved, list: migrateBoards(saved.list) });
 
-export function activeBoard(): Board {
-  return boards.list.find((b) => b.id === boards.active) ?? boards.list[0];
+/** The board Home shows; null while it shows the overview. */
+export function activeBoard(): Board | null {
+  return boards.list.find((b) => b.id === boards.active) ?? null;
 }
 
 export function addWidget(device: Device, type: string, w: number, h: number, config?: Record<string, string>): void {
-  activeBoard().layouts[device].push({ id: uid(), type, w: Math.min(w, COLUMNS[device]), h, config });
+  activeBoard()?.layouts[device].push({ id: uid(), type, w: Math.min(w, COLUMNS[device]), h, config });
 }
 
 export function removeWidget(device: Device, id: string): void {
-  const list = activeBoard().layouts[device];
+  const list = activeBoard()?.layouts[device] ?? [];
   const i = list.findIndex((x) => x.id === id);
   if (i >= 0) list.splice(i, 1);
 }
 
 export function moveWidget(device: Device, id: string, toIndex: number): void {
-  const list = activeBoard().layouts[device];
+  const list = activeBoard()?.layouts[device] ?? [];
   const from = list.findIndex((x) => x.id === id);
   if (from < 0 || toIndex < 0 || toIndex >= list.length || from === toIndex) return;
   const [item] = list.splice(from, 1);
@@ -97,9 +94,21 @@ export function addBoard(name: string): void {
   boards.active = b.id;
 }
 
+export function addTemplate(id: string): void {
+  const b = TEMPLATES.find((t) => t.id === id)?.make();
+  if (!b) return;
+  boards.list.push(b);
+  boards.active = b.id;
+}
+
+export function removeBoard(id: string): void {
+  boards.list = boards.list.filter((b) => b.id !== id);
+  if (boards.active === id) boards.active = OVERVIEW;
+}
+
 export function resetBoards(): void {
-  boards.list = defaultBoards();
-  boards.active = 'home';
+  boards.list = [];
+  boards.active = OVERVIEW;
 }
 
 $effect.root(() => {

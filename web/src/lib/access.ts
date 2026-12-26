@@ -25,6 +25,8 @@ export interface SSHInfo {
   sftp: boolean; sftpInternal?: boolean;
   allowUsers?: string[]; allowGroups?: string[];
   totp: boolean; keysFile?: string;
+  /** Whether sshd writes down what SFTP moves; without it the transfer history has no SFTP lines. */
+  sftpLogs?: boolean;
 }
 
 export interface FTPSInfo {

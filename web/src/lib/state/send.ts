@@ -41,12 +41,12 @@ export async function sendAction(req: ActionReq, label: string, quiet = false, o
     refreshSoon();
     if (r.kind === 'lost') {
       // The action may well have run: don't say it failed.
-      if (!quiet) toast(`${label}: lost contact with the gateway, so the result isn't known. Check the Changelog to see whether it went through.`, 'warn');
+      if (!quiet) toast(`${label}: lost contact with the gateway, so the result isn't known. Check Activity to see whether it went through.`, 'warn');
       return null;
     }
     const c = r.command;
     if (!quiet) {
-      if (c.state === 'done') toast(`${label}. Logged to CHANGELOG.`, 'ok');
+      if (c.state === 'done') toast(`${label}. Written down in Activity.`, 'ok');
       else toast(`${label} failed: ${c.error ?? `no answer from ${opts.where ?? mode.server}`}`, 'warn');
     }
     return c;
