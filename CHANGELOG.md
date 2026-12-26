@@ -20,6 +20,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   Ollama, and has Anthropic, OpenAI, xAI, Google Gemini and OpenRouter
   ready for a key. A key is kept in a file only the gateway can read and is
   never shown again.
+- **Settings → Connected apps**: the AI app on your own computer, such as LM
+  Studio with a model that runs there or Claude Desktop with a hosted one,
+  can use the server over MCP. It is off until the owner switches it on.
+  Each app is let in by the owner on a page of the panel's, either only to
+  look or to do anything: start and stop apps, sleep and wake, read logs,
+  and run commands as one account the owner picks. Everything it does is in
+  Activity with the app's name, and it can be cut off at any time. Apps that
+  can't sign in take a key. See docs/MCP.md.
 
 ### Changed
 

@@ -77,6 +77,9 @@ var routeNeeds = map[string]need{
 	"PATCH /api/chat/{id}": anyone, "DELETE /api/chat/{id}": anyone, "POST /api/chat/{id}/messages": anyone,
 	"GET /api/models": owners, "POST /api/models": owners, "PUT /api/models/default": owners, "PUT /api/models/{id}": owners,
 	"DELETE /api/models/{id}": owners, "POST /api/models/probe": owners, "POST /api/models/test": owners, "POST /api/models/{id}/pull": owners,
+	// Connected apps (mcp.go). /mcp itself takes an app's token instead.
+	"GET /api/mcp": owners, "PUT /api/mcp": owners, "POST /api/mcp/check": owners, "POST /api/mcp/apps": owners,
+	"PUT /api/mcp/apps/{id}": owners, "DELETE /api/mcp/apps/{id}": owners,
 	"GET /api/changelog":      anyone, // cut down
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own

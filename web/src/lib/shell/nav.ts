@@ -71,6 +71,7 @@ export const NAV: NavGroup[] = [
 const INNER: (NavItem & { parent: Route })[] = [
   { route: 'git-profile', label: 'Your Git profile', icon: I.User, parent: 'git', available: () => mode.git && can('code', 'look') },
   { route: 'models', label: 'Models', icon: I.Cpu, parent: 'settings', available: isOwner },
+  { route: 'connected-apps', label: 'Connected apps', icon: I.Plug, parent: 'settings', available: isOwner },
   { route: 'my-sign-in', label: 'Your own sign-in', icon: I.KeyRound, parent: 'settings' },
   { route: 'theme-editor', label: 'Theme editor', icon: I.Palette, parent: 'settings' },
   { route: 'gallery', label: 'Components', icon: I.Component, parent: 'settings' },

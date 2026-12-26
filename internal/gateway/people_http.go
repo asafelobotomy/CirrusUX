@@ -286,6 +286,7 @@ func (s *Server) personDelete(w http.ResponseWriter, r *http.Request) {
 	if s.gitTokens != nil {
 		s.gitTokens.dropOwner(id)
 	}
+	s.dropApps(id)
 	s.endTerminals()
 	s.store.DropUI(id)
 	s.recordPeople(userOf(r), "Removed the account "+id)

@@ -46,7 +46,9 @@ func (s *Server) signPage(w http.ResponseWriter, code int, v signView) {
 
 // The colours are the panel's own (web/src/lib/theme), written out because
 // this page stands alone.
-var signTmpl = template.Must(template.New("sign").Parse(`<!doctype html>
+var signTmpl = template.Must(template.New("sign").Parse(signSource))
+
+const signSource = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
@@ -177,4 +179,4 @@ code,.codes{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
 </form>
 {{end}}
 </main></body></html>
-`))
+`

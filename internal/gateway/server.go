@@ -6,6 +6,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"mime"
@@ -41,8 +42,15 @@ type Server struct {
 	modelHTTP *http.Client
 	// chats are the saved conversations (chat_store.go).
 	chats *chatStore
-	web   fs.FS
-	queue *Queue
+	// mcp are the connected apps (mcp_store.go), mcpAsks those waiting to be
+	// let in, and running the commands they have going; mcpCmd replaces ssh
+	// in tests.
+	mcp     *mcpStore
+	mcpAsks mcpAsks
+	running runningCommands
+	mcpCmd  func(account, command string) []string
+	web     fs.FS
+	queue   *Queue
 	// registry answers update checks; tests replace it.
 	registry *registry.Client
 	// storeClient fetches CirrusStore catalogues; tests replace it.
@@ -138,6 +146,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	}
 	s.models = openModels(filepath.Join(cfg.DataDir, "models.json"))
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
+	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
 	if cfg.Git {
 		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
 		if err != nil {
@@ -191,6 +200,7 @@ func (s *Server) Handler() http.Handler {
 	s.buildRoutes(mux, api)
 	s.fileRoutes(mux, api)
 	s.peopleRoutes(api)
+	s.mcpRoutes(mux, api)
 	// Everything that believes an identity header first checks the name it
 	// was asked for (hosts.go); /agent/ has its own token instead.
 	mux.Handle("/api/", s.hostGate(s.auth(apiMux)))
@@ -244,25 +254,31 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) wake(w http.ResponseWriter, r *http.Request) {
-	if !s.power.CanWake() {
-		http.Error(w, "no wake method is set up (CIRRUS_WAKE)", http.StatusNotImplemented)
+	if code, err := s.wakeServer(userOf(r), ""); err != nil {
+		http.Error(w, err.Error(), code)
 		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// wakeServer sends the wake, or says why not, with the HTTP status for
+// that. note goes after what the log says.
+func (s *Server) wakeServer(who, note string) (int, error) {
+	if !s.power.CanWake() {
+		return http.StatusNotImplemented, errors.New("no wake method is set up (CIRRUS_WAKE)")
 	}
 	v := s.power.View(time.Now(), s.store.Snapshot())
 	if v.State == "awake" {
-		http.Error(w, s.serverName()+" is already awake", http.StatusConflict)
-		return
+		return http.StatusConflict, errors.New(s.serverName() + " is already awake")
 	}
-	who := userOf(r)
 	failed := func(err error) {
 		s.record(AuditEntry{Who: who, What: "Wake of " + s.serverName() + " (failed)", Result: err.Error()})
 	}
 	if !s.power.Wake(failed) {
-		http.Error(w, "a wake is already in progress", http.StatusConflict)
-		return
+		return http.StatusConflict, errors.New("a wake is already in progress")
 	}
-	s.record(AuditEntry{Who: who, What: "Sent a wake to " + s.serverName()})
-	w.WriteHeader(http.StatusAccepted)
+	s.record(AuditEntry{Who: who, What: "Sent a wake to " + s.serverName() + note})
+	return 0, nil
 }
 
 // record writes one action to the audit log and, if configured, the admin
