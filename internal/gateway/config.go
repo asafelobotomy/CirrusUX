@@ -88,6 +88,8 @@ type Config struct {
 	// GitImportPrivate lets an import reach addresses inside this
 	// machine's network (CIRRUS_GIT_IMPORT_PRIVATE=1).
 	GitImportPrivate bool
+	// GitNoSandbox runs git without its sandbox (githost/sandbox.go).
+	GitNoSandbox bool
 	// GitCheckDays is how often each repository gets a health check
 	// (git_health.go); 0 never by itself.
 	GitCheckDays int

@@ -9,6 +9,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **A sandbox for Git.** Each git process reaches only the repository it is working on: no other repository, no key or token of the panel, no network unless it is importing or copying. A crafted file that took git over would stay in its own repository. Needs Linux 5.19 or newer; the Repositories page says when it is off (docs/GIT.md "What a hostile repository can reach").
 - **Signed commits.** A commit's page says whether it is signed, and by one of the keys you list under **Signing keys**. SSH signatures with Ed25519 keys are checked on the server (docs/GIT.md "Signed commits").
 - **Links in messages.** `#12` in a commit message or a to-do links to pull request 12, and a repository can add rules such as `TICKET-` for a tracker elsewhere (docs/GIT.md "Links in messages").
 - **Dependency check.** A repository's Settings tab can look up its Go, npm, Python and Rust packages in osv.dev for known vulnerabilities. It runs only when you press Check, and sends only names and versions (docs/GIT.md "Dependency check").

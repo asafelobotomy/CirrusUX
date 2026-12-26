@@ -69,6 +69,9 @@
         <Button variant="primary" onclick={() => (dialog = 'create')}>{#snippet icon()}<Plus />{/snippet}New repository</Button>
       {/snippet}
     </PageHead>
+    {#if mode.gitNoSandbox}
+      <p class="c-warn">Git runs without its sandbox: {mode.gitNoSandbox}. See docs/GIT.md.</p>
+    {/if}
     {#if activity.data && mine}
       <ProfileStrip f={mine} />
       {#if list?.some((r) => !r.empty)}<CommitCalendar data={activity.data} />{/if}

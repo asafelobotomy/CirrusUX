@@ -45,7 +45,7 @@ func (h *Host) mergeTree(ctx context.Context, name string, commits ...string) (t
 	cmd := exec.CommandContext(ctx, h.git, append([]string{"merge-tree", "--write-tree", "--name-only", "-z", "--no-messages"}, commits...)...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = h.path(name), &out, &stderr, h.env()
 	cmd.WaitDelay = 5 * time.Second
-	err = cmd.Run()
+	err = h.runCmd(cmd, box{write: []string{cmd.Dir}})
 	var exit *exec.ExitError
 	switch {
 	case ctx.Err() != nil:
