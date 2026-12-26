@@ -229,8 +229,11 @@ func TestMCPCommands(t *testing.T) {
 	if got, bad := callTool(t, h, full, "run_command", `{"command":"cat; echo /srv/x TOKEN=abc; exit 3","stdin":"in "}`); !bad || !strings.Contains(got, "in /srv/x TOKEN=[secret]") || !strings.Contains(got, "exit code 3") {
 		t.Errorf("a command: %v %q", bad, got)
 	}
-	if a := s.store.RecentAudit(1)[0].What; a != "Ran a command as alice (by the app Desk): cat; echo /srv/x TOKEN=[secret] exit 3" {
+	if a := s.store.RecentAudit(1)[0].What; a != "Ran a command as alice (by the app Desk, with 3 bytes of input): cat; echo /srv/x TOKEN=[secret] exit 3" {
 		t.Errorf("the log says %q", a)
+	}
+	if a := s.store.RecentAudit(1)[0]; a.Result != "exit code 3" || !a.Full {
+		t.Errorf("how it ended: %+v", a)
 	}
 	if got, bad := callTool(t, h, full, "run_command", `{"command":"exec sleep 30","timeout_seconds":1}`); !bad || !strings.Contains(got, "stopped waiting after 1s") {
 		t.Errorf("a slow one: %v %q", bad, got)

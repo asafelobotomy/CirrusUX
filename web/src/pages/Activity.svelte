@@ -29,7 +29,7 @@
 
   const all = $derived(far ?? live.changelog);
   const hits = $derived(
-    all.filter((e) => (show === 'all' || (show === 'undo' ? undoable(e) : byPerson(e) === (show === 'you'))) && `${e.what} ${e.who}`.toLowerCase().includes(find.trim().toLowerCase())),
+    all.filter((e) => (show === 'all' || (show === 'undo' ? undoable(e) : byPerson(e) === (show === 'you'))) && `${e.what} ${e.who} ${e.result ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())),
   );
   const groups = $derived(byDay(hits, (d) => localMidnight(d).getTime()));
   const today = $derived(localMidnight(now()).getTime());

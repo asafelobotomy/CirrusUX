@@ -374,20 +374,3 @@ func (s *Server) agentResults(w http.ResponseWriter, r *http.Request) {
 	s.buildResult(c)
 	w.WriteHeader(http.StatusNoContent)
 }
-
-// recordCommand writes a finished command to the audit log.
-func (s *Server) recordCommand(c Command) {
-	if c.ReadOnly {
-		return
-	}
-	e := AuditEntry{Who: c.Who, What: c.Label, Area: areaOf(c.Action), UndoAction: c.Undo}
-	if c.Undo != nil {
-		e.Undo = s.label(actionSpecs[c.Undo.Action], c.Undo.Args)
-	}
-	if c.State == "failed" {
-		e.What += " (failed)"
-		e.Result = c.Error
-		e.Undo, e.UndoAction = "", nil
-	}
-	s.record(e)
-}

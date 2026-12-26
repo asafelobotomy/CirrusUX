@@ -89,8 +89,8 @@ func (a *Agent) nextCommand(ctx context.Context) (*command, error) {
 }
 
 // resultRetries spaces out reports of a result. The action has already
-// run, so it must reach the gateway's audit log; the gateway gives up on a
-// command 4 minutes after sending it, and these tries end well before that.
+// run, so it must reach the gateway's audit log. These tries outlast a
+// gateway restart; the gateway takes late answers for an hour.
 var resultRetries = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 30 * time.Second}
 
 func (a *Agent) report(ctx context.Context, res result) {

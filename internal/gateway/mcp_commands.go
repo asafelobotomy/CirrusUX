@@ -30,7 +30,6 @@ const (
 	commandWaitMax = 10 * time.Minute
 	commandsAtOnce = 4
 	commandShown   = 32 << 10 // of the output, from its start and from its end
-	commandLogged  = 300
 )
 
 // runningCommands are what connected apps have going, so that cutting an
@@ -107,21 +106,11 @@ func (s *Server) commandTool(app MCPApp) mcp.Tool {
 			if err := s.commandsReady(account); err != nil {
 				return "", err
 			}
-			// Written down before it runs, whatever comes of it.
-			s.record(AuditEntry{Who: app.Owner, What: "Ran a command as " + account + by(app) + ": " + logLine(q.Command)})
+			id := s.logCommand(app, account, q.Command, q.Stdin)
 			out, err := s.sshRun(ctx, app.ID, account, q.Command, q.Stdin, wait)
+			s.logCommandEnd(id, app, err)
 			return redact.Secrets(out), err
 		}}
-}
-
-// logLine is a command as the log keeps it: one line, no secrets, not
-// endless.
-func logLine(cmd string) string {
-	r := []rune(strings.Join(strings.Fields(redact.Secrets(cmd)), " "))
-	if len(r) > commandLogged {
-		return string(r[:commandLogged]) + "…"
-	}
-	return string(r)
 }
 
 // commandsReady says why no command can run now, if so.
@@ -152,16 +141,16 @@ func (s *Server) commandArgv(account, command string) []string {
 // command that fails is an error, with its output beside it.
 func (s *Server) sshRun(ctx context.Context, app, account, command, stdin string, wait time.Duration) (string, error) {
 	if err := s.commandsReady(account); err != nil {
-		return "", err
+		return "", notStarted{err}
 	}
 	if _, err := s.terminalKey(); err != nil {
-		return "", fmt.Errorf("the panel couldn't make its key: %v", err)
+		return "", notStarted{fmt.Errorf("the panel couldn't make its key: %v", err)}
 	}
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	done, ok := s.running.add(app, stop)
 	if !ok {
-		return "", fmt.Errorf("%d commands are running already: wait for one to end", commandsAtOnce)
+		return "", notStarted{fmt.Errorf("%d commands are running already: wait for one to end", commandsAtOnce)}
 	}
 	defer done()
 	ctx, cancel := context.WithTimeoutCause(ctx, wait, fmt.Errorf("stopped waiting after %s; it may still be running on the server", wait))
@@ -174,6 +163,7 @@ func (s *Server) sshRun(ctx context.Context, app, account, command, stdin string
 	var out groupSeen
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
+	started := out.past // it named its group, or printed a lot without
 	text := out.String()
 	if err == nil {
 		return cmp.Or(text, "(no output, exit code 0)"), nil
@@ -190,14 +180,22 @@ func (s *Server) sshRun(ctx context.Context, app, account, command, stdin string
 	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) {
-		return text, err
+		return text, notStarted{err} // there is no ssh to run
 	}
 	if exit.ExitCode() == 255 {
 		if why := sshProblem(text, account); why != "" {
-			return "", errors.New(why)
+			err := errors.New(why)
+			if !started {
+				err = notStarted{err}
+			}
+			return "", err
 		}
 	}
-	return text, fmt.Errorf("exit code %d", exit.ExitCode())
+	err = fmt.Errorf("exit code %d", exit.ExitCode())
+	if !started {
+		err = notStarted{err}
+	}
+	return text, err
 }
 
 // sshProblem puts ssh's own failure, not the command's, in plain words.
