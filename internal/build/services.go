@@ -118,7 +118,7 @@ func ServiceName(job string, i, k int) string {
 // firewall and all; the others and the step join the first one's. Like a
 // step, a service is an unprivileged user with no capabilities unless it
 // asks for root. Its files are writable, since servers keep state.
-func ServiceArgs(r Request, i, k int, lim Limits) []string {
+func ServiceArgs(runtime string, r Request, i, k int, lim Limits) []string {
 	all := r.Pipeline.Steps[i].Services
 	s := all[k]
 	mem := strconv.Itoa(lim.MemoryMB) + "m"
@@ -146,5 +146,19 @@ func ServiceArgs(r Request, i, k int, lim Limits) []string {
 	for _, e := range slices.Sorted(maps.Keys(s.Env)) {
 		args = append(args, "--env", e+"="+s.Env[e])
 	}
-	return append(append(args, s.Image), s.Args...)
+	return append(append(args, ServiceImage(s.Image)), s.Args...)
+}
+
+// ServiceImage is a service's image with its registry. Docker takes a name
+// without one to be Docker Hub's; Podman refuses it unless its own list of
+// short names has it, which mysql, postgres and redis aren't on.
+func ServiceImage(image string) string {
+	first, _, path := strings.Cut(image, "/")
+	switch {
+	case !path:
+		return "docker.io/library/" + image
+	case strings.ContainsAny(first, ".:") || first == "localhost":
+		return image
+	}
+	return "docker.io/" + image
 }

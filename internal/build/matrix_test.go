@@ -69,17 +69,32 @@ func TestMatrixAndServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	lim := Limits{MemoryMB: 512, CPUs: 1, Pids: 100}
-	first, second := strings.Join(ServiceArgs(r, 2, 0, lim), " "), strings.Join(ServiceArgs(r, 2, 1, lim), " ")
-	for _, want := range []string{"--name cirrusux-build-0123456789abcdef-3-s1 ", "--network cirrusux-build ", "--add-host db:127.0.0.1", "--add-host cache:127.0.0.1", "--cap-drop ALL", "--user 65532:65532", "--env POSTGRES_PASSWORD=test postgres:17"} {
+	first, second := strings.Join(ServiceArgs("docker", r, 2, 0, lim), " "), strings.Join(ServiceArgs("docker", r, 2, 1, lim), " ")
+	for _, want := range []string{"--name cirrusux-build-0123456789abcdef-3-s1 ", "--network cirrusux-build ", "--add-host db:127.0.0.1", "--add-host cache:127.0.0.1", "--cap-drop ALL", "--user 65532:65532", "--security-opt no-new-privileges", "--env POSTGRES_PASSWORD=test docker.io/library/postgres:17"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("missing %q in %s", want, first)
 		}
 	}
-	if !strings.Contains(second, "--network container:cirrusux-build-0123456789abcdef-3-s1 ") || strings.Contains(second, "--add-host") || !strings.HasSuffix(second, "redis:8 --save ") {
+	if !strings.Contains(second, "--network container:cirrusux-build-0123456789abcdef-3-s1 ") || strings.Contains(second, "--add-host") || !strings.HasSuffix(second, "docker.io/library/redis:8 --save ") {
 		t.Errorf("second service: %s", second)
 	}
 	if step := strings.Join(RunArgs(r, 2, "/w", "", "", lim), " "); !strings.Contains(step, "--network container:cirrusux-build-0123456789abcdef-3-s1 ") {
 		t.Errorf("step: %s", step)
+	}
+}
+
+func TestServiceImage(t *testing.T) {
+	for in, want := range map[string]string{
+		"redis:8-alpine":            "docker.io/library/redis:8-alpine",
+		"bitnami/kafka:4":           "docker.io/bitnami/kafka:4",
+		"ghcr.io/me/db:1":           "ghcr.io/me/db:1",
+		"registry:5000/db":          "registry:5000/db",
+		"localhost/db":              "localhost/db",
+		"docker.io/library/redis:8": "docker.io/library/redis:8",
+	} {
+		if got := ServiceImage(in); got != want {
+			t.Errorf("%s: got %s, want %s", in, got, want)
+		}
 	}
 }
 

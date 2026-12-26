@@ -839,8 +839,6 @@ hand:
 - **GitHub's own services**: Pages, code scanning uploads, Dependabot,
   and attestations GitHub itself vouches for (a signed record is this
   server's word, checked with its key, not GitHub's).
-- **Draft and pre-releases**, and changing a release's files after it is
-  published.
 
 CirrusUX's own `.cirrus/build.yml` and `.cirrus/release.yml` are worked
 examples of a workflow moved over.

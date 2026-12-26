@@ -140,11 +140,11 @@ func (b *builder) remove(names ...string) {
 // ready.
 func (b *builder) startServices(ctx context.Context, i int, s build.Step) *stepError {
 	for k, sv := range s.Services {
-		if err := b.pull(ctx, s, sv.Image); err != nil {
+		if err := b.pull(ctx, s, build.ServiceImage(sv.Image)); err != nil {
 			return err
 		}
 		b.logf("Starting service %s (%s)\n", sv.Name, sv.Image)
-		if code, err := buildCmd(ctx, b.quiet(), b.rt(), build.ServiceArgs(b.req, i, k, b.c.Build.limits())...); err != nil || code != 0 {
+		if code, err := buildCmd(ctx, b.quiet(), b.rt(), build.ServiceArgs(b.rt(), b.req, i, k, b.c.Build.limits())...); err != nil || code != 0 {
 			b.serviceLogs(i, s, k)
 			return failedStep("Step %s: couldn't start its service %s", s.Name, sv.Name)
 		}
