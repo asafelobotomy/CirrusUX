@@ -90,9 +90,8 @@ What was tied to one server, and what replaced it:
   configuration reference ([CONFIG.md](CONFIG.md)) and an app-definition
   reference ([APPS.md](APPS.md)). Done; the install guide starts from the
   released `install.sh`, and building from source is the fallback.
-- **CI:** GitHub Actions running `make test`, the race detector, the host
-  script tests and the build on every push (`.github/workflows/test.yml`,
-  actions pinned to commits). Done.
+- **CI:** `make ci` runs every check, and `.cirrus/build.yml` most of them on
+  a CirrusUX server. The GitHub Actions workflows were removed in 0.15.0.
 - **Project files:** `SECURITY.md` (private reporting through GitHub),
   `CONTRIBUTING.md`, issue templates. Done.
 - **Name:** no project or product called CirrusUX turned up (checked

@@ -101,8 +101,8 @@ No internet on the machine? Download the `.tar.gz` for its CPU and
 `sudo bash install.sh --from that-folder`. To check where a bundle was
 built, run
 `gh attestation verify cirrusux-vX.Y.Z-linux-amd64.tar.gz --repo asafelobotomy/CirrusUX`.
-Releases from 0.8.0 on carry these attestations; 0.7.1 was built while the
-repository was private and has only `SHA256SUMS`.
+Only 0.8.0 to 0.11.1 carry these attestations. Later releases are built on
+the maintainer's machine, and their signature is what vouches for them.
 
 The rest of this guide has every module, every setting, and the manual
 steps.

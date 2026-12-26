@@ -105,6 +105,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   word, where it used to give up on a model that took over a minute.
 - The model settings in `gateway.env` keep working, and now show on the
   Models page.
+- The GitHub Actions workflows are gone: `make ci` runs every check, and
+  releases are built and signed on the maintainer's machine, as they have
+  been since 0.12.0.
 
 ### Fixed
 

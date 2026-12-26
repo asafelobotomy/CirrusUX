@@ -23,12 +23,3 @@ updates:
       # Remove this once svelte-check supports TypeScript 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
-  - package-ecosystem: github-actions
-    directory: /
-    cooldown:
-      default-days: 7
-    groups:
-      actions:
-        patterns: ["*"]
-    schedule:
-      interval: weekly
