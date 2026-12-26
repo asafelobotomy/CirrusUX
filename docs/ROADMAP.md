@@ -42,6 +42,7 @@ What carries forward:
 | Interface | A new look with a grouped menu, a page for every build, a file manager ([FILES.md](FILES.md)) and an account of the panel's own for its one user ([PEOPLE.md](PEOPLE.md)) | Built, not released yet |
 | Chat | A Chat page with saved conversations and answers that appear as they are written, and a Models page where the owner sets up a model on their own hardware or a hosted one ([CHAT.md](CHAT.md)) | Built, not released yet. Tried against stand-in model servers only |
 | Connected apps | Desktop AI apps use the server over MCP, each let in by the owner, to look or to act and run commands ([MCP.md](MCP.md)) | Built, not released yet. Tried with the official TypeScript and Python clients and `mcp-remote`, not with LM Studio or Claude Desktop themselves |
+| Command line | `cirrusux`: status, apps, backups, power, logs and every other action from a terminal or a script, let in by the owner ([CLI.md](CLI.md)) | Built, not released yet. Next: commands for Git, builds and files, and downloads for macOS and Windows |
 | 8 | Reinstall a real server on the public tooling | Private; its outcome gates 1.0 (§5) |
 | 1.0 | The first stable release | Not started; what is left is in §5 |
 

@@ -48,6 +48,7 @@ type Server struct {
 	// let in, and running the commands they have going; mcpCmd replaces ssh
 	// in tests.
 	mcp     *mcpStore
+	cli     *cliStore // the command line tool's keys (cli.go)
 	mcpAsks mcpAsks
 	running runningCommands
 	mcpCmd  func(account, command string) []string
@@ -154,6 +155,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
 	s.reports = openReports(reportsPath(cfg.DataDir))
 	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
+	s.cli = openCLI(filepath.Join(cfg.DataDir, "cli.json"))
 	if cfg.Git {
 		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
 		if err != nil {
@@ -189,6 +191,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/changelog", s.changelog)
 	api.HandleFunc("POST /api/actions", s.postAction)
 	api.HandleFunc("GET /api/actions/{id}", s.getAction)
+	api.HandleFunc("GET /api/actions", s.listActions)
+	api.HandleFunc("POST /api/actions/check", s.checkAction)
 	api.HandleFunc("GET /api/digest", s.getDigest)
 	api.HandleFunc("GET /api/wallpaper", s.getWallpaper)
 	api.HandleFunc("PUT /api/wallpaper", s.putWallpaper)
@@ -212,6 +216,7 @@ func (s *Server) Handler() http.Handler {
 	s.fileRoutes(mux, api)
 	s.peopleRoutes(api)
 	s.mcpRoutes(mux, api)
+	s.cliRoutes(mux, apiMux, api)
 	// Everything that believes an identity header first checks the name it
 	// was asked for (hosts.go); /agent/ has its own token instead.
 	mux.Handle("/api/", s.hostGate(s.auth(apiMux)))
@@ -265,7 +270,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) wake(w http.ResponseWriter, r *http.Request) {
-	if code, err := s.wakeServer(userOf(r), ""); err != nil {
+	if code, err := s.wakeServer(userOf(r), via(r)); err != nil {
 		http.Error(w, err.Error(), code)
 		return
 	}

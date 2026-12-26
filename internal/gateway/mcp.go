@@ -3,6 +3,7 @@ package gateway
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -240,9 +241,12 @@ func (s *Server) checkMCPAccount(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res)
 }
 
-// dropApps disconnects the apps of a person who was removed, or of the
-// home network password when it is switched off.
+// dropApps disconnects the apps, and the command line keys, of a person who
+// was removed, or of the home network password when it is switched off.
 func (s *Server) dropApps(who string) {
+	if _, err := s.cli.remove(func(k CLIKey) bool { return k.Owner == who }); err != nil {
+		slog.Warn("command line keys", "err", err)
+	}
 	var ids []string
 	for _, a := range s.mcp.read().Apps {
 		if a.Owner == who {
