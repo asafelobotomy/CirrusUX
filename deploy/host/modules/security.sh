@@ -105,9 +105,11 @@ EOF
 
 	# The panel checks the jail; the firewall module adds its own checks
 	# once its ruleset is confirmed (helper.d/firewall.env).
-	{
+	local text
+	text=$(
 		echo "# Written by cirrusux-setup (security module)."
 		[ "${SEC_FAIL2BAN:-yes}" = yes ] && echo "FAIL2BAN_JAIL=sshd"
 		true
-	} | helper_module security
+	)
+	helper_module security <<<"$text"
 }

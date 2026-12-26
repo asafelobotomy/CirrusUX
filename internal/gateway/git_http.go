@@ -53,6 +53,7 @@ type gitCaller struct {
 	User    string // the person, for REMOTE_USER
 	Label   string // for the audit log
 	CanPush bool
+	Repo    string // the one repository a token is limited to, if any
 }
 
 // gitCaller signs a git client in: Tailscale's identity header first,
@@ -75,7 +76,7 @@ func (s *Server) gitCaller(r *http.Request) (gitCaller, error) {
 		case !allowed(tok.Owner):
 			return gitCaller{}, githost.Errf(githost.CodeTokenOwner, "This token's owner may no longer sign in")
 		}
-		return gitCaller{User: tok.Owner, Label: `token "` + tok.Name + `" of ` + tok.Owner, CanPush: tok.Scope == "read-write"}, nil
+		return gitCaller{User: tok.Owner, Label: `token "` + tok.Name + `" of ` + tok.Owner, CanPush: tok.Scope == "read-write", Repo: tok.Repo}, nil
 	}
 	if s.cfg.Dev {
 		return gitCaller{User: "dev", Label: "dev", CanPush: true}, nil
@@ -98,7 +99,8 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		s.gitRefuse(w, r, "", githost.Errf(githost.CodeAddress, "This isn't an address git can clone from or push to"))
 		return
 	}
-	if !s.git.Exists(repo) {
+	// A token for one repository sees no other: the rest don't exist to it.
+	if !s.git.Exists(repo) || caller.Repo != "" && caller.Repo != repo {
 		s.gitRefuse(w, r, repo, errNoRepo(repo))
 		return
 	}
@@ -148,6 +150,10 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	receiving := push && r.Method == http.MethodPost
 	if receiving {
 		head, body = peekPush(r, body)
+		if tags, unreadable := s.git.RefusedTags(ctx, repo, head); unreadable || len(tags) > 0 {
+			s.record(AuditEntry{Who: caller.Label, What: refusePush(w, body, repo, head, tags, unreadable)})
+			return
+		}
 	}
 	env = append(env, s.gitServeConfig(receiving && s.git.DeniesRewrite(ctx, repo, head))...)
 	if p := r.Header.Get("Git-Protocol"); gitProtocolRe.MatchString(p) {

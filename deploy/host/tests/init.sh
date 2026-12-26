@@ -107,6 +107,11 @@ A
 grep -q "signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg\] https://pkgs.tailscale.com/stable/debian trixie main" $ROOT/etc/apt/sources.list.d/tailscale.list || fail "Tailscale's repository"
 grep -q "tailscale up --timeout=15m --qr" $T/calls && grep -qx tailscaled.service $T/enabled || fail "tailscale up, or tailscaled at boot"
 grep -q "https://login.example/a/1" $T/out && grep -q "https://login.example/f/serve" $T/out || fail "a link wasn't shown: $(cat $T/out)"
+# Everything is listed before the question, not only what comes before a file
+# that doesn't exist yet.
+sed '/Apply these changes/q' $T/out | tr -d '\r' > $T/plan
+for m in base cirrusux network backup apps store features; do grep -qx "$m:" $T/plan || fail "the list of changes stops before $m: $(cat $T/plan)"; done
+grep -q "change(s) to make" $T/plan || fail "the list of changes has no end"
 echo "1 no Tailscale: installed from its repository, the links shown, a failed login tried again"
 
 for l in 'CIRRUS_ALLOWED_USERS="me@example.com"' 'CIRRUS_TAILSCALE_SERVE=yes' 'CIRRUS_FEATURES="git builds terminal"' 'FIREWALL_TAILSCALE=yes' \
@@ -128,6 +133,10 @@ $H/cirrusux-setup check > $T/out 2>&1; rc=$?; [ $rc = 0 ] || { cat $T/out; fail 
 echo "3 optional pages and the firewall are on; a re-check has nothing to do"
 
 sed -i 's/^CIRRUS_FEATURES=.*/CIRRUS_FEATURES=""/' $CONFIG
+$H/cirrusux-setup check features > $T/out 2>&1; rc=$?
+[ $rc = 2 ] && ! grep -q "Nothing to change" $T/out || fail "check missed a change ($rc): $(cat $T/out)"
+rm $ROOT/etc/cirrusux/helper.d/features.env
+$H/cirrusux-setup check features | grep -q "^4 change" || fail "check miscounts: git, terminal, their restart and features.env"
 $H/cirrusux-setup apply features > $T/out 2>&1 || { cat $T/out; fail "features off"; }
 grep -qx "CIRRUS_GIT=0" $ROOT/etc/cirrusux/gateway.env && grep -qx "CIRRUS_TERMINAL=off" $ROOT/etc/cirrusux/gateway.env || fail "pages not switched off"
 grep -q "BUILDS" $ROOT/etc/cirrusux/helper.d/features.env && fail "builds not switched off"
@@ -161,6 +170,8 @@ A
 grep -q "tailscale up" $T/calls && fail "Tailscale was logged in without asking"
 grep -qx "HOST_MODULES=\"base cirrusux network\"" $CONFIG && grep -qx "NET_TAILSCALE=no" $CONFIG && ! grep -q "FIREWALL\|BACKUP" $CONFIG || fail "host.env: $(cat $CONFIG)"
 nft list table inet cirrusux >/dev/null 2>&1 && fail "the firewall is still loaded"
+grep -q "^Open https://.*:8443/ from a device on your local network" $T/out || fail "no address at the end: $(tail -5 $T/out)"
+sed '/Apply these changes/q' $T/out | grep -q "^network:" || fail "with the local address, the list of changes is cut short"
 grep -q "thrown away" $T/out || fail "an unconfirmed backup key wasn't refused"
 echo "5 no Tailscale: nothing of it is touched; an unconfirmed key and firewall are dropped"
 

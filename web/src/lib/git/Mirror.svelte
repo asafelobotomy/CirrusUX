@@ -6,7 +6,7 @@
   import Button from '../components/Button.svelte';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
-  import { copyToGitHub, deleteMirrorToken, getMirror, putMirrorToken, type Repo } from './api';
+  import { copyToGitHub, pullFromGitHub, deleteMirrorToken, getMirror, putMirrorToken, type Repo } from './api';
   import { confirmGit } from './actions';
   import { gitData, reload } from './state.svelte';
   import { MODES, ruleArgs, ruleWords, validGitHubURL, validHours, type MirrorView } from './mirror';
@@ -69,6 +69,21 @@
     });
   }
 
+  function bringIn() {
+    ask({
+      title: `Bring ${repo.name} in from GitHub?`,
+      body: `The gateway fetches ${view?.repo?.url} once, now. Branches GitHub has moved ahead are moved forward here, and branches and tags only GitHub has are added. Nothing here is overwritten or deleted: where the two differ, this server's stays and you are told.`,
+      command: `bring_in_from_github repo=${repo.name}`,
+      confirmLabel: 'Bring in',
+      changelog: `Brought in what GitHub has of ${repo.name} and this server lacks`,
+      run: () => {
+        if (!mode.live) return toast('Brought in (demo: nothing changed)', 'info');
+        busy = true;
+        pullFromGitHub(repo.name).then((r) => toast(r.done, 'ok'), (e) => toast(String(e?.message ?? e), 'warn')).finally(() => { busy = false; reload(); });
+      },
+    });
+  }
+
   function copyNow() {
     ask({
       title: `Copy ${repo.name} to GitHub now?`,
@@ -97,7 +112,7 @@
         <label class="gx-row">every <input class="hours" type="number" min="1" max="720" bind:value={hours} aria-label="Hours between copies" /> hours</label>
       {/if}
       <Button size="sm" type="submit" disabled={!repoChanged || !repoOK}>Save…</Button>
-      {#if view?.repo?.url}<Button size="sm" onclick={copyNow} disabled={busy || !view.tokenSet}>Copy now…</Button>{/if}
+      {#if view?.repo?.url}<Button size="sm" onclick={copyNow} disabled={busy || !view.tokenSet}>Copy now…</Button><Button size="sm" onclick={bringIn} disabled={busy}>Bring in from GitHub…</Button>{/if}
     </div>
   </form>
   {#if url && !validGitHubURL(url)}<p class="gx-warn gx-small">Write it as https://github.com/owner/repository.</p>{/if}

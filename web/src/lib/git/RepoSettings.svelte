@@ -23,8 +23,10 @@
   let branch = $state('');
   let newName = $state('');
   let protect = $state('default');
+  let protectTags = $state('versions');
   $effect.pre(() => {
     protect = repo.protect ?? 'default';
+    protectTags = repo.protectTags ?? 'versions';
     description = repo.description;
     branch = repo.defaultBranch;
     newName = repo.name;
@@ -93,14 +95,21 @@
   </Card>
 
   {#if repo.protect || !mode.live}
-    <Card title="Protected branches" subtitle="Whether a forced push may replace a branch's history. Deleting the default branch by a push is always refused.">
-      <form class="gx-row" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_protect', args: { name: repo.name, mode: protect } }, reload); }}>
+    <Card title="Protected branches and tags" subtitle="What a push may not do: replace a branch's history with a forced push, or move or delete a tag. New tags can always be pushed, and deleting the default branch by a push is always refused.">
+      <form class="gx-row" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_protect', args: { name: repo.name, mode: protect, ...(repo.protectTags ? { tags: protectTags } : {}) } }, reload); }}>
         <select bind:value={protect} aria-label="Protected branches">
           <option value="default">The default branch can't be rewritten</option>
           <option value="all">No branch can be rewritten</option>
           <option value="off">Any branch can be rewritten</option>
         </select>
-        <Button size="sm" type="submit" disabled={protect === (repo.protect ?? 'default')}>Save…</Button>
+        {#if repo.protectTags || !mode.live}
+          <select bind:value={protectTags} aria-label="Protected tags">
+            <option value="versions">Version tags (v1.2, 1.0.0) can't be moved or deleted</option>
+            <option value="all">No tag can be moved or deleted</option>
+            <option value="off">Any tag can be moved or deleted</option>
+          </select>
+        {/if}
+        <Button size="sm" type="submit" disabled={protect === (repo.protect ?? 'default') && protectTags === (repo.protectTags ?? 'versions')}>Save…</Button>
       </form>
     </Card>
   {/if}

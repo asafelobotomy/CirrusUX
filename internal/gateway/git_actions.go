@@ -62,7 +62,11 @@ var gitActionSpecs = map[string]actionSpec{
 		label: func(a gitArgs) string { return "Created repository " + a["name"] },
 		check: checkGitName,
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
-			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, s.git.Create(ctx, a["name"], a["description"])
+			err := s.git.Create(ctx, a["name"], a["description"])
+			if err == nil {
+				s.gitTokens.dropRepo(a["name"]) // tokens of an earlier repository of this name
+			}
+			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, err
 		},
 	},
 	"git_import": {
@@ -75,7 +79,11 @@ var gitActionSpecs = map[string]actionSpec{
 		},
 		localTimeout: 30 * time.Minute,
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
-			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, s.git.Import(ctx, a["name"], a["url"])
+			err := s.git.Import(ctx, a["name"], a["url"])
+			if err == nil {
+				s.gitTokens.dropRepo(a["name"])
+			}
+			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, err
 		},
 	},
 	"git_rename": {
@@ -92,6 +100,9 @@ var gitActionSpecs = map[string]actionSpec{
 				s.buildSettings.rename(a["name"], a["to"])
 				s.secrets.rename(a["name"], a["to"])
 				s.mirror.rename(a["name"], a["to"])
+			}
+			if err == nil {
+				s.gitTokens.renameRepo(a["name"], a["to"])
 			}
 			return gitUndo("git_rename", gitArgs{"name": a["to"], "to": a["name"]}), nil, err
 		},
@@ -142,16 +153,27 @@ var gitActionSpecs = map[string]actionSpec{
 		},
 	},
 	"git_protect": {
-		label: func(a gitArgs) string { return protectLabel(a["mode"]) + " in " + a["name"] },
+		label: func(a gitArgs) string {
+			return "Protection in " + a["name"] + ": " + protectionWords(a["mode"], a["tags"])
+		},
 		check: func(a gitArgs, _ *snapshot.Snapshot) error {
 			if err := githost.ValidName(a["name"]); err != nil {
 				return err
 			}
+			if a["tags"] != "" {
+				if err := githost.ValidProtectTags(a["tags"]); err != nil {
+					return err
+				}
+			}
 			return githost.ValidProtect(a["mode"])
 		},
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
-			old, err := s.git.SetProtect(ctx, a["name"], a["mode"])
-			return gitUndo("git_protect", gitArgs{"name": a["name"], "mode": old}), nil, err
+			undo := gitArgs{"name": a["name"]}
+			var err error
+			if undo["mode"], err = s.git.SetProtect(ctx, a["name"], a["mode"]); err == nil && a["tags"] != "" {
+				undo["tags"], err = s.git.SetProtectTags(ctx, a["name"], a["tags"])
+			}
+			return gitUndo("git_protect", undo), nil, err
 		},
 	},
 	"git_branch_delete": {

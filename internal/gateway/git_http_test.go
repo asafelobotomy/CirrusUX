@@ -116,14 +116,14 @@ func TestGitHTTPTokenRules(t *testing.T) {
 	if w := do(h, "GET", refs+"git-upload-pack", "", basic("cxg_wrong")); w.Code != http.StatusUnauthorized {
 		t.Errorf("wrong token: %d", w.Code)
 	}
-	read, _, _ := s.gitTokens.Create("owner@example.com", "reader", "read")
+	read, _, _ := s.gitTokens.Create("owner@example.com", "reader", "read", "", 0)
 	if w := do(h, "GET", refs+"git-upload-pack", "", basic(read)); w.Code != http.StatusOK {
 		t.Errorf("read token fetch: %d", w.Code)
 	}
 	if w := do(h, "GET", refs+"git-receive-pack", "", basic(read)); w.Code != http.StatusForbidden || strings.TrimSpace(w.Body.String()) != "This token can only read (CG-104)" {
 		t.Errorf("read token push: %d %q", w.Code, w.Body.String())
 	}
-	rw, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write")
+	rw, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write", "", 0)
 	if w := do(h, "GET", refs+"git-receive-pack", "", basic(rw)); w.Code != http.StatusOK {
 		t.Errorf("read-write push refs: %d", w.Code)
 	}
@@ -145,7 +145,7 @@ func TestGitCloneAndPush(t *testing.T) {
 	}
 	srv := httptest.NewServer(h) // from 127.0.0.1, which isn't a trusted proxy: the token signs in
 	defer srv.Close()
-	secret, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write")
+	secret, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write", "", 0)
 	u, _ := url.Parse(srv.URL + "/git/notes.git")
 	u.User = url.UserPassword("git", secret)
 

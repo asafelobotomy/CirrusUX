@@ -14,6 +14,17 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   output, in the Changelog and in the gateway's log. The panel links each
   one to what it means and what to do, with a button that copies it for a
   report, and docs/GIT-ERRORS.md lists them all.
+- Git hosting: **Bring in from GitHub**, beside Copy now, fetches a
+  repository's GitHub copy once and moves this server forward to it: a
+  pull request merged there no longer needs a clone in between. Nothing
+  here is overwritten or deleted.
+- Git hosting: protected tags. A push can't move or delete version tags
+  (`v1.2`, `1.0.0`) unless the repository's Settings allow it; they can
+  also cover every tag or none.
+- Builds: a branch whose newest commit says `[skip ci]` starts no builds
+  when pushed.
+- Git hosting: an access token can be for one repository only, and can
+  have an end date.
 
 ### Changed
 
@@ -23,6 +34,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - Git hosting: a failed import says whether the other site wanted a
   sign-in, has no such repository, couldn't be reached, or has a
   certificate that isn't trusted.
+- Git hosting: version tags of every repository, old or new, can no
+  longer be moved or deleted by a push unless its Settings allow it.
 
 ## [0.13.0] - 2026-12-26
 
@@ -73,6 +86,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- `cirrusux-setup check` counts every change. It could end with "Nothing to
+  change" after listing one, and on a new machine that publishes the panel
+  the list shown before the question stopped early.
 - In a tailnet without HTTPS certificates, setup waited for ever at
   `tailscale serve` and hid the link that switches them on. It shows the
   link, stops waiting after a while, and says so if the panel isn't

@@ -74,6 +74,12 @@ func (s *Server) afterPush(repo, who string, before map[string]string, skip bool
 	slices.Sort(moved) // branches, then tags
 	started, dropped := 0, 0
 	for _, ref := range moved {
+		// A branch whose newest commit says [skip ci] builds nothing. A
+		// tag still builds: that is usually the release.
+		if name, ok := strings.CutPrefix(ref, headsPrefix); ok && s.git.AsksNoBuilds(ctx, repo, after[ref]) {
+			s.record(AuditEntry{Who: who, What: "Started no builds of " + repo + " for " + name + ", as its newest commit asks ([skip ci])"})
+			continue
+		}
 		for _, pipeline := range s.pushPipelines(ctx, repo, after[ref]) {
 			switch {
 			case started < maxPushBuilds:

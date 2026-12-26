@@ -153,7 +153,7 @@ func TestGitImport(t *testing.T) {
 	if err := src.git.Create(t.Context(), "src", ""); err != nil {
 		t.Fatal(err)
 	}
-	secret, _, _ := src.gitTokens.Create("owner@example.com", "import", "read-write")
+	secret, _, _ := src.gitTokens.Create("owner@example.com", "import", "read-write", "", 0)
 	plain := httptest.NewServer(srcH)
 	defer plain.Close()
 	withToken := func(base string) string {

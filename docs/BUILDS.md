@@ -362,7 +362,11 @@ tab, **Builds by themselves**, and choose:
 Both are confirmed once, logged, and can be undone from the Changelog.
 
 To push without starting builds, say so with the push:
-`git push -o ci.skip`. The Changelog notes that it asked.
+`git push -o ci.skip`. Or say so in the commit: a branch whose newest
+commit has `[skip ci]` in its message (also `[ci skip]`, `[no ci]`,
+`[skip actions]`, `[actions skip]`) builds nothing when it is pushed. A
+pushed tag still builds, since that is usually the release. The Changelog
+notes either.
 
 What a push builds:
 

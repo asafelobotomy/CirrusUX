@@ -15,9 +15,9 @@ one means and what to do.
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
 Not there yet: SSH access, issues and pull requests, editing files in the
-browser, per-repository permissions, and mirrors that sync by themselves.
-Every person on `CIRRUS_ALLOWED_USERS` can do everything with every
-repository.
+browser, and per-person permissions. Every person on
+`CIRRUS_ALLOWED_USERS` can do everything with every repository; an access
+token can be limited to one.
 
 ## Turning it on
 
@@ -92,10 +92,16 @@ which leaves file contents on the server until you need them) both work.
   client could send it on a route the proxy doesn't log in: only tokens
   count there.
 
-Tokens can **read and write** or **read only**. A token is shown once, when
-you make it; only a hash of it is kept. Revoke a token on the Git page when
-you no longer need it. A token stops working by itself if its owner is
-removed from `CIRRUS_ALLOWED_USERS`.
+Tokens can **read and write** or **read only**. A token reaches every
+repository unless you make it for **only one**: to such a token the others
+don't exist. It follows its repository through a rename, and is deleted
+if a new repository later takes the name. A token can also have an **end
+date** (30 days, 90 days or a year), after which it is refused; make
+tokens for scripts and other machines this way.
+
+A token is shown once, when you make it; only a hash of it is kept. Revoke
+a token on the Git page when you no longer need it. A token stops working
+by itself if its owner is removed from `CIRRUS_ALLOWED_USERS`.
 
 So you aren't asked every time, let git remember the token:
 
@@ -105,7 +111,7 @@ git config --global credential.helper store      # in a file in your home folder
 # libsecret on Linux desktops
 ```
 
-## Protected branches
+## Protected branches and tags
 
 A forced push (`git push --force`) replaces a branch's history with
 another. On each repository's **Settings** tab, **Protected branches**
@@ -120,12 +126,24 @@ A refused push says `non-fast-forward` and `CG-201`, and the Changelog lists it 
 refused. git's switch for this covers a whole push, so one push that
 rewrites the default branch together with another branch is refused for
 both: push the other one by itself. Deleting the default branch by a push
-is always refused; pick another default first. Moving a tag is not
-covered.
+is always refused; pick another default first.
 
-Rewriting is worth refusing on a repository that is copied to GitHub:
-nothing there is ever overwritten, so a branch rewritten here stops being
-copied.
+Beside it, the same card says which **tags** a push may move or delete:
+
+- **Version tags can't be moved or deleted** (what every repository
+  starts with): tags that begin with a digit, or `v` and a digit, such as
+  `v1.2` and `1.0.0`. A tag like `nightly` can still be moved.
+- **No tag can be moved or deleted.**
+- **Any tag can be moved or deleted.**
+
+New tags can always be pushed. A push that would move or delete a
+protected tag is refused whole, with `this tag is protected` beside the
+tag, so push the rest by itself. A tag pushed by mistake can still be
+deleted on the panel's Tags tab, which can be undone.
+
+Both are worth keeping on a repository that is copied to GitHub: nothing
+there is ever overwritten, so a branch or tag rewritten here stops being
+copied, and a release would no longer match its tag.
 
 ## Importing from GitHub or elsewhere
 
@@ -189,6 +207,18 @@ Bring the commits here first: pull from GitHub, push to CirrusUX. Branches
 and tags deleted here stay on GitHub, and history rewritten here is never
 forced onto it.
 
+**Bring in from GitHub** goes the other way, once, when you press it and
+confirm: the gateway fetches the repository's GitHub address, moves
+forward the branches GitHub is ahead on, and adds the branches and tags
+only GitHub has. That is how a pull request merged on GitHub (one of
+Dependabot's, say) gets here without a clone in between. It only ever
+moves forward: a branch whose history differs here, and a tag that names
+something else here, are left as they are and named in the answer.
+Nothing is deleted. What comes in is checked like a push, builds start
+for it as for a push if the repository builds on push, and it is written
+to the Changelog. It has no undo, but the commits a branch had before
+are all still part of it. A public repository needs no token for this.
+
 **Copy now** sends everything GitHub lacks at once, whatever the rule and
 the builds say; still without force.
 
@@ -240,6 +270,10 @@ These changes run on the gateway, so they work while the server sleeps.
   here: the push starts no builds ([BUILDS.md](BUILDS.md#builds-on-push)).
   Others are accepted and ignored. Signed pushes (`--signed`) and Git LFS
   are not supported.
+- Protection reads the list of changes at the start of a push. If that
+  can't be read (more than 1 MiB of it, or a compressed request, which
+  git doesn't send), the push is treated as touching the default branch,
+  and is refused if the repository protects any tags.
 - Browsing a folder, file, log or commit stops after 30 seconds, and a raw
   file or download after 10 minutes. Repository sizes in the list are up to
   a minute old.

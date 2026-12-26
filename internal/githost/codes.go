@@ -35,6 +35,8 @@ const (
 	CodeRefUpdate     Code = "CG-206"
 	CodePushName      Code = "CG-207"
 	CodePushRefused   Code = "CG-208"
+	CodeTagProtected  Code = "CG-210"
+	CodeTagsUnread    Code = "CG-211"
 
 	CodeNoRepo       Code = "CG-301"
 	CodeRepoName     Code = "CG-302"
@@ -50,6 +52,12 @@ const (
 	CodeEmpty        Code = "CG-312"
 	CodeNoTrash      Code = "CG-313"
 	CodePurgeConfirm Code = "CG-314"
+
+	CodePullDenied  Code = "CG-411"
+	CodePullNoRepo  Code = "CG-412"
+	CodePullReach   Code = "CG-413"
+	CodePullDamaged Code = "CG-414"
+	CodePull        Code = "CG-415"
 
 	CodeImportAddress  Code = "CG-421"
 	CodeImportInside   Code = "CG-422"

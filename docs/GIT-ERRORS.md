@@ -134,6 +134,18 @@ The server's git refused the push for a reason that has no code of its own. Its 
 
 **What to do:** Read git's words. If they don't help, look in the gateway's log at the time of the push.
 
+### CG-210: The tag is protected
+
+A push tried to move or delete a tag the repository protects. Version tags such as v1.2 are protected unless that was changed. Nothing else in the same push was kept.
+
+**What to do:** Push a new tag instead. To move this one on purpose, change Protected branches and tags on the repository's Settings tab, or delete the tag in the panel first.
+
+### CG-211: The push couldn't be checked against protected tags
+
+The repository protects tags, and the list of what the push changes was compressed, damaged or longer than the gateway reads.
+
+**What to do:** Push fewer branches and tags at once.
+
 ## Repositories and what is in them
 
 ### CG-301: There's no such repository
@@ -220,7 +232,37 @@ Deleting for good asks for the repository's name, and something else was typed.
 
 **What to do:** Type the name exactly as it is shown.
 
-## Importing
+## Importing and bringing in from GitHub
+
+### CG-411: GitHub refused the token when bringing changes in
+
+The token has expired, was revoked, or may not read this repository.
+
+**What to do:** Make a fine-grained token with read access to the repository's Contents, and set it on the Settings tab.
+
+### CG-412: GitHub has no such repository to bring in from
+
+The repository doesn't exist on GitHub, or the token can't see it (GitHub answers the same for both).
+
+**What to do:** Check the address on the Settings tab, and that the token covers this repository.
+
+### CG-413: GitHub couldn't be reached to bring changes in
+
+The gateway's machine has no way to github.com right now, or GitHub is down.
+
+**What to do:** Check the machine's internet connection and try again.
+
+### CG-414: What GitHub sent didn't pass git's checks
+
+git found a damaged or unsafe object in what came from GitHub, so nothing was brought in.
+
+**What to do:** Run git fsck in a clone from GitHub to find the object, and repair it there.
+
+### CG-415: Bringing in from GitHub failed
+
+git couldn't fetch from GitHub, for a reason that has no code of its own.
+
+**What to do:** Look in the gateway's log for git's own words, and try again.
 
 ### CG-421: The address can't be imported
 

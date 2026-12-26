@@ -40,6 +40,8 @@ type Repo struct {
 	Tags     []Tag    `json:"tags"`
 	// Protect says which branches a push can't rewrite (protect.go).
 	Protect string `json:"protect"`
+	// ProtectTags says which tags a push can't move or delete.
+	ProtectTags string `json:"protectTags"`
 }
 
 const refsLimit = 4 << 20

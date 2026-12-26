@@ -105,8 +105,10 @@ export async function getCommit(name: string, id: string): Promise<CommitDetail>
 export const listTrash = async (): Promise<Trashed[]> => [{ id: 'old-scripts-20261020-091500', name: 'old-scripts', deletedAt: ago(18), size: 51_200 }];
 export const listTokens = async (): Promise<GitToken[]> => tokens;
 
-export async function createToken(name: string, scope: GitToken['scope']): Promise<{ token: GitToken; secret: string }> {
+export async function createToken(name: string, scope: GitToken['scope'], repo = '', days = 0): Promise<{ token: GitToken; secret: string }> {
   const token: GitToken = { id: Math.random().toString(16).slice(2, 18), name, owner: 'you', scope, created: new Date().toISOString() };
+  if (repo) token.repo = repo;
+  if (days) token.expires = new Date(Date.now() + days * 86_400_000).toISOString();
   tokens.push(token);
   return { token, secret: 'cxg_demo' + 'x'.repeat(48) };
 }

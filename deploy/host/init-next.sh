@@ -20,7 +20,11 @@ _init_next() {
 	if [ "$role" != server ] && [ "$serve" = yes ]; then
 		if ts_serving; then dns=$(ts_self_dns); fi
 		[ -z "$dns" ] || say "Open https://$dns/ from a device on your tailnet."
-	elif [ "$role" != server ] && [ "$local_access" != yes ]; then
+	fi
+	if [ "$role" != server ] && [ "$local_access" = yes ]; then
+		dns=$(hostname -I 2>/dev/null | awk '{print $1}')
+		say "Open https://${dns:-$(short_host)}:$(_env_get "$ROOT/etc/cirrusux/gateway.env" CIRRUS_LOCAL_LISTEN | sed 's/.*://')/ from a device on your local network."
+	elif [ "$role" != server ] && [ "$serve" != yes ]; then
 		say "Put a front end that signs people in before http://127.0.0.1:8064 (docs/INSTALL.md, \"Sign-in\")."
 	fi
 	if [ "$ts" = yes ]; then

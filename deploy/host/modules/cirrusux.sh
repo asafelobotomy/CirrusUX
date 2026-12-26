@@ -143,24 +143,24 @@ _cx_gateway_upgrade() {
 }
 
 _cx_configs() {
-	local role=$1 rel=$2 token=$3 name
+	local role=$1 rel=$2 token=$3 name text
 	name=${CIRRUS_SERVER_NAME:-$(short_host)}
 	if [ "$role" != gateway ]; then
 		put_once /etc/cirrusux/helper.env 644 root:root <"$rel/deploy/server/helper.env.example"
 		# The wake card from host.env, so the agent reports that card's MAC.
 		local ex=$rel/deploy/server/agent.env.example
-		{ if [ -n "${NET_WOL_IFACE:-}" ]; then sed 's/^#CIRRUS_WAKE_IFACE=/CIRRUS_WAKE_IFACE=/' "$ex"; else cat "$ex"; fi; } |
-			fill_values "CIRRUS_AGENT_TOKEN=${token:-<set in env>}" "CIRRUS_WAKE_IFACE=${NET_WOL_IFACE:-}" |
-			put_once /etc/cirrusux/agent.env 600 cirrusux:cirrusux
+		text=$(if [ -n "${NET_WOL_IFACE:-}" ]; then sed 's/^#CIRRUS_WAKE_IFACE=/CIRRUS_WAKE_IFACE=/' "$ex"; else cat "$ex"; fi |
+			fill_values "CIRRUS_AGENT_TOKEN=${token:-<set in env>}" "CIRRUS_WAKE_IFACE=${NET_WOL_IFACE:-}")
+		put_once /etc/cirrusux/agent.env 600 cirrusux:cirrusux <<<"$text"
 	fi
 	if [ "$role" != server ]; then
 		local setup=split users=${CIRRUS_ALLOWED_USERS:-<your login>}
 		[ "$role" = single ] && setup=single
 		# The local address's password is enough to sign in with: no logins needed.
 		[ "${CIRRUS_LOCAL:-no}" != yes ] || users=${CIRRUS_ALLOWED_USERS:-}
-		fill_values "CIRRUS_AGENT_TOKEN=${token:-<set in env>}" "CIRRUS_SERVER_NAME=$name" "CIRRUS_SETUP=$setup" \
-			"CIRRUS_ALLOWED_USERS=$users" <"$rel/deploy/gateway/gateway.env.example" |
-			put_once /etc/cirrusux/gateway.env 600 cirrusux:cirrusux
+		text=$(fill_values "CIRRUS_AGENT_TOKEN=${token:-<set in env>}" "CIRRUS_SERVER_NAME=$name" "CIRRUS_SETUP=$setup" \
+			"CIRRUS_ALLOWED_USERS=$users" <"$rel/deploy/gateway/gateway.env.example")
+		put_once /etc/cirrusux/gateway.env 600 cirrusux:cirrusux <<<"$text"
 		_cx_gateway_data
 	fi
 }
@@ -246,7 +246,7 @@ _cx_serve() {
 		warn "CIRRUS_TAILSCALE_SERVE=yes, but Tailscale isn't installed: run 'sudo cirrusux-setup tailscale'"
 		return 0
 	fi
-	sock=$(sed -n 's/^CIRRUS_SOCKET=//p' "$env" 2>/dev/null | tail -1)
+	sock=$(_env_get "$env" CIRRUS_SOCKET)
 	if [ -z "$sock" ] && [ -f "$env" ]; then
 		if tailscale serve --help 2>&1 | grep -q 'unix:'; then
 			sock=$CX_SOCKET
@@ -259,7 +259,7 @@ _cx_serve() {
 	if [ -n "$sock" ]; then
 		target=unix:$sock
 	else
-		listen=$(sed -n 's/^CIRRUS_LISTEN=//p' "$env" 2>/dev/null | tail -1)
+		listen=$(_env_get "$env" CIRRUS_LISTEN)
 		target=http://${listen:-127.0.0.1:8064}
 	fi
 	if tailscale serve status 2>/dev/null | grep -qF "${target#unix:}"; then
@@ -305,7 +305,7 @@ _cx_local() {
 	if ! [[ $port =~ ^[0-9]+$ ]] || ((port < 1024 || port > 65535)); then
 		die "CIRRUS_LOCAL_PORT must be a port number from 1024 to 65535"
 	fi
-	cur=$(sed -n 's/^CIRRUS_LOCAL_LISTEN=//p' "$env" 2>/dev/null | tail -1)
+	cur=$(_env_get "$env" CIRRUS_LOCAL_LISTEN)
 	if [ -n "$cur" ]; then
 		ok "the panel is on the local network ($cur)"
 	else
@@ -329,7 +329,7 @@ _cx_local_on() {
 # _cx_data_dir prints the gateway's data folder, as gateway.env sets it.
 _cx_data_dir() {
 	local d
-	d=$(sed -n 's/^CIRRUS_DATA_DIR=//p' "$ROOT/etc/cirrusux/gateway.env" 2>/dev/null | tail -1)
+	d=$(_env_get "$ROOT/etc/cirrusux/gateway.env" CIRRUS_DATA_DIR)
 	echo "${d:-/var/lib/cirrusux-gateway}"
 }
 
@@ -374,7 +374,7 @@ _cx_set_password() {
 # it warns about it.
 _cx_local_where() {
 	local listen port ip cert fp
-	listen=$(sed -n 's/^CIRRUS_LOCAL_LISTEN=//p' "$ROOT/etc/cirrusux/gateway.env" 2>/dev/null | tail -1)
+	listen=$(_env_get "$ROOT/etc/cirrusux/gateway.env" CIRRUS_LOCAL_LISTEN)
 	[ -n "$listen" ] || return 0
 	port=${listen##*:}
 	ip=$(hostname -I 2>/dev/null | awk '{print $1}')
