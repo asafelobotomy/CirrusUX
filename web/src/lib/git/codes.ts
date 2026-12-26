@@ -21,7 +21,7 @@ export function codeRoute(sub: string): string | null {
 }
 
 const GROUPS: Record<string, string> = {
-  1: 'Signing in and tokens', 2: 'Pushes', 3: 'Repositories and what is in them', 4: 'Importing', 5: 'Copies and releases on GitHub', 9: 'The server',
+  1: 'Signing in and tokens', 2: 'Pushes', 3: 'Repositories and what is in them', 4: 'Importing', 5: 'Copies and releases on GitHub', 7: 'Pull requests', 9: 'The server',
 };
 
 /** The codes under a heading each, in order. */

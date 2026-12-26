@@ -67,7 +67,7 @@ const codesDoc = "../../docs/GIT-ERRORS.md"
 // UPDATE_DOCS=1 go test ./internal/githost -run TestCodesDoc
 func TestCodesDoc(t *testing.T) {
 	groups := map[byte]string{'1': "Signing in and tokens", '2': "Pushes", '3': "Repositories and what is in them",
-		'4': "Importing and bringing in from GitHub", '5': "Copies and releases on GitHub", '9': "The server"}
+		'4': "Importing and bringing in from GitHub", '5': "Copies and releases on GitHub", '7': "Pull requests", '9': "The server"}
 	var b strings.Builder
 	group := byte(0)
 	for _, c := range codeList(t) {

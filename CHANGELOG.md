@@ -49,6 +49,31 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   and run commands as one account the owner picks. Everything it does is in
   Activity with the app's name, and it can be cut off at any time. Apps that
   can't sign in take a key. See docs/MCP.md.
+- Pull requests in Git hosting: a **Pull requests** tab on every
+  repository, where a branch gets a number, a title and a description, and
+  a page with all its commits and changes against the branch it should go
+  into. A pull request follows its branch as you push, is marked merged by
+  itself once the other branch holds its commits, and can still be read
+  after its branch is deleted (docs/GIT.md).
+- Merging a pull request from the panel: with a merge commit, as one
+  squashed commit, or by moving the branch forward. The page says whether
+  the two branches join by themselves and names the files that clash. A
+  merge starts what a push starts, and Activity can undo it while it is
+  still the branch's newest commit and hasn't been copied to GitHub. It
+  needs git 2.38 or newer on the gateway's machine.
+- **Merge when builds pass** on a pull request: the commit the merge would
+  put on the branch is built first, and the branch moves to exactly that
+  commit once every build passes. A failed build ends the wait, and a push
+  to either branch starts it over. The page shows each pipeline's build
+  with its test results and coverage. With Tests before the default branch
+  on, it is the way to merge into the default branch from the panel.
+- Notes on a pull request, in Markdown, kept after it is merged or closed.
+- A push says where its pull request is, or where to open one for a new
+  branch, and `git push -o pr` opens one (`-o pr.title=`, `-o pr.base=`).
+- Scripts can list, read, open, edit and close pull requests and add notes
+  with an access token, beside the clone address. Merging stays in the
+  panel.
+- Error codes CG-701 to CG-720 for pull requests (docs/GIT-ERRORS.md).
 
 ### Changed
 

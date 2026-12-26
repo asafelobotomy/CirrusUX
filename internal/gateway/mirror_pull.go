@@ -50,6 +50,7 @@ func (s *Server) mirrorPullNow(w http.ResponseWriter, r *http.Request) {
 			// The copy that failed for want of these commits can go again.
 			s.mirrorSave(name, func(m *mirrorState) { m.Error, m.Tried = "", "" })
 		}
+		go s.syncPullsAfter(name, who)
 		go s.afterPush(name, who, before, false)
 	}
 	writeJSON(w, map[string]string{"done": done})

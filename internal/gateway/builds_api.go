@@ -380,6 +380,9 @@ func (s *Server) agentBuildProgress(w http.ResponseWriter, r *http.Request) {
 		s.queue.Add(&Command{ActionReq: ActionReq{Action: "build_cancel", Args: map[string]string{"run": id}},
 			Label: fmt.Sprintf("Cancelled the build of %s at %s", b.Repo, b.Commit[:8]), Who: b.Who})
 	}
+	if build.Finished(b.State) {
+		go s.pullWaitsSoon(b.Repo) // a pull request may be waiting for it
+	}
 	size := b.LogSize
 	if p.From >= 0 {
 		if size, err = s.builds.appendLog(id, p.From, p.Log); err != nil {

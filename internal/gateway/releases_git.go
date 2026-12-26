@@ -36,23 +36,8 @@ func (s *Server) gitReleases(w http.ResponseWriter, r *http.Request, caller gitC
 		return
 	}
 	writes := caller.CanPush && s.mayWrite(caller.Access, repo)
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		// Tailscale signs a browser in by itself, so a page of another
-		// site must not be able to send this. It can't send PUT or JSON
-		// without being let to, and nothing here lets it.
-		site := r.Header.Get("Sec-Fetch-Site")
-		typ, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		switch {
-		case site != "" && site != "same-origin" && site != "none", r.Method == http.MethodPost && typ != "application/json":
-			gitError(w, githost.Errf(githost.CodeRequest, "Send the release as JSON, with Content-Type: application/json"))
-			return
-		case !caller.CanPush:
-			gitError(w, githost.Errf(githost.CodeTokenReads, "This token can only read"))
-			return
-		case !writes:
-			gitError(w, githost.Errf(githost.CodePersonReads, "Your account can read this repository, not change it"))
-			return
-		}
+	if !s.gitMayWrite(w, r, caller, writes, "release") {
+		return
 	}
 	download, isDownload := strings.CutPrefix(what, "download/")
 	i := strings.LastIndexByte(download, '/') // a tag can have slashes, a file can't
@@ -121,4 +106,29 @@ func (s *Server) gitReleaseRead(w http.ResponseWriter, r *http.Request, repo, wh
 	} else {
 		gitError(w, githost.Errf(githost.CodeNoReleaseFile, "There's nothing at this address"))
 	}
+}
+
+// gitMayWrite answers a request beside the clone address that changes
+// something, unless it may: it reports whether to go on. thing is what
+// is sent, for the words.
+func (s *Server) gitMayWrite(w http.ResponseWriter, r *http.Request, caller gitCaller, writes bool, thing string) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	// Tailscale signs a browser in by itself, so a page of another
+	// site must not be able to send this. It can't send PUT or JSON
+	// without being let to, and nothing here lets it.
+	site := r.Header.Get("Sec-Fetch-Site")
+	typ, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	switch {
+	case site != "" && site != "same-origin" && site != "none", r.Method == http.MethodPost && typ != "application/json":
+		gitError(w, githost.Errf(githost.CodeRequest, "Send the %s as JSON, with Content-Type: application/json", thing))
+	case !caller.CanPush:
+		gitError(w, githost.Errf(githost.CodeTokenReads, "This token can only read"))
+	case !writes:
+		gitError(w, githost.Errf(githost.CodePersonReads, "Your account can read this repository, not change it"))
+	default:
+		return true
+	}
+	return false
 }
