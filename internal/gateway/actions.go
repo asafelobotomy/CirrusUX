@@ -246,16 +246,25 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		s.postLocal(w, r, clean, spec)
 		return
 	}
-	if msg := s.agentRefuses(clean.Action, snap); msg != "" {
-		http.Error(w, msg, http.StatusConflict)
+	c, code, err := s.enqueue(clean, spec, snap, userOf(r), "")
+	if err != nil {
+		http.Error(w, err.Error(), code)
 		return
+	}
+	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})
+}
+
+// enqueue hands a checked action to the agent, or says why it can't be
+// done now, with the HTTP status for that. note goes after what the log says.
+func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapshot, who, note string) (*Command, int, error) {
+	if msg := s.agentRefuses(clean.Action, snap); msg != "" {
+		return nil, http.StatusConflict, errors.New(msg)
 	}
 	if v := s.power.View(time.Now(), snap); v.State != "awake" {
-		http.Error(w, s.serverName()+" isn't awake. Wake it first.", http.StatusConflict)
-		return
+		return nil, http.StatusConflict, errors.New(s.serverName() + " isn't awake. Wake it first.")
 	}
-	finishFileArgs(&clean, userOf(r))
-	c := &Command{ActionReq: clean, Label: s.label(spec, clean.Args), Who: userOf(r), ReadOnly: spec.readOnly}
+	finishFileArgs(&clean, who)
+	c := &Command{ActionReq: clean, Label: s.label(spec, clean.Args) + note, Who: who, ReadOnly: spec.readOnly}
 	if spec.undo != nil {
 		if u := spec.undo(clean.Args); u != nil && !s.manyOnlyAction(u.Action) {
 			c.Undo = u
@@ -263,16 +272,14 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 	}
 	if clean.Action == "app_install" {
 		if err := s.installApp(clean.Args); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
+			return nil, http.StatusBadRequest, err
 		}
 	}
 	if clean.Action == "app_update" {
 		// Only versions the last check found, a newer signed definition, or
 		// back to the previous one.
 		if err := s.checkUpdate(clean.Args, snap); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
+			return nil, http.StatusBadRequest, err
 		}
 		// Its undo goes back to what runs now.
 		for _, x := range snap.Apps {
@@ -283,7 +290,7 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.queue.Add(c)
-	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})
+	return c, 0, nil
 }
 
 func (s *Server) getAction(w http.ResponseWriter, r *http.Request) {
