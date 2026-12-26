@@ -303,6 +303,9 @@ func (s *Server) agentBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := build.Request{Job: b.ID, Repo: b.Repo, Ref: b.Ref, Commit: b.Commit, Pipeline: *b.Pipeline}
+	// The gateway makes the release, and an older server would refuse a
+	// request with a setting it doesn't know.
+	req.Pipeline.Release = nil
 	if c := b.Pipeline.Cache; c != "" {
 		// Builds from pushes and builds started by hand keep separate caches.
 		req.CacheKey = "manual-" + c

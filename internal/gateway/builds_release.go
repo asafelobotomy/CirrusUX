@@ -4,217 +4,126 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
-	"net/url"
 	"os"
 	"path"
-	"strings"
 	"time"
 
 	"cirrusux/internal/build"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 )
 
-// Releases on GitHub (docs/BUILDS.md). A pipeline with release: asks for
-// a passed build of a tag to be published: the gateway copies the tag to
-// the repository's GitHub copy, makes a release there for it, and uploads
-// the files the build kept, with the build's signed record. It uses the
-// token of Copies to GitHub (mirror.go), which no build step ever sees,
-// and only for a repository whose copying is on.
+// Releases a build makes (docs/BUILDS.md). A pipeline with release: asks
+// for a passed build of a tag to become a release of the repository, with
+// the files the build kept and the build's signed record. It is kept here
+// (githost/releases.go) and, where copies to GitHub are on, published
+// there too (releases_github.go).
 
-const (
-	gitHubAPI     = "https://api.github.com"
-	gitHubUploads = "https://uploads.github.com"
-	maxNotes      = 100 << 10
-)
-
-// ReleaseResult is how publishing a build's release went.
+// ReleaseResult is how making a build's release went.
 type ReleaseResult struct {
+	// ID is the release on this server, and Kept how many files this build
+	// gave it.
+	ID   string `json:"id,omitempty"`
+	Kept int    `json:"kept,omitempty"`
+	// URL is its copy on GitHub, and Files how many files were sent there.
 	URL   string `json:"url,omitempty"`
 	Files int    `json:"files,omitempty"`
 	Error string `json:"error,omitempty"`
 }
 
-// gitHub is the two addresses of GitHub's API; tests stand in for them.
-type gitHub struct {
-	api, uploads string
-	client       *http.Client
+// wantsRelease reports whether a build is to become a release.
+func (r BuildRun) wantsRelease() bool {
+	// A release is of a tag; a branch's build keeps its files and no more.
+	return r.Pipeline != nil && r.Pipeline.Release != nil && r.State == build.Passed && r.ArtifactsReady && r.Tag && r.Release == nil
 }
 
-func newGitHub() *gitHub {
-	return &gitHub{api: gitHubAPI, uploads: gitHubUploads, client: &http.Client{
-		Timeout: 30 * time.Minute,
-		// The token goes to the address asked for and nowhere it points on to.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
-}
-
-func (g *gitHub) do(ctx context.Context, token, method, addr, typ string, body io.Reader, size int64, out any) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, method, addr, body)
-	if err != nil {
-		return 0, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	req.Header.Set("User-Agent", "CirrusUX")
-	if body != nil {
-		req.Header.Set("Content-Type", typ)
-		req.ContentLength = size
-	}
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return 0, githost.Errf(githost.CodeCopyReach, "GitHub couldn't be reached")
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode < 300 && out != nil {
-		if err := json.Unmarshal(raw, out); err != nil {
-			return resp.StatusCode, errors.New("GitHub's answer wasn't readable")
-		}
-	}
-	return resp.StatusCode, nil
-}
-
-func gitHubSays(code int) error {
-	switch code {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return githost.Errf(githost.CodeCopyDenied, "GitHub refused the token: it needs write access to this repository's contents")
-	case http.StatusNotFound:
-		return githost.Errf(githost.CodeCopyNoRepo, "GitHub has no such repository, or the token can't see it")
-	}
-	return githost.Errf(githost.CodeCopy, "GitHub answered %d", code)
-}
-
-type ghRelease struct {
-	ID      int64  `json:"id"`
-	HTMLURL string `json:"html_url"`
-}
-
-// publishRelease publishes a build's release if its pipeline asks for
-// one, and records how that went on the build and in the Changelog.
+// publishRelease makes a build's release if its pipeline asks for one,
+// and records how that went on the build and in the Changelog.
 func (s *Server) publishRelease(run BuildRun) {
-	if run.Pipeline == nil || run.Pipeline.Release == nil || run.State != build.Passed || !run.ArtifactsReady {
+	if !run.wantsRelease() {
 		return
-	}
-	if !run.Tag {
-		return // a release is of a tag; a branch's build keeps its files and no more
 	}
 	ctx, cancel := context.WithTimeout(s.baseContext(), time.Hour)
 	defer cancel()
 	res := ReleaseResult{}
-	var err error
-	if res.URL, res.Files, err = s.release(ctx, run); err != nil {
+	rel, kept, err := s.releaseOfBuild(ctx, run)
+	res.ID, res.Kept = rel.ID, kept
+	switch {
+	case err != nil:
+		slog.Info("release failed", "repo", run.Repo, "tag", run.Ref, "err", err)
+		s.record(AuditEntry{Who: releaseWho, Area: people.Code, What: "Release of " + run.Repo + " " + run.Ref + " (failed)", Result: err.Error()})
+	case rel.Draft:
+		s.record(AuditEntry{Who: releaseWho, Area: people.Code, What: fmt.Sprintf("Made a draft release of %s %s with %d files, to publish by hand", run.Repo, run.Ref, kept)})
+	default:
+		s.record(AuditEntry{Who: releaseWho, Area: people.Code, What: fmt.Sprintf("Released %s %s with %d files", run.Repo, run.Ref, kept)})
+		if rel.GitHub != nil && rel.GitHub.Want && s.copiesReleases(run.Repo) {
+			res.URL, res.Files, err = s.releaseToGitHub(ctx, run.Repo, rel.ID)
+		}
+	}
+	if err != nil {
+		if s.baseContext().Err() != nil {
+			return // the gateway is stopping: resumeReleases takes it up again
+		}
 		res.Error = err.Error()
 	}
 	_, _ = s.builds.update(run.ID, func(b *BuildRun) error { b.Release = &res; return nil })
-	const who = "Releases on GitHub"
-	if err != nil {
-		slog.Info("release on GitHub failed", "repo", run.Repo, "tag", run.Ref, "err", res.Error)
-		s.record(AuditEntry{Who: who, What: "Release of " + run.Repo + " " + run.Ref + " on GitHub (failed)", Result: res.Error})
-		return
-	}
-	s.record(AuditEntry{Who: who, What: fmt.Sprintf("Published %s %s on GitHub with %d files", run.Repo, run.Ref, res.Files)})
 }
 
-func (s *Server) release(ctx context.Context, run BuildRun) (string, int, error) {
-	st := s.mirror
-	st.mu.Lock()
-	cfg, rule := st.rule(run.Repo)
-	token := st.f.Token
-	st.mu.Unlock()
-	switch {
-	case cfg.URL == "" || rule.Mode == MirrorOff:
-		return "", 0, githost.Errf(githost.CodeCopyOff, "Copies to GitHub are off for %s, so its release wasn't published. Turn them on in the repository's Settings", run.Repo)
-	case token == "":
-		return "", 0, githost.Errf(githost.CodeCopyNoToken, "No GitHub token is set")
-	}
+// releaseWho is who made a build's release, in the Changelog.
+const releaseWho = "Builds"
+
+// releaseOfBuild makes the release of a build's tag, or takes the one
+// that is there, and adds the files the build kept to it. A file the
+// release already has is left as it is.
+func (s *Server) releaseOfBuild(ctx context.Context, run BuildRun) (rel githost.Release, kept int, err error) {
 	// The tag must still name what was built.
-	ref := tagsPrefix + run.Ref
-	if c, err := s.git.Commits(ctx, run.Repo, ref, "", 1); err != nil || len(c) == 0 || c[0].SHA != run.Commit {
-		return "", 0, errors.New("the tag " + run.Ref + " no longer names the commit that was built")
+	if sha, err := s.git.Commit(ctx, run.Repo, tagsPrefix+run.Ref); err != nil || sha != run.Commit {
+		return rel, 0, errors.New("the tag " + run.Ref + " no longer names the commit that was built")
 	}
-	// What the release offers: each kept file under its own name, and the notes.
-	rel := run.Pipeline.Release
+	want := run.Pipeline.Release
 	pack := s.builds.artifactsPath(run.ID)
-	names := map[string]bool{}
-	var notes []byte
-	err := packFiles(pack, func(h *tar.Header, r io.Reader) error {
-		if rel.Notes != "" && h.Name == rel.Notes {
-			var rerr error
-			notes, rerr = io.ReadAll(io.LimitReader(r, maxNotes))
-			return rerr
-		}
-		if !rel.Offers(h.Name) {
-			return nil
-		}
-		base := path.Base(h.Name)
-		if names[base] {
-			return fmt.Errorf("two kept files are called %s; a release needs each name once", base)
-		}
-		names[base] = true
-		return nil
-	})
-	switch {
-	case err != nil:
-		return "", 0, err
-	case rel.Notes != "" && notes == nil:
-		return "", 0, errors.New("release: notes: the build kept no file called " + rel.Notes)
-	case len(names) == 0:
-		return "", 0, errors.New("the build kept no files for the release to offer")
-	}
-	st.run.Lock()
-	err = s.git.PushOut(ctx, run.Repo, cfg.URL, token, []string{ref})
-	st.run.Unlock()
+	names, notes, err := offered(pack, *want)
 	if err != nil {
-		return "", 0, err
+		return rel, 0, err
 	}
-	gh := s.mirror.gitHub
-	base := gh.api + "/repos/" + strings.TrimPrefix(cfg.URL, "https://github.com/")
-	ask := map[string]any{"tag_name": run.Ref, "name": rel.Name(run.Ref)}
-	if notes != nil {
-		ask["body"] = string(notes)
-	} else {
-		ask["generate_release_notes"] = true
-	}
-	body, _ := json.Marshal(ask)
-	var made ghRelease
-	code, err := gh.do(ctx, token, http.MethodPost, base+"/releases", "application/json", bytes.NewReader(body), int64(len(body)), &made)
-	if err == nil && code == http.StatusUnprocessableEntity {
-		// There already: add to it, as a second run of the build would.
-		code, err = gh.do(ctx, token, http.MethodGet, base+"/releases/tags/"+url.PathEscape(run.Ref), "", nil, 0, &made)
-	}
-	switch {
-	case err != nil:
-		return "", 0, err
-	case code >= 300 || made.ID == 0:
-		return "", 0, gitHubSays(code)
-	}
-	up := fmt.Sprintf("%s/repos/%s/releases/%d/assets?name=", gh.uploads, strings.TrimPrefix(cfg.URL, "https://github.com/"), made.ID)
-	sent := 0
-	send := func(name string, r io.Reader, size int64) error {
-		code, err := gh.do(ctx, token, http.MethodPost, up+url.QueryEscape(name), "application/octet-stream", r, size, nil)
-		switch {
-		case err != nil:
-			return fmt.Errorf("%s: %w", name, err)
-		case code == http.StatusUnprocessableEntity:
-			return nil // the release has a file of that name already; it is left
-		case code >= 300:
-			return fmt.Errorf("%s: %w", name, gitHubSays(code))
+	rel, err = s.git.ReleaseOf(run.Repo, run.Ref)
+	if isCode(err, githost.CodeNoRelease) {
+		rel, err = s.git.AddRelease(run.Repo, s.newRelease(ctx, run, notes))
+		if isCode(err, githost.CodeReleaseExists) { // another build of the tag was first
+			rel, err = s.git.ReleaseOf(run.Repo, run.Ref)
 		}
-		sent++
-		return nil
+	}
+	if err != nil {
+		return rel, 0, err
+	}
+	if notes != nil && rel.NotesWritten {
+		// A pipeline's own notes are better than a list of commits.
+		if rel, err = s.git.ChangeRelease(run.Repo, rel.ID, func(r *githost.Release) error {
+			r.Notes, r.NotesWritten = string(notes), false
+			return nil
+		}); err != nil {
+			return rel, 0, err
+		}
+	}
+	add := func(name string, r io.Reader) error {
+		_, err := s.git.AddReleaseFile(run.Repo, rel.ID, name, releaseWho, r)
+		switch {
+		case isCode(err, githost.CodeReleaseFileExists):
+			return nil
+		case err == nil:
+			kept++
+		}
+		return err
 	}
 	err = packFiles(pack, func(h *tar.Header, r io.Reader) error {
-		if rel.Notes != "" && h.Name == rel.Notes || !rel.Offers(h.Name) {
+		if want.Notes != "" && h.Name == want.Notes || !want.Offers(h.Name) {
 			return nil
 		}
-		return send(path.Base(h.Name), io.LimitReader(r, h.Size), h.Size)
+		return add(path.Base(h.Name), r)
 	})
 	// The record goes by its pipeline's name, since several pipelines can
 	// add to one release.
@@ -226,14 +135,96 @@ func (s *Server) release(ctx context.Context, run BuildRun) (string, int, error)
 		for _, suffix := range []string{"", ".sig"} {
 			raw, rerr := os.ReadFile(s.builds.recordPath(run.ID) + suffix)
 			if rerr != nil {
-				return made.HTMLURL, sent, rerr
+				return rel, kept, rerr
 			}
-			if err = send(asset+suffix, bytes.NewReader(raw), int64(len(raw))); err != nil {
+			if err = add(asset+suffix, bytes.NewReader(raw)); err != nil {
 				break
 			}
 		}
 	}
-	return made.HTMLURL, sent, err
+	return rel, kept, err
+}
+
+// offered is what a pack holds for a release: the names its files will
+// have, and its notes, nil when the pipeline names none.
+func offered(pack string, want build.Release) (names map[string]bool, notes []byte, err error) {
+	names = map[string]bool{}
+	err = packFiles(pack, func(h *tar.Header, r io.Reader) error {
+		if want.Notes != "" && h.Name == want.Notes {
+			var rerr error
+			notes, rerr = io.ReadAll(io.LimitReader(r, githost.MaxReleaseNotes))
+			// Cut in the middle of a letter, or not text at all.
+			notes = bytes.ToValidUTF8(notes, nil)
+			return rerr
+		}
+		if !want.Offers(h.Name) {
+			return nil
+		}
+		base := path.Base(h.Name)
+		if err := githost.ValidReleaseFile(base); err != nil {
+			return err
+		}
+		if names[base] {
+			return fmt.Errorf("two kept files are called %s; a release needs each name once", base)
+		}
+		names[base] = true
+		return nil
+	})
+	switch {
+	case err != nil:
+		return nil, nil, err
+	case want.Notes != "" && notes == nil:
+		return nil, nil, errors.New("release: notes: the build kept no file called " + want.Notes)
+	case len(names) == 0:
+		return nil, nil, errors.New("the build kept no files for the release to offer")
+	}
+	return names, notes, nil
+}
+
+func (s *Server) newRelease(ctx context.Context, run BuildRun, notes []byte) githost.Release {
+	want := run.Pipeline.Release
+	rel := githost.Release{Tag: run.Ref, Commit: run.Commit, Title: want.Name(run.Ref), Notes: string(notes), Draft: want.Draft,
+		Prerelease: githost.IsPrerelease(run.Ref), Who: run.Who, Build: run.ID, GitHub: &githost.ReleaseGitHub{Want: !want.Here}}
+	if want.Prerelease != nil {
+		rel.Prerelease = *want.Prerelease
+	}
+	if notes == nil {
+		text, err := s.git.Notes(ctx, run.Repo, run.Commit, run.Ref)
+		if err != nil {
+			slog.Warn("release notes", "repo", run.Repo, "tag", run.Ref, "err", err)
+		}
+		rel.Notes, rel.NotesWritten = text, true
+	}
+	return rel
+}
+
+// resumeReleases makes the releases that a restart of the gateway cut
+// short: of builds that passed in the last day and have no result yet.
+func (s *Server) resumeReleases() {
+	for _, id := range s.builds.unreleased(time.Now().Add(-24 * time.Hour)) {
+		if run, ok := s.builds.get(id); ok {
+			if !run.Record && s.signRecord(run) {
+				run.Record = true
+			}
+			s.publishRelease(run)
+		}
+	}
+}
+
+func (b *buildStore) unreleased(since time.Time) (ids []string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for id, r := range b.runs {
+		if r.wantsRelease() && r.Finished != nil && r.Finished.After(since) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func isCode(err error, c githost.Code) bool {
+	var e *githost.Error
+	return errors.As(err, &e) && e.Code == c
 }
 
 // recordName is the build record's name as a download, and among a

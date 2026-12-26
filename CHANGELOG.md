@@ -58,6 +58,15 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   when pushed.
 - Git hosting: an access token can be for one repository only, and can
   have an end date.
+- Git hosting: **releases** kept on this server. A tag gets a title, notes
+  and files to download, on the repository's new Releases tab, with drafts,
+  pre-releases and notes written from the commits. A pipeline's `release:`
+  makes one here whether or not the repository is copied to GitHub, and
+  takes `draft:`, `prerelease:` and `github:`. Files stay as long as the
+  release does. Scripts can download, make releases and add files with an
+  access token (docs/GIT.md).
+- Git hosting: tags can be made in the panel, with a message, and start the
+  builds a pushed tag would.
 
 ### Changed
 

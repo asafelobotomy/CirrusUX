@@ -171,7 +171,9 @@
               </div></li>
           {/if}
           {#if b.release}
-            <li><div class="c-item">{#if b.release.error}<span class="c-warn">Not published on GitHub</span><span><CodeText text={b.release.error} /></span>{:else}<span>Published on GitHub</span><span>{plural(b.release.files ?? 0, 'file')} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a></span>{/if}</div></li>
+            {#if b.release.id}<li><div class="c-item"><a href={gitHref({ repo, tab: 'releases' })}>The release {b.ref}</a><span>{b.release.kept ? `${plural(b.release.kept, 'file')} added` : 'It had these files already'}{#if b.release.url} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">also on GitHub</a>{/if}</span></div></li>
+            {:else if b.release.url}<li><div class="c-item"><span>Published on GitHub</span><span>{plural(b.release.files ?? 0, 'file')} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a></span></div></li>{/if}
+            {#if b.release.error}<li><div class="c-item"><span class="c-warn">{b.release.id ? 'The release isn\'t complete' : 'No release was made'}</span><span><CodeText text={b.release.error} /></span></div></li>{/if}
           {/if}
         </ul>
         {#if key}<CodeLine wrap label="Copy it all" text={`# allowed_signers: this server's build key\n${key.allowedSigners}\n\nssh-keygen -Y verify -f allowed_signers -I ${key.signer} -n ${key.namespace} -s cirrus-build.json.sig < cirrus-build.json\nsha256sum <a file>   # and find that sum in cirrus-build.json`} />{/if}

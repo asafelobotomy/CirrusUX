@@ -57,7 +57,7 @@ type BuildRun struct {
 	Tag bool `json:"tag,omitempty"`
 	// Record: a signed record of what it built is kept (builds_record.go).
 	Record bool `json:"record,omitempty"`
-	// Release is how publishing it on GitHub went (builds_release.go).
+	// Release is how making its release went (builds_release.go).
 	Release *ReleaseResult `json:"release,omitempty"`
 }
 

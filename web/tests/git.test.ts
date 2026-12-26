@@ -4,6 +4,7 @@ import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '..
 import { fmtBytes } from '../src/lib/format.ts';
 import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
+import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
 
 test('a patch splits into numbered lines', () => {
@@ -57,6 +58,7 @@ test('git routes round-trip', () => {
     ['notes/commit/abc123', { repo: 'notes', tab: 'commit', sha: 'abc123' }],
     ['notes/branches', { repo: 'notes', tab: 'branches' }],
     ['notes/tags', { repo: 'notes', tab: 'tags' }],
+    ['notes/releases', { repo: 'notes', tab: 'releases' }],
     ['notes/settings', { repo: 'notes', tab: 'settings' }],
   ];
   for (const [sub, route] of cases) {
@@ -164,4 +166,13 @@ test('codes are grouped by their hundred, and a report names no repository', () 
   const c = (code: string) => ({ code, kind: 'failed', title: 'T', cause: 'C.', fix: 'F.' });
   assert.deepEqual(grouped([c('CG-101'), c('CG-102'), c('CG-901')]).map((g) => [g.title, g.codes.length]), [['Signing in and tokens', 2], ['The server', 1]]);
   assert.equal(reportText(c('CG-101'), '0.13.0'), 'CG-101: T\nC.\nCirrusUX 0.13.0\n');
+});
+
+test('tag names', () => {
+  for (const ok of ['v1.0.0', 'app/v1', '1.0-rc.1', 'a@b']) assert.ok(validRefName(ok), ok);
+  for (const no of ['', '-x', 'a b', 'a..b', '/a', 'a/', 'a.', 'a.lock', 'a//b', 'a@{b', 'a~1', 'a^', 'a:b', 'a?', 'a*', 'a[', 'a\\b', 'a\nb']) assert.ok(!validRefName(no), no);
+  assert.ok(isPrerelease('v1.2.0-rc.1') && !isPrerelease('v1.2.0') && !isPrerelease('app-1.0'));
+  assert.equal(nextTag(['v1.9.0', 'v1.10.2', 'nightly', 'v2.0.0-rc.1']), 'v1.10.3');
+  assert.equal(nextTag(['1.4', '1.3']), '1.5');
+  assert.equal(nextTag(['nightly']), '');
 });

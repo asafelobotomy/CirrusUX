@@ -22,6 +22,7 @@ func (s *Server) RunTimers(ctx context.Context) {
 	if s.git == nil || s.builds == nil {
 		return
 	}
+	go s.resumeReleases()
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	prev := time.Now()

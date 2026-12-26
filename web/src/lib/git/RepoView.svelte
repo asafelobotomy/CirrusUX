@@ -9,6 +9,7 @@
   import Commits from './Commits.svelte';
   import CommitView from './CommitView.svelte';
   import Refs from './Refs.svelte';
+  import Releases from './Releases.svelte';
   import RepoSettings from './RepoSettings.svelte';
   import RunBuild from './RunBuild.svelte';
   import Builds from './Builds.svelte';
@@ -41,6 +42,7 @@
     ...(builds ? [{ tab: 'builds' as GitTab, label: 'Builds' }] : []),
     { tab: 'branches', label: 'Branches' },
     { tab: 'tags', label: 'Tags' },
+    { tab: 'releases', label: 'Releases' },
     { tab: 'settings', label: 'Settings' },
   ]);
   const active = $derived(route.tab === 'commit' ? 'commits' : route.tab === 'build' ? 'builds' : route.tab);
@@ -99,6 +101,8 @@
       <Builds repo={r} />
     {:else if route.tab === 'branches' || route.tab === 'tags'}
       <Refs repo={r} kind={route.tab} mayChange={change} />
+    {:else if route.tab === 'releases'}
+      <Releases repo={r} mayChange={change} />
     {:else if route.tab === 'settings'}
       <RepoSettings repo={r} mayChange={change} />
     {/if}

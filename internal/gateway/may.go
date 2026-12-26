@@ -98,7 +98,10 @@ var routeNeeds = map[string]need{
 	"GET /api/git/repos": seeCode, "GET /api/git/repos/{name}": seeCode, "GET /api/git/repos/{name}/tree": seeCode,
 	"GET /api/git/repos/{name}/blob": seeCode, "GET /api/git/repos/{name}/commits": seeCode, "GET /api/git/repos/{name}/commit/{sha}": seeCode,
 	"GET /api/git/repos/{name}/archive": seeCode, "GET /api/git/repos/{name}/last": seeCode, "GET /api/git/activity": seeCode,
-	"GET /api/git/trash": seeCode,
+	"GET /api/git/trash":                 seeCode,
+	"GET /api/git/repos/{name}/releases": seeCode, "GET /api/git/repos/{name}/releases/{id}/files/{file}": seeCode,
+	"GET /api/git/repos/{name}/release-notes": ownRepo, "POST /api/git/repos/{name}/releases": ownRepo, "PUT /api/git/repos/{name}/releases/{id}": ownRepo,
+	"POST /api/git/repos/{name}/releases/{id}/github": ownRepo, "PUT /api/git/repos/{name}/releases/{id}/files/{file}": ownRepo,
 	// Their own profile and tokens. A token never does more than its owner.
 	"PUT /api/git/me": seeCode, "GET /api/git/tokens": seeCode, "POST /api/git/tokens": seeCode, "DELETE /api/git/tokens/{id}": seeCode,
 	"GET /api/git/mirror": seeCode, "GET /api/git/repos/{name}/mirror": seeCode,
@@ -200,6 +203,8 @@ var actionNeeds = map[string]actionNeed{
 	"git_import": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
 	"git_rename": changesRepo, "git_delete": changesRepo, "git_describe": changesRepo, "git_default_branch": changesRepo,
 	"git_protect": changesRepo, "git_branch_delete": changesRepo, "git_tag_delete": changesRepo, "git_ref_restore": changesRepo,
+	"git_tag_create": changesRepo, "git_release_delete": changesRepo, "git_release_restore": changesRepo,
+	"git_release_file_delete": changesRepo, "git_release_file_restore": changesRepo,
 	"git_build_settings": changesRepo,
 	"git_restore": func(s *Server, a people.Access, args map[string]string) bool {
 		return a.At(people.Code, people.All) || a.At(people.Code, people.Own) && s.undoes(a.ID, "git_restore", args["trash"], "")

@@ -87,13 +87,20 @@ func TestRelease(t *testing.T) {
 	if err != nil || p.Release == nil || p.Release.Name("v2") != "v2" {
 		t.Fatalf("release: true: %+v %v", p.Release, err)
 	}
+	p, err = Parse([]byte("artifacts:\n  - dist\nrelease:\n  draft: true\n  prerelease: false\n  github: false\n" + steps))
+	if err != nil || !p.Release.Draft || p.Release.Prerelease == nil || *p.Release.Prerelease || !p.Release.Here {
+		t.Fatalf("a draft kept here: %+v %v", p.Release, err)
+	}
+	if _, err := Parse([]byte("artifacts:\n  - dist\nrelease:\n  draft: maybe\n" + steps)); err == nil || !strings.Contains(err.Error(), "true or false") {
+		t.Errorf("draft: maybe: %v", err)
+	}
 	if p, err = Parse([]byte("release: false\n" + steps)); err != nil || p.Release != nil {
 		t.Fatalf("release: false: %+v %v", p.Release, err)
 	}
 	for _, bad := range []string{
 		"release: true\n", // nothing kept to offer
 		"artifacts:\n  - dist\nrelease: yes please\n",          // not true or a mapping
-		"artifacts:\n  - dist\nrelease:\n  draft: true\n",      // a setting there isn't
+		"artifacts:\n  - dist\nrelease:\n  latest: true\n",     // a setting there isn't
 		"artifacts:\n  - dist\nrelease:\n  notes: dist/*.md\n", // one file, not a pattern
 		"artifacts:\n  - dist\nrelease:\n  notes: ../notes\n",
 	} {

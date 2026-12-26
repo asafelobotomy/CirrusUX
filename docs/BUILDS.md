@@ -399,7 +399,7 @@ What a push builds:
   under `branches:`. So one push can start `build.yml` and, say,
   `nightly.yml`, each as its own build.
 - Builds a push starts never get secrets, tags included. A release on
-  GitHub needs none ([Releases on GitHub](#releases-on-github)); one that
+  this server or on GitHub needs none ([Releases](#releases)); one that
   uploads somewhere else with a secret is started by hand.
 - A pipeline file that doesn't read shows as a failed build, with the
   reason, so the push that broke it is noticed.
@@ -415,7 +415,8 @@ restricted as any build (below).
 
 ## Release tags
 
-A repository can tag its own releases. On its **Settings** tab, under
+A tag made on the Tags tab, or by a release made by hand, builds like a
+pushed one. A repository can also tag its own releases. On its **Settings** tab, under
 **Builds by themselves**, name the file that holds the version:
 
 - `Cargo.toml` (anywhere in the repository): its first `version = "…"`
@@ -480,10 +481,10 @@ sha256sum notes-1.4.0.tar.gz     # the sum must be the one in cirrus-build.json
 - Failed and cancelled builds get no record. A record stays as long as
   the build is listed, also after its files are dropped.
 
-## Releases on GitHub
+## Releases
 
-A pipeline can ask for its build to become a release on the repository's
-GitHub copy:
+A pipeline can ask for its build to become a release: a page for the tag
+with notes and the files to download, on the repository's **Releases** tab.
 
 ```yaml
 # .cirrus/release.yml
@@ -493,7 +494,7 @@ artifacts:
   - dist
 release:
   title: Notes {version}      # {tag} is v1.4.0, {version} is 1.4.0
-  notes: dist/NOTES.md        # a kept file; GitHub writes the notes if left out
+  notes: dist/NOTES.md        # a kept file; written from the commits if left out
   files:                      # which kept files the release offers; all if left out
     - dist
 steps:
@@ -503,35 +504,56 @@ steps:
       - ./scripts/dist.sh     # fills dist/
 ```
 
-`release: true` is enough for a release named after its tag with notes
-GitHub writes. When a build of a **tag** under such a pipeline passes and
-its files have reached the gateway, the gateway:
+`release: true` is enough for a release named after its tag that lists the
+commits since the release before. Three more settings go under `release:`
 
-1. copies the tag to GitHub, if it isn't there;
-2. makes a release for the tag, or takes the one that is there;
-3. uploads every kept file under its own name (`dist/a/x.tar.gz` becomes
-   `x.tar.gz`; two files of one name stop the release), and the build's
-   signed record as `cirrus-build-<pipeline>.json` with its `.sig`
-   (`cirrus-build-release.json` for `release.yml`). A file the release
-   already has is left as it is.
+- **draft**: `true` leaves the release as a draft. Look it over on the
+  Releases tab, then publish it.
+- **prerelease**: `true` or `false`. Left out, a tag such as `v1.4.0-rc.1`
+  makes a pre-release and `v1.4.0` doesn't.
+- **github**: `false` keeps the release on this server, though the
+  repository is copied to GitHub.
 
-The build's page says where the release is, or why it wasn't published,
-and so does Activity.
+When a build of a **tag** under such a pipeline passes and its files have
+reached the gateway, the gateway makes a release for the tag, or takes the
+one that is there, and adds every kept file under its own name
+(`dist/a/x.tar.gz` becomes `x.tar.gz`; two files of one name stop the
+release), and the build's signed record as `cirrus-build-<pipeline>.json`
+with its `.sig` (`cirrus-build-release.json` for `release.yml`). A file
+the release already has is left as it is.
+
+The files are copies of their own, kept with the repository for as long as
+the release is, also after the build has dropped its files. The release
+needs no server awake and no GitHub. [Releases](GIT.md#releases) in GIT.md
+says how to make one by hand and how scripts download from one.
+
+- A build of a branch makes no release, whatever its pipeline says.
+- Anyone who can push a tag a release pipeline lists can make a release.
+- Several pipelines can list the same tags and each ask for a release:
+  the first to pass makes it, with its title and notes, and the others
+  add their files to it. That is how an AppImage or a Flatpak bundle
+  built by its own pipeline joins the release.
+- To try again after a failure, press Run build on the tag with the same
+  pipeline. To replace a file, delete it from the release first.
+
+### Releases on GitHub
+
+For a repository whose [copying to GitHub](GIT.md#copying-to-github) is set
+up and not set to *Never by itself*, the gateway then publishes the release
+there too: it copies the tag if it isn't there, makes the release or takes
+the one that is there, and uploads the files it lacks. A draft goes when
+you publish it. Where the notes were written from the commits, GitHub
+writes its own.
+
+The Releases tab and the build's page say where the copy is, or why it
+wasn't published, and so does Activity. **Try GitHub again** on the
+Releases tab sends what is missing.
 
 - **No step sees a token.** The gateway publishes with the token of
   [Copies to GitHub](GIT.md#copying-to-github), which needs read and
   write access to the repository's *Contents*. So a release needs no
   secret, and a tag a push made can be released without anyone pressing a
   button.
-- It happens only for a repository whose copying to GitHub is set up and
-  not set to *Never by itself*. Anyone who can push a tag a release
-  pipeline lists can then publish a release; that is the same people who
-  can already put commits on GitHub through the copy.
-- A build of a branch publishes nothing, whatever its pipeline says.
-- Several pipelines can list the same tags and each ask for a release:
-  the first to pass makes it, with its title and notes, and the others
-  add their files to it. That is how an AppImage or a Flatpak bundle
-  built by its own pipeline joins the release.
 - A step that needs the tag on GitHub while it builds (to take the
   checksum of GitHub's own archive of it, say) can wait for it: with
   copies set to **once all builds pass** or **whatever the builds say**,
@@ -541,8 +563,6 @@ and so does Activity.
   ```sh
   until git ls-remote --exit-code --tags "https://github.com/me/notes" "refs/tags/$CIRRUS_REF" >/dev/null; do sleep 15; done
   ```
-- To publish again after a failure, press Run build on the tag with the
-  same pipeline.
 
 ## What a step can and can't do
 
@@ -631,7 +651,7 @@ counterpart.
 | `actions/upload-artifact` | [`artifacts:`](#files-a-build-keeps) |
 | `actions/download-artifact` between jobs | Not needed: later steps see earlier steps' files |
 | `secrets.NAME` | `secrets: [NAME]` on the step, in a pipeline you start by hand |
-| `gh release create`, `softprops/action-gh-release` | [`release:`](#releases-on-github) in the pipeline: the gateway publishes what the build kept |
+| `gh release create`, `softprops/action-gh-release` | [`release:`](#releases) in the pipeline: the gateway makes it here from what the build kept, and on GitHub too if the repository is copied there |
 | A workflow that tags a release when the version changes | [Release tags](#release-tags), a setting of the repository |
 | `actions/attest-build-provenance`, `gh attestation verify` | [Signed records](#signed-records), checked with `ssh-keygen -Y verify` |
 | A job that needs systemd (`loginctl enable-linger`, user units) | [A container with systemd](#tests-that-need-systemd) inside a privileged step |
