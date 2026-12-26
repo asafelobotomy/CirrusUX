@@ -5,7 +5,7 @@ Self-hosting web panel (power state and wake, services, backups, security, assis
 ## Commands
 Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agents:
 - Build the UI first (the gateway embeds `web/dist`): `make web`. A fresh clone gets a placeholder `web/dist` from `make web-stub`, which `make test` runs itself.
-- Test everything CI runs: `make test`. Also `go test -race ./...` (CI), and `make test-host` (needs `shellcheck`, `nft`, user namespaces). The test fails on unformatted files: `gofmt -w .`.
+- Test everything CI runs: `make test`. Also `go test -race ./...` (CI), `make lint` (CI: staticcheck and deadcode, needs the network once), and `make test-host` (needs `shellcheck`, `nft`, user namespaces). The test fails on unformatted files: `gofmt -w .`.
 - Run locally with demo data, two terminals: `make dev-gateway` (http://127.0.0.1:8064) and `make dev-agent`.
 - `make store-site KEY=...` signs the CirrusStore catalogue and needs the offline key; don't run it.
 - `scripts/sign-release.sh vX.Y.Z` signs a published release with the release key, which an SSH agent holds (CONTRIBUTING.md, Releases). A release installs nowhere until it is signed.

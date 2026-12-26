@@ -95,12 +95,32 @@ func TestTerminalSession(t *testing.T) {
 	var opened struct{ ID string }
 	json.NewDecoder(res.Body).Decode(&opened)
 
+	// Output that reaches an open page counts as use, so a session that is
+	// only being watched doesn't close as idle.
+	s.terms.mu.Lock()
+	sess := s.terms.sessions[opened.ID]
+	s.terms.mu.Unlock()
+	sess.mu.Lock()
+	sess.lastActive = time.Now().Add(-time.Hour)
+	sess.mu.Unlock()
 	out := call(t, ts, "GET", "/api/terminal/"+opened.ID+"/output", "", actor)
 	if out.StatusCode != http.StatusOK {
 		t.Fatalf("output: %d", out.StatusCode)
 	}
 	r := bufio.NewReader(out.Body)
 	readUntil(t, r, "ready ssh alice")
+	fresh := false
+	for i := 0; i < 100 && !fresh; i++ {
+		sess.mu.Lock()
+		fresh = time.Since(sess.lastActive) < time.Minute
+		sess.mu.Unlock()
+		if !fresh {
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if !fresh {
+		t.Error("output reaching the page didn't count as use")
+	}
 	// A second reader is turned away while the first is open.
 	if res := call(t, ts, "GET", "/api/terminal/"+opened.ID+"/output", "", actor); res.StatusCode != http.StatusConflict {
 		t.Errorf("second reader: %d", res.StatusCode)

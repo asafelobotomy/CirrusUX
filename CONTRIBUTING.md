@@ -16,6 +16,7 @@ You need Go (the version in `go.mod`), Node.js 26, and for the host scripts
 ```bash
 make web        # build the UI (the gateway embeds web/dist)
 make test       # file lengths, gofmt, go vet, Go tests, svelte-check, UI tests
+make lint       # staticcheck and deadcode, fetched at pinned versions (CI runs it)
 make test-host  # the host setup scripts, in a user namespace
 make build      # all binaries into bin/ (they print their version with -version)
 ```

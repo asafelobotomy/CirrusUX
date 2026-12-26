@@ -46,6 +46,9 @@ func fakeBuild(t *testing.T, exit func(args []string) int) (dir string, calls *[
 	t.Helper()
 	buildsDir = t.TempDir()
 	t.Cleanup(func() { buildsDir = "/var/lib/cirrusux/builds" })
+	oldLocks := buildLocksDir
+	buildLocksDir = t.TempDir()
+	t.Cleanup(func() { buildLocksDir = oldLocks })
 	dir = filepath.Join(buildsDir, testJob)
 	os.Mkdir(dir, 0o755)
 	if err := fsutil.WriteJSON(filepath.Join(dir, "request.json"), testRequest(t), 0o600); err != nil {

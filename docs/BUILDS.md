@@ -23,6 +23,7 @@ BUILDS=yes
 #BUILD_MEMORY_MB=2048     # each step's memory, swap included
 #BUILD_CPUS=2             # each step's CPUs
 #BUILD_MAX_MINUTES=60     # the longest timeout a pipeline may ask for
+#BUILD_MAX_PARALLEL=2     # builds running at once; the rest wait their turn
 #BUILD_SUBNET=10.231.0.0/24
 #BUILD_CACHE_MB=5120     # the most one cache folder may hold before it starts empty
 ```
@@ -109,6 +110,12 @@ builds (set `GOCACHE`, `npm_config_cache` and the like to point there;
 caches, so a push can't plant something a build with secrets then uses. A
 cache over `BUILD_CACHE_MB` starts empty (the log says so), and one unused
 for 30 days is removed. To clear a cache, change its name.
+
+**Turns.** The server runs up to `BUILD_MAX_PARALLEL` builds at once (2
+unless set), and only one build at a time uses a cache folder. A build that
+has to wait says why in its log and starts when its turn comes; its time
+limit counts from then. One that has waited an hour fails and says so.
+Cancel works while it waits.
 
 ## Builds on push
 

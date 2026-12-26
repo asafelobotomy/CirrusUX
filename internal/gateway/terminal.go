@@ -24,7 +24,8 @@ import (
 // Every call needs the panel's sign-in and the X-Cirrus-Request header,
 // reads included, so a page on another site can't open or read a session
 // even though the sign-in travels with the browser. A session belongs to
-// the person who opened it, ends after terminalIdle without typing, and
+// the person who opened it, ends after terminalIdle with nothing typed and
+// no output reaching an open page (or after terminalMaxAge, whatever), and
 // opening and closing one go in the audit log.
 
 // TerminalConfig is the terminal's part of the gateway's config.
@@ -71,7 +72,7 @@ type termSession struct {
 	pty                   *os.File
 	out                   chan []byte
 	mu                    sync.Mutex
-	lastInput             time.Time
+	lastActive            time.Time
 	reading               bool
 	why                   string
 	done                  chan struct{}
@@ -159,7 +160,7 @@ func (s *Server) startTerminal(owner, user, kind string, cols, rows int) (*termS
 	b := make([]byte, 16)
 	rand.Read(b)
 	sess := &termSession{id: hex.EncodeToString(b), owner: owner, user: user, kind: kind, started: time.Now(),
-		cmd: cmd, pty: pty, out: make(chan []byte, 256), done: make(chan struct{}), lastInput: time.Now()}
+		cmd: cmd, pty: pty, out: make(chan []byte, 256), done: make(chan struct{}), lastActive: time.Now()}
 	if t.sessions == nil {
 		t.sessions = map[string]*termSession{}
 		go s.reapTerminals()
@@ -224,7 +225,16 @@ func (s *Server) stopTerminal(sess *termSession, why string) {
 	})
 }
 
-// reapTerminals ends sessions nobody has typed in for terminalIdle.
+// touch notes that the session is in use: something was typed, or output
+// reached an open page.
+func (x *termSession) touch() {
+	x.mu.Lock()
+	x.lastActive = time.Now()
+	x.mu.Unlock()
+}
+
+// reapTerminals ends sessions that have been quiet for terminalIdle, and
+// any that reach terminalMaxAge.
 func (s *Server) reapTerminals() {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -247,7 +257,7 @@ func (s *Server) reapTerminals() {
 		var idle []*termSession
 		for _, x := range s.terms.sessions {
 			x.mu.Lock()
-			if time.Since(x.lastInput) > terminalIdle || time.Since(x.started) > terminalMaxAge {
+			if time.Since(x.lastActive) > terminalIdle || time.Since(x.started) > terminalMaxAge {
 				idle = append(idle, x)
 			}
 			x.mu.Unlock()

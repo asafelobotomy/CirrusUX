@@ -81,7 +81,7 @@
     <p class="faint note">
       An OpenSSH {kind === 'sftp' ? 'sftp' : 'ssh'} session from {mode.gateway} to {mode.server}. The server signs you in as for any SSH client:
       the panel's key if the account allows it (Accounts page), else its password and one-time code. The first connection asks you to check
-      the server's host key. Opening and closing are logged; a session with no typing for 30 minutes closes.
+      the server's host key. Opening and closing are logged; a session closes after 30 minutes with nothing typed and nothing new on screen, and after 12 hours whatever it is doing.
     </p>
   {/if}
 </div>

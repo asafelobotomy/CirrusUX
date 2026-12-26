@@ -1,7 +1,8 @@
 // The browser side of the terminal: xterm.js, loaded only when a session
 // opens, talking to the gateway's /api/terminal. Output streams in on one
-// long response; keys go out in order, one request at a time.
+// long response; keys go out in order, batched while a request is in flight.
 import { ApiError, api } from './api.svelte';
+import { inputQueue } from './terminalInput';
 
 export interface Session {
   /** Ends the session; quietly when leaving the page. */
@@ -35,13 +36,11 @@ export async function openSession(el: HTMLElement, opts: { user: string; kind: '
   let ended = false;
   const ctl = new AbortController();
 
-  // Keys in order: each waits for the one before.
-  let chain = Promise.resolve();
+  // Keys in order, and together: whatever was typed while a request was
+  // on its way goes in the next one (terminalInput.ts).
   const enc = new TextEncoder();
-  const send = (data: string | Uint8Array) => {
-    const body = typeof data === 'string' ? enc.encode(data) : data;
-    chain = chain.then(() => fetch(`${base}/input`, { method: 'POST', headers: H, body: body as BodyInit }).then(() => undefined, () => undefined));
-  };
+  const push = inputQueue((body) => fetch(`${base}/input`, { method: 'POST', headers: H, body: body as BodyInit }));
+  const send = (data: string | Uint8Array) => push(typeof data === 'string' ? enc.encode(data) : data);
   term.onData((d) => send(d));
   term.onBinary((d) => send(Uint8Array.from(d, (c) => c.charCodeAt(0))));
   term.onResize(({ cols, rows }) => {

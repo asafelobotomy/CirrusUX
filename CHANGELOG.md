@@ -7,7 +7,27 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- Builds take turns: the server runs up to `BUILD_MAX_PARALLEL` builds at
+  once (2 unless set in helper.env), and only one build at a time uses a
+  cache folder. A build that waits says why in its log, can be cancelled,
+  and its time limit counts from when it starts (docs/BUILDS.md).
+- Accounts: **Allow the panel's terminal** asks its own question first. It
+  says that anyone who can use the panel can then log in as that account,
+  and that for an administrator this is a way to root.
+- `make lint` runs staticcheck and deadcode at pinned versions, and CI
+  runs it.
+
 ### Changed
+
+- Terminal: a session no longer closes as idle while output is still
+  reaching an open page (a long build, a log being followed). It still
+  closes after 30 minutes with nothing typed and nothing new on screen,
+  and after 12 hours whatever it is doing.
+- Terminal: typing is sent in batches. Whatever is typed while one
+  request is on its way goes in the next, so a slow link no longer queues
+  a request for every key, and a large paste is cut to size.
 
 - Add a source (CirrusStore) no longer fetches a catalogue from this
   machine or its own network: the address is whatever a signed-in person

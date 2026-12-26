@@ -4,7 +4,7 @@ import { live } from './live.svelte';
 import { ask, toast } from './ui.svelte';
 import { mode } from '../api.svelte';
 import { offline, sendAction, type Opts } from './send';
-import type { Account, SSHKey } from '../access';
+import { terminalKeyAsk, type Account, type SSHKey } from '../access';
 
 const keyName = (k: { comment?: string; fingerprint: string }) => (k.comment ? `"${k.comment}"` : k.fingerprint);
 
@@ -12,18 +12,21 @@ function user(name: string): Account | undefined {
   return live.access?.users.find((u) => u.name === name);
 }
 
-export function confirmAddKey(name: string, key: string, o: Opts = {}): void {
+/** terminal: the key is the panel Terminal's own, which gets its own question. */
+export function confirmAddKey(name: string, key: string, o: Opts & { terminal?: boolean } = {}): void {
   if (offline('ssh_key_add')) return;
   const f = key.trim().split(/\s+/);
   const comment = f.slice(2).join(' ');
   const sk = f[0]?.startsWith('sk-');
+  const { terminal, ...rest } = o;
+  const forTerminal = terminal ? terminalKeyAsk(mode.server, { name, admin: user(name)?.admin ?? false }) : null;
   ask({
-    ...o,
-    title: `Add this key for ${name}?`,
-    body: `Whoever holds the matching private key${sk ? ' (a security key, which also needs a touch)' : ''} can log in to ${mode.server} as ${name} over SSH and SFTP.`,
+    ...rest,
+    title: forTerminal?.title ?? `Add this key for ${name}?`,
+    body: forTerminal?.body ?? `Whoever holds the matching private key${sk ? ' (a security key, which also needs a touch)' : ''} can log in to ${mode.server} as ${name} over SSH and SFTP.`,
     command: `append to ~${name}/.ssh/authorized_keys: ${f[0]} …${comment ? ' ' + comment : ''}`,
     undo: 'remove the same key',
-    confirmLabel: 'Add key',
+    confirmLabel: terminal ? 'Allow the terminal' : 'Add key',
     changelog: `Added an SSH key for ${name}`,
     run: () => {
       if (mode.live) {

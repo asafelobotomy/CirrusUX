@@ -92,3 +92,22 @@ export function keyProblem(text: string): string | null {
   if (f.length > 2 && !/^[A-Za-z0-9@._+:-][A-Za-z0-9@._+: -]{0,99}$/.test(f.slice(2).join(' '))) return 'The comment may use letters, digits, spaces and @._+:- (up to 100).';
   return null;
 }
+
+/**
+ * What to ask before an account accepts the panel Terminal's own key. It
+ * isn't like adding a person's key: the gateway holds this one, so everyone
+ * who can use the panel can then log in as the account.
+ */
+export function terminalKeyAsk(server: string, account: { name: string; admin: boolean }): { title: string; body: string } {
+  const { name, admin } = account;
+  return {
+    title: `Let the panel's Terminal log in as ${name}?`,
+    body:
+      `The gateway holds this key. Once ${name} accepts it, anyone who can use this panel can open a terminal on ${server} as ${name}, ` +
+      `with no password or key of their own.` +
+      (admin
+        ? ` This account is an administrator, so that gives all of them a way to root on ${server} (sudo may still ask for ${name}'s password).`
+        : '') +
+      ` Removing the key marked "panel terminal" takes it back.`,
+  };
+}

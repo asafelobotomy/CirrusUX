@@ -144,6 +144,9 @@ func (s *Server) terminalOutput(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			rc.Flush()
+			// Output that reaches an open page keeps the session: a long
+			// build or a log being followed isn't idle.
+			sess.touch()
 		}
 	}
 }
@@ -158,9 +161,7 @@ func (s *Server) terminalInput(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "input too long", http.StatusRequestEntityTooLarge)
 		return
 	}
-	sess.mu.Lock()
-	sess.lastInput = time.Now()
-	sess.mu.Unlock()
+	sess.touch()
 	if _, err := sess.pty.Write(b); err != nil {
 		http.Error(w, "the terminal has closed", http.StatusGone)
 		return

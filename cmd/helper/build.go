@@ -90,7 +90,8 @@ func buildJob(ctx context.Context, c conf, job string) (helperapi.Result, error)
 	}
 	pruneCaches(buildCacheDir, cacheKeepDays*24*time.Hour, time.Now())
 	saveBuildStatus(dir, build.NewStatus(req, time.Now()))
-	props := []string{"RuntimeMaxSec=" + strconv.Itoa(req.Pipeline.Minutes+15) + "min", "KillMode=mixed", "TimeoutStopSec=60"}
+	// The pipeline's own limit, the longest wait for a turn, and some slack.
+	props := []string{"RuntimeMaxSec=" + strconv.Itoa(req.Pipeline.Minutes+int(buildMaxWait.Minutes())+15) + "min", "KillMode=mixed", "TimeoutStopSec=60"}
 	unit, err := launchJob(ctx, job, props, helperapi.CmdBuildRun, job)
 	if err != nil {
 		st := build.NewStatus(req, time.Now())

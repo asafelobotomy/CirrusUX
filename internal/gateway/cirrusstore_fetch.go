@@ -265,12 +265,8 @@ func fetchSignedWith(ctx context.Context, c *http.Client, url string, limit int6
 	return store.Signed{Data: data, Sig: string(sig)}, err
 }
 
-// fetch GETs one file, refusing redirects off https and anything larger
+// fetchWith GETs one file, refusing redirects off https and anything larger
 // than limit. The client honours HTTPS_PROXY.
-func (s *Server) fetch(ctx context.Context, url string, limit int64) ([]byte, error) {
-	return fetchWith(ctx, s.storeClient, url, limit)
-}
-
 func fetchWith(ctx context.Context, c *http.Client, url string, limit int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

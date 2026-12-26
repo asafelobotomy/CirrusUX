@@ -46,6 +46,15 @@ test: web-stub
 	$(GO) test ./...
 	cd web && npm run check && npm test
 
+# Deeper checks than vet: staticcheck (staticcheck.conf), and deadcode for
+# functions nothing reaches, tests included. Both are fetched at a pinned
+# version, so this needs the network the first time; CI runs it.
+STATICCHECK ?= honnef.co/go/tools/cmd/staticcheck@v0.8.2
+DEADCODE    ?= golang.org/x/tools/cmd/deadcode@v0.54.0
+lint: web-stub
+	$(GO) run $(STATICCHECK) ./...
+	scripts/check-deadcode.sh $(GO) $(DEADCODE)
+
 # The host setup scripts: shellcheck, then each module in a private user
 # namespace (never as real root). The firewall test needs nft.
 test-host:

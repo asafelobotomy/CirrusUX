@@ -93,8 +93,9 @@ codes, security keys. Nothing on the server changes to allow it.
   type `yes`. It is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
 - Every terminal call needs the panel's sign-in and the panel's own request
   header, reads included, so another site can't open or read a session.
-  A session belongs to whoever opened it, closes after 30 minutes without
-  typing (12 hours at most), and at most 4 are open at once. Opening and
+  A session belongs to whoever opened it, closes after 30 minutes with
+  nothing typed and no output reaching an open page (12 hours at most,
+  whatever it's doing), and at most 4 are open at once. Opening and
   closing go in the audit log; what is typed doesn't.
 - The panel's key gives anyone who can sign in to the panel a shell as that
   account. Accept it only on accounts every panel user may have, and keep
@@ -131,7 +132,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |
 | storage | any of the folders above, `STORAGE_ROOTS` | The Storage page: folder sizes on request, and archive review |
 | apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_BIND`) | CirrusStore: installs and removals as background jobs |
-| builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_SUBNET`, `BUILD_CACHE_MB`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
+| builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_MAX_PARALLEL`, `BUILD_SUBNET`, `BUILD_CACHE_MB`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
 | store | `STORE_OFFICIAL` (`yes`), and the sources in `/etc/cirrusux/store.d/` | CirrusStore's online catalogues: the keys every app from one is checked against before it runs |
 | network-edit | `NETWORK_EDIT=yes` | The Network page's DNS and Tailscale settings. Needs the sudoers `CIRRUS_NETWORK` rules. Every change undoes itself after two minutes unless kept ([below](#network-changes)) |
 | access | `ACCESS=yes` | The Accounts and File transfer pages: login accounts, their SSH keys (security keys marked), one-time codes, sshd's settings, SFTP and FTPS. With the sudoers `CIRRUS_ACCOUNTS` rules, adding and removing keys and locking accounts (below) |

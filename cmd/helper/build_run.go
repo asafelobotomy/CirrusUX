@@ -77,10 +77,14 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 
 	stopped, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	turn, err := waitTurn(stopped, c.Build.maxParallel(), req, b.logf)
+	defer turn()
 	ctx, cancel := context.WithTimeout(stopped, time.Duration(req.Pipeline.Minutes)*time.Minute)
 	defer cancel()
 
-	err = b.run(ctx)
+	if err == nil {
+		err = b.run(ctx)
+	}
 	defer b.cleanup()
 	defer masked.Flush()
 	switch {

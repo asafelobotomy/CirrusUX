@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyProblem, loginMethods, people, sshAllowed, type Account, type SSHInfo } from '../src/lib/access.ts';
+import { keyProblem, loginMethods, people, sshAllowed, terminalKeyAsk, type Account, type SSHInfo } from '../src/lib/access.ts';
 
 const ssh: SSHInfo = { installed: true, running: true, ports: [22], passwordAuth: false, pubkeyAuth: true, kbdInteractive: true, rootLogin: 'prohibit-password', sftp: true, totp: true };
 const user = (o: Partial<Account>): Account => ({ name: 'alice', uid: 1000, home: '/home/alice', shell: '/bin/bash', canLogin: true, admin: false, password: true, locked: false, keys: [], totp: false, ...o });
@@ -39,4 +39,14 @@ test('people are login accounts from UID 1000', () => {
   const a = { ssh, users: [user({ name: 'root', uid: 0 }), user({}), user({ name: 'media', uid: 1001, canLogin: false })] };
   assert.deepEqual(people(a).map((u) => u.name), ['alice']);
   assert.deepEqual(people(null), []);
+});
+
+test("the Terminal's key gets its own question", () => {
+  const plain = terminalKeyAsk('homeserver', { name: 'alice', admin: false });
+  assert.match(plain.title, /Terminal log in as alice/);
+  assert.match(plain.body, /anyone who can use this panel/);
+  assert.doesNotMatch(plain.body, /root/);
+  const admin = terminalKeyAsk('homeserver', { name: 'bob', admin: true });
+  assert.match(admin.body, /This account is an administrator/);
+  assert.match(admin.body, /root on homeserver/);
 });

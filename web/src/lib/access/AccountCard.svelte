@@ -101,7 +101,7 @@
       {/if}
       {#if panelKey && !panelKeyAdded && !user.locked}
         <Button size="sm" disabled={asleep || !agentCan('ssh_key_add')} title="Lets the panel's Terminal log in as this account with the gateway's own key"
-          onclick={() => confirmAddKey(user.name, panelKey)}>
+          onclick={() => confirmAddKey(user.name, panelKey, { terminal: true })}>
           {#snippet icon()}<Plus />{/snippet}Allow the panel's terminal
         </Button>
       {/if}

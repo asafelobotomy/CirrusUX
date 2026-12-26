@@ -17,6 +17,7 @@ type buildConf struct {
 	CPUs       int
 	MaxMinutes int
 	CacheMB    int
+	Parallel   int
 }
 
 // Defaults for a step's container and a build's length.
@@ -25,6 +26,7 @@ const (
 	defaultBuildCPUs     = 2
 	defaultBuildMinutes  = 60
 	defaultBuildCacheMB  = 5120
+	defaultBuildParallel = 2
 	buildPids            = 1024
 )
 
@@ -53,6 +55,14 @@ func (b buildConf) cacheMB() int {
 	return b.CacheMB
 }
 
+// maxParallel is how many builds run at once; the rest wait their turn.
+func (b buildConf) maxParallel() int {
+	if b.Parallel == 0 {
+		return defaultBuildParallel
+	}
+	return b.Parallel
+}
+
 func (b buildConf) maxMinutes() int {
 	if b.MaxMinutes == 0 {
 		return defaultBuildMinutes
@@ -79,6 +89,7 @@ func init() {
 	keys["BUILD_MEMORY_MB"] = number(256, 1<<20, func(c *conf) *int { return &c.Build.MemoryMB })
 	keys["BUILD_CPUS"] = number(1, 256, func(c *conf) *int { return &c.Build.CPUs })
 	keys["BUILD_CACHE_MB"] = number(64, 1<<22, func(c *conf) *int { return &c.Build.CacheMB })
+	keys["BUILD_MAX_PARALLEL"] = number(1, 16, func(c *conf) *int { return &c.Build.Parallel })
 	keys["BUILD_MAX_MINUTES"] = number(1, build.MaxMinutes, func(c *conf) *int { return &c.Build.MaxMinutes })
 }
 

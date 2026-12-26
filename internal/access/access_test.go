@@ -11,7 +11,7 @@ import (
 
 // edKey makes an ed25519 public key line from a seed byte.
 func edKey(seed byte, comment string) string {
-	pub := ed25519.NewKeyFromSeed(make([]byte, 32, 32)).Public().(ed25519.PublicKey)
+	pub := ed25519.NewKeyFromSeed(make([]byte, 32)).Public().(ed25519.PublicKey)
 	pub = append([]byte(nil), pub...)
 	pub[0] ^= seed
 	blob := sshString("ssh-ed25519")
