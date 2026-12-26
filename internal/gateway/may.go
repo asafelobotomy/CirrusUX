@@ -84,6 +84,7 @@ var routeNeeds = map[string]need{
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own
 	"GET /api/digest":         seeServer,
+	"GET /api/model-reports":  allServer, // as the logs
 	"GET /api/catalogue":      seeApps,
 	"GET /api/store":          seeApps,
 	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps,

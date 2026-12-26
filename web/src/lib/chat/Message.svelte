@@ -4,7 +4,7 @@
   import Markdown from '../git/Markdown.svelte';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
-  import { toolName } from '../state/assistant.svelte';
+  import { lookedAt, REPORT_TOOL, toolName } from '../state/assistant.svelte';
   import { confirmAction } from '../state/actions';
   import { fmtCost } from './stream';
   import type { ChatMsg } from './types';
@@ -29,6 +29,7 @@
       setTimeout(() => (copied = false), 1600);
     });
   }
+  const looks = $derived(lookedAt(msg.tools));
   const cost = $derived(fmtCost(msg.ms, msg.tokens));
 </script>
 
@@ -41,7 +42,8 @@
   <div class="msg bot" class:error={msg.error}>
     {#if thinking && !msg.text}<details class="think" open><summary>Thinking</summary><p>{thinking}</p></details>{/if}
     {#if msg.tools?.length}
-      <div class="meta"><span class="c-eyebrow">Looked at</span>{#each [...new Set(msg.tools)] as t (t)}<Badge>{toolName(t)}</Badge>{/each}
+      <div class="meta">{#if looks.length}<span class="c-eyebrow">Looked at</span>{#each looks as t (t)}<Badge>{toolName(t)}</Badge>{/each}{/if}
+        {#if msg.tools.includes(REPORT_TOOL)}<a class="c-small" href="#/logs/reports">Bug report in Logs</a>{/if}
         {#if msg.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}From the last report</Badge>{/if}
       </div>
     {/if}

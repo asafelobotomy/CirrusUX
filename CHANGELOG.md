@@ -7,6 +7,15 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- **Language models can report bugs.** A model in Chat, in the Ask panel or
+  in a connected app that finds something broken can log it with a
+  `report_bug` tool. Reports go to the gateway's own log and to **Logs →
+  Model reports**, which opens while the server sleeps too. Secrets are
+  masked, repeats are counted instead of logged again, and there is a limit
+  an hour (docs/CHAT.md, docs/MCP.md).
+
 ### Changed
 
 - The panel's text is shorter and plainer: titles, buttons, descriptions,
