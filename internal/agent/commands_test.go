@@ -228,7 +228,7 @@ func TestDockerClientReused(t *testing.T) {
 
 	c := &Collector{DockerSocket: socket}
 	for range 5 {
-		if _, err := c.containers(context.Background()); err != nil {
+		if _, err := c.containers(context.Background(), false); err != nil {
 			t.Fatal(err)
 		}
 	}

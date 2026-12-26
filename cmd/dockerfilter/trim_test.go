@@ -60,6 +60,24 @@ func TestTrimList(t *testing.T) {
 	}
 }
 
+// What a container uses keeps the figures the agent reads.
+func TestTrimStats(t *testing.T) {
+	body := `{"name":"/x","cpu_stats":{"cpu_usage":{"total_usage":5,"percpu_usage":[1,4]},"system_cpu_usage":99},
+		"memory_stats":{"usage":100,"limit":7777,"stats":{"inactive_file":30,"anon":5}},"networks":{"eth0":{"rx_bytes":1,"tx_bytes":2,"rx_errors":3}}}`
+	out, err := trimmed(t, http.MethodGet, "/v1.47/containers/abc/stats", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, keep := range []string{`"total_usage":5`, `"usage":100`, `"inactive_file":30`, `"rx_bytes":1`, `"tx_bytes":2`} {
+		if !strings.Contains(out, keep) {
+			t.Errorf("lost %s: %s", keep, out)
+		}
+	}
+	if strings.Contains(out, "7777") || strings.Contains(out, "percpu") {
+		t.Errorf("not trimmed: %s", out)
+	}
+}
+
 // An answer the filter can't read is refused, not passed on whole; other
 // paths pass through untouched.
 func TestTrimRefusesWhatItCantRead(t *testing.T) {

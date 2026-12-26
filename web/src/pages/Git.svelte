@@ -18,7 +18,6 @@
   import ErrorCodes from '../lib/git/ErrorCodes.svelte';
   import NewRepoDialog from '../lib/git/NewRepoDialog.svelte';
   import ImportGitHub from '../lib/git/ImportGitHub.svelte';
-  import Notices from '../lib/git/Notices.svelte';
   import ProfileStrip from '../lib/git/ProfileStrip.svelte';
   import RepoList from '../lib/git/RepoList.svelte';
   import RepoView from '../lib/git/RepoView.svelte';
@@ -77,7 +76,6 @@
     {/if}
     {#if mode.live && list?.some((r) => !r.empty)}<Search />{/if}
     <RepoList {list} {error} />
-    <Notices />
     <Tokens />
     <Trash />
     <p class="c-note"><Info /><span>Got a code such as <code>CG-301</code>? <a href={codeHref()}>Error codes</a> says what to do.</span></p>

@@ -11,7 +11,7 @@
 
   let { full = false }: { full?: boolean } = $props();
 
-  const tone = (h: Health) => (h === 'healthy' || h === 'running' ? 'ok' : h === 'starting' ? 'warn' : 'bad') as 'ok' | 'warn' | 'bad';
+  const tone = (h: Health) => (h === 'healthy' || h === 'running' ? 'ok' : h === 'starting' || h === 'paused' ? 'warn' : 'bad') as 'ok' | 'warn' | 'bad';
   const awake = $derived(power.state === 'awake');
 </script>
 

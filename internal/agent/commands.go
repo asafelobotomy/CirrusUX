@@ -30,6 +30,8 @@ type command struct {
 	ID     string            `json:"id"`
 	Action string            `json:"action"`
 	Args   map[string]string `json:"args"`
+	// Secret is a key an action needs (backupAction). Never log it.
+	Secret string `json:"secret,omitempty"`
 }
 
 type result struct {
@@ -135,7 +137,7 @@ var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_r
 	"self_upgrade", "self_rollback", "build_run", "build_cancel", "ssh_key_add", "ssh_key_remove", "account_lock", "account_unlock",
 	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
 	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put",
-	"setup_apply", "tailscale_signin", "av_run"}
+	"setup_apply", "tailscale_signin", "av_run", "backup_copy_set", "backup_copy_off", "backup_copy_now", "backup_check", "app_restore"}
 
 // Actions is every action this agent runs, sorted. It goes in each snapshot.
 func Actions() []string {
@@ -199,6 +201,8 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 	case "backup_run":
 		a.nudgeAwake(ctx)
 		return helper(helperapi.CmdBackupRun)
+	case "backup_copy_set", "backup_copy_off", "backup_copy_now", "backup_check", "app_restore":
+		return a.backupAction(ctx, c, helper)
 	case "egress_report":
 		return helper(helperapi.CmdEgressReport)
 	case "storage_scan":
@@ -246,7 +250,7 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 	}
 	if verb, ok := containerVerbs[c.Action]; ok {
 		name := c.Args["name"]
-		cs, err := col.containers(ctx)
+		cs, err := col.containers(ctx, false)
 		if err != nil {
 			return nil, err
 		}

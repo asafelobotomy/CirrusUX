@@ -43,6 +43,7 @@ sudo bash install.sh  # checks the release, then asks a few questions
 - `internal/people` — the panel's own accounts: roles, permissions, sign-in rules
 - `internal/files` — the file manager's work and its limits, run by the helper
 - `internal/access` — the Accounts and File transfer pages: login accounts, SSH keys and sshd's settings, as read on the server
+- `internal/offsite`, `internal/restore` — copies of the backups in a second place, and opening a backup again with the owner's key
 - `deploy/host` — `cirrusux-setup`: re-runnable host modules (apps, backup, base, cirrusux, features, firewall, ftps, network, security, sleep, ssh, store) with a check mode
 - `deploy/profiles` — your own server's settings; only an example is tracked
 - `deploy/dev` — the demo snapshot for local runs

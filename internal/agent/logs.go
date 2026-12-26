@@ -29,7 +29,7 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 	kind, name, _ := strings.Cut(source, ":")
 	switch kind {
 	case "container":
-		cs, err := a.collector.containers(ctx)
+		cs, err := a.collector.containers(ctx, false)
 		if err != nil {
 			return nil, err
 		}
