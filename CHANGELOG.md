@@ -33,6 +33,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   `updates`, `network`, `models`, `ask` and `chats`. `--wait` follows an
   install or update to its end, and `cirrusux completion` lets bash, zsh and
   fish complete commands with Tab.
+- `cirrusux` has downloads of its own in a release, for Linux, macOS and
+  Windows, and keeps its key in the computer's password store where there is
+  one: macOS's keychain, Windows' Credential Manager or a Linux keyring.
 - Git can sign in through `cirrusux`, with a password that works for git
   only and for an hour: `cirrusux repos clone`, or `cirrusux git setup`.
 - **Settings → Command line** lists its keys, sets each to **Full access**

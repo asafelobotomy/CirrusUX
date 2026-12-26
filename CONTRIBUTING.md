@@ -60,7 +60,8 @@ scripts/verify-release.sh vX.Y.Z        # what install.sh will check, from GitHu
 
 `make release-local` works from a clean checkout of the tag and an empty
 `dist/`. It builds a bundle for each CPU with `scripts/bundle.sh` (bin/,
-deploy/, install.sh and the docs) and, with `PUBLISH=1`, publishes them with
+deploy/, install.sh and the docs), the command line tool's downloads with
+`scripts/cli-bundles.sh`, and, with `PUBLISH=1`, publishes them with
 `install.sh` and `SHA256SUMS` as the GitHub release that `install.sh` and
 `cirrusux-setup upgrade` download. `NOTES` is a file with the release's text;
 without it the text is a general one.

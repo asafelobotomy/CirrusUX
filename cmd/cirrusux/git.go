@@ -206,7 +206,8 @@ func (t *tool) serverAt(at string) (server, bool, error) {
 	}
 	for _, s := range set.Servers {
 		if s.URL == at || s.Git == at {
-			return s, true, nil
+			s, err := t.withKey(s)
+			return s, err == nil, err
 		}
 	}
 	return server{}, false, nil

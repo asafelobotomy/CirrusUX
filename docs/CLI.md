@@ -12,11 +12,38 @@ cirrusux apps restart kavita
 
 ## Getting it
 
-Setup installs it as `/usr/local/bin/cirrusux`. It is a single file with
-no settings to install: for another Linux computer with the same kind of
-processor, copy it there, or take `bin/cirrusux` from a release's bundle.
-There are no downloads for macOS and Windows yet; `go build ./cmd/cirrusux`
-makes one from the source.
+Setup installs it on the server as `/usr/local/bin/cirrusux`. For another
+computer, download it from the
+[latest release](https://github.com/asafelobotomy/CirrusUX/releases/latest),
+from v0.16.0 on. It is a single file:
+`cirrusux-cli-vX.Y.Z-SYSTEM-ARCH.tar.gz`, where SYSTEM is `linux`, `macos`
+or `windows`, and ARCH is `arm64` for Apple silicon and other ARM
+processors, `amd64` for the rest.
+
+On macOS and Linux, with the version and file you need:
+
+```sh
+v=v0.16.0 f=cirrusux-cli-$v-macos-arm64.tar.gz
+at=https://github.com/asafelobotomy/CirrusUX/releases/download/$v
+curl -fLO $at/$f -fLO $at/SHA256SUMS
+grep $f SHA256SUMS | shasum -a 256 -c      # Linux: sha256sum -c
+sudo mkdir -p /usr/local/bin
+sudo tar -xzf $f -C /usr/local/bin cirrusux
+```
+
+In PowerShell, in the folder you downloaded it to:
+
+```powershell
+Get-FileHash cirrusux-cli-v0.16.0-windows-amd64.tar.gz   # compare with SHA256SUMS
+tar -xzf cirrusux-cli-v0.16.0-windows-amd64.tar.gz cirrusux.exe
+.\cirrusux.exe login https://homeserver.example.ts.net
+```
+
+Apple and Microsoft haven't vetted these files. macOS stops one that a
+browser downloaded: use `curl` as above. Windows may warn the first time.
+
+`SHA256SUMS` is signed with the release key like the rest of a release:
+`scripts/verify-release.sh vX.Y.Z` in a checkout checks everything.
 
 ## Signing in
 
@@ -223,11 +250,17 @@ access tokens, because those would go on working after the key is removed.
 
 - A key works for `cirrusux` only: not for the panel's pages, connected
   apps or, directly, Git. Theirs don't work for it either.
-- The panel keeps a hash of it. Your computer keeps the key in
+- The panel keeps a hash of it. Your computer keeps the key in its own
+  password store: the keychain on macOS, the Credential Manager on Windows,
+  and on Linux the desktop's keyring if `secret-tool` is installed
+  (Debian and Ubuntu: `libsecret-tools`).
+- Where there is no store, or with `login --in-file`, it is in
   `~/.config/cirrusux/config.json` (macOS: `~/Library/Application
   Support/cirrusux`, Windows: `%AppData%\cirrusux`), which only your
-  account there can read. Whoever has that file has the key: remove it in
-  the panel if the computer is lost.
+  account can read. Use `--in-file` for scripts that run while nobody is
+  signed in to the desktop, as the store is locked then.
+- An older sign-in stays in the file until you run `login` again.
+- If the computer is lost, remove its key in the panel.
 - With full access it can change the server as you can. Give scripts that
   only look a **View only** key.
 

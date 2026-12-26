@@ -15,12 +15,14 @@ import (
 )
 
 // The servers this computer is signed in to, in cirrusux/config.json in
-// the person's own settings folder. It holds the keys, so only they may
-// read it.
+// the person's own settings folder. It can hold the keys (keys.go), so
+// only they may read it.
 
 type server struct {
 	URL string `json:"url"`
-	Key string `json:"key"`
+	Key string `json:"key,omitempty"`
+	// Keep is inSystem when the password store has the key.
+	Keep string `json:"keep,omitempty"`
 	// Fingerprint is the certificate to accept, when it is one no
 	// authority vouches for.
 	Fingerprint string `json:"fingerprint,omitempty"`
@@ -92,7 +94,8 @@ func (t *tool) pick() (string, server, error) {
 	if !ok {
 		return "", server{}, errNoServer
 	}
-	return name, v, nil
+	v, err = t.withKey(v)
+	return name, v, err
 }
 
 func servers(t *tool, args []string) error {
