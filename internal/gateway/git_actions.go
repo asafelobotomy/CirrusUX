@@ -238,6 +238,13 @@ func (s *Server) postLocal(w http.ResponseWriter, r *http.Request, req ActionReq
 		shown.Args[k] = v
 	}
 	c := &Command{ActionReq: shown, Label: s.label(spec, req.Args), Who: userOf(r), ReadOnly: spec.readOnly}
+	if strings.HasPrefix(req.Action, "git_pull_") {
+		// Who merges is never taken from the panel: Validate drops "by".
+		if req.Args == nil {
+			req.Args = map[string]string{}
+		}
+		req.Args["by"] = userOf(r)
+	}
 	s.queue.AddLocal(c)
 	go s.runLocal(*c, req.Args, spec)
 	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})

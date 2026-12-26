@@ -799,7 +799,7 @@ counterpart.
 | Test report actions, coverage uploads (Codecov) | [`reports:`](#results-and-coverage) |
 | Required status checks | [Only tested commits on the default branch](#only-tested-commits-on-the-default-branch) |
 | Re-run jobs | **Run again** on the build's page |
-| `on: pull_request` | There are no pull requests: push the branch, and it builds |
+| `on: pull_request` | Push the branch, and it builds: a [pull request](GIT.md#pull-requests) shows the builds of its newest commit |
 | `jobs:` side by side, `needs:` | Steps, one after another, sharing `/workspace` |
 | `runs-on:` + `container:` | Each step's `image:` |
 | `actions/checkout` | Not needed: the source is already in `/workspace` |

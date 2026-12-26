@@ -43,6 +43,10 @@ type Host struct {
 	// releaseMu lets one change to any release be written at a time.
 	releaseMu sync.Mutex
 
+	// mergesTrees: git can merge without a working copy (2.38 or newer),
+	// which merging a pull request needs (merge.go).
+	mergesTrees bool
+
 	backends chan struct{} // one slot per running http-backend
 }
 
@@ -75,6 +79,7 @@ func New(dir, home string) (*Host, error) {
 	if major < 2 || major == 2 && minor < 30 {
 		return nil, Errf(CodeGitMissing, "git %d.%d is too old: 2.30 or newer is needed", major, minor)
 	}
+	h.mergesTrees = major > 2 || minor >= 38
 	return h, nil
 }
 

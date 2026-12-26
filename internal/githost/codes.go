@@ -12,8 +12,8 @@ import (
 // file, and docs/GIT-ERRORS.md is written from it (codes_test.go).
 //
 // The hundreds say where it went wrong: 1 signing in, 2 pushes, 3
-// repositories and what is in them, 4 importing, 5 copies to GitHub, 9 the
-// server itself. 6 is kept for builds. A code is never given a new meaning
+// repositories and what is in them, 4 importing, 5 copies to GitHub, 7 pull
+// requests, 9 the server itself. 6 is kept for builds. A code is never given a new meaning
 // or used again, and none looks like an HTTP status (400-409, 500-509).
 
 // Code names one kind of failure.
@@ -92,6 +92,22 @@ const (
 	CodeCopyTokenFormat Code = "CG-528"
 	CodeCopyRule        Code = "CG-529"
 	CodeCopyOff         Code = "CG-530"
+
+	CodeNoPull       Code = "CG-701"
+	CodePullBranches Code = "CG-702"
+	CodePullNoBranch Code = "CG-703"
+	CodePullNothing  Code = "CG-704"
+	CodePullExists   Code = "CG-705"
+	CodePullText     Code = "CG-706"
+	CodePullState    Code = "CG-707"
+	CodePullRecords  Code = "CG-708"
+	CodeMergeClash   Code = "CG-711"
+	CodeMergeForward Code = "CG-712"
+	CodeMergeOldGit  Code = "CG-713"
+	CodeMergeMoved   Code = "CG-714"
+	CodeMergeWho     Code = "CG-715"
+	CodeMergeMethod  Code = "CG-716"
+	CodeMergeUndo    Code = "CG-717"
 
 	CodeOff        Code = "CG-901"
 	CodeServerBusy Code = "CG-902"

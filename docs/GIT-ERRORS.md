@@ -446,6 +446,98 @@ A release is published with the settings of Copy to GitHub, and this repository'
 
 **What to do:** Set its GitHub address and when to copy on its Settings tab, then run the tag's build again.
 
+## Pull requests
+
+### CG-701: There's no pull request with that number
+
+The repository has no pull request with the number asked for. Numbers start at 1 in each repository and are never used twice.
+
+**What to do:** Open the repository's Pull requests tab and pick it from the list.
+
+### CG-702: A pull request needs two different branches
+
+The branch to bring and the branch to go into are the same one.
+
+**What to do:** Pick the branch with your work as the first, and the branch it should go into, usually the default branch, as the second.
+
+### CG-703: A branch of the pull request isn't there
+
+The branch to bring, or the branch to go into, doesn't exist in the repository. It was mistyped, never pushed, or deleted since.
+
+**What to do:** Push the branch, or restore it from Activity if it was deleted in the last 30 days, and try again.
+
+### CG-704: There is nothing to merge
+
+The branch has no commits that the branch it would go into lacks: it was merged already, or nothing was pushed to it yet.
+
+**What to do:** Push your commits to the branch first. If it was merged already, there is nothing left to do.
+
+### CG-705: These two branches already have an open pull request
+
+An open pull request already brings this branch into that one. A second would show the same changes.
+
+**What to do:** Use the one that is open: the message gives its number. Close it first if you want to start again.
+
+### CG-706: The title or description can't be used
+
+The title is empty or longer than 200 characters, or the description is longer than 64 KB or isn't text.
+
+**What to do:** Give a short title on one line, and keep long material in the repository rather than the description.
+
+### CG-707: The pull request is no longer in that state
+
+It was closed or merged already, or it is open, so what was asked doesn't apply: only an open one can be closed or pointed at another branch, and only a closed one reopened.
+
+**What to do:** Reload the page to see where it stands. A merged pull request stays merged; open a new one for further work.
+
+### CG-708: The pull requests couldn't be read or saved
+
+The gateway couldn't read or write the records in the repository's cirrus-pulls folder: the disk is full, the folder's owner changed, or a record was damaged.
+
+**What to do:** Look in the gateway's log for this code, which names the file and the reason. Free space or fix the owner of the repository's folder, and try again.
+
+### CG-711: The two branches clash
+
+Both branches changed the same lines, or one changed a file the other deleted, so git can't join them by itself. The two may also share no history at all.
+
+**What to do:** Settle it on your computer: check out the pull request's branch, merge the branch it goes into, fix the files git names, commit and push. The pull request's page gives the commands. Then merge again.
+
+### CG-712: The branch can't simply be moved forward
+
+Moving forward only works while the target branch has no commits the pull request's branch lacks. It has some.
+
+**What to do:** Merge with a merge commit or as one squashed commit instead, or rebase the branch onto the target on your computer and push it.
+
+### CG-713: git on the gateway is too old to merge here
+
+Merging without a working copy needs git 2.38 or newer on the machine the gateway runs on. With an older git only moving forward works.
+
+**What to do:** Update git on the gateway machine and restart the gateway, or merge on your computer and push: the pull request is then marked merged by itself.
+
+### CG-714: A branch moved while it was being merged
+
+Someone pushed to one of the pull request's two branches between the check and the merge, or a push was still running.
+
+**What to do:** Reload the pull request, look at what arrived, and merge again.
+
+### CG-715: The merge has no name to be made in
+
+A merge commit or a squashed commit needs an author. Your Git profile has no name or no e-mail address.
+
+**What to do:** Open your Git profile from the Git page, give your name and at least one e-mail address, and merge again.
+
+### CG-716: That isn't a way to merge
+
+The request named a way of merging the server doesn't know. The ways are a merge commit, one squashed commit, and moving forward.
+
+**What to do:** Pick one of the three on the pull request's page.
+
+### CG-717: The merge can no longer be undone
+
+Undoing puts the target branch back where it was, which is only safe while the merge is still its newest commit and hasn't been copied to GitHub. Something was pushed on top, the merge was copied, or the pull request wasn't merged from the panel.
+
+**What to do:** Make a commit that reverts it instead: on your computer, git revert the merge and push.
+
 ## The server
 
 ### CG-901: Git hosting is off
