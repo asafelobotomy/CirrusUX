@@ -79,7 +79,7 @@
       <h2 class="c-wrap">{p.title} <span class="faint num">#{p.number}</span></h2>
       {#if mayChange}
         <div class="c-end">
-          <Button size="sm" onclick={() => (editing = true)}>{#snippet icon()}<Pencil />{/snippet}Edit</Button>
+          <Button size="sm" variant="ghost" label="Edit" onclick={() => (editing = true)}>{#snippet icon()}<Pencil />{/snippet}</Button>
           {#if p.state === 'open'}<Button size="sm" onclick={() => setState('closed')}>Close…</Button>
           {:else if p.state === 'closed'}<Button size="sm" onclick={() => setState('open')}>Reopen…</Button>{/if}
         </div>

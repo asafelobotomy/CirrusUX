@@ -9,27 +9,34 @@
     size?: 'sm' | 'md' | 'lg';
     icon?: Snippet;
     children?: Snippet;
+    /** Icon only: what it does, as its tip and its name (docs/WORDING.md, Icons). Give a row's button an aria-label that says which row, too. */
+    label?: string;
+    /** Working on it: the icon turns, and it can't be pressed. */
+    busy?: boolean;
   }
-  let { variant = 'secondary', size = 'md', icon, children, class: cls = '', disabled, title, onclick, ...rest }: Props = $props();
-  // Why it can't be pressed. A really disabled button can't be focused or
-  // tapped, so this one stays reachable, does nothing, and says why.
-  const why = $derived(disabled && title ? title : null);
+  let { variant = 'secondary', size = 'md', icon, children, label, busy = false, class: cls = '', disabled, title, onclick, ...rest }: Props = $props();
+  // A really disabled button can't be focused or tapped. One that has something
+  // to say (what its icon means, why it can't be pressed) stays reachable and
+  // does nothing.
+  const off = $derived(disabled || busy);
+  const soft = $derived(!!off && !!(title || label));
+  const why = $derived(title && (soft || label) ? title : null);
   let btn: HTMLButtonElement;
   let tip = $state<HTMLElement>();
   const id = $props.id();
-  $effect(() => (tip ? attachTip(btn, tip) : undefined));
+  $effect(() => (tip ? attachTip(btn, tip, !!label && !soft) : undefined));
 </script>
 
 <button
-  bind:this={btn} class="btn {variant} {size} {cls}" class:icon-only={!children} {...rest}
-  disabled={disabled && !why} title={why ? undefined : title}
-  aria-disabled={why ? 'true' : undefined} aria-describedby={why ? id : rest['aria-describedby']}
-  onclick={why ? (e) => e.preventDefault() : onclick}
+  bind:this={btn} class="btn {variant} {size} {cls}" class:icon-only={!children} class:busy aria-label={label} {...rest}
+  disabled={off && !soft} title={why ? undefined : title}
+  aria-disabled={soft ? 'true' : undefined} aria-busy={busy || undefined} aria-describedby={why ? id : rest['aria-describedby']}
+  onclick={soft ? (e) => e.preventDefault() : onclick}
 >
   {#if icon}<span class="ico" aria-hidden="true">{@render icon()}</span>{/if}
   {#if children}<span>{@render children()}</span>{/if}
 </button>
-{#if why}<span bind:this={tip} {id} class="c-tip" role="tooltip" popover="manual">{why}</span>{/if}
+{#if label || why}<span bind:this={tip} class="c-tip" role="tooltip" popover="manual">{#if label}<span>{label}</span>{/if}{#if why}<span {id} class:more={label}>{why}</span>{/if}</span>{/if}
 
 <style>
   .btn {
@@ -47,8 +54,16 @@
   .icon-only.sm { width: 32px; padding: 0; }
   .icon-only.md { width: 38px; padding: 0; }
   .icon-only.lg { width: 46px; padding: 0; }
+  .icon-only { -webkit-touch-callout: none; user-select: none; }
+  /* A finger needs more to hit than the eye needs to see. */
+  @media (pointer: coarse) { .icon-only.sm { width: 40px; min-height: 40px; } }
+  .busy .ico { animation: spin 1.1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .busy .ico { animation: none; } }
+  .more { display: block; color: var(--text-muted); }
   .ico { display: inline-flex; }
   .ico :global(svg) { width: 1.1em; height: 1.1em; }
+  .icon-only .ico :global(svg) { width: 1.25em; height: 1.25em; }
   .lg .ico :global(svg) { width: 1.25em; height: 1.25em; }
 
   .primary {
@@ -61,5 +76,6 @@
   .ghost:hover:not(:disabled, [aria-disabled]) { background: var(--hover); color: var(--text); }
   /* Destructive actions never look like the main action (PLAN §4.1.6). */
   .danger { background: transparent; border-color: color-mix(in oklab, var(--bad) 55%, transparent); color: var(--bad); }
+  .danger.icon-only { border-color: transparent; }
   .danger:hover:not(:disabled, [aria-disabled]) { background: var(--bad-soft); }
 </style>

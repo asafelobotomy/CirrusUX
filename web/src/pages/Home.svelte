@@ -79,7 +79,7 @@
   {:else}
     {#if !phone}
       <PageHead {title} {lede}>
-        {#snippet actions()}<Button variant="ghost" onclick={() => (editing = true)}>{#snippet icon()}<LayoutGrid />{/snippet}Edit</Button>{/snippet}
+        {#snippet actions()}<Button variant="ghost" label="Edit Home" onclick={() => (editing = true)}>{#snippet icon()}<Pencil />{/snippet}</Button>{/snippet}
       </PageHead>
     {:else}<h1 class="sr-only">{title}</h1>{/if}
 

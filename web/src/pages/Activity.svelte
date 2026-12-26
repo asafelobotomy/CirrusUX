@@ -50,7 +50,7 @@
     <Segmented label="Which changes" bind:value={show} options={[{ value: 'all', label: 'All' }, { value: 'you', label: 'Yours' }, { value: 'self', label: 'Others' }, { value: 'undo', label: 'Can undo' }]} />
     <div class="c-row">
       <input class="c-input" type="search" bind:value={find} placeholder="Find a change" aria-label="Find a change" />
-      <Button variant="ghost" disabled={!hits.length} onclick={download}>{#snippet icon()}<Download />{/snippet}Download</Button>
+      <Button variant="ghost" label="Download list" disabled={!hits.length} onclick={download}>{#snippet icon()}<Download />{/snippet}</Button>
     </div>
   </div>
 

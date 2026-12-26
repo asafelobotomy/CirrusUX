@@ -55,7 +55,7 @@
     <header>
       <h2 class="title"><Sparkles size={17} />{mode.assistant.name}</h2>
       <a class="full" href="#/chat" onclick={() => (ui.assistantOpen = false)}>Open chat</a>
-      <Button variant="ghost" size="sm" aria-label="Close {mode.assistant.name}" onclick={() => (ui.assistantOpen = false)}>{#snippet icon()}<X />{/snippet}</Button>
+      <Button variant="ghost" size="sm" label="Close" aria-label="Close {mode.assistant.name}" onclick={() => (ui.assistantOpen = false)}>{#snippet icon()}<X />{/snippet}</Button>
     </header>
 
     <div class="msgs" bind:this={scroller} aria-live="polite">
@@ -95,7 +95,7 @@
 
     <form onsubmit={(e) => { e.preventDefault(); submit(); }}>
       <input bind:this={input} bind:value={q} placeholder="Ask about {mode.server}" aria-label="Ask about {mode.server}" />
-      <button class="send" aria-label="Send" type="submit" disabled={!q.trim() || chat.thinking}><CornerDownLeft size={16} /></button>
+      <button class="send" aria-label="Send" title="Send" type="submit" disabled={!q.trim() || chat.thinking}><CornerDownLeft size={16} /></button>
     </form>
     <p class="policy">Everything sent is masked. Nothing here is saved.</p>
   </aside>

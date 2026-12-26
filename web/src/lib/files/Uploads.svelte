@@ -21,7 +21,7 @@
           {:else if s.state === 'failed'}<Badge tone="bad">{#snippet icon()}<CircleX size={12} />{/snippet}Not sent</Badge>
           {:else}
             <div class="bar"><small>{s.state === 'waiting' ? 'Waiting' : `${s.size ? Math.floor((s.sent / s.size) * 100) : 100}%`}</small><Meter value={s.sent} max={s.size || 1} label="{s.name}: sent" /></div>
-            <Button size="sm" variant="ghost" aria-label="Stop sending {s.name}" onclick={() => s.stop.abort()}>{#snippet icon()}<X />{/snippet}</Button>
+            <Button size="sm" variant="ghost" label="Stop" aria-label="Stop sending {s.name}" onclick={() => s.stop.abort()}>{#snippet icon()}<X />{/snippet}</Button>
           {/if}
         </li>
       {/each}

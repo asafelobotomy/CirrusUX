@@ -36,10 +36,10 @@
     <div class="v">
       <header>
         <div class="c-item c-grow"><strong class="c-trim">{e.name}</strong><span>{fmtBytes(e.size, true, true)}{shown.length > 1 ? ` · ${i + 1} of ${shown.length}` : ''}</span></div>
-        <Button variant="ghost" aria-label="Previous" title="Previous" disabled={i === 0} onclick={() => go(-1)}>{#snippet icon()}<ChevronLeft />{/snippet}</Button>
-        <Button variant="ghost" aria-label="Next" title="Next" disabled={i === shown.length - 1} onclick={() => go(1)}>{#snippet icon()}<ChevronRight />{/snippet}</Button>
-        <Button variant="ghost" aria-label="Download" title="Download" onclick={() => download(e)}>{#snippet icon()}<Download />{/snippet}</Button>
-        <Button variant="ghost" aria-label="Close" title="Close" onclick={() => (at = '')}>{#snippet icon()}<X />{/snippet}</Button>
+        <Button variant="ghost" label="Previous" disabled={i === 0} onclick={() => go(-1)}>{#snippet icon()}<ChevronLeft />{/snippet}</Button>
+        <Button variant="ghost" label="Next" disabled={i === shown.length - 1} onclick={() => go(1)}>{#snippet icon()}<ChevronRight />{/snippet}</Button>
+        <Button variant="ghost" label="Download" onclick={() => download(e)}>{#snippet icon()}<Download />{/snippet}</Button>
+        <Button variant="ghost" label="Close" onclick={() => (at = '')}>{#snippet icon()}<X />{/snippet}</Button>
       </header>
       <div class="stage">
         {#if failed}
