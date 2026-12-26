@@ -2,6 +2,7 @@ package githost
 
 import (
 	"context"
+	"regexp"
 	"strings"
 )
 
@@ -23,7 +24,7 @@ func ValidProtect(mode string) error {
 	case ProtectDefault, ProtectAll, ProtectOff:
 		return nil
 	}
-	return errf(Invalid, "Protection is default, all or off")
+	return Errf(CodeSetting, "Protection is default, all or off")
 }
 
 // Protect is a repository's protection: ProtectDefault unless set.
@@ -94,6 +95,77 @@ func (h *Host) IsAncestor(ctx context.Context, name, old, new string) bool {
 	if h.need(name) != nil || !isObjectID(old) || !isObjectID(new) {
 		return false
 	}
-	out, err := h.run(ctx, h.path(name), 4096, "merge-base", old, new)
-	return err == nil && strings.TrimSpace(string(out)) == old
+	return h.isAncestor(ctx, h.path(name), old, new)
+}
+
+// Protected tags: which tags a push may move or delete. New tags can
+// always be pushed, and the panel can still delete one (with its undo).
+const (
+	TagsVersions = "versions" // tags that name a version: v1.2, 1.0.0
+	TagsAll      = "all"
+	TagsOff      = "off"
+)
+
+const protectTagsKey = "cirrus.protectTags"
+
+var versionTagRe = regexp.MustCompile(`^v?[0-9]`)
+
+// ValidProtectTags checks a tag protection choice.
+func ValidProtectTags(mode string) error {
+	switch mode {
+	case TagsVersions, TagsAll, TagsOff:
+		return nil
+	}
+	return Errf(CodeSetting, "Tag protection is versions, all or off")
+}
+
+func (h *Host) protectTags(ctx context.Context, p string) string {
+	out, _ := h.run(ctx, p, 4096, "config", "--default", TagsVersions, "--get", protectTagsKey)
+	if mode := strings.TrimSpace(string(out)); ValidProtectTags(mode) == nil {
+		return mode
+	}
+	return TagsVersions
+}
+
+// SetProtectTags changes a repository's tag protection and returns the
+// old one.
+func (h *Host) SetProtectTags(ctx context.Context, name, mode string) (string, error) {
+	if err := ValidProtectTags(mode); err != nil {
+		return "", err
+	}
+	if err := h.need(name); err != nil {
+		return "", err
+	}
+	unlock, err := h.lock(name)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	p := h.path(name)
+	old := h.protectTags(ctx, p)
+	_, err = h.run(ctx, p, 4096, "config", protectTagsKey, mode)
+	return old, err
+}
+
+// RefusedTags names the protected tags a push would move or delete.
+// unreadable is set when tags are protected and the push's list of
+// changes couldn't be read, so it can't be shown to leave them alone.
+func (h *Host) RefusedTags(ctx context.Context, name string, head PushHead) (tags []string, unreadable bool) {
+	if h.need(name) != nil {
+		return nil, true
+	}
+	mode := h.protectTags(ctx, h.path(name))
+	if mode == TagsOff {
+		return nil, false
+	}
+	if !head.OK {
+		return nil, true
+	}
+	for _, c := range head.Commands {
+		tag, ok := strings.CutPrefix(c.Ref, "refs/tags/")
+		if ok && !c.Creates() && (mode == TagsAll || versionTagRe.MatchString(tag)) {
+			tags = append(tags, c.Ref)
+		}
+	}
+	return tags, false
 }

@@ -1,0 +1,35 @@
+<script lang="ts">
+  // One change: what, when, who, and Undo where there is one.
+  import Button from '../components/Button.svelte';
+  import IconTile from '../components/IconTile.svelte';
+  import CodeText from '../git/CodeText.svelte';
+  import { Undo2 } from '../icons';
+  import { mode } from '../api.svelte';
+  import { confirmUndo } from '../state/actions';
+  import { live } from '../state/live.svelte';
+  import { toast } from '../state/ui.svelte';
+  import { fmtDay, fmtTime, localMidnight, now } from '../time.svelte';
+  import { iconFor, undoable, whoName } from './words';
+
+  let { entry, full = false }: { entry: (typeof live.changelog)[number]; full?: boolean } = $props();
+  const day = $derived.by(() => {
+    const today = localMidnight(now()).getTime();
+    const at = localMidnight(entry.at).getTime();
+    return at === today ? 'today' : at >= today - 25 * 3600_000 && at < today ? 'yesterday' : fmtDay(entry.at);
+  });
+  const look = $derived(iconFor(entry.what));
+
+  function undo() {
+    if (mode.live && entry.undoAction) confirmUndo(entry.undoAction);
+    else toast('With a server behind it, Undo asks first and then runs', 'info');
+  }
+</script>
+
+<li>
+  {#if full}{@const Icon = look.icon}<IconTile tone={look.tone}><Icon /></IconTile>{/if}
+  <div class="c-item">
+    <span><CodeText text={entry.what} /></span>
+    <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who)}{full && entry.undo ? ` · to undo: ${entry.undo}` : ''}</span>
+  </div>
+  {#if undoable(entry)}<Button size="sm" title={entry.undo ? `Undo: ${entry.undo}` : undefined} onclick={undo}>{#snippet icon()}<Undo2 />{/snippet}Undo{mode.live ? '…' : ''}</Button>{/if}
+</li>

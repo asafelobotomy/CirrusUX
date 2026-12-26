@@ -17,7 +17,7 @@ var gitHubURLRe = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9][A-Za-z0-9
 // CheckGitHubURL reports whether url names a repository on github.com.
 func CheckGitHubURL(url string) error {
 	if !gitHubURLRe.MatchString(url) || strings.HasSuffix(url, "/.") || strings.HasSuffix(url, "/..") {
-		return errf(Invalid, "Write the GitHub address as https://github.com/owner/repository")
+		return Errf(CodeCopyAddress, "Write the GitHub address as https://github.com/owner/repository")
 	}
 	return nil
 }
@@ -48,18 +48,18 @@ func (h *Host) PushOut(ctx context.Context, name, url, token string, refs []stri
 	}
 	err := h.exec(ctx, h.path(name), &limitWriter{n: 64 << 10}, env, args...)
 	var e *Error
-	if !errors.As(err, &e) || e.Kind != Failed {
+	if !errors.As(err, &e) || e.Code != CodeGit {
 		return err
 	}
 	switch low := strings.ToLower(e.stderr); {
 	case strings.Contains(low, "non-fast-forward") || strings.Contains(low, "updates were rejected") || strings.Contains(low, "fetch first") || strings.Contains(low, "[rejected]"):
-		return errf(Failed, "GitHub has commits this server doesn't, so nothing was overwritten. Bring them here first (pull from GitHub, push to CirrusUX)")
+		return Errf(CodeCopyBehind, "GitHub has commits this server doesn't, so nothing was overwritten. Bring them here first (pull from GitHub, push to CirrusUX)")
 	case strings.Contains(low, "authentication failed") || strings.Contains(low, "invalid username") || strings.Contains(low, "403") || strings.Contains(low, "permission"):
-		return errf(Failed, "GitHub refused the token: it needs write access to this repository's contents")
+		return Errf(CodeCopyDenied, "GitHub refused the token: it needs write access to this repository's contents")
 	case strings.Contains(low, "not found"):
-		return errf(Failed, "GitHub has no such repository, or the token can't see it")
+		return Errf(CodeCopyNoRepo, "GitHub has no such repository, or the token can't see it")
 	case strings.Contains(low, "could not resolve") || strings.Contains(low, "failed to connect") || strings.Contains(low, "timed out"):
-		return errf(Failed, "GitHub couldn't be reached")
+		return Errf(CodeCopyReach, "GitHub couldn't be reached")
 	}
-	return errf(Failed, "git couldn't push to GitHub (the gateway's log has git's words)")
+	return Errf(CodeCopy, "git couldn't push to GitHub (the gateway's log has git's words)")
 }

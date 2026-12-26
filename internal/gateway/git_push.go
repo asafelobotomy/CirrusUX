@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -79,9 +80,9 @@ func (s *Server) gitServeConfig(denyRewrite bool) []string {
 const maxPushNamed = 6
 
 // pushSummary says what a push did, from what it asked for and where the
-// branches and tags are now: "main, new tag v1.2". Empty when that can't
-// be told.
-func (s *Server) pushSummary(ctx context.Context, repo string, head githost.PushHead) string {
+// branches and tags are now: "main, new tag v1.2". refused is the code of
+// each one git refused. Empty when it can't be told.
+func (s *Server) pushSummary(ctx context.Context, repo string, head githost.PushHead, refused map[string]githost.Code) string {
 	if !head.OK || len(head.Commands) == 0 {
 		return ""
 	}
@@ -107,7 +108,11 @@ func (s *Server) pushSummary(ctx context.Context, repo string, head githost.Push
 		case c.Deletes() && !there:
 			parts = append(parts, "deleted "+kind+" "+name)
 		case c.Deletes() || now != c.New:
-			parts = append(parts, name+" (refused)")
+			why := " (refused)"
+			if code := refused[c.Ref]; code != "" {
+				why = " (refused, " + string(code) + ")"
+			}
+			parts = append(parts, name+why)
 		case c.Creates():
 			parts = append(parts, "new "+kind+" "+name)
 		case kind == "tag":
@@ -121,13 +126,59 @@ func (s *Server) pushSummary(ctx context.Context, repo string, head githost.Push
 	return strings.Join(parts, ", ")
 }
 
-// protectLabel is the Changelog's words for a protection choice.
-func protectLabel(mode string) string {
-	switch mode {
-	case githost.ProtectAll:
-		return "Stopped pushes from rewriting any branch"
-	case githost.ProtectOff:
-		return "Let pushes rewrite every branch"
+// refusePush answers a push that would move or delete protected tags,
+// in git's own words for a refused change, so the client shows which
+// tag and why. Nothing of the push is kept: git never sees it. It
+// returns what to write in the Changelog.
+func refusePush(w http.ResponseWriter, body io.Reader, repo string, head githost.PushHead, tags []string, unreadable bool) string {
+	_, _ = io.Copy(io.Discard, body) // the client reads the answer only after sending it all
+	if unreadable {
+		gitError(w, githost.Errf(githost.CodeTagsUnread, "Tags are protected in %s, and this push couldn't be checked against them", repo))
+		return "Refused a push to " + repo + " that couldn't be checked against its protected tags (" + string(githost.CodeTagsUnread) + ")"
 	}
-	return "Stopped pushes from rewriting the default branch"
+	var report bytes.Buffer
+	report.WriteString(pktLine("unpack ok\n"))
+	for _, c := range head.Commands {
+		why := "not done: the same push changes a protected tag"
+		if slices.Contains(tags, c.Ref) {
+			why = "this tag is protected: a push can't move or delete it (" + string(githost.CodeTagProtected) + ")"
+		}
+		report.WriteString(pktLine("ng " + c.Ref + " " + why + "\n"))
+	}
+	report.WriteString("0000")
+	out := report.Bytes()
+	if head.Can("side-band-64k") || head.Can("side-band") {
+		var banded bytes.Buffer
+		for len(out) > 0 {
+			n := min(len(out), 900)
+			banded.WriteString(pktLine("\x01" + string(out[:n])))
+			out = out[n:]
+		}
+		banded.WriteString("0000")
+		out = banded.Bytes()
+	}
+	w.Header().Set("Content-Type", "application/x-git-receive-pack-result")
+	w.Header().Set("Cache-Control", "no-cache")
+	if head.Can("report-status") || head.Can("report-status-v2") {
+		_, _ = w.Write(out)
+	}
+	return "Pushed to " + repo + ": " + shortRefs(tags) + " (refused, " + string(githost.CodeTagProtected) + ")"
+}
+
+// protectionWords says a repository's protection in the Changelog's
+// words. tags is empty when only the branches' choice is being set.
+func protectionWords(mode, tags string) string {
+	words := map[string]string{
+		githost.ProtectDefault: "the default branch can't be rewritten",
+		githost.ProtectAll:     "no branch can be rewritten",
+		githost.ProtectOff:     "any branch can be rewritten",
+	}[mode]
+	if t := map[string]string{
+		githost.TagsVersions: "version tags can't be moved or deleted",
+		githost.TagsAll:      "no tag can be moved or deleted",
+		githost.TagsOff:      "any tag can be moved or deleted",
+	}[tags]; t != "" {
+		words += "; " + t
+	}
+	return words
 }

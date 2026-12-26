@@ -18,8 +18,10 @@
   --sleep-soft: color-mix(in oklab, var(--sleep) 18%, transparent);
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --press: color-mix(in oklab, var(--text) 10%, transparent);
-  --radius-sm: calc(var(--radius) * 0.55);
-  --radius-lg: calc(var(--radius) * 1.4);
+  --info-soft: color-mix(in oklab, var(--info) 14%, transparent);
+  --neutral-soft: color-mix(in oklab, var(--text) 7%, transparent);
+  --radius-sm: calc(var(--radius) * 0.72);
+  --radius-lg: calc(var(--radius) * 1.15);
 }
 
 :root {
@@ -60,6 +62,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-feature-settings: 'cv11', 'ss01';
+  font-size: 0.934rem;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   transition: background-color var(--dur-3) var(--ease), color var(--dur-3) var(--ease);

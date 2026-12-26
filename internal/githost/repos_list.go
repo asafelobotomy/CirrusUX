@@ -133,7 +133,7 @@ func (h *Host) Info(ctx context.Context, name string) (Repo, error) {
 	if err != nil {
 		return Repo{}, err
 	}
-	r := Repo{Summary: s, Branches: []Branch{}, Tags: []Tag{}, Protect: h.protect(ctx, h.path(name))}
+	r := Repo{Summary: s, Branches: []Branch{}, Tags: []Tag{}, Protect: h.protect(ctx, h.path(name)), ProtectTags: h.protectTags(ctx, h.path(name))}
 	out, err := h.run(ctx, h.path(name), refsLimit, "for-each-ref", "--sort=-committerdate",
 		"--format=%(refname:short)%00%(objectname)%00%(committerdate:unix)%00%(subject)", "refs/heads")
 	if err != nil {
@@ -205,7 +205,7 @@ func (h *Host) SetDefaultBranch(ctx context.Context, name, branch string) (strin
 	defer unlock()
 	p := h.path(name)
 	if _, err := h.run(ctx, p, 4096, "rev-parse", "--verify", "--quiet", "--end-of-options", "refs/heads/"+branch); err != nil {
-		return "", errf(NotFound, "There's no branch called %s in %s", branch, name)
+		return "", Errf(CodeNoRef, "There's no branch called %s in %s", branch, name)
 	}
 	out, err := h.run(ctx, p, 4096, "symbolic-ref", "--short", "HEAD")
 	if err != nil {

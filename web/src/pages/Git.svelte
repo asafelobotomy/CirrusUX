@@ -1,32 +1,81 @@
 <script lang="ts">
-  // Git hosting: repositories kept by the gateway, cloned and pushed over
-  // HTTPS, browsed here. #/git lists them; #/git/<name>/... shows one.
-  import '../lib/git/git.css';
+  // Repositories, kept by the gateway and browsed here. #/git lists them;
+  // #/git/<name>/... shows one, #/git/-/errors what an error code means.
+  import { onMount } from 'svelte';
+  import Button from '../lib/components/Button.svelte';
+  import PageHead from '../lib/components/PageHead.svelte';
   import { ui } from '../lib/state/ui.svelte';
   import { mode } from '../lib/api.svelte';
   import { parseGitRoute } from '../lib/git/diff';
+  import { listRepos, type RepoSummary } from '../lib/git/api';
+  import { activity, loadActivity, today } from '../lib/git/activity.svelte';
+  import { loadAllBuilds } from '../lib/git/allBuilds.svelte';
+  import { countWords, figures, plural, span } from '../lib/git/people';
+  import { gitData } from '../lib/git/state.svelte';
+  import { codeHref, codeRoute } from '../lib/git/codes';
+  import CodeText from '../lib/git/CodeText.svelte';
+  import CommitCalendar from '../lib/git/CommitCalendar.svelte';
+  import ErrorCodes from '../lib/git/ErrorCodes.svelte';
+  import NewRepoDialog from '../lib/git/NewRepoDialog.svelte';
+  import ProfileStrip from '../lib/git/ProfileStrip.svelte';
   import RepoList from '../lib/git/RepoList.svelte';
+  import RepoView from '../lib/git/RepoView.svelte';
   import Tokens from '../lib/git/Tokens.svelte';
   import Trash from '../lib/git/Trash.svelte';
-  import RepoView from '../lib/git/RepoView.svelte';
+  import { Download, Info, Plus } from '../lib/icons';
 
+  const code = $derived(codeRoute(ui.sub));
   const route = $derived(parseGitRoute(ui.sub));
+  const front = $derived(mode.git && code === null && !route.repo);
+  let dialog = $state<'create' | 'import' | null>(null);
+  let list = $state<RepoSummary[] | null>(null);
+  let error = $state('');
+
+  $effect(() => {
+    void gitData.v;
+    if (!front) return;
+    listRepos().then((l) => ((list = l), (error = '')), (e: Error) => (error = e.message));
+    void loadActivity();
+    void loadAllBuilds();
+  });
+  // A build can finish while the page is open.
+  onMount(() => {
+    const t = setInterval(() => front && document.visibilityState === 'visible' && void loadAllBuilds(), 30_000);
+    return () => clearInterval(t);
+  });
+
+  const everyone = $derived(activity.data ? figures(activity.data.days, span(today()).from, today(), today(), false) : null);
+  const mine = $derived(activity.data ? figures(activity.data.days, span(today()).from, today(), today(), true) : null);
+  const title = $derived(
+    !list ? 'Repositories' : countWords(list.length, 'repository', 'repositories') + (list.length === 0 ? ' yet' : everyone?.year ? `, ${plural(everyone.year, 'commit')} this year` : ''),
+  );
 </script>
 
-<div class="gx">
-  {#if !mode.git}
-    <p class="muted">Git hosting is off. Set <code>CIRRUS_GIT=1</code> in the gateway's settings to turn it on (docs/GIT.md).</p>
-  {:else if route.repo}
-    {#key route.repo}<RepoView {route} />{/key}
-  {:else}
-    <div class="stack">
-      <RepoList />
-      <Tokens />
-      <Trash />
-    </div>
-  {/if}
-</div>
+{#if code !== null}
+  <ErrorCodes {code} />
+{:else if !mode.git}
+  <PageHead title="Git hosting is off">Set <code>CIRRUS_GIT=1</code> in the gateway's settings to keep repositories here (docs/GIT.md).</PageHead>
+{:else if route.repo}
+  {#key route.repo}<RepoView {route} />{/key}
+{:else}
+  <div class="c-page">
+    <PageHead {title} lede="Clone, push and pull them like any Git remote.{mode.setup === 'split' ? ` Builds run on ${mode.server} when it is awake.` : ''}">
+      {#snippet actions()}
+        <Button onclick={() => (dialog = 'import')}>{#snippet icon()}<Download />{/snippet}Bring in from GitHub</Button>
+        <Button variant="primary" onclick={() => (dialog = 'create')}>{#snippet icon()}<Plus />{/snippet}New repository</Button>
+      {/snippet}
+    </PageHead>
+    {#if activity.data && mine}
+      <ProfileStrip f={mine} />
+      {#if list?.some((r) => !r.empty)}<CommitCalendar data={activity.data} />{/if}
+    {:else if activity.error}
+      <p class="c-warn">Couldn't count the commits: <CodeText text={activity.error} /></p>
+    {/if}
+    <RepoList {list} {error} />
+    <Tokens />
+    <Trash />
+    <p class="c-note"><Info /><span>Got a message with a code such as <code>CG-301</code>? <a href={codeHref()}>Error codes</a> says what each one means and what to do.</span></p>
+  </div>
+{/if}
 
-<style>
-  .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-</style>
+<NewRepoDialog bind:kind={dialog} />

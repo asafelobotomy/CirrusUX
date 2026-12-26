@@ -18,7 +18,7 @@ func tryGit(t *testing.T, dir string, args ...string) (string, bool) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+t.TempDir(), "GIT_TERMINAL_PROMPT=0",
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+foregroundGit(t, t.TempDir()), "GIT_TERMINAL_PROMPT=0",
 		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com")
 	out, err := cmd.CombinedOutput()
 	return string(out), err == nil
@@ -26,9 +26,9 @@ func tryGit(t *testing.T, dir string, args ...string) (string, bool) {
 
 // pushedRepo is a served repository with two commits on main and a clone
 // of it to push from.
-func pushedRepo(t *testing.T) (s *Server, work, remote string) {
+func pushedRepo(t *testing.T, tweak ...func(*Config)) (s *Server, work, remote string) {
 	t.Helper()
-	s, h := newGitServer(t, func(c *Config) { c.Dev = true })
+	s, h := newGitServer(t, append(tweak, func(c *Config) { c.Dev = true })...)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	if err := s.git.Create(t.Context(), "notes", ""); err != nil {
@@ -60,7 +60,7 @@ func TestGitProtectedBranches(t *testing.T) {
 	if ok || !strings.Contains(out, "non-fast-forward") {
 		t.Fatalf("a forced push to main went through: %s", out)
 	}
-	if got := lastAudit(s).What; got != "Pushed to notes: main (refused)" {
+	if got := lastAudit(s).What; got != "Pushed to notes: main (refused, CG-201)" {
 		t.Errorf("audit: %q", got)
 	}
 	if _, ok := tryGit(t, work, "push", "--force", remote, first+":refs/heads/side"); !ok {

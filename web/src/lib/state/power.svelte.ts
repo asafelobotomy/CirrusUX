@@ -1,6 +1,6 @@
 // Power state shown in the UI (PLAN §3.1): set from the gateway in live mode
 // (sync.svelte.ts), simulated in demo mode.
-import { at, clock, now } from '../time.svelte';
+import { at, clock, fmtDuration, now } from '../time.svelte';
 import { live } from './live.svelte';
 import { mode, sleeps } from '../api.svelte';
 
@@ -60,6 +60,14 @@ export function sleepsInMs(): number | null {
   const graceEnd = power.since.getTime() + live.idle.graceMin * 60_000;
   const idleEnd = power.lastActivity.getTime() + live.idle.idleMin * 60_000;
   return Math.max(graceEnd, idleEnd) - t;
+}
+
+/** The state in a few words, with what comes next: "Awake · sleeps in about 18 min". */
+export function powerLine(): string {
+  const s = sleepsInMs();
+  if (power.state === 'awake') return `${powerLabel('awake')}${s !== null ? ` · sleeps in about ${fmtDuration(s)}` : sleeps() && power.reasons.length ? ' · in use' : sleeps() && power.stayAwakeUntil ? ' · kept awake' : ''}`;
+  if (power.state === 'asleep' && power.since.getTime() > 0) return `Asleep for ${fmtDuration(clock.now - power.since.getTime())}`;
+  return power.state === 'waking' ? 'Waking…' : powerLabel(power.state);
 }
 
 let wakeTimer: ReturnType<typeof setTimeout> | undefined;

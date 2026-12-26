@@ -52,6 +52,7 @@ const files: Record<string, string> = {
 
 const tokens: GitToken[] = [
   { id: 'a1b2c3d4e5f60718', name: 'Laptop', owner: 'you', scope: 'read-write', created: ago(20), lastUsed: ago(1) },
+  { id: 'b1b2c3d4e5f60718', name: 'Deploy box', owner: 'you', scope: 'read', created: ago(60), lastUsed: ago(20), repo: 'website' },
 ];
 
 const find = (name: string): Repo => {
@@ -69,6 +70,16 @@ export async function getTree(name: string, path: string): Promise<Tree> {
   if (name !== 'notes') return { commit: r.branches[0].commit, empty: false, entries: [{ name: 'index.html', type: 'file', size: 2048, mode: '100644' }] };
   if (path in files) throw new ApiError(400, `${path} is a file`);
   return { commit: sha(3), empty: false, entries: trees[path] ?? [] };
+}
+
+export async function getLast(name: string, path: string): Promise<Record<string, { sha: string; subject: string; time: string }>> {
+  if (name !== 'notes') {
+    const b = find(name).branches[0];
+    return b ? { 'index.html': { sha: b.commit, subject: b.subject, time: b.time } } : {};
+  }
+  const of = (c: Commit) => ({ sha: c.sha, subject: c.subject, time: c.time });
+  const [packing, bread, first] = notesCommits.map(of);
+  return path === 'recipes' ? { 'bread.md': bread } : { recipes: bread, 'README.md': first, 'packing-list.md': packing };
 }
 
 export async function getBlob(name: string, path: string): Promise<Blob> {
@@ -105,8 +116,10 @@ export async function getCommit(name: string, id: string): Promise<CommitDetail>
 export const listTrash = async (): Promise<Trashed[]> => [{ id: 'old-scripts-20261020-091500', name: 'old-scripts', deletedAt: ago(18), size: 51_200 }];
 export const listTokens = async (): Promise<GitToken[]> => tokens;
 
-export async function createToken(name: string, scope: GitToken['scope']): Promise<{ token: GitToken; secret: string }> {
+export async function createToken(name: string, scope: GitToken['scope'], repo = '', days = 0): Promise<{ token: GitToken; secret: string }> {
   const token: GitToken = { id: Math.random().toString(16).slice(2, 18), name, owner: 'you', scope, created: new Date().toISOString() };
+  if (repo) token.repo = repo;
+  if (days) token.expires = new Date(Date.now() + days * 86_400_000).toISOString();
   tokens.push(token);
   return { token, secret: 'cxg_demo' + 'x'.repeat(48) };
 }

@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -30,7 +29,7 @@ func checkGitRef(key string) func(gitArgs, *snapshot.Snapshot) error {
 			return err
 		}
 		if v := a[key]; v == "" || strings.HasPrefix(v, "-") {
-			return fmt.Errorf("pick a %s", key)
+			return githost.Errf(githost.CodeRefName, "Pick a %s", key)
 		}
 		return nil
 	}
@@ -38,7 +37,7 @@ func checkGitRef(key string) func(gitArgs, *snapshot.Snapshot) error {
 
 func checkGitTrash(a gitArgs, _ *snapshot.Snapshot) error {
 	if githost.TrashName(a["trash"]) == "" {
-		return errors.New("pick a deleted repository")
+		return githost.Errf(githost.CodeNoTrash, "Pick a deleted repository")
 	}
 	return nil
 }
@@ -63,20 +62,28 @@ var gitActionSpecs = map[string]actionSpec{
 		label: func(a gitArgs) string { return "Created repository " + a["name"] },
 		check: checkGitName,
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
-			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, s.git.Create(ctx, a["name"], a["description"])
+			err := s.git.Create(ctx, a["name"], a["description"])
+			if err == nil {
+				s.gitTokens.dropRepo(a["name"]) // tokens of an earlier repository of this name
+			}
+			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, err
 		},
 	},
 	"git_import": {
 		label: func(a gitArgs) string { return "Imported " + cleanURL(a["url"]) + " as repository " + a["name"] },
 		check: func(a gitArgs, snap *snapshot.Snapshot) error {
 			if a["url"] == "" {
-				return errors.New("give the address to import from")
+				return githost.Errf(githost.CodeImportAddress, "Give the address to import from")
 			}
 			return checkGitName(a, snap)
 		},
 		localTimeout: 30 * time.Minute,
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
-			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, s.git.Import(ctx, a["name"], a["url"])
+			err := s.git.Import(ctx, a["name"], a["url"])
+			if err == nil {
+				s.gitTokens.dropRepo(a["name"])
+			}
+			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, err
 		},
 	},
 	"git_rename": {
@@ -93,6 +100,9 @@ var gitActionSpecs = map[string]actionSpec{
 				s.buildSettings.rename(a["name"], a["to"])
 				s.secrets.rename(a["name"], a["to"])
 				s.mirror.rename(a["name"], a["to"])
+			}
+			if err == nil {
+				s.gitTokens.renameRepo(a["name"], a["to"])
 			}
 			return gitUndo("git_rename", gitArgs{"name": a["to"], "to": a["name"]}), nil, err
 		},
@@ -143,16 +153,27 @@ var gitActionSpecs = map[string]actionSpec{
 		},
 	},
 	"git_protect": {
-		label: func(a gitArgs) string { return protectLabel(a["mode"]) + " in " + a["name"] },
+		label: func(a gitArgs) string {
+			return "Protection in " + a["name"] + ": " + protectionWords(a["mode"], a["tags"])
+		},
 		check: func(a gitArgs, _ *snapshot.Snapshot) error {
 			if err := githost.ValidName(a["name"]); err != nil {
 				return err
 			}
+			if a["tags"] != "" {
+				if err := githost.ValidProtectTags(a["tags"]); err != nil {
+					return err
+				}
+			}
 			return githost.ValidProtect(a["mode"])
 		},
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
-			old, err := s.git.SetProtect(ctx, a["name"], a["mode"])
-			return gitUndo("git_protect", gitArgs{"name": a["name"], "mode": old}), nil, err
+			undo := gitArgs{"name": a["name"]}
+			var err error
+			if undo["mode"], err = s.git.SetProtect(ctx, a["name"], a["mode"]); err == nil && a["tags"] != "" {
+				undo["tags"], err = s.git.SetProtectTags(ctx, a["name"], a["tags"])
+			}
+			return gitUndo("git_protect", undo), nil, err
 		},
 	},
 	"git_branch_delete": {
@@ -196,7 +217,7 @@ func init() {
 // postLocal starts a local action and answers as postAction does.
 func (s *Server) postLocal(w http.ResponseWriter, r *http.Request, req ActionReq, spec actionSpec) {
 	if s.git == nil && strings.HasPrefix(req.Action, "git_") {
-		http.Error(w, "Git hosting is off", http.StatusNotFound)
+		gitError(w, errGitOff())
 		return
 	}
 	// The stored command (shown by /api/actions) never holds a password
@@ -215,9 +236,8 @@ func (s *Server) postLocal(w http.ResponseWriter, r *http.Request, req ActionReq
 }
 
 // runLocal runs a local action and records its result. c is the command as
-// it was queued; if it has dropped out of the queue by the time the
-// action ends, the result is recorded from this copy so the change is
-// still logged.
+// it was queued; it may have dropped out of the queue by the time the
+// action ends, so the result is recorded from this copy.
 func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 	limit := spec.localTimeout
 	if limit == 0 {
@@ -229,24 +249,37 @@ func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 	msg := ""
 	if err != nil {
 		undo = nil
-		var e *githost.Error
 		var le localErr
-		if errors.As(err, &e) {
-			msg = e.Msg
-		} else if errors.As(err, &le) {
+		if errors.As(err, &le) {
 			msg = string(le)
 		} else {
-			slog.Error("git action", "err", err)
-			msg = "git failed"
+			e := gitCoded(err)
+			msg = e.Error()
+			slog.Info("git action failed", "action", c.Action, "code", e.Code, "msg", e.Msg)
 		}
 	}
-	done, ok := s.queue.CompleteLocal(c.ID, err == nil, out, msg, undo)
-	if !ok {
-		done = c
-		done.Output, done.Error, done.Undo, done.State = out, msg, undo, "done"
-		if err != nil {
-			done.State = "failed"
-		}
+	c.Output, c.Error, c.Undo, c.State = out, msg, undo, "done"
+	if err != nil {
+		c.State = "failed"
+	} else {
+		s.keepRepoOwner(c.Who, c.Action, args)
 	}
-	s.recordCommand(done)
+	// Written down first: whoever is told it's done finds it in Activity.
+	s.recordCommand(c)
+	s.queue.CompleteLocal(c.ID, err == nil, out, msg, undo)
+}
+
+// keepRepoOwner notes who made a repository, for people who may only
+// change their own.
+func (s *Server) keepRepoOwner(who, action string, args gitArgs) {
+	var err error
+	switch action {
+	case "git_create", "git_import":
+		err = s.people.MadeRepo(who, args["name"])
+	case "git_rename":
+		err = s.people.RenamedRepo(args["name"], args["to"])
+	}
+	if err != nil {
+		slog.Warn("who made a repository wasn't saved", "err", err)
+	}
 }

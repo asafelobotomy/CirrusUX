@@ -193,7 +193,7 @@ func TestReleasePublishedWithASignedRecord(t *testing.T) {
 	run := p.finishByHand("v1.0.0", "release", kept)
 	waitFor(t, "the release's answer", func() bool { return get(run.ID).Release != nil })
 	got := get(run.ID)
-	if !got.Tag || !got.Record || !strings.Contains(got.Release.Error, "copies to GitHub are off") || fake.asked != nil {
+	if !got.Tag || !got.Record || !strings.Contains(got.Release.Error, "(CG-530)") || fake.asked != nil {
 		t.Fatalf("with copying off: %+v %+v", got, got.Release)
 	}
 	record := do(p.h, "GET", "/api/git/builds/"+run.ID+"/record", "", owner).Body.Bytes()

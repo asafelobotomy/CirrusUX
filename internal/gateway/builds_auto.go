@@ -117,7 +117,7 @@ func (s *Server) buildSettingsGet(w http.ResponseWriter, r *http.Request) {
 // logged like any change, with the old settings as its undo.
 func buildSettingsAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string, error) {
 	if !s.git.Exists(a["name"]) {
-		return nil, nil, localErr("There's no repository called " + a["name"])
+		return nil, nil, errNoRepo(a["name"])
 	}
 	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes", OnSchedule: a["on_schedule"] == "yes", TagFrom: a["tag_from"]})
 	return gitUndo("git_build_settings", gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake), "on_schedule": yesNo(old.OnSchedule), "tag_from": old.TagFrom}), nil, err

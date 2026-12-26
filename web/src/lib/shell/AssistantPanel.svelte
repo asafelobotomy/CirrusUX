@@ -3,10 +3,11 @@
   import { fly, fade } from 'svelte/transition';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
-  import { chat, askAssistant, suggestions } from '../state/assistant.svelte';
+  import IconTile from '../components/IconTile.svelte';
+  import { chat, askAssistant, suggestions, toolName } from '../state/assistant.svelte';
   import { ui, assistantModal } from '../state/ui.svelte';
   import { mode, sleeps } from '../api.svelte';
-  import { Database, Lock, Send, Sparkles, X, WandSparkles } from '../icons';
+  import { CornerDownLeft, Database, Sparkles, X } from '../icons';
 
   let q = $state('');
   let input = $state<HTMLInputElement>();
@@ -50,18 +51,18 @@
 
 {#if ui.assistantOpen}
   <div class="scrim" transition:fade={{ duration: 150 }} onclick={() => (ui.assistantOpen = false)} aria-hidden="true"></div>
-  <aside class="panel" role={modal ? 'dialog' : 'complementary'} aria-modal={modal ? 'true' : undefined} transition:fly={{ x: 40, duration: 220 }} aria-label="{mode.assistant.name}, the assistant">
+  <aside class="panel" role={modal ? 'dialog' : 'complementary'} aria-modal={modal ? 'true' : undefined} transition:fly={{ x: 40, duration: 220 }} aria-label="Assistant">
     <header>
-      <span class="title"><span class="mark"><Sparkles size={16} /></span>{mode.assistant.name}</span>
+      <h2 class="title"><Sparkles size={17} />{mode.assistant.name}</h2>
       <Button variant="ghost" size="sm" aria-label="Close {mode.assistant.name}" onclick={() => (ui.assistantOpen = false)}>{#snippet icon()}<X />{/snippet}</Button>
     </header>
 
     <div class="msgs" bind:this={scroller} aria-live="polite">
       {#if !chat.messages.length}
         <div class="intro">
-          <span class="big"><Sparkles size={26} /></span>
-          <h2>Ask about {mode.server}</h2>
-          <p class="muted">{mode.assistant.name} reads the panel's cached snapshot{sleeps() ? ", so asking doesn't wake the server" : ''}. It can suggest actions, but nothing runs until you confirm.</p>
+          <IconTile size={44}><Sparkles /></IconTile>
+          <h3>Ask about {mode.server}</h3>
+          <p class="muted">It reads the panel's last report{sleeps() ? ", so asking doesn't wake the server" : ''}. It can suggest something to do, and nothing runs until you confirm it.</p>
           <div class="sugg">
             {#each starters as s}<button onclick={() => submit(s)}>{s}</button>{/each}
           </div>
@@ -69,17 +70,20 @@
       {/if}
       {#each chat.messages as m}
         <div class="msg {m.role}">
+          <p class:c-bad={m.error}>{m.text}</p>
           {#if m.role === 'assistant' && (m.tools?.length || m.cached)}
             <div class="meta">
-              {#if m.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}from cache · server not woken</Badge>{/if}
-              {#each m.tools ?? [] as t}<code class="tool">{t}</code>{/each}
+              {#if m.tools?.length}<span class="c-eyebrow">Looked at</span>{#each m.tools as t}<Badge>{toolName(t)}</Badge>{/each}{/if}
+              {#if m.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}Last report, server not woken</Badge>{/if}
             </div>
           {/if}
-          <p>{m.text}</p>
           {#if m.proposal}
             <div class="prop">
-              <span class="muted"><WandSparkles size={14} /> Suggested action</span>
-              <Button size="sm" variant="primary" onclick={() => m.proposal?.run()}>{m.proposal.label}…</Button>
+              <strong>{m.proposal.label}</strong>
+              <div class="c-row">
+                <Button size="sm" variant="primary" onclick={() => m.proposal?.run()}>Review and confirm…</Button>
+                <Button size="sm" variant="ghost" onclick={() => (m.proposal = undefined)}>Not now</Button>
+              </div>
             </div>
           {/if}
         </div>
@@ -88,10 +92,10 @@
     </div>
 
     <form onsubmit={(e) => { e.preventDefault(); submit(); }}>
-      <input bind:this={input} bind:value={q} placeholder="Ask anything about the server…" aria-label="Message {mode.assistant.name}" />
-      <Button variant="primary" aria-label="Send" type="submit" disabled={!q.trim() || chat.thinking}>{#snippet icon()}<Send />{/snippet}</Button>
+      <input bind:this={input} bind:value={q} placeholder="Ask about {mode.server}" aria-label="Ask about {mode.server}" />
+      <button class="send" aria-label="Send" type="submit" disabled={!q.trim() || chat.thinking}><CornerDownLeft size={16} /></button>
     </form>
-    <p class="policy faint"><Lock size={12} /> Summaries only · IPs, MACs and paths masked · no secrets ever sent</p>
+    <p class="policy">It reads summaries only, with addresses and paths masked. Anything that changes the server comes back to you to confirm.</p>
   </aside>
 {/if}
 
@@ -105,29 +109,27 @@
     box-shadow: -30px 0 80px -40px rgb(0 0 0 / 0.6);
   }
   header { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--border); }
-  .title { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; }
-  .mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--accent); color: var(--on-accent); }
+  .title { display: inline-flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 600; }
+  .title > :global(svg) { color: var(--accent); }
   .msgs { flex: 1; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-  .intro { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin: auto 0; padding: 12px; }
-  .big { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: var(--accent-soft); color: var(--accent); }
-  .intro h2 { font-size: 1.15rem; }
-  .intro p { font-size: 0.9rem; }
+  .intro { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .intro h3 { font-size: 1.134rem; font-weight: 600; }
   .sugg { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 8px; }
   .sugg button { text-align: left; border: 1px solid var(--border); background: var(--surface-2); padding: 9px 12px; border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--text-muted); }
   .sugg button:hover { border-color: var(--accent-line); color: var(--text); }
-  .msg { max-width: 92%; font-size: 0.93rem; line-height: 1.5; }
-  .msg.user { align-self: flex-end; background: var(--accent); color: var(--on-accent); padding: 9px 13px; border-radius: 16px 16px 4px 16px; }
-  .msg.assistant { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); padding: 11px 13px; border-radius: 16px 16px 16px 4px; }
-  .meta { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
-  .tool { font-size: 0.72rem; padding: 1px 6px; border-radius: 5px; background: var(--surface-3); color: var(--text-muted); }
-  .prop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); flex-wrap: wrap; }
-  .prop span { display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; }
-  .typing { display: flex; gap: 4px; padding: 14px 16px; }
+  .msg { display: flex; flex-direction: column; gap: 10px; font-size: 0.967rem; line-height: 1.5; }
+  .msg p { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.user { align-self: flex-end; max-width: 88%; background: var(--accent-soft); padding: 9px 13px; border-radius: 14px 14px 4px 14px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .prop { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface-2); }
+  .msg.typing { flex-direction: row; gap: 4px; padding: 14px 16px; }
   .typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); animation: b 1s infinite ease-in-out; }
   .typing span:nth-child(2) { animation-delay: 0.15s; } .typing span:nth-child(3) { animation-delay: 0.3s; }
   @keyframes b { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-  form { display: flex; gap: 8px; padding: 12px 14px 6px; border-top: 1px solid var(--border); }
-  form input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-2); }
-  form input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .policy { display: flex; align-items: center; gap: 5px; padding: 0 16px calc(10px + env(safe-area-inset-bottom)); font-size: 0.72rem; }
+  form { display: flex; align-items: center; gap: 6px; margin: 12px 16px 0; padding: 4px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--bg); }
+  form:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  form input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 0; background: none; outline: none; color: var(--text); font: inherit; }
+  .send { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); }
+  .send:disabled { opacity: 0.5; }
+  .policy { padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); font-size: 0.834rem; line-height: 1.45; color: var(--text-faint); }
 </style>

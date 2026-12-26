@@ -5,21 +5,21 @@ package gateway
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"log/slog"
 	"mime"
 	"net/http"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"cirrusux/internal/assistant"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 	"cirrusux/internal/registry"
 	"cirrusux/internal/snapshot"
 	"cirrusux/internal/version"
@@ -46,6 +46,8 @@ type Server struct {
 	previewClient *http.Client
 	// git is Git hosting, nil when off (docs/GIT.md).
 	git       *githost.Host
+	files     *fileStore
+	gitPeople *gitPeople
 	gitTokens *gitTokenStore
 	// builds are Git hosting's builds (builds.go), nil when it is off.
 	builds *buildStore
@@ -79,6 +81,11 @@ type Server struct {
 	termCmd func(kind, user string) []string
 	// local signs people in on the local address (local.go); nil when off.
 	local *localAuth
+	// people are the accounts and what each may do (may.go).
+	people *people.Store
+	// tailscaleStatus asks this machine's Tailscale who is on the tailnet;
+	// tests replace it, and development mode has none.
+	tailscaleStatus func(context.Context) ([]byte, error)
 }
 
 // baseContext is the server's own lifetime, for work no request owns.
@@ -101,13 +108,15 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	s.previewClient = newPreviewClient(cfg.StorePreviewPrivate)
 	s.newReleaseDefaults()
+	s.files = openFiles(filepath.Join(cfg.DataDir, "file-transfers.json"))
 	s.warnOpenHosts()
 	if cfg.TZ != nil {
 		s.zone = cfg.TZ
 		store.zone = cfg.TZ
 	}
-	if cfg.Local.On() {
-		s.local = newLocalAuth(cfg.Local, cfg.DataDir)
+	s.openPeople()
+	if !cfg.Dev {
+		s.tailscaleStatus = tailscaleStatus
 	}
 	if cfg.AssistantEnabled() {
 		a := cfg.Assistant
@@ -116,10 +125,11 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	if cfg.Git {
 		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
 		if err != nil {
-			slog.Error("git hosting is off", "err", err)
+			slog.Error("git hosting is off", "code", githost.CodeOff, "err", err)
 		} else {
 			h.AllowPrivateImport = cfg.GitImportPrivate
 			s.git, s.gitTokens = h, openGitTokens(filepath.Join(cfg.DataDir, "git-tokens.json"))
+			s.gitPeople = openGitPeople(filepath.Join(cfg.DataDir, "git-people.json"))
 			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
@@ -134,7 +144,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /agent/commands", s.agentOnly(s.agentCommands))
 	mux.HandleFunc("POST /agent/results", s.agentOnly(s.agentResults))
 
-	api := http.NewServeMux()
+	apiMux := http.NewServeMux()
+	api := routes{apiMux, s} // each route behind what may.go says it needs
 	api.HandleFunc("GET /api/me", s.me)
 	api.HandleFunc("GET /api/state", s.state)
 	api.HandleFunc("POST /api/wake", s.wake)
@@ -159,9 +170,11 @@ func (s *Server) Handler() http.Handler {
 	s.gitRoutes(api)
 	s.terminalRoutes(api)
 	s.buildRoutes(mux, api)
+	s.fileRoutes(mux, api)
+	s.peopleRoutes(api)
 	// Everything that believes an identity header first checks the name it
 	// was asked for (hosts.go); /agent/ has its own token instead.
-	mux.Handle("/api/", s.hostGate(s.auth(api)))
+	mux.Handle("/api/", s.hostGate(s.auth(apiMux)))
 	if s.git != nil {
 		mux.Handle("/git/", s.hostGate(http.HandlerFunc(s.gitHTTP)))
 	}
@@ -182,47 +195,13 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// ---- agent ----
-
-// agentOnly requires the agent's token on /agent/ endpoints.
-func (s *Server) agentOnly(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if subtle.ConstantTimeCompare([]byte(tok), []byte(s.cfg.AgentToken)) != 1 {
-			http.Error(w, "bad token", http.StatusUnauthorized)
-			return
-		}
-		next(w, r)
-	}
-}
-
-func (s *Server) agentSnapshot(w http.ResponseWriter, r *http.Request) {
-	var snap snapshot.Snapshot
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&snap); err != nil || snap.TakenAt.IsZero() {
-		http.Error(w, "bad snapshot", http.StatusBadRequest)
-		return
-	}
-	// Trust the gateway's clock over the agent's for freshness.
-	if d := time.Since(snap.TakenAt); d < -time.Minute || d > time.Minute {
-		slog.Warn("agent clock differs", "by", d.Round(time.Second))
-		snap.TakenAt = time.Now()
-	}
-	s.noteNetReverted(&snap)
-	if err := s.store.SaveSnapshot(snap); err != nil {
-		slog.Error("save snapshot", "err", err)
-		http.Error(w, "store failed", http.StatusInternalServerError)
-		return
-	}
-	s.dispatchBuilds()
-	w.WriteHeader(http.StatusNoContent)
-}
-
 // ---- API ----
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	c := s.cfg
+	a := accessOf(r)
 	writeJSON(w, map[string]any{
-		"user": userOf(r), "dev": c.Dev, "version": version.String(),
+		"user": a.ID, "name": a.Name, "role": a.Role, "may": levelsOf(a), "folders": a.Folders, "cannot": s.refusedTo(a), "dev": c.Dev, "version": version.String(),
 		"server": c.ServerName, "serverHost": c.ServerHost, "gateway": c.GatewayName,
 		"setup": c.Setup, "tz": c.TZName, "wake": s.power.CanWake(), "wakeVia": c.Wake,
 		"assistant": map[string]any{"enabled": c.AssistantEnabled(), "name": c.Assistant.Name},
@@ -230,11 +209,13 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"terminal":  c.Terminal.On,
 		// Signed in with the local address's password: the panel offers to sign out.
 		"local": viaLocal(r),
+		// The panel is for one person, so nothing about others is offered.
+		"onePerson": s.people.One,
 	})
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	snap := s.store.Snapshot()
+	snap := viewFor(accessOf(r), s.store.Snapshot())
 	writeJSON(w, map[string]any{
 		"now":      time.Now(),
 		"power":    s.power.View(time.Now(), snap),
@@ -280,34 +261,11 @@ func (s *Server) record(e AuditEntry) {
 }
 
 func (s *Server) changelog(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.store.RecentAudit(100))
-}
-
-func (s *Server) getUI(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.store.UI())
-}
-
-func (s *Server) putUI(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		BaseVersion int             `json:"baseVersion"`
-		Data        json.RawMessage `json:"data"`
+	n := 100
+	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 {
+		n = min(v, 1000) // the Activity page asks for more than the pages that show the latest few
 	}
-	// Settings and boards only; the wallpaper image has its own endpoint.
-	// The limit still allows a wallpaper inlined by an older version.
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&body); err != nil || !json.Valid(body.Data) {
-		http.Error(w, "bad body", http.StatusBadRequest)
-		return
-	}
-	doc, err := s.store.SaveUI(body.BaseVersion, body.Data)
-	if errors.Is(err, ErrConflict) {
-		writeJSONStatus(w, http.StatusConflict, doc)
-		return
-	}
-	if err != nil {
-		http.Error(w, "save failed", http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, map[string]int{"version": doc.Version})
+	writeJSON(w, s.auditFor(accessOf(r), n))
 }
 
 // ---- static UI ----

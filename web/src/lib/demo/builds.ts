@@ -1,7 +1,7 @@
 // Sample builds for demo mode, shaped like the gateway's answers.
 import { ApiError } from '../api.svelte';
 import { now } from '../time.svelte';
-import type { BuildLog, BuildRun, BuildSettings, SecretInfo } from '../git/builds';
+import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo } from '../git/builds';
 
 const min = 60_000;
 const at = (minsAgo: number) => new Date(now().getTime() - minsAgo * min).toISOString();
@@ -27,11 +27,67 @@ function runs(): BuildRun[] {
         { name: 'test', image: 'node:24', state: 'passed', started: at(60 * 26 - 1), finished: at(60 * 26 - 3), exit: 0 },
         { name: 'build', image: 'node:24', state: 'passed', started: at(60 * 26 - 3), finished: at(60 * 26 - 4), exit: 0 },
       ],
+      artifacts: { files: 1, bytes: 41_200_000 }, artifactsReady: true, record: true,
     },
+    ...older,
   ];
 }
 
+const running: BuildRun = {
+  id: 'b000000000000003', repo: 'website', ref: 'main', commit: sha(13), subject: 'Make the gallery load faster',
+  who: 'you', auto: true, created: at(1.4), state: 'running', started: at(1.2), logSize: 0,
+  steps: [
+    { name: 'install', image: 'node:24', state: 'passed', started: at(1.2), finished: at(0.6), exit: 0 },
+    { name: 'test', image: 'node:24', state: 'running', started: at(0.6) },
+    { name: 'build', image: 'node:24', state: 'waiting' },
+  ],
+};
+
+// Days ago, repository, minutes it took, whether it passed, its subject.
+const older: BuildRun[] = ([
+  [1.6, 'notes', 1, true, 'Add the packing list'], [2.2, 'website', 4, true, 'Tidy the footer'], [4.1, 'website', 4, true, 'Bigger buttons on phones'],
+  [6.3, 'notes', 1, true, 'Recipes: fix the bread timings'], [6.8, 'website', 2, true, 'Weekly link check', 'nightly'], [8.2, 'website', 3, false, 'Try a new font'],
+  [9.1, 'website', 4, true, 'Go back to the old font'], [9.4, 'website', 4, true, 'Update the photo list'], [11.5, 'notes', 1, true, 'Soup, twice'],
+  [13.8, 'website', 2, true, 'Weekly link check', 'nightly'], [40, 'website', 5, true, 'Release 1.0', 'release'],
+] as [number, string, number, boolean, string, string?][]).map(([days, repo, mins, ok, subject, file], i) => {
+  const from = days * 1440;
+  const names = repo === 'notes' ? ['check-links'] : file === 'nightly' ? ['install', 'links'] : ['install', 'test', 'build'];
+  return {
+    id: `c${i.toString(16).padStart(15, '0')}`, repo, ref: file === 'release' ? 'v1.0' : 'main', tag: file === 'release', commit: sha(20 + i), subject,
+    who: file === 'nightly' ? 'The schedule' : 'you', auto: true, file, created: at(from), started: at(from), finished: at(from - mins), state: ok ? 'passed' : 'failed', logSize: 0,
+    steps: names.map((name, n) => {
+      const bad = !ok && name === 'test';
+      const part = mins / names.length;
+      return { name, image: 'node:24', state: bad ? 'failed' : !ok && n > 1 ? 'skipped' : 'passed', started: at(from - n * part), finished: at(from - (n + 1) * part), exit: bad ? 1 : 0 };
+    }),
+  } as BuildRun;
+});
+
+export const listAllBuilds = async (): Promise<BuildRun[]> => [running, ...runs()].map(withSize);
+
+export const listPipelines = async (): Promise<{ pipelines: Pipeline[]; secrets: Record<string, string[]> }> => {
+  const settings = { onPush: true, wake: false, onSchedule: true };
+  return {
+    pipelines: [
+      { repo: 'notes', branch: 'main', name: 'build', steps: ['check-links'], settings },
+      { repo: 'website', branch: 'main', name: 'build', steps: ['install', 'test', 'build'], settings },
+      { repo: 'website', branch: 'main', name: 'nightly', steps: ['install', 'links'], schedule: ['weekly mon 04:00'], next: '2026-11-02T04:00:00Z', settings },
+      { repo: 'website', branch: 'main', name: 'release', steps: ['install', 'test', 'build', 'pack'], tags: ['v*'], release: true, settings },
+    ],
+    secrets: { website: ['DEPLOY_TOKEN'] },
+  };
+};
+
 const LOGS: Record<string, string> = {
+  b000000000000003: `Building website at ${sha(13).slice(0, 12)} (main)
+
+── Step 1 of 3: install (node:24) ──
+$ npm ci
+added 214 packages in 36s
+
+── Step 2 of 3: test (node:24) ──
+$ npm test
+`,
   b000000000000002: `Building website at ${sha(12).slice(0, 12)} (redesign)
 
 ── Step 1 of 3: install (node:24) ──
@@ -64,10 +120,10 @@ built in 52s
 `,
 };
 
-export const listBuilds = async (repo: string): Promise<BuildRun[]> => runs().filter((r) => r.repo === repo).map(withSize);
+export const listBuilds = async (repo: string): Promise<BuildRun[]> => [running, ...runs()].filter((r) => r.repo === repo).map(withSize);
 
 export async function getBuild(id: string): Promise<BuildRun> {
-  const r = runs().find((x) => x.id === id);
+  const r = [running, ...runs()].find((x) => x.id === id);
   if (!r) throw new ApiError(404, 'no such build');
   return withSize(r);
 }
@@ -79,7 +135,7 @@ export async function getBuildLog(id: string, from: number): Promise<BuildLog> {
 
 const withSize = (r: BuildRun): BuildRun => ({ ...r, logSize: (LOGS[r.id] ?? '').length });
 
-export const getBuildSettings = async (_repo: string): Promise<BuildSettings> => ({ onPush: false, wake: false });
+export const getBuildSettings = async (_repo: string): Promise<BuildSettings> => ({ onPush: true, wake: false, onSchedule: true });
 
 export const listSecrets = async (_repo: string): Promise<SecretInfo[]> => [
   { name: 'DEPLOY_TOKEN', updated: new Date(Date.now() - 3 * 86_400_000).toISOString() },

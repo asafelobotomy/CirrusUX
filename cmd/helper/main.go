@@ -16,7 +16,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -143,6 +142,9 @@ func main() {
 	case helperapi.CmdNudgeAwake:
 		need(helperapi.ModStayAwake)
 		out, err = nudgeAwake(ctx, c)
+	case helperapi.CmdSleepNow:
+		need(helperapi.ModSleep)
+		out, err = sleepNow(ctx, c)
 	case helperapi.CmdBackupRun:
 		need(helperapi.ModBackup)
 		out, err = run(ctx, "systemctl", "start", "--no-block", c.BackupUnit)
@@ -191,6 +193,15 @@ func main() {
 	case helperapi.CmdNetStatus, helperapi.CmdNetDNS, helperapi.CmdNetTailscale, helperapi.CmdNetConfirm, helperapi.CmdNetRevert, helperapi.CmdNetRollback:
 		need(helperapi.ModNetEdit)
 		out, err = accessCommand(ctx, sub, os.Args[2:])
+	case helperapi.CmdTransfers:
+		need(helperapi.ModAccess)
+		out, err = transfers(ctx)
+	case helperapi.CmdFilesGet, helperapi.CmdFilesPut, helperapi.CmdFilesDo:
+		need(helperapi.ModFiles)
+		out, err = filesCommand(c, sub, os.Args[2])
+		if err == nil && sub == helperapi.CmdFilesGet {
+			return // the file itself went out
+		}
 	case helperapi.CmdEgressReport:
 		need(helperapi.ModEgress)
 		out, err = run(ctx, c.EgressReport, "-n", "20")
@@ -217,34 +228,6 @@ func timeoutFor(sub string) time.Duration {
 func fail(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "cirrusux-helper: "+format+"\n", a...)
 	os.Exit(1)
-}
-
-func idleStatus(c conf) (helperapi.IdleStatus, error) {
-	st := helperapi.IdleStatus{State: map[string]string{}}
-	if c.IdleStateDir == "" {
-		return st, nil
-	}
-	entries, err := os.ReadDir(c.IdleStateDir)
-	if err != nil {
-		return st, err
-	}
-	for _, e := range entries {
-		if !e.Type().IsRegular() {
-			continue
-		}
-		b, err := os.ReadFile(filepath.Join(c.IdleStateDir, e.Name()))
-		if err != nil {
-			continue
-		}
-		st.State[e.Name()] = strings.TrimSpace(truncate(string(b), maxStateLen))
-	}
-	if c.StayAwakeFile != "" {
-		if b, err := os.ReadFile(c.StayAwakeFile); err == nil {
-			s := strings.TrimSpace(string(b))
-			st.StayAwake = &s
-		}
-	}
-	return st, nil
 }
 
 // tailFile is the last n lines of a log. A log that doesn't exist yet (the
@@ -354,30 +337,6 @@ func securityStatus(ctx context.Context, c conf) helperapi.SecurityStatus {
 		s.Firewall = append(s.Firewall, helperapi.FirewallCheck{Chain: fc.Chain, OK: err == nil && strings.Contains(string(out), fc.Pattern)})
 	}
 	return s
-}
-
-// holdAwake runs the existing stay-awake script: minutes, or no argument
-// for "until allow-sleep".
-func holdAwake(ctx context.Context, c conf, arg string) (helperapi.Result, error) {
-	if arg == "forever" {
-		return run(ctx, c.StayAwakeBin)
-	}
-	return run(ctx, c.StayAwakeBin, arg)
-}
-
-// nudgeAwake keeps the server up for at least 10 minutes after an action
-// (decision D3) without shortening a hold that is already longer.
-func nudgeAwake(ctx context.Context, c conf) (helperapi.Result, error) {
-	if b, err := os.ReadFile(c.StayAwakeFile); err == nil {
-		s := strings.TrimSpace(string(b))
-		if s == "" {
-			return helperapi.Result{Output: []string{"held until allow-sleep; unchanged"}}, nil
-		}
-		if n, err := strconv.ParseInt(strings.Fields(s)[0], 10, 64); err == nil && time.Unix(n, 0).After(time.Now().Add(10*time.Minute)) {
-			return helperapi.Result{Output: []string{"longer hold in place; unchanged"}}, nil
-		}
-	}
-	return run(ctx, c.StayAwakeBin, "10")
 }
 
 func run(ctx context.Context, name string, args ...string) (helperapi.Result, error) {

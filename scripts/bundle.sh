@@ -26,7 +26,7 @@ rm -f "$dir/bin/cirrusstore" # for catalogue publishers, not servers
 cp -R deploy "$dir/"
 rm -rf "$dir/deploy/host/tests" "$dir/deploy/dev" "$dir/deploy/profiles"
 cp install.sh README.md LICENSE CHANGELOG.md VERSION "$dir/"
-cp docs/INSTALL.md docs/CONFIG.md docs/APPS.md docs/GIT.md "$dir/docs/"
+cp docs/INSTALL.md docs/CONFIG.md docs/APPS.md docs/GIT.md docs/GIT-ERRORS.md "$dir/docs/"
 
 chmod -R u+rwX,go+rX,go-w "$dir"
 tar -C "$stage" --owner=0 --group=0 --numeric-owner --sort=name \

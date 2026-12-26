@@ -39,10 +39,11 @@ What carries forward:
 | Clean first commit | The public repository starts from a scrubbed tree | Done (9 November 2026); the repository is public |
 | Official catalogue | CirrusStore's signed catalogue at `asafelobotomy.github.io/cirrusstore/` | Done (11 November 2026): 19 apps (the 11 built in, and a Downloads group), each installed, opened and removed through a panel on a Debian 13 test VM first; the signed site verified, and a 0.7.1 panel installed an app from it |
 | Access | Accounts (SSH keys, security keys, one-time codes, locking), File transfer (SFTP, FTPS), Network (DNS and Tailscale changes that undo themselves unless kept) and Terminal (SSH and SFTP in the browser) pages | Done: the pages in 0.10.0 (19 November 2026); creating and removing accounts and the network changes in 0.11.0 |
+| Interface | A new look with a grouped menu, a page for every build, a file manager ([FILES.md](FILES.md)) and an account of the panel's own for its one user ([PEOPLE.md](PEOPLE.md)) | Built, not released yet |
 | 8 | Reinstall a real server on the public tooling | Private; its outcome gates 1.0 (§5) |
 | 1.0 | The first stable release | Not started; what is left is in §5 |
 
-Later, not started: `.deb` packages, built-in accounts (D11), a wake-on-LAN
+Later, not started: `.deb` packages, passkeys (D11), a wake-on-LAN
 proxy on an always-on LAN device, offsite backup status, an AVI re-encode
 queue, and multi-container apps (for example Immich).
 
@@ -135,7 +136,7 @@ the config.
 | D8 | How a server moves off another panel | Full reinstall, Debian included; apps start clean; old app folders archived. **Decided** |
 | D9 | Default container runtime for the app store | Podman with Quadlet units (no always-running daemon, containers are systemd units); Docker supported. **Decided** |
 | D10 | Licence | AGPL-3.0-or-later: copyleft that also covers hosted use. **Decided** |
-| D11 | Sign-in providers for v1 of the public release | Tailscale and a reverse proxy's trusted header (`CIRRUS_AUTH=tailscale\|header`). **Decided.** A single password for the local address, over HTTPS from private networks (`CIRRUS_LOCAL`, December 2026). **Done.** Built-in accounts with passkeys or TOTP: **Not started** |
+| D11 | Sign-in providers for v1 of the public release | Tailscale and a reverse proxy's trusted header (`CIRRUS_AUTH=tailscale\|header`). **Decided.** A single password for the local address, over HTTPS from private networks (`CIRRUS_LOCAL`, December 2026). **Done.** A built-in account with a password and an authenticator code ([PEOPLE.md](PEOPLE.md)). **Built**, not released yet, for one user, the owner. Roles and permissions for more people are written and switched off. Passkeys: **Not started**, since browsers refuse them on an IP address |
 | D12 | Config format | Plain `NAME=value` env files, one per part (gateway, agent, helper). **Decided:** Go's standard library has no TOML reader, and systemd reads env files natively |
 
 

@@ -1,0 +1,113 @@
+/*
+ * The panel's shared pieces: layouts, rows, tables and labels that every
+ * page uses, so pages hold content rather than styling. Class names start
+ * with c- to stay clear of a component's own.
+ */
+.c-page { display: flex; flex-direction: column; gap: calc(24px * var(--density)); }
+.c-stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.c-tight { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.c-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.c-between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.c-grow { flex: 1 1 0; min-width: 0; }
+
+/* Equal columns that wrap, and a wide column beside a narrow one. */
+.c-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--min, 300px), 100%), 1fr)); gap: var(--space-4); }
+.c-side { display: grid; grid-template-columns: minmax(0, 1fr) var(--side, 320px); gap: var(--space-4); align-items: start; }
+@media (max-width: 1099px) { .c-side { grid-template-columns: minmax(0, 1fr); } }
+
+.c-eyebrow { font-size: 0.767rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.c-state { font-size: 1.334rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; }
+.c-small { font-size: 0.867rem; line-height: 1.5; }
+.c-warn { color: var(--warn); }
+.c-bad { color: var(--bad); }
+.c-ok { color: var(--ok); }
+.c-wrap { overflow-wrap: anywhere; }
+.c-trim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* A quiet line with an icon in front. */
+.c-note { display: flex; gap: 10px; align-items: flex-start; color: var(--text-muted); font-size: 0.867rem; line-height: 1.5; text-wrap: pretty; }
+.c-note > svg { flex: none; width: 15px; height: 15px; margin-top: 0.2em; }
+
+/* Rows with a line between: icon, title over detail, then what to do. */
+.c-list { list-style: none; margin: -6px 0; padding: 0; display: flex; flex-direction: column; }
+.c-list > li { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+.c-list > li:last-child { border-bottom: 0; }
+.c-item { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.c-item > :first-child { font-weight: 600; overflow-wrap: anywhere; }
+.c-item > :not(:first-child) { color: var(--text-muted); font-size: 0.867rem; line-height: 1.45; overflow-wrap: anywhere; }
+.c-end { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+/* Facts: a label on the left, its value on the right. */
+.c-facts { margin: 0; display: flex; flex-direction: column; }
+.c-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+.c-facts > div:last-child { border-bottom: 0; }
+.c-facts dt { color: var(--text-muted); flex: none; }
+.c-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+.c-scroll { overflow-x: auto; position: relative; }
+.c-table { width: 100%; min-width: var(--min-table, 560px); border-collapse: separate; border-spacing: 0; }
+.c-table th, .c-table td { text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.c-table thead th { padding: 10px 12px; font-size: 0.8rem; font-weight: 600; color: var(--text-faint); letter-spacing: 0.02em; white-space: nowrap; }
+.c-table tbody th, .c-table tbody td { padding: 12px; font-size: 0.9rem; }
+.c-table tbody th { font-weight: 600; }
+.c-table tbody td { color: var(--text-muted); }
+.c-table tbody tr:last-child > * { border-bottom: 0; }
+.c-table .r { text-align: right; }
+.c-table tr > :first-child { padding-left: 0; }
+.c-table tr > :last-child { padding-right: 0; }
+
+/* Numbers worth reading at a glance. */
+.c-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.c-stat strong { font-size: 1.334rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; }
+.c-stat span { color: var(--text-muted); font-size: 0.867rem; }
+
+.c-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.c-tabs > :is(a, button) {
+  flex: none; padding: 10px 12px; margin-bottom: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  color: var(--text-muted); font: inherit; text-decoration: none;
+}
+.c-tabs > :is(a, button):hover { color: var(--text); }
+.c-tabs > [aria-current], .c-tabs > [aria-selected='true'] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+
+/* Form fields. */
+.c-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 0.867rem; font-weight: 500; color: var(--text-muted); }
+.c-field small { font-size: 0.834rem; font-weight: 400; color: var(--text-faint); }
+.c-input {
+  width: 100%; min-height: 38px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--text); font: inherit; font-size: 0.934rem; font-weight: 400;
+}
+.c-input.mono { font-family: var(--font-mono); font-size: 0.867rem; }
+select.c-input { width: auto; max-width: 100%; }
+
+/* Text that runs to many lines: logs, files, commands. */
+.c-pre {
+  margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border);
+  overflow: auto; max-height: var(--max, 420px); font-family: var(--font-mono); font-size: 0.834rem; line-height: 1.55;
+}
+.c-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); color: var(--text-muted); }
+
+/* A link that looks like a button. */
+.c-link { color: var(--accent); font-weight: 600; font-size: 0.867rem; background: none; border: 0; padding: 0; }
+.c-link:hover { text-decoration: underline; }
+
+/* For screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Round choices, drawn like the tick boxes below. */
+:where(input[type='radio']) {
+  appearance: none; flex: none; display: inline-grid; place-content: center; width: 17px; height: 17px; margin: 0;
+  border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--bg); vertical-align: middle;
+}
+input[type='radio']:checked { border-color: var(--accent); }
+input[type='radio']:checked::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+input[type='radio']:disabled { opacity: 0.55; }
+
+/* Tick boxes. :where keeps a component's own size in charge. */
+:where(input[type='checkbox']:not([role='switch'])) {
+  appearance: none; flex: none; display: inline-grid; place-content: center; width: 17px; height: 17px; margin: 0;
+  border: 1.5px solid var(--border-strong); border-radius: 5px; background: var(--bg); vertical-align: middle;
+}
+input[type='checkbox']:not([role='switch']):is(:checked, :indeterminate) { background: var(--accent); border-color: var(--accent); }
+input[type='checkbox']:not([role='switch']):checked::before { content: ''; width: 9px; height: 5px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 0 2px 2px; rotate: -45deg; }
+input[type='checkbox']:not([role='switch']):indeterminate::before { content: ''; width: 8px; height: 2px; background: var(--on-accent); }
+input[type='checkbox']:not([role='switch']):disabled { opacity: 0.55; }

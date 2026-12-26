@@ -6,8 +6,9 @@
     open = $bindable(false),
     label,
     wide = false,
+    danger = false,
     children,
-  }: { open?: boolean; label: string; wide?: boolean; children: Snippet } = $props();
+  }: { open?: boolean; label: string; wide?: boolean; /** Can't be undone: a red border. */ danger?: boolean; children: Snippet } = $props();
 
   let el: HTMLDialogElement;
 
@@ -20,6 +21,7 @@
 <dialog
   bind:this={el}
   class:wide
+  class:danger
   aria-label={label}
   onclose={() => (open = false)}
   onclick={(e) => e.target === el && (open = false)}
@@ -29,14 +31,16 @@
 
 <style>
   dialog {
-    width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 48px);
+    width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px);
     padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
     background: var(--surface); color: var(--text);
     box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.55);
   }
+  dialog.danger { border-color: color-mix(in oklab, var(--bad) 55%, var(--border)); }
   dialog.wide { width: min(720px, calc(100vw - 32px)); }
   dialog[open] { animation: pop var(--dur-2) var(--ease); }
   dialog::backdrop { background: rgb(5 6 10 / 0.55); backdrop-filter: blur(4px); }
-  .inner { padding: var(--space-5); }
+  .inner { padding: 26px; }
+  @media (max-width: 639px) { .inner { padding: 20px; } }
   @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 </style>

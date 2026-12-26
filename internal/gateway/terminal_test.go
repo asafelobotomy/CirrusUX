@@ -25,6 +25,7 @@ func terminalServer(t *testing.T) (*Server, *httptest.Server) {
 	cfg.DataDir = t.TempDir()
 	cfg.Terminal = TerminalConfig{On: true, Host: "homeserver", Port: 22}
 	cfg.TrustedProxies = append(cfg.TrustedProxies, netip.MustParsePrefix("127.0.0.1/32"))
+	cfg.DataDir = t.TempDir()
 	s := NewServer(cfg, store, testPower(), fstest.MapFS{})
 	s.termCmd = func(kind, user string) []string {
 		return []string{"/bin/sh", "-c", "echo ready " + kind + " " + user + "; exec cat"}

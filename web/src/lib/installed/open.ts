@@ -1,0 +1,34 @@
+// Opening an app from its tile or row: asleep, it asks to wake the server
+// first; in the demo there is no server to open.
+import { mode } from '../api.svelte';
+import type { AppTile } from '../apps';
+import { confirmWake } from '../state/actions';
+import { live } from '../state/live.svelte';
+import { power } from '../state/power.svelte';
+import { toast } from '../state/ui.svelte';
+
+export type Tone = 'ok' | 'warn' | 'bad' | 'sleep' | 'info' | 'neutral';
+
+export function appState(id: string): { tone: Tone; word: string } {
+  if (power.state === 'unreachable') return { tone: 'warn', word: 'No reports' };
+  if (power.state === 'waking') return { tone: 'info', word: 'Waking' };
+  if (power.state === 'asleep') return { tone: 'sleep', word: 'Asleep' };
+  const c = live.containers.find((x) => x.name === id);
+  if (!c || c.health === 'exited') return { tone: 'bad', word: 'Stopped' };
+  if (c.health === 'unhealthy') return { tone: 'bad', word: 'Not answering' };
+  return c.health === 'starting' ? { tone: 'warn', word: 'Starting' } : { tone: 'ok', word: 'Running' };
+}
+
+export const appUrl = (a: Pick<AppTile, 'https' | 'port'>): string => `${a.https ? 'https' : 'http'}://${mode.serverHost}:${a.port}/`;
+
+export function openApp(e: MouseEvent, name: string): void {
+  if (power.state === 'asleep') {
+    e.preventDefault();
+    if (mode.wake) return confirmWake();
+    return toast(`${mode.server} is asleep, and no wake method is set up`, 'warn');
+  }
+  if (!mode.live) {
+    e.preventDefault();
+    toast(`Would open ${name} on ${mode.serverHost} (sample data)`, 'info');
+  }
+}

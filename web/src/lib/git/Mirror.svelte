@@ -1,16 +1,18 @@
 <script lang="ts">
   // Copies to GitHub: this repository's address and rule, then the
   // server's own rule and the token, which is typed once and never shown.
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
+  import { fmtAgo, fmtDay } from '../time.svelte';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
-  import { copyToGitHub, deleteMirrorToken, getMirror, putMirrorToken, type Repo } from './api';
+  import { copyToGitHub, pullFromGitHub, deleteMirrorToken, getMirror, putMirrorToken, type Repo } from './api';
   import { confirmGit } from './actions';
   import { gitData, reload } from './state.svelte';
   import { MODES, ruleArgs, ruleWords, validGitHubURL, validHours, type MirrorView } from './mirror';
 
-  let { repo }: { repo: Repo } = $props();
+  let { repo, all }: { repo: Repo; /** The rule and token every repository shares, which need more than this one. */ all: boolean } = $props();
   let view = $state<MirrorView | null>(null);
   let url = $state('');
   let rule = $state('');
@@ -68,6 +70,21 @@
     });
   }
 
+  function bringIn() {
+    ask({
+      title: `Bring ${repo.name} in from GitHub?`,
+      body: `The gateway fetches ${view?.repo?.url} once, now. Branches GitHub has moved ahead are moved forward here, and branches and tags only GitHub has are added. Nothing here is overwritten or deleted: where the two differ, this server's stays and you are told.`,
+      command: `bring_in_from_github repo=${repo.name}`,
+      confirmLabel: 'Bring in',
+      changelog: `Brought in what GitHub has of ${repo.name} and this server lacks`,
+      run: () => {
+        if (!mode.live) return toast('Brought in (demo: nothing changed)', 'info');
+        busy = true;
+        pullFromGitHub(repo.name).then((r) => toast(r.done, 'ok'), (e) => toast(String(e?.message ?? e), 'warn')).finally(() => { busy = false; reload(); });
+      },
+    });
+  }
+
   function copyNow() {
     ask({
       title: `Copy ${repo.name} to GitHub now?`,
@@ -85,46 +102,42 @@
 </script>
 
 <Card title="Copy to GitHub" subtitle="Off unless you set it. The gateway pushes this repository to its GitHub address, and never overwrites or deletes anything there.">
-  <form class="stack" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_mirror', args: { name: repo.name, url, ...ruleArgs(url ? rule : '', hours) } }, reload); }}>
-    <input type="text" bind:value={url} placeholder="https://github.com/owner/repository" aria-label="GitHub address" spellcheck="false" autocomplete="off" />
-    <div class="gx-row">
-      <select bind:value={rule} aria-label="When to copy" disabled={!url}>
-        <option value="">As the server's setting says ({ruleWords(view?.default.mode || 'off', view?.default.hours ?? 0)})</option>
-        {#each MODES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
-      </select>
-      {#if rule === 'timer'}
-        <label class="gx-row">every <input class="hours" type="number" min="1" max="720" bind:value={hours} aria-label="Hours between copies" /> hours</label>
-      {/if}
-      <Button size="sm" type="submit" disabled={!repoChanged || !repoOK}>Save…</Button>
-      {#if view?.repo?.url}<Button size="sm" onclick={copyNow} disabled={busy || !view.tokenSet}>Copy now…</Button>{/if}
-    </div>
+  <form class="c-stack" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_mirror', args: { name: repo.name, url, ...ruleArgs(url ? rule : '', hours) } }, reload); }}>
+    <label class="c-field">GitHub address<input class="c-input mono" bind:value={url} placeholder="https://github.com/owner/repository" spellcheck="false" autocomplete="off" disabled={!all} /></label>
+    {#if url && !validGitHubURL(url)}<p class="c-warn c-small">Write it as https://github.com/owner/repository.</p>{/if}
+    <fieldset class="opts" disabled={!all || !url}>
+      <legend class="sr-only">When to copy</legend>
+      <label><input type="radio" bind:group={rule} value="" />As set for every repository: {ruleWords(view?.default.mode || 'off', view?.default.hours ?? 0)}</label>
+      {#each MODES as m (m.value)}<label><input type="radio" bind:group={rule} value={m.value} />{m.label}</label>{/each}
+    </fieldset>
+    {#if rule === 'timer' && url}<label class="c-field hours">Hours between copies<input class="c-input" type="number" min="1" max="720" bind:value={hours} /></label>{/if}
+    {#if all}<div class="c-row">
+      <Button type="submit" variant="primary" disabled={!repoChanged || !repoOK}>Save…</Button>
+      {#if view?.repo?.url}<Button onclick={copyNow} disabled={busy || !view.tokenSet}>Copy now…</Button><Button variant="ghost" onclick={bringIn} disabled={busy}>Bring in from GitHub…</Button>{/if}
+    </div>{/if}
   </form>
-  {#if url && !validGitHubURL(url)}<p class="gx-warn gx-small">Write it as https://github.com/owner/repository.</p>{/if}
-  {#if view?.repo?.url && !view.tokenSet}<p class="gx-warn gx-small">No GitHub token is set, so nothing is copied yet.</p>{/if}
-  {#if view?.error}<p class="gx-warn gx-small">The last copy failed: {view.error}</p>
-  {:else if view?.lastCopy}<p class="muted gx-small">Last copied {new Date(view.lastCopy).toLocaleString()}.</p>{/if}
+  {#if view?.repo?.url && !view.tokenSet}<p class="c-warn c-small">No GitHub token is set, so nothing is copied yet.</p>{/if}
+  {#if view?.error}<p class="c-warn c-small">The last copy failed: <CodeText text={view.error} /></p>
+  {:else if view?.lastCopy}<p class="muted c-small">Last copied {fmtAgo(new Date(view.lastCopy))}.</p>{/if}
 </Card>
 
-<Card title="Copies to GitHub, for every repository" subtitle="The rule for repositories that have a GitHub address and no rule of their own, and the token the gateway signs in with.">
-  <form class="gx-row" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_mirror_default', args: ruleArgs(defMode, defHours) }, reload); }}>
-    <select bind:value={defMode} aria-label="When to copy, for every repository">
-      {#each MODES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
-    </select>
-    {#if defMode === 'timer'}
-      <label class="gx-row">every <input class="hours" type="number" min="1" max="720" bind:value={defHours} aria-label="Hours between copies" /> hours</label>
-    {/if}
-    <Button size="sm" type="submit" disabled={!defChanged || (defMode === 'timer' && !validHours(defHours))}>Save…</Button>
-  </form>
-  <form class="gx-row" onsubmit={(e) => { e.preventDefault(); if (token.trim().length >= 20) saveToken(); }}>
-    <input type="password" bind:value={token} placeholder={view?.tokenSet ? 'A new token, to replace the one set' : 'GitHub token'} aria-label="GitHub token" autocomplete="off" />
-    <Button size="sm" type="submit" disabled={token.trim().length < 20}>Save…</Button>
-    {#if view?.tokenSet}<span class="muted">set {new Date(view.tokenSet).toLocaleDateString()}</span><Button size="sm" onclick={dropToken}>Delete…</Button>{/if}
-  </form>
-</Card>
+{#if all}
+  <Card title="Copies to GitHub, for every repository" subtitle="The rule for repositories with a GitHub address and no rule of their own, and the token the gateway signs in with.">
+    <div class="c-grid" style="--min: 300px">
+      <form class="c-tight" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_mirror_default', args: ruleArgs(defMode, defHours) }, reload); }}>
+        <label class="c-field">When to copy<select class="c-input" bind:value={defMode}>{#each MODES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}</select></label>
+        {#if defMode === 'timer'}<label class="c-field hours">Hours between copies<input class="c-input" type="number" min="1" max="720" bind:value={defHours} /></label>{/if}
+        <div><Button type="submit" disabled={!defChanged || (defMode === 'timer' && !validHours(defHours))}>Save…</Button></div>
+      </form>
+      <form class="c-tight" onsubmit={(e) => { e.preventDefault(); if (token.trim().length >= 20) saveToken(); }}>
+        <label class="c-field">GitHub token{view?.tokenSet ? `, set ${fmtDay(new Date(view.tokenSet))}` : ''}<input class="c-input mono" type="password" bind:value={token} placeholder={view?.tokenSet ? 'A new one, to replace it' : ''} autocomplete="off" /></label>
+        <div class="c-row"><Button type="submit" disabled={token.trim().length < 20}>Save…</Button>{#if view?.tokenSet}<Button variant="danger" onclick={dropToken}>Delete…</Button>{/if}</div>
+      </form>
+    </div>
+  </Card>
+{/if}
 
 <style>
-  .stack { display: flex; flex-direction: column; gap: var(--space-2); }
-  form input[type='text'], form input[type='password'] { flex: 1; min-width: 160px; max-width: 420px; }
-  .hours { width: 5rem; }
-  form + form { margin-top: var(--space-2); }
+  .hours { max-width: 180px; }
+  select { width: 100%; }
 </style>

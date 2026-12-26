@@ -6,12 +6,13 @@ import (
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/hex"
-	"errors"
 	"log/slog"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"cirrusux/internal/githost"
 )
 
 // Personal access tokens let git sign in where the identity header can't
@@ -26,7 +27,14 @@ type GitToken struct {
 	Hash     string     `json:"hash,omitempty"`
 	Created  time.Time  `json:"created"`
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
+	// Repo limits the token to one repository; empty reaches them all.
+	Repo string `json:"repo,omitempty"`
+	// Expires is when the token stops working; nil is never.
+	Expires *time.Time `json:"expires,omitempty"`
 }
+
+// maxTokenDays is the longest a token with an end date can last.
+const maxTokenDays = 3650
 
 type gitTokenStore struct {
 	path string
@@ -37,7 +45,7 @@ type gitTokenStore struct {
 
 const tokenPrefix = "cxg_"
 
-var errNoToken = errors.New("there's no such token")
+var errNoToken = githost.Errf(githost.CodeNoToken, "There's no such token")
 
 func openGitTokens(path string) *gitTokenStore {
 	t := &gitTokenStore{path: path, now: time.Now}
@@ -53,26 +61,35 @@ func hashToken(secret string) string {
 func (t *gitTokenStore) save() error { return writeFileJSON(t.path, t.list) }
 
 // Create makes a token and returns its secret, which is never stored.
-func (t *gitTokenStore) Create(owner, name, scope string) (string, GitToken, error) {
+// repo limits it to one repository ("" for all), and days is how long it
+// lasts (0 for no end).
+func (t *gitTokenStore) Create(owner, name, scope, repo string, days int) (string, GitToken, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > 60 || strings.ContainsAny(name, "\r\n") {
-		return "", GitToken{}, errors.New("a token's name is one line of up to 60 characters")
+		return "", GitToken{}, githost.Errf(githost.CodeTokenInvalid, "a token's name is one line of up to 60 characters")
 	}
 	if scope != "read" && scope != "read-write" {
-		return "", GitToken{}, errors.New("a token can read, or read and write")
+		return "", GitToken{}, githost.Errf(githost.CodeTokenInvalid, "a token can read, or read and write")
+	}
+	if days < 0 || days > maxTokenDays {
+		return "", GitToken{}, githost.Errf(githost.CodeTokenInvalid, "a token lasts up to ten years, or has no end date")
 	}
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw)
 	secret := tokenPrefix + strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw))
 	id := make([]byte, 8)
 	_, _ = rand.Read(id)
-	tok := GitToken{ID: hex.EncodeToString(id), Name: name, Owner: owner, Scope: scope, Hash: hashToken(secret), Created: t.now().UTC()}
+	tok := GitToken{ID: hex.EncodeToString(id), Name: name, Owner: owner, Scope: scope, Hash: hashToken(secret), Created: t.now().UTC(), Repo: repo}
+	if days > 0 {
+		end := tok.Created.AddDate(0, 0, days)
+		tok.Expires = &end
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.list = append(t.list, tok)
 	if err := t.save(); err != nil {
 		t.list = t.list[:len(t.list)-1]
-		return "", GitToken{}, err
+		return "", GitToken{}, errSave("the token", err)
 	}
 	tok.Hash = ""
 	return secret, tok, nil
@@ -100,7 +117,7 @@ func (t *gitTokenStore) Revoke(owner, id string) (GitToken, error) {
 		if tok.ID == id && tok.Owner == owner {
 			t.list = append(t.list[:i:i], t.list[i+1:]...)
 			if err := t.save(); err != nil {
-				return GitToken{}, err
+				return GitToken{}, errSave("the change", err)
 			}
 			tok.Hash = ""
 			return tok, nil
@@ -129,6 +146,9 @@ func (t *gitTokenStore) Check(secret string) (GitToken, bool) {
 	}
 	tok := &t.list[found]
 	now := t.now().UTC()
+	if tok.Expires != nil && !now.Before(*tok.Expires) {
+		return GitToken{}, false
+	}
 	if tok.LastUsed == nil || now.Sub(*tok.LastUsed) >= time.Minute {
 		tok.LastUsed = &now
 		if err := t.save(); err != nil {
@@ -138,4 +158,50 @@ func (t *gitTokenStore) Check(secret string) (GitToken, bool) {
 	out := *tok
 	out.Hash = ""
 	return out, true
+}
+
+// renameRepo moves the tokens limited to a repository along with it.
+func (t *gitTokenStore) renameRepo(from, to string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	changed := false
+	for i := range t.list {
+		if t.list[i].Repo == from {
+			t.list[i].Repo, changed = to, true
+		}
+	}
+	if changed {
+		if err := t.save(); err != nil {
+			slog.Warn("git tokens", "err", err)
+		}
+	}
+}
+
+// dropOwner deletes a removed person's tokens.
+func (t *gitTokenStore) dropOwner(who string) {
+	t.drop(func(tok GitToken) bool { return tok.Owner == who })
+}
+
+// dropRepo deletes the tokens limited to a repository of this name. A
+// new repository that takes the name must not inherit them.
+func (t *gitTokenStore) dropRepo(name string) {
+	t.drop(func(tok GitToken) bool { return tok.Repo == name })
+}
+
+func (t *gitTokenStore) drop(gone func(GitToken) bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	kept := t.list[:0:0]
+	for _, tok := range t.list {
+		if !gone(tok) {
+			kept = append(kept, tok)
+		}
+	}
+	if len(kept) == len(t.list) {
+		return
+	}
+	t.list = kept
+	if err := t.save(); err != nil {
+		slog.Warn("git tokens", "err", err)
+	}
 }

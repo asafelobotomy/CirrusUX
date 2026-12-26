@@ -23,12 +23,12 @@ import (
 // /agent/builds/. Starting and cancelling go to the server as commands,
 // like any action, and are written to the Changelog.
 
-func (s *Server) buildRoutes(mux, api *http.ServeMux) {
+func (s *Server) buildRoutes(mux *http.ServeMux, api routes) {
 	s.mirrorRoutes(api)
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil || s.builds == nil {
-				http.Error(w, "Git hosting is off", http.StatusNotFound)
+				gitError(w, errGitOff())
 				return
 			}
 			h(w, r)
@@ -40,6 +40,8 @@ func (s *Server) buildRoutes(mux, api *http.ServeMux) {
 	api.HandleFunc("GET /api/git/repos/{name}/secrets", on(s.secretList))
 	api.HandleFunc("PUT /api/git/repos/{name}/secrets/{key}", on(s.secretPut))
 	api.HandleFunc("DELETE /api/git/repos/{name}/secrets/{key}", on(s.secretDelete))
+	api.HandleFunc("GET /api/git/builds", on(s.buildsAll))
+	api.HandleFunc("GET /api/git/pipelines", on(s.pipelinesAll))
 	api.HandleFunc("GET /api/git/builds/{id}", on(s.buildGet))
 	api.HandleFunc("GET /api/git/builds/{id}/log", on(s.buildLog))
 	api.HandleFunc("POST /api/git/builds/{id}/cancel", on(s.buildCancel))

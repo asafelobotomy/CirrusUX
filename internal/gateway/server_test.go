@@ -22,7 +22,10 @@ func newTestServer(t *testing.T) (*Server, http.Handler) {
 
 func newTestServerWith(t *testing.T, cfg Config) (*Server, http.Handler) {
 	t.Helper()
-	store, err := OpenStore(t.TempDir())
+	if cfg.DataDir == "" {
+		cfg.DataDir = t.TempDir() // never this folder
+	}
+	store, err := OpenStore(cfg.DataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,6 +47,7 @@ func testConfig() Config {
 		ServerName: "atlas", ServerHost: "atlas", GatewayName: "gw", Setup: "split",
 		TZ: time.UTC, TZName: "UTC", Auth: "tailscale", AuthHeader: "Remote-User",
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Wake: "none",
+		ManyPeople: true,
 		// httptest asks for example.com.
 		Hosts: []string{"example.com"},
 	}

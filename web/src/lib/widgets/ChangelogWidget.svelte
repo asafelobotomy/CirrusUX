@@ -4,6 +4,7 @@
   import { Undo2 } from '../icons';
   import { toast } from '../state/ui.svelte';
   import { confirmUndo } from '../state/actions';
+  import CodeText from '../git/CodeText.svelte';
   import { mode } from '../api.svelte';
 
   let { limit = 0 }: { limit?: number } = $props();
@@ -14,7 +15,7 @@
   {#each entries as e}
     <li>
       <span class="when faint num">{fmtDayTime(e.at)}</span>
-      <span class="what">{e.what} <span class="faint">· {e.who}</span></span>
+      <span class="what"><CodeText text={e.what} /> <span class="faint">· {e.who}</span></span>
       {#if mode.live ? e.undoAction : e.undo}
         <button class="undo" title="Undo: {e.undo}" onclick={() => (mode.live && e.undoAction ? confirmUndo(e.undoAction) : toast('Undo asks for confirmation first, then runs (demo)', 'info'))}>
           <Undo2 size={13} /> Undo

@@ -7,6 +7,66 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- **People** (Server → People): an account of the panel's own for its one
+  user, the owner. Sign in with Tailscale, or with a password and a 6-digit
+  code on the local address, with recovery codes and rules you choose. The
+  panel is for one person for now, and the gateway refuses anyone else. See
+  docs/PEOPLE.md.
+- **File manager** (Data → Storage), off by default: browse every drive the
+  server is set up with, upload, download, rename, move, delete with undo,
+  and set permissions. `files` in `CIRRUS_FEATURES`, or `FILES=yes`
+  (`read` to only look) in helper.env. See docs/FILES.md.
+- File transfer shows what was sent and received, by whom, with a chart of
+  the week and who reaches which folder.
+- **Builds** across all repositories: what is running and waiting, every
+  pipeline with its next time, and the history.
+- Repositories show a year of commits as a heatmap, and you have a Git
+  profile. A repository's settings open from the list.
+- **Put to sleep now**, on a server that sleeps. It waits for a running job.
+- Search (Ctrl K) also finds actions, apps, repositories and past activity.
+- Activity can be filtered, searched and downloaded.
+
+- Git hosting: every failure has a code, such as `CG-301`, that stays the
+  same between releases. It ends the message in the panel, in git's own
+  output, in Activity and in the gateway's log. The panel links each
+  one to what it means and what to do, with a button that copies it for a
+  report, and docs/GIT-ERRORS.md lists them all.
+- Git hosting: **Bring in from GitHub**, beside Copy now, fetches a
+  repository's GitHub copy once and moves this server forward to it: a
+  pull request merged there no longer needs a clone in between. Nothing
+  here is overwritten or deleted.
+- Git hosting: protected tags. A push can't move or delete version tags
+  (`v1.2`, `1.0.0`) unless the repository's Settings allow it; they can
+  also cover every tag or none.
+- Builds: a branch whose newest commit says `[skip ci]` starts no builds
+  when pushed.
+- Git hosting: an access token can be for one repository only, and can
+  have an end date.
+
+### Changed
+
+- A new look for the whole panel, and a menu in groups: Apps, Data, Code and
+  Server. Services and Media are now under **Installed**, the Changelog page
+  is **Activity**, and the theme editor is in Settings.
+- Every page opens with a sentence that says how things stand, and Home
+  starts with what needs you.
+- Logins in `CIRRUS_ALLOWED_USERS` become owner accounts, so you keep your
+  way in on upgrading. If there are several, each keeps working and the
+  People page lists them, so you can remove the ones that aren't yours.
+  The shared password of the local address works until you switch it off.
+- Home page, theme and wallpaper are kept per login.
+
+- Git hosting: a refused push says in your terminal why and what to do,
+  where git showed only its own short reason. A clone or push that fails
+  after it has started says why too, instead of an HTTP status number.
+- Git hosting: a failed import says whether the other site wanted a
+  sign-in, has no such repository, couldn't be reached, or has a
+  certificate that isn't trusted.
+- Git hosting: version tags of every repository, old or new, can no
+  longer be moved or deleted by a push unless its Settings allow it.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

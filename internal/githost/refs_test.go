@@ -25,10 +25,10 @@ func TestDeleteRestoreRef(t *testing.T) {
 	if r, _ := h.Info(ctx, "notes"); len(r.Branches) != 2 {
 		t.Errorf("dev not back: %+v", r.Branches)
 	}
-	if err := h.RestoreRef(ctx, "notes", "refs/heads/dev", sha); !isKind(err, Exists) || err.Error() != "dev already exists" {
+	if err := h.RestoreRef(ctx, "notes", "refs/heads/dev", sha); !isKind(err, Exists) || err.Error() != "dev already exists (CG-308)" {
 		t.Errorf("restore twice: %v", err)
 	}
-	if _, err := h.DeleteRef(ctx, "notes", "refs/heads/main"); !isKind(err, Invalid) || err.Error() != "main is the default branch. Pick another default first" {
+	if _, err := h.DeleteRef(ctx, "notes", "refs/heads/main"); !isKind(err, Denied) || err.Error() != "main is the default branch. Pick another default first (CG-202)" {
 		t.Errorf("delete default: %v", err)
 	}
 	if _, err := h.DeleteRef(ctx, "notes", "refs/heads/x"); !isKind(err, NotFound) {

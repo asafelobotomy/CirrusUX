@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"cirrusux/internal/people"
 )
 
 // newGitServer is the test server with Git hosting on.
@@ -29,6 +31,7 @@ func newGitServer(t *testing.T, tweak ...func(*Config)) (*Server, http.Handler) 
 	for _, f := range tweak {
 		f(&cfg)
 	}
+	foregroundGit(t, filepath.Join(cfg.DataDir, "git-home"))
 	s := NewServer(cfg, store, testPower(), fstest.MapFS{"index.html": {Data: []byte("x")}})
 	if s.git == nil {
 		t.Fatal("git hosting didn't start")
@@ -36,12 +39,27 @@ func newGitServer(t *testing.T, tweak ...func(*Config)) (*Server, http.Handler) 
 	return s, s.Handler()
 }
 
+// foregroundGit has git do its housekeeping before it finishes, for a git
+// whose home is dir. In the background it could still be writing to a
+// repository while the test's folder is deleted.
+func foregroundGit(t *testing.T, dir string) string {
+	t.Helper()
+	conf := "[gc]\n\tautoDetach = false\n[maintenance]\n\tautoDetach = false\n"
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitconfig"), []byte(conf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 // runGit runs a person's git in dir.
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+t.TempDir(), "GIT_TERMINAL_PROMPT=0",
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+foregroundGit(t, t.TempDir()), "GIT_TERMINAL_PROMPT=0",
 		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -116,18 +134,23 @@ func TestGitHTTPTokenRules(t *testing.T) {
 	if w := do(h, "GET", refs+"git-upload-pack", "", basic("cxg_wrong")); w.Code != http.StatusUnauthorized {
 		t.Errorf("wrong token: %d", w.Code)
 	}
-	read, _, _ := s.gitTokens.Create("owner@example.com", "reader", "read")
+	read, _, _ := s.gitTokens.Create("owner@example.com", "reader", "read", "", 0)
 	if w := do(h, "GET", refs+"git-upload-pack", "", basic(read)); w.Code != http.StatusOK {
 		t.Errorf("read token fetch: %d", w.Code)
 	}
-	if w := do(h, "GET", refs+"git-receive-pack", "", basic(read)); w.Code != http.StatusForbidden || strings.TrimSpace(w.Body.String()) != "This token can only read" {
+	if w := do(h, "GET", refs+"git-receive-pack", "", basic(read)); w.Code != http.StatusForbidden || strings.TrimSpace(w.Body.String()) != "This token can only read (CG-104)" {
 		t.Errorf("read token push: %d %q", w.Code, w.Body.String())
 	}
-	rw, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write")
+	rw, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write", "", 0)
 	if w := do(h, "GET", refs+"git-receive-pack", "", basic(rw)); w.Code != http.StatusOK {
 		t.Errorf("read-write push refs: %d", w.Code)
 	}
-	s.cfg.AllowedUsers = []string{"someone@example.com"}
+	if err := s.people.Add(people.Person{ID: "someone", Role: people.Owner, Tailscale: "someone@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.people.Update("owner@example.com", func(p *people.Person) error { p.Off = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
 	if w := do(h, "GET", refs+"git-upload-pack", "", basic(rw)); w.Code != http.StatusUnauthorized {
 		t.Errorf("owner no longer allowed: %d", w.Code)
 	}
@@ -145,7 +168,7 @@ func TestGitCloneAndPush(t *testing.T) {
 	}
 	srv := httptest.NewServer(h) // from 127.0.0.1, which isn't a trusted proxy: the token signs in
 	defer srv.Close()
-	secret, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write")
+	secret, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write", "", 0)
 	u, _ := url.Parse(srv.URL + "/git/notes.git")
 	u.User = url.UserPassword("git", secret)
 

@@ -3,15 +3,16 @@
   import Card from '../components/Card.svelte';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
+  import IconTile from '../components/IconTile.svelte';
   import { mode } from '../api.svelte';
   import { agentCan, live } from '../state/live.svelte';
   import { power } from '../state/power.svelte';
   import { store } from '../state/store.svelte';
   import { checkRelease, loadRelease, release } from '../state/release.svelte';
-  import { confirmSelfRollback, confirmSelfUpgrade, type Where } from '../state/actionsRelease';
+  import { confirmSelfRollback, confirmSelfUpgrade, confirmUpgradeBoth, type Where } from '../state/actionsRelease';
   import { machineState, parseVersion, type Install } from '../release';
-  import { fmtAgo, fmtDayTime } from '../time.svelte';
-  import { ExternalLink, RefreshCw, TriangleAlert, Undo2 } from '../icons';
+  import { fmtAgo } from '../time.svelte';
+  import { ExternalLink, HardDrive, RefreshCw, Server, TriangleAlert } from '../icons';
 
   const built = __CIRRUSUX_VERSION__;
   const ready = $derived(!mode.live || release.loaded);
@@ -37,20 +38,21 @@
   const gatewayBlocked = $derived(
     mode.live && release.gateway.managed && !release.gateway.canUpgrade ? `${mode.gateway} has no upgrade helper yet: run sudo cirrusux-setup upgrade there once` : undefined,
   );
-  const busyText = (action?: string) => (action === 'self-rollback' ? 'going back…' : action ? 'upgrading…' : undefined);
+  const busyText = (action?: string) => (action === 'self-rollback' ? 'Going back…' : action ? 'Upgrading…' : undefined);
 
   const rows = $derived.by((): Row[] => {
     const server: Row = { where: 'server', name: mode.server, inst: live.install, busy: busyText(serverJob?.action), blocked: serverBlocked };
-    if (mode.setup === 'single') return [{ ...server, note: 'runs the gateway too' }];
-    const gateway: Row = { where: 'gateway', name: mode.gateway, note: 'the gateway', inst: release.gateway, busy: busyText(gatewayJob?.action), blocked: gatewayBlocked };
-    return [gateway, { ...server, note: 'the server' }];
+    if (mode.setup === 'single') return [{ ...server, note: 'The server, which runs the gateway too' }];
+    const gateway: Row = { where: 'gateway', name: mode.gateway, note: 'The small machine that is always on', inst: release.gateway, busy: busyText(gatewayJob?.action), blocked: gatewayBlocked };
+    return [gateway, { ...server, note: 'The server' }];
   });
 
   const subtitle = $derived(
-    release.checked
-      ? `Checked ${fmtAgo(release.checked)} (${fmtDayTime(release.checked)})${release.auto ? ', and once a day by itself' : ''}`
-      : release.auto ? 'Not checked yet. The gateway checks once a day.' : 'Not checked yet. The daily check is off.',
+    `${release.checked ? `Checked ${fmtAgo(release.checked)}.` : 'Not checked yet.'} ${release.auto ? 'The gateway asks GitHub once a day which release is the latest.' : 'The daily check is off.'} Nothing installs until you confirm.`,
   );
+  const offers = $derived(ready && release.latest ? rows.filter((r) => machineState(r.inst, release.latest) === 'offer' && !r.busy) : []);
+  const open = $derived(offers.filter((r) => !r.blocked));
+  const keeps = $derived([...new Set(offers.map((r) => r.inst?.current).filter(Boolean))].join(' and '));
   // After the gateway's upgrade this page is still the old panel.
   const stale = $derived(mode.live && !!parseVersion(release.current) && !!parseVersion(built) && !built.startsWith(release.current));
   const lastGateway = $derived(release.gateway.job && release.gateway.job.state !== 'running' ? release.gateway.job : undefined);
@@ -58,80 +60,57 @@
 
 <Card title="CirrusUX" {subtitle}>
   {#snippet actions()}
+    {#if release.url && release.latest}<a class="c-link notes" href={release.url} target="_blank" rel="noreferrer"><ExternalLink size={14} />Release notes</a>{/if}
     <Button size="sm" disabled={release.checking} onclick={checkRelease}>{#snippet icon()}<RefreshCw />{/snippet}{release.checking ? 'Checking…' : 'Check now'}</Button>
   {/snippet}
   {#if stale}
-    <p class="warn"><TriangleAlert size={15} />The gateway now runs {release.current}, and this page is still {built}. <button class="link" onclick={() => location.reload()}>Reload</button></p>
+    <p class="c-note c-warn"><TriangleAlert /><span>The gateway now runs {release.current}, and this page is still {built}. <button class="c-link" onclick={() => location.reload()}>Reload the page</button></span></p>
   {/if}
-  {#if release.error}
-    <p class="warn"><TriangleAlert size={15} />The last check failed: {release.error}</p>
+  {#if release.error}<p class="c-note c-warn"><TriangleAlert />The last check failed: {release.error}</p>{/if}
+  {#if offers.length}
+    <div class="ready">
+      <div class="c-item"><span>{release.latest} is ready to install</span><span>The upgrade checks the release's signature first{keeps ? ` and keeps ${keeps}, so you can go back` : ', and you can go back afterwards'}.</span></div>
+      {#if open.length === 2}<Button variant="primary" onclick={() => confirmUpgradeBoth(release.latest)}>Upgrade both…</Button>
+      {:else if open.length}<Button variant="primary" onclick={() => confirmSelfUpgrade(open[0].where, release.latest)}>Upgrade {open[0].name}…</Button>{/if}
+    </div>
   {/if}
   {#if ready}
-    {#if release.latest}
-      <p class="summary">
-        The latest release is <strong>{release.latest}</strong>.
-        {#if release.url}<a href={release.url} target="_blank" rel="noreferrer">Release notes <ExternalLink size={13} /></a>{/if}
-      </p>
-    {/if}
-    <ul class="machines">
+    <ul class="c-list">
       {#each rows as r (r.where)}
         {@const st = machineState(r.inst, release.latest)}
         <li>
-          <div class="name">
-            <strong>{r.name}</strong>
-            {#if r.inst?.current}<code class="faint">{r.inst.current}</code>{/if}
-            {#if r.note}<span class="faint small">{r.note}</span>{/if}
+          <IconTile tone="neutral">{#if r.where === 'gateway'}<Server />{:else}<HardDrive />{/if}</IconTile>
+          <div class="c-item">
+            <span>{r.name}</span>
+            <span>{r.note}{#if r.inst?.current}{' · now on '}<code>{r.inst.current}</code>{/if}</span>
+            {#if r.blocked && st !== 'by-hand' && st !== 'no-report'}<span class="c-warn">{r.blocked}.</span>{/if}
           </div>
-          <div class="state">
-            {#if r.busy}
-              <Badge tone="info">{r.busy}</Badge>
-            {:else if st === 'no-report'}
-              <span class="faint">no report yet</span>
-            {:else if st === 'by-hand'}
-              <span class="faint" title="Update the checkout, make build, then sudo cirrusux-setup apply">built from source: upgraded by hand</span>
+          <div class="c-end">
+            {#if r.busy}<Badge tone="info">{r.busy}</Badge>
+            {:else if st === 'no-report'}<span class="faint c-small">No report yet</span>
+            {:else if st === 'by-hand'}<span class="faint c-small" title="Update the checkout, make build, then sudo cirrusux-setup apply">Built from source: upgraded by hand</span>
             {:else}
               {#if st === 'offer'}
-                <Badge tone="warn">{release.latest} available</Badge>
-                <Button size="sm" variant="primary" disabled={!!r.blocked} title={r.blocked} onclick={() => confirmSelfUpgrade(r.where, release.latest)}>Upgrade</Button>
-              {:else if release.latest}
-                <span class="faint">up to date</span>
-              {/if}
+                {#if open.length === 2}<Button size="sm" variant="ghost" onclick={() => confirmSelfUpgrade(r.where, release.latest)}>Only this one…</Button>{/if}
+                <Badge tone="accent">{release.latest} ready</Badge>
+              {:else if release.latest}<Badge tone="ok">Up to date</Badge>{/if}
               {#if r.inst?.previous}
-                <Button size="sm" variant="ghost" disabled={!!r.blocked} title={r.blocked} onclick={() => confirmSelfRollback(r.where)}>
-                  {#snippet icon()}<Undo2 />{/snippet}Back to {r.inst.previous}
-                </Button>
+                <Button size="sm" variant="ghost" disabled={!!r.blocked} title={r.blocked} onclick={() => confirmSelfRollback(r.where)}>Back to {r.inst.previous}…</Button>
               {/if}
             {/if}
           </div>
         </li>
-        {#if r.blocked && st !== 'by-hand' && st !== 'no-report'}<li class="why faint small">{r.blocked}.</li>{/if}
       {/each}
     </ul>
     {#if lastGateway}
-      <p class="small" class:err={lastGateway.state === 'failed'}>
-        {mode.gateway}, {fmtAgo(lastGateway.started)}: {lastGateway.step}{#if lastGateway.error} ({lastGateway.error}){/if}
+      <p class="c-small" class:c-bad={lastGateway.state === 'failed'} class:muted={lastGateway.state !== 'failed'}>
+        {mode.gateway}, {fmtAgo(lastGateway.started)}: {lastGateway.step}{#if lastGateway.error}{' '}({lastGateway.error}){/if}
       </p>
     {/if}
   {/if}
-  <p class="faint small note">
-    The gateway asks GitHub which release is the latest{release.auto ? ' once a day' : ' only when you press Check'}; CIRRUS_UPDATE_CHECK in gateway.env switches the daily check off or on.
-    Nothing is installed until you confirm it here. An upgrade keeps the release before it, so you can go back.
-  </p>
 </Card>
 
 <style>
-  .summary { margin-bottom: var(--space-2); }
-  .summary a { margin-left: 6px; font-size: 0.86rem; white-space: nowrap; }
-  .machines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .machines li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-  .machines li:last-child, .machines li:has(+ .why) { border-bottom: 0; }
-  .machines li.why { padding: 0 0 10px; border-bottom: 1px solid var(--border); }
-  .machines li.why:last-child { border-bottom: 0; }
-  .name { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-  .state { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .small { font-size: 0.8rem; }
-  .note { margin-top: var(--space-3); }
-  .err { color: var(--bad); }
-  .warn { display: flex; gap: 6px; align-items: flex-start; color: var(--warn); font-size: 0.88rem; margin-bottom: var(--space-2); }
-  .link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+  .notes { display: inline-flex; align-items: center; gap: 6px; align-self: center; margin-right: 6px; }
+  .ready { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border-radius: var(--radius); background: var(--accent-soft); border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); }
 </style>

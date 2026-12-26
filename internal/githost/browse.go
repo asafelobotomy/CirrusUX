@@ -72,11 +72,11 @@ func (h *Host) resolve(ctx context.Context, name, ref string) (sha string, empty
 			ref = strings.TrimSpace(string(out))
 		}
 	} else if validBranch(ref) != nil && validCommit(ref) != nil {
-		return "", false, errf(Invalid, "%q isn't a usable branch, tag or commit", ref)
+		return "", false, Errf(CodeRefName, "%q isn't a usable branch, tag or commit", ref)
 	}
 	out, err := h.run(ctx, p, 4096, "rev-parse", "--verify", "--quiet", "--end-of-options", ref+"^{commit}")
 	if err != nil {
-		return "", false, errf(NotFound, "There's no branch, tag or commit called %s in %s", ref, name)
+		return "", false, Errf(CodeNoRef, "There's no branch, tag or commit called %s in %s", ref, name)
 	}
 	return strings.TrimSpace(string(out)), false, nil
 }
@@ -87,7 +87,7 @@ func (h *Host) object(ctx context.Context, name, sha, path string) (spec, typ st
 	spec = sha + ":" + path
 	out, err := h.run(ctx, h.path(name), 4096, "cat-file", "-t", spec)
 	if err != nil {
-		return "", "", errf(NotFound, "There's no %s in %s", path, name)
+		return "", "", Errf(CodeNoPath, "There's no %s in %s", path, name)
 	}
 	return spec, strings.TrimSpace(string(out)), nil
 }
@@ -111,7 +111,7 @@ func (h *Host) Tree(ctx context.Context, name, ref, path string) (Tree, error) {
 			return Tree{}, err
 		}
 		if typ != "tree" {
-			return Tree{}, errf(Invalid, "%s is a file", path)
+			return Tree{}, Errf(CodePath, "%s is a file", path)
 		}
 		spec = s
 	}
@@ -156,21 +156,21 @@ func (h *Host) file(ctx context.Context, name, ref, path string) (spec string, e
 		return "", err
 	}
 	if path == "" {
-		return "", errf(Invalid, "Pick a file")
+		return "", Errf(CodePath, "Pick a file")
 	}
 	sha, empty, err := h.resolve(ctx, name, ref)
 	if err != nil {
 		return "", err
 	}
 	if empty {
-		return "", errf(NotFound, "There's no %s in %s", path, name)
+		return "", Errf(CodeNoPath, "There's no %s in %s", path, name)
 	}
 	spec, typ, err := h.object(ctx, name, sha, path)
 	if err != nil {
 		return "", err
 	}
 	if typ != "blob" {
-		return "", errf(Invalid, "%s is a folder", path)
+		return "", Errf(CodePath, "%s is a folder", path)
 	}
 	return spec, nil
 }
@@ -221,7 +221,7 @@ func (h *Host) Raw(ctx context.Context, name, ref, path string, w io.Writer) err
 // only those that touch path.
 func (h *Host) Commits(ctx context.Context, name, ref, path string, page int) ([]Commit, error) {
 	if page < 1 || page > maxPage {
-		return nil, errf(Invalid, "Pages start at 1")
+		return nil, Errf(CodeSetting, "Pages start at 1")
 	}
 	ctx, cancel := context.WithTimeout(ctx, browseTimeout)
 	defer cancel()
@@ -263,7 +263,7 @@ func commitFrom(f []string) Commit {
 // Archive writes the files at a ref as tar.gz or zip.
 func (h *Host) Archive(ctx context.Context, name, ref, format string, w io.Writer) error {
 	if format != "tar.gz" && format != "zip" {
-		return errf(Invalid, "Downloads are .tar.gz or .zip")
+		return Errf(CodeSetting, "Downloads are .tar.gz or .zip")
 	}
 	ctx, cancel := context.WithTimeout(ctx, bulkTimeout)
 	defer cancel()
@@ -272,7 +272,7 @@ func (h *Host) Archive(ctx context.Context, name, ref, format string, w io.Write
 		return err
 	}
 	if empty {
-		return errf(Exists, "There's nothing to download yet")
+		return Errf(CodeEmpty, "There's nothing to download yet")
 	}
 	return h.runIn(ctx, h.path(name), w, "archive", "--format="+format, sha)
 }

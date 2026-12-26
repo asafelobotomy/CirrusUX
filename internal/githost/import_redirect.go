@@ -37,7 +37,7 @@ func (h *Host) followImport(ctx context.Context, u *url.URL) (*url.URL, error) {
 		},
 		CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if r.URL.Scheme != "https" || len(via) > maxImportRedirects {
-				return errf(Invalid, "That address redirects off https://, or too often")
+				return Errf(CodeImportRedirect, "That address redirects off https://, or too often")
 			}
 			return h.checkImportHost(r.Context(), r.URL.Hostname())
 		},
@@ -47,7 +47,7 @@ func (h *Host) followImport(ctx context.Context, u *url.URL) (*url.URL, error) {
 	probe.RawQuery = "service=git-upload-pack"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, probe.String(), nil)
 	if err != nil {
-		return nil, errf(Invalid, "Only https:// addresses can be imported")
+		return nil, Errf(CodeImportAddress, "Only https:// addresses can be imported")
 	}
 	req.Header.Set("User-Agent", "git/2 (cirrusux import check)")
 	resp, err := client.Do(req)
@@ -61,7 +61,7 @@ func (h *Host) followImport(ctx context.Context, u *url.URL) (*url.URL, error) {
 	final := *resp.Request.URL
 	base, ok := strings.CutSuffix(final.Path, "/info/refs")
 	if !ok || final.Host == "" {
-		return nil, errf(Invalid, "That address redirects somewhere that isn't a Git repository")
+		return nil, Errf(CodeImportRedirect, "That address redirects somewhere that isn't a Git repository")
 	}
 	final.Path, final.RawPath, final.RawQuery, final.Fragment, final.User = base, "", "", "", nil
 	return &final, nil

@@ -8,12 +8,16 @@ you clone, push and pull with ordinary `git` over HTTPS.
 
 It is off until you turn it on.
 
+When something fails, the message ends with a code such as `CG-301`, in
+git's output and in the panel. [GIT-ERRORS.md](GIT-ERRORS.md) says what each
+one means and what to do.
+
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
 Not there yet: SSH access, issues and pull requests, editing files in the
-browser, per-repository permissions, and mirrors that sync by themselves.
-Every person on `CIRRUS_ALLOWED_USERS` can do everything with every
-repository.
+browser. The panel has one user for now, its owner
+([PEOPLE.md](PEOPLE.md)), who can change every repository. An access token
+can be limited to one repository, or to reading.
 
 ## Turning it on
 
@@ -78,7 +82,7 @@ which leaves file contents on the server until you need them) both work.
 
 - **Through `tailscale serve`** (the default sign-in), git needs no
   password. Tailscale tells the gateway who you are, the same as for the
-  panel, and anyone on `CIRRUS_ALLOWED_USERS` may clone and push.
+  panel, and the owner may clone and push everything.
 - **Through a reverse proxy with its own login page** (Authelia, Authentik,
   oauth2-proxy), git can't get past the login page. Make an **access token**
   on the Git page and use it as the password when git asks. The user name
@@ -88,10 +92,16 @@ which leaves file contents on the server until you need them) both work.
   client could send it on a route the proxy doesn't log in: only tokens
   count there.
 
-Tokens can **read and write** or **read only**. A token is shown once, when
-you make it; only a hash of it is kept. Revoke a token on the Git page when
-you no longer need it. A token stops working by itself if its owner is
-removed from `CIRRUS_ALLOWED_USERS`.
+Tokens can **read and write** or **read only**. A token reaches every
+repository unless you make it for **only one**: to such a token the others
+don't exist. It follows its repository through a rename, and is deleted
+if a new repository later takes the name. A token can also have an **end
+date** (30 days, 90 days or a year), after which it is refused; make
+tokens for scripts and other machines this way.
+
+A token is shown once, when you make it; only a hash of it is kept. Revoke
+a token on the Git page when you no longer need it. A token stops working
+by itself if its owner has no account any more.
 
 So you aren't asked every time, let git remember the token:
 
@@ -101,7 +111,7 @@ git config --global credential.helper store      # in a file in your home folder
 # libsecret on Linux desktops
 ```
 
-## Protected branches
+## Protected branches and tags
 
 A forced push (`git push --force`) replaces a branch's history with
 another. On each repository's **Settings** tab, **Protected branches**
@@ -112,16 +122,28 @@ says where that is allowed:
 - **No branch can be rewritten.**
 - **Any branch can be rewritten.**
 
-A refused push says `non-fast-forward`, and the Changelog lists it as
+A refused push says `non-fast-forward` and `CG-201`, and Activity lists it as
 refused. git's switch for this covers a whole push, so one push that
 rewrites the default branch together with another branch is refused for
 both: push the other one by itself. Deleting the default branch by a push
-is always refused; pick another default first. Moving a tag is not
-covered.
+is always refused; pick another default first.
 
-Rewriting is worth refusing on a repository that is copied to GitHub:
-nothing there is ever overwritten, so a branch rewritten here stops being
-copied.
+Beside it, the same card says which **tags** a push may move or delete:
+
+- **Version tags can't be moved or deleted** (what every repository
+  starts with): tags that begin with a digit, or `v` and a digit, such as
+  `v1.2` and `1.0.0`. A tag like `nightly` can still be moved.
+- **No tag can be moved or deleted.**
+- **Any tag can be moved or deleted.**
+
+New tags can always be pushed. A push that would move or delete a
+protected tag is refused whole, with `this tag is protected` beside the
+tag, so push the rest by itself. A tag pushed by mistake can still be
+deleted on the panel's Tags tab, which can be undone.
+
+Both are worth keeping on a repository that is copied to GitHub: nothing
+there is ever overwritten, so a branch or tag rewritten here stops being
+copied, and a release would no longer match its tag.
 
 ## Importing from GitHub or elsewhere
 
@@ -132,7 +154,7 @@ site in the address (`https://user:token@github.com/you/project.git`). It is
 used for the copy and not kept; it goes to git in its environment, not on
 its command line, and a redirect to another address is not followed while
 it is in use. Don't put a token in a `?query` part of the address: the
-panel drops everything after the path when it writes the Changelog, and git
+panel drops everything after the path when it writes to Activity, and git
 can't use it anyway.
 
 Addresses that point inside your own network (this machine, `10.x`,
@@ -150,7 +172,7 @@ git remote set-url origin https://homeserver.example.ts.net/git/project.git
 
 The gateway can push a repository on to GitHub, so GitHub stays a copy of
 what is kept here. It is off until you set three things, each confirmed
-and written to the Changelog:
+and written to Activity:
 
 1. **A GitHub token**, on any repository's **Settings** tab under
    **Copies to GitHub, for every repository**. A fine-grained token with
@@ -179,11 +201,23 @@ so a failing branch stays here while the others go.
 
 Nothing on GitHub is overwritten or deleted. If a branch there has commits
 this server lacks (a pull request merged on GitHub, say), the copy of that
-repository fails, the Changelog and the Settings tab say so once, and it
+repository fails, Activity and the Settings tab say so once, and it
 is tried again every 15 minutes or when something new is pushed here.
 Bring the commits here first: pull from GitHub, push to CirrusUX. Branches
 and tags deleted here stay on GitHub, and history rewritten here is never
 forced onto it.
+
+**Bring in from GitHub** goes the other way, once, when you press it and
+confirm: the gateway fetches the repository's GitHub address, moves
+forward the branches GitHub is ahead on, and adds the branches and tags
+only GitHub has. That is how a pull request merged on GitHub (one of
+Dependabot's, say) gets here without a clone in between. It only ever
+moves forward: a branch whose history differs here, and a tag that names
+something else here, are left as they are and named in the answer.
+Nothing is deleted. What comes in is checked like a push, builds start
+for it as for a push if the repository builds on push, and it is written
+to Activity. It has no undo, but the commits a branch had before
+are all still part of it. A public repository needs no token for this.
 
 **Copy now** sends everything GitHub lacks at once, whatever the rule and
 the builds say; still without force.
@@ -197,8 +231,7 @@ and it only happens for repositories you set it for.
 
 ## Changes and undo
 
-Every change on the Git page is confirmed first and written to the
-Changelog, with an **Undo** where one is possible:
+Every change on the Git page is confirmed first and written to Activity, with an **Undo** where one is possible:
 
 | Change | Undo |
 |---|---|
@@ -210,7 +243,7 @@ Changelog, with an **Undo** where one is possible:
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 
-Pushes are written to the Changelog too, with who pushed (or which token)
+Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history
 rewritten)`.
 
@@ -225,7 +258,7 @@ These changes run on the gateway, so they work while the server sleeps.
 - Pushes take a shared lock on the repository: a rename, delete or
   default-branch change waits (it is refused as busy) until pushes finish,
   and a push is refused for a moment while one of those runs. Up to 16 git
-  requests are served at once; others wait up to 10 seconds, then get 503.
+  requests are served at once; others wait up to 10 seconds, then get `CG-902`.
 - A push larger than the limit is refused straight away when the client
   states its size, and git also stops reading at the limit after unzipping.
 - A push is checked before it is kept: damaged objects, and the file
@@ -236,6 +269,10 @@ These changes run on the gateway, so they work while the server sleeps.
   here: the push starts no builds ([BUILDS.md](BUILDS.md#builds-on-push)).
   Others are accepted and ignored. Signed pushes (`--signed`) and Git LFS
   are not supported.
+- Protection reads the list of changes at the start of a push. If that
+  can't be read (more than 1 MiB of it, or a compressed request, which
+  git doesn't send), the push is treated as touching the default branch,
+  and is refused if the repository protects any tags.
 - Browsing a folder, file, log or commit stops after 30 seconds, and a raw
   file or download after 10 minutes. Repository sizes in the list are up to
   a minute old.

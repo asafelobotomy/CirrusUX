@@ -10,7 +10,7 @@ import (
 func TestGitTokens(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "git-tokens.json")
 	ts := openGitTokens(path)
-	secret, tok, err := ts.Create("owner@example.com", "laptop", "read")
+	secret, tok, err := ts.Create("owner@example.com", "laptop", "read", "", 0)
 	if err != nil || !strings.HasPrefix(secret, "cxg_") || len(secret) < 40 || tok.Scope != "read" || tok.Owner != "owner@example.com" {
 		t.Fatalf("Create: %q %+v %v", secret, tok, err)
 	}
@@ -50,7 +50,7 @@ func TestGitTokens(t *testing.T) {
 		t.Error("works after revoking")
 	}
 	for _, c := range [][2]string{{"x", "admin"}, {"", "read"}, {"a\nb", "read"}, {strings.Repeat("a", 61), "read"}} {
-		if _, _, err := ts.Create("owner@example.com", c[0], c[1]); err == nil {
+		if _, _, err := ts.Create("owner@example.com", c[0], c[1], "", 0); err == nil {
 			t.Errorf("Create(%q, %q) accepted", c[0], c[1])
 		}
 	}

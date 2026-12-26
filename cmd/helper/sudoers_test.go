@@ -68,6 +68,9 @@ var sampleArgs = map[string][]string{
 	helperapi.CmdNetTailscale:  {"yes", "no"},
 	helperapi.CmdBuildJob:      {"0123456789abcdef"},
 	helperapi.CmdBuildCancel:   {"0123456789abcdef"},
+	helperapi.CmdFilesDo:       {"0123456789abcdef"},
+	helperapi.CmdFilesGet:      {"0123456789abcdef"},
+	helperapi.CmdFilesPut:      {"0123456789abcdef"},
 }
 
 // internalCommands are started by systemd, never through sudo.

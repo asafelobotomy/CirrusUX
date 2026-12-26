@@ -36,11 +36,11 @@ func TestCreateListRename(t *testing.T) {
 	if list, _ := h.List(ctx); len(list) != 1 || list[0].Name != "diary" {
 		t.Errorf("after rename: %+v", list)
 	}
-	if err := h.Rename(ctx, "notes", "x"); !isKind(err, NotFound) || err.Error() != "There's no repository called notes" {
+	if err := h.Rename(ctx, "notes", "x"); !isKind(err, NotFound) || err.Error() != "There's no repository called notes (CG-301)" {
 		t.Errorf("rename missing: %v", err)
 	}
 	mustCreate(t, h, "other")
-	if err := h.Rename(ctx, "other", "diary"); !isKind(err, Exists) || err.Error() != "A repository called diary already exists" {
+	if err := h.Rename(ctx, "other", "diary"); !isKind(err, Exists) || err.Error() != "A repository called diary already exists (CG-303)" {
 		t.Errorf("rename onto taken: %v", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestDescriptionAndDefaultBranch(t *testing.T) {
 		t.Errorf("after: %+v", r.Summary)
 	}
 	_, err := h.SetDefaultBranch(ctx, "notes", "nope")
-	if !isKind(err, NotFound) || err.Error() != "There's no branch called nope in notes" {
+	if !isKind(err, NotFound) || err.Error() != "There's no branch called nope in notes (CG-306)" {
 		t.Errorf("missing branch: %v", err)
 	}
 	if _, err := h.SetDefaultBranch(ctx, "notes", "-x"); !isKind(err, Invalid) {
@@ -116,7 +116,7 @@ func TestImportRefusesNonHTTPS(t *testing.T) {
 	h := newHost(t)
 	for _, u := range []string{"file:///x", "http://192.0.2.1/x.git", "ssh://192.0.2.1/x", "/tmp/x", "ext::sh -c x", "https://", "https:///x"} {
 		err := h.Import(ctx, "copy", u)
-		if !isKind(err, Invalid) || err.Error() != "Only https:// addresses can be imported" {
+		if !isKind(err, Invalid) || err.Error() != "Only https:// addresses can be imported (CG-421)" {
 			t.Errorf("Import(%q): %v", u, err)
 		}
 	}

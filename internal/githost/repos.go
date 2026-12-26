@@ -40,6 +40,8 @@ type Repo struct {
 	Tags     []Tag    `json:"tags"`
 	// Protect says which branches a push can't rewrite (protect.go).
 	Protect string `json:"protect"`
+	// ProtectTags says which tags a push can't move or delete.
+	ProtectTags string `json:"protectTags"`
 }
 
 const refsLimit = 4 << 20
@@ -70,14 +72,14 @@ func (h *Host) need(name string) error {
 		return err
 	}
 	if !h.Exists(name) {
-		return errf(NotFound, "There's no repository called %s", name)
+		return Errf(CodeNoRepo, "There's no repository called %s", name)
 	}
 	return nil
 }
 
 func checkDescription(d string) error {
 	if len([]rune(d)) > 200 || strings.ContainsAny(d, "\r\n") {
-		return errf(Invalid, "A description is one line of up to 200 characters")
+		return Errf(CodeSetting, "A description is one line of up to 200 characters")
 	}
 	return nil
 }
@@ -96,7 +98,7 @@ func (h *Host) Create(ctx context.Context, name, description string) error {
 	}
 	defer unlock()
 	if h.Exists(name) {
-		return errf(Exists, "A repository called %s already exists", name)
+		return Errf(CodeRepoExists, "A repository called %s already exists", name)
 	}
 	p := h.path(name)
 	if _, err := h.run(ctx, h.Dir, 64<<10, "init", "--bare", "-q", "-b", "main", "--", p); err != nil {
@@ -128,7 +130,7 @@ func (h *Host) Rename(ctx context.Context, from, to string) error {
 		return err
 	}
 	if from == to {
-		return errf(Invalid, "That's already its name")
+		return Errf(CodeRepoExists, "That's already its name")
 	}
 	unlock, err := h.lock(from)
 	if err != nil {
@@ -141,7 +143,7 @@ func (h *Host) Rename(ctx context.Context, from, to string) error {
 	}
 	defer unlockTo()
 	if h.Exists(to) {
-		return errf(Exists, "A repository called %s already exists", to)
+		return Errf(CodeRepoExists, "A repository called %s already exists", to)
 	}
 	return os.Rename(h.path(from), h.path(to))
 }

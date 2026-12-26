@@ -1,0 +1,147 @@
+package githost
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"errors"
+	"sort"
+	"strings"
+)
+
+// Bringing in what a repository's copy on GitHub has and this server
+// lacks: a pull request merged there, say. Only ever forwards: a branch
+// moves when GitHub's is ahead of it, a branch or tag that isn't here is
+// made, and nothing here is overwritten or deleted.
+
+// Pulled is what PullIn did.
+type Pulled struct {
+	// Moved are the branches and tags (full names) made or moved forward.
+	Moved []string
+	// Held are the ones GitHub has differently and that were left alone:
+	// a branch whose history parted ways, a tag that names something else.
+	Held []string
+}
+
+// pullRefs is where GitHub's branches and tags land before they are
+// compared. It is under refs/cirrus, which clients never see.
+const pullRefs = "refs/cirrus/pull/"
+
+// PullIn fetches a repository's GitHub copy and moves this one forward to
+// it. token may be empty for a public repository.
+func (h *Host) PullIn(ctx context.Context, name, url, token string) (Pulled, error) {
+	var got Pulled
+	if err := h.need(name); err != nil {
+		return got, err
+	}
+	if err := CheckGitHubURL(url); err != nil {
+		return got, err
+	}
+	unlock, err := h.lock(name)
+	if err != nil {
+		return got, err
+	}
+	defer unlock()
+	p := h.path(name)
+	if err := h.dropPullRefs(ctx, p); err != nil {
+		return got, err
+	}
+	defer func() { _ = h.dropPullRefs(context.WithoutCancel(ctx), p) }()
+
+	// What comes in is checked like a push, and a redirect isn't
+	// followed: the token would go along.
+	conf := []string{"credential.helper", "", "http.followRedirects", "false", "fetch.fsckObjects", "true",
+		"fetch.fsck.zeroPaddedFilemode", "warn", "fetch.fsck.badTimezone", "warn",
+		"fetch.fsck.missingSpaceBeforeDate", "warn", "fetch.fsck.missingSpaceBeforeEmail", "warn"}
+	if token != "" {
+		auth := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
+		conf = append(conf, "http.https://github.com/.extraHeader", "Authorization: Basic "+auth)
+	}
+	env := []string{"GIT_CONFIG_PARAMETERS=" + configParams(conf...)}
+	if h.GitHubBase != "" { // a test's stand-in for github.com
+		url = h.GitHubBase + strings.TrimPrefix(url, "https://github.com/")
+	} else {
+		env = append(env, "GIT_ALLOW_PROTOCOL=https")
+	}
+	err = h.exec(ctx, p, &limitWriter{n: 64 << 10}, env, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--", url,
+		"+refs/heads/*:"+pullRefs+"heads/*", "+refs/tags/*:"+pullRefs+"tags/*")
+	if err != nil {
+		return got, pullError(err)
+	}
+
+	out, err := h.run(ctx, p, refsLimit, "for-each-ref", "--format=%(refname)%00%(objectname)", "refs/heads", "refs/tags", strings.TrimSuffix(pullRefs, "/"))
+	if err != nil {
+		return got, err
+	}
+	here, there := map[string]string{}, map[string]string{}
+	for _, f := range records(out, 2) {
+		if rest, ok := strings.CutPrefix(f[0], pullRefs); ok {
+			there["refs/"+rest] = f[1]
+		} else {
+			here[f[0]] = f[1]
+		}
+	}
+	var script bytes.Buffer
+	for ref, sha := range there {
+		old, have := here[ref]
+		switch {
+		case !have:
+			script.WriteString("create " + ref + " " + sha + "\n")
+		case old == sha || strings.HasPrefix(ref, "refs/heads/") && h.isAncestor(ctx, p, sha, old):
+			continue // the same, or this server is ahead
+		case strings.HasPrefix(ref, "refs/heads/") && h.isAncestor(ctx, p, old, sha):
+			script.WriteString("update " + ref + " " + sha + " " + old + "\n")
+		default:
+			got.Held = append(got.Held, ref)
+			continue
+		}
+		got.Moved = append(got.Moved, ref)
+	}
+	sort.Strings(got.Moved)
+	sort.Strings(got.Held)
+	if script.Len() > 0 {
+		if err := h.execIn(ctx, p, &script, &limitWriter{n: 4096}, nil, "update-ref", "--stdin"); err != nil {
+			return Pulled{}, err
+		}
+	}
+	return got, nil
+}
+
+func (h *Host) isAncestor(ctx context.Context, p, old, new string) bool {
+	out, err := h.run(ctx, p, 4096, "merge-base", old, new)
+	return err == nil && strings.TrimSpace(string(out)) == old
+}
+
+// dropPullRefs removes what a fetch from GitHub left to compare.
+func (h *Host) dropPullRefs(ctx context.Context, p string) error {
+	out, err := h.run(ctx, p, refsLimit, "for-each-ref", "--format=%(refname)", strings.TrimSuffix(pullRefs, "/"))
+	if err != nil {
+		return err
+	}
+	var script bytes.Buffer
+	for _, ref := range strings.Fields(string(out)) {
+		script.WriteString("delete " + ref + "\n")
+	}
+	if script.Len() == 0 {
+		return nil
+	}
+	return h.execIn(ctx, p, &script, &limitWriter{n: 4096}, nil, "update-ref", "--stdin")
+}
+
+func pullError(err error) error {
+	var e *Error
+	if !errors.As(err, &e) || e.Kind != Failed {
+		return err
+	}
+	switch low := strings.ToLower(e.stderr); {
+	case strings.Contains(low, "authentication failed") || strings.Contains(low, "invalid username") || strings.Contains(low, "403") || strings.Contains(low, "permission"):
+		return Errf(CodePullDenied, "GitHub refused the token: it needs read access to this repository's contents")
+	case strings.Contains(low, "not found"):
+		return Errf(CodePullNoRepo, "GitHub has no such repository, or the token can't see it")
+	case strings.Contains(low, "could not resolve") || strings.Contains(low, "failed to connect") || strings.Contains(low, "timed out"):
+		return Errf(CodePullReach, "GitHub couldn't be reached")
+	case strings.Contains(low, "fsck") || strings.Contains(low, "bad object"):
+		return Errf(CodePullDamaged, "What GitHub sent didn't pass git's checks, so nothing was brought in")
+	}
+	return Errf(CodePull, "git couldn't fetch from GitHub (the gateway's log has git's words)")
+}

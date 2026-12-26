@@ -3,7 +3,9 @@
 import { api, mode } from '../api.svelte';
 import * as demo from '../demo/git';
 import * as demoBuilds from '../demo/builds';
-import type { BuildLog, BuildRun, BuildSettings, SecretInfo } from './builds';
+import * as demoActivity from '../demo/gitActivity';
+import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo } from './builds';
+import type { GitActivity } from './people';
 import type { MirrorView } from './mirror';
 
 export interface RepoSummary {
@@ -17,7 +19,7 @@ export interface RepoSummary {
 export interface Branch { name: string; commit: string; subject: string; time: string }
 export interface Tag { name: string; commit: string; time: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
-export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; protect?: 'default' | 'all' | 'off' }
+export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off' }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
 export interface Blob { path: string; size: number; binary: boolean; tooLarge: boolean; text: string }
@@ -33,7 +35,7 @@ export interface FileDiff {
 }
 export interface CommitDetail extends Commit { message: string; files: FileDiff[]; truncated: boolean }
 export interface Trashed { id: string; name: string; deletedAt: string; size: number }
-export interface GitToken { id: string; name: string; owner: string; scope: 'read' | 'read-write'; created: string; lastUsed?: string }
+export interface GitToken { id: string; name: string; owner: string; scope: 'read' | 'read-write'; created: string; lastUsed?: string; repo?: string; expires?: string }
 
 const repoPath = (name: string) => `/api/git/repos/${encodeURIComponent(name)}`;
 const qs = (o: Record<string, string | number | undefined>) => {
@@ -53,12 +55,19 @@ export const getCommits = (name: string, ref = '', path = '', page = 1): Promise
   mode.live ? api(repoPath(name) + '/commits' + qs({ ref, path, page })) : demo.getCommits(name, page);
 export const getCommit = (name: string, sha: string): Promise<CommitDetail> =>
   mode.live ? api(repoPath(name) + '/commit/' + encodeURIComponent(sha)) : demo.getCommit(name, sha);
+/** The newest commit that touched each entry of a folder. */
+export const getLast = (name: string, ref = '', path = ''): Promise<Record<string, { sha: string; subject: string; time: string }>> =>
+  mode.live ? api(repoPath(name) + '/last' + qs({ ref, path })) : demo.getLast(name, path);
+export const getActivity = (): Promise<GitActivity> => (mode.live ? api('/api/git/activity') : demoActivity.getActivity());
+export const putMe = (me: { name: string; emails: string[] }): Promise<unknown> =>
+  mode.live ? api('/api/git/me', { method: 'PUT', body: JSON.stringify(me) }) : demoActivity.putMe(me);
 export const listTrash = (): Promise<Trashed[]> => (mode.live ? api('/api/git/trash') : demo.listTrash());
 export const listTokens = (): Promise<GitToken[]> => (mode.live ? api('/api/git/tokens') : demo.listTokens());
 
-export function createToken(name: string, scope: GitToken['scope']): Promise<{ token: GitToken; secret: string }> {
-  if (!mode.live) return demo.createToken(name, scope);
-  return api('/api/git/tokens', { method: 'POST', body: JSON.stringify({ name, scope }) });
+/** repo: the one repository the token reaches ('' for all). days: how long it lasts (0 for no end). */
+export function createToken(name: string, scope: GitToken['scope'], repo = '', days = 0): Promise<{ token: GitToken; secret: string }> {
+  if (!mode.live) return demo.createToken(name, scope, repo, days);
+  return api('/api/git/tokens', { method: 'POST', body: JSON.stringify({ name, scope, repo, days }) });
 }
 
 export function revokeToken(id: string): Promise<void> {
@@ -68,6 +77,9 @@ export function revokeToken(id: string): Promise<void> {
 
 // Builds (docs/BUILDS.md). Starting and cancelling are confirmed first;
 // demo mode shows sample builds and starts nothing.
+export const listAllBuilds = (): Promise<BuildRun[]> => (mode.live ? api('/api/git/builds') : demoBuilds.listAllBuilds());
+export const listPipelines = (): Promise<{ pipelines: Pipeline[]; secrets: Record<string, string[]> }> =>
+  mode.live ? api('/api/git/pipelines') : demoBuilds.listPipelines();
 export const listBuilds = (name: string): Promise<BuildRun[]> =>
   mode.live ? api(repoPath(name) + '/builds') : demoBuilds.listBuilds(name);
 export const getBuild = (id: string): Promise<BuildRun> =>
@@ -88,6 +100,8 @@ export const getMirror = (name: string): Promise<MirrorView> =>
 export const putMirrorToken = (value: string): Promise<MirrorView> =>
   api('/api/git/mirror/token', { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteMirrorToken = (): Promise<MirrorView> => api('/api/git/mirror/token', { method: 'DELETE' });
+export const pullFromGitHub = (name: string): Promise<{ done: string }> =>
+  api(repoPath(name) + '/mirror/pull', { method: 'POST' });
 export const copyToGitHub = (name: string): Promise<{ done: string }> =>
   api(repoPath(name) + '/mirror/copy', { method: 'POST' });
 export const startBuild = (name: string, ref: string, pipeline = 'build'): Promise<BuildRun> =>

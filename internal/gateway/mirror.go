@@ -15,6 +15,7 @@ import (
 
 	"cirrusux/internal/build"
 	"cirrusux/internal/fsutil"
+	"cirrusux/internal/githost"
 )
 
 // Copies to GitHub (docs/GIT.md). A repository that names its GitHub
@@ -130,7 +131,7 @@ func checkMirrorRule(mode string, hours int, allowDefault bool) error {
 		return nil
 	case MirrorTimer:
 		if hours < 1 || hours > mirrorMaxHours {
-			return fmt.Errorf("hours: a whole number from 1 to %d", mirrorMaxHours)
+			return githost.Errf(githost.CodeCopyRule, "hours: a whole number from 1 to %d", mirrorMaxHours)
 		}
 		return nil
 	case "":
@@ -138,7 +139,7 @@ func checkMirrorRule(mode string, hours int, allowDefault bool) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("mode: off, timer, green or always")
+	return githost.Errf(githost.CodeCopyRule, "mode: off, timer, green or always")
 }
 
 // green reports whether the builds of ref at sha let it be copied: none
@@ -203,9 +204,9 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 	st.mu.Unlock()
 	switch {
 	case cfg.URL == "":
-		return "", fmt.Errorf("%s has no GitHub address set", repo)
+		return "", githost.Errf(githost.CodeCopyAddress, "%s has no GitHub address set", repo)
 	case token == "":
-		return "", fmt.Errorf("no GitHub token is set")
+		return "", githost.Errf(githost.CodeCopyNoToken, "No GitHub token is set")
 	case !force && rule.Mode == MirrorOff:
 		return "", nil
 	case !force && rule.Mode == MirrorTimer && now.Sub(state.LastTry) < time.Duration(rule.Hours)*time.Hour:
@@ -253,6 +254,8 @@ func (s *Server) mirrorRepo(ctx context.Context, repo string, now time.Time, for
 	})
 	const who = "Copies to GitHub"
 	if err != nil {
+		e := gitCoded(err)
+		slog.Info("copy to GitHub failed", "repo", repo, "code", e.Code, "msg", e.Msg)
 		if state.Error != err.Error() || force { // said once, not every try
 			s.record(AuditEntry{Who: who, What: "Copy of " + repo + " to GitHub (failed)", Result: err.Error()})
 		}

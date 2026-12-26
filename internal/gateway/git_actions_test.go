@@ -98,7 +98,7 @@ func TestGitActionsNoWakeNeeded(t *testing.T) {
 func TestGitActionFailures(t *testing.T) {
 	s, h := newGitServer(t)
 	_, c := postGit(t, h, ActionReq{Action: "git_rename", Args: map[string]string{"name": "nope", "to": "x"}})
-	if c.State != "failed" || c.Error != "There's no repository called nope" {
+	if c.State != "failed" || c.Error != "There's no repository called nope (CG-301)" {
 		t.Errorf("rename missing: %+v", c)
 	}
 	if e := lastAudit(s); e.What != "Renamed repository nope to x (failed)" || e.UndoAction != nil {
@@ -108,7 +108,7 @@ func TestGitActionFailures(t *testing.T) {
 		t.Errorf("bad name: %d", code)
 	}
 	s.git = nil
-	if code, c := postGit(t, h, ActionReq{Action: "git_create", Args: map[string]string{"name": "x"}}); code != http.StatusNotFound || c.Error != "Git hosting is off" {
+	if code, c := postGit(t, h, ActionReq{Action: "git_create", Args: map[string]string{"name": "x"}}); code != http.StatusNotFound || c.Error != "Git hosting is off (CG-901)" {
 		t.Errorf("off: %d %+v", code, c)
 	}
 }
@@ -153,7 +153,7 @@ func TestGitImport(t *testing.T) {
 	if err := src.git.Create(t.Context(), "src", ""); err != nil {
 		t.Fatal(err)
 	}
-	secret, _, _ := src.gitTokens.Create("owner@example.com", "import", "read-write")
+	secret, _, _ := src.gitTokens.Create("owner@example.com", "import", "read-write", "", 0)
 	plain := httptest.NewServer(srcH)
 	defer plain.Close()
 	withToken := func(base string) string {
@@ -191,7 +191,7 @@ func TestGitImport(t *testing.T) {
 		t.Errorf("command shows the token: %+v", c)
 	}
 	_, c = postGit(t, h, ActionReq{Action: "git_import", Args: map[string]string{"name": "other", "url": "http://192.0.2.1/x.git"}})
-	if c.State != "failed" || c.Error != "Only https:// addresses can be imported" {
+	if c.State != "failed" || c.Error != "Only https:// addresses can be imported (CG-421)" {
 		t.Errorf("http import: %+v", c)
 	}
 }

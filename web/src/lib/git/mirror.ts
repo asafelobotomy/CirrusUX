@@ -19,7 +19,7 @@ export const MODES: { value: MirrorMode; label: string }[] = [
   { value: 'always', label: 'When changes are detected, whatever the builds say' },
 ];
 
-/** A rule in words, for the confirmation and the Changelog. */
+/** A rule in words, for the confirmation and Activity. */
 export function ruleWords(mode: string, hours: number): string {
   switch (mode) {
     case 'timer': return hours === 1 ? 'every hour, what has passed its builds' : `every ${hours} hours, what has passed its builds`;

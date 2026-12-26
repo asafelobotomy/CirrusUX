@@ -82,6 +82,7 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 			errf("helper: %v", err)
 		} else {
 			s.Features = append(s.Features, f.Modules...)
+			s.BuildLimits = f.Builds
 		}
 	}
 	c.mu.Lock()

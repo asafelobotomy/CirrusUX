@@ -2,10 +2,11 @@
 // (wherever it runs), never a sleeping server, and only while the tab is visible.
 import { api, ApiError, mode } from './api.svelte';
 import type { AccessInfo, NetEdit, NetworkInfo } from './access';
+import type { BuildLimits } from './git/builds';
 import { live } from './state/live.svelte';
 import { power, type PowerState } from './state/power.svelte';
 import { settings } from './state/settings.svelte';
-import { boards, migrateBoards } from './state/layout.svelte';
+import { boards, migrateBoards, OVERVIEW } from './state/layout.svelte';
 import { runningJob, store, type AppsHost, type ArchiveEntry, type StorageResult } from './state/store.svelte';
 import { toast } from './state/ui.svelte';
 import { fmtTime, useRealClock } from './time.svelte';
@@ -44,6 +45,7 @@ interface Snap {
   access?: AccessInfo;
   network?: NetworkInfo;
   netEdit?: NetEdit;
+  buildLimits?: BuildLimits;
 }
 
 interface StateResp {
@@ -60,7 +62,7 @@ function clearSampleData(): void {
   power.lastSnapshot = new Date(0);
   Object.assign(live, {
     containers: [], changelog: [], lastBackupRun: null, backups: [], nextWakes: [], disk: null,
-    folders: [], temps: [], timeline: [], security: null, updates: [], problems: [], access: null, network: null, netEdit: null,
+    folders: [], temps: [], timeline: [], security: null, updates: [], problems: [], access: null, network: null, netEdit: null, buildLimits: null,
   });
 }
 
@@ -116,6 +118,7 @@ function apply(st: StateResp): void {
   live.access = s.access ? { ...s.access, users: s.access.users ?? [] } : null;
   live.netEdit = s.netEdit ?? null;
   live.network = s.network ?? null;
+  live.buildLimits = s.buildLimits ?? null;
   live.timeline = s.timeline.map((t) => ({ from: new Date(t.from), to: d(t.to), state: t.state, reason: t.reason }));
   live.problems = s.errors ?? [];
   live.agentVersion = s.agentVersion ?? '';
@@ -142,10 +145,15 @@ export async function refresh(): Promise<void> {
   }
 }
 
+/** The newest changes, as the panel's log has them. */
+export async function fetchChanges(limit = 100): Promise<typeof live.changelog> {
+  const entries = await api<{ at: string; who: string; what: string; undo?: string; undoAction?: { action: string; args?: Record<string, string> } }[]>(`/api/changelog?limit=${limit}`);
+  return entries.map((e) => ({ ...e, at: new Date(e.at) }));
+}
+
 export async function loadChangelog(): Promise<void> {
   try {
-    const entries = await api<{ at: string; who: string; what: string; undo?: string; undoAction?: { action: string; args?: Record<string, string> } }[]>('/api/changelog');
-    live.changelog = entries.map((e) => ({ ...e, at: new Date(e.at) }));
+    live.changelog = await fetchChanges();
   } catch (e) {
     console.warn('Could not load the changelog; keeping the last one', e);
   }
@@ -184,7 +192,7 @@ function applyUI(doc: UIDoc): void {
   if (doc.data?.settings) Object.assign(settings, doc.data.settings);
   if (doc.data?.boards?.list) {
     boards.list = migrateBoards(doc.data.boards.list);
-    boards.active = doc.data.boards.active ?? boards.list[0]?.id;
+    boards.active = doc.data.boards.active ?? OVERVIEW;
   }
   lastSaved = JSON.stringify(currentUI());
 }

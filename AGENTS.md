@@ -13,8 +13,8 @@ Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agen
 - `scripts/verify-release.sh vX.Y.Z` checks a release's signature and checksums as `install.sh` does; it needs no key. Never read, export or commit the release key's private half.
 
 ## Layout
-- `cmd/`: `gateway`, `agent`, `helper` (root via sudo), `dockerfilter`, `idle`, `cirrusstore`. `internal/`: the Go packages (`gateway`, `agent`, `helperapi`, `catalogue` with `apps/*.json`, `store`, `assistant`, `idle`, `githost` (Git hosting, docs/GIT.md), `build` (builds, docs/BUILDS.md), ...).
-- `web/`: Svelte UI (`src`, `tests`, `icons`; `web/embed.go` embeds `dist`). `deploy/`: `server`, `gateway`, `host` (`cirrusux-setup` and tests), `dev` (demo snapshot), `profiles` (git-ignored except `example`). `docs/`: INSTALL, CONFIG, APPS, GIT, ROADMAP (the status table), `history/` (superseded design).
+- `cmd/`: `gateway`, `agent`, `helper` (root via sudo), `dockerfilter`, `idle`, `cirrusstore`. `internal/`: the Go packages (`gateway`, `agent`, `helperapi`, `catalogue` with `apps/*.json`, `store`, `assistant`, `idle`, `githost` (Git hosting, docs/GIT.md; every failure has a code in `codes.go` and `codes.json`, and `UPDATE_DOCS=1 go test ./internal/githost -run TestCodesDoc` rewrites docs/GIT-ERRORS.md), `build` (builds, docs/BUILDS.md), ...).
+- `web/`: Svelte UI (`src`, `tests`, `icons`; `web/embed.go` embeds `dist`). `deploy/`: `server`, `gateway`, `host` (`cirrusux-setup` and tests), `dev` (demo snapshot), `profiles` (git-ignored except `example`). `docs/`: INSTALL, CONFIG, PEOPLE, FILES, APPS, GIT, GIT-ERRORS, ROADMAP (the status table), `history/` (superseded design).
 
 ## Conventions
 - Go uses only the standard library: no new Go modules. New npm packages need a good reason and an exact pinned version.
@@ -24,6 +24,8 @@ Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agen
 - Anything that changes the server is confirmed by a person, logged, and undoable where possible. Nothing runs by itself that phones out, with two exceptions: the gateway asks GitHub once a day which CirrusUX release is the latest (`CIRRUS_UPDATE_CHECK=off` stops it; installing a release is still a confirmed action), and it copies a repository to GitHub, and publishes the releases its pipelines ask for there, once a person has set that copying up for it, which is itself confirmed and logged (docs/GIT.md, docs/BUILDS.md).
 - Plain English in UI and docs. Add tests for new behaviour, especially root-run code. AGPL-3.0-or-later.
 - Versions: `VERSION` is the source. Bump with `make bump V=x.y.z` (writes `VERSION`, `web/package.json`, and a dated CHANGELOG section from `[Unreleased]`); it does not commit or tag. Then commit, tag and push as in CONTRIBUTING.md. Record changes under `## [Unreleased]` in `CHANGELOG.md`.
+
+- A new `/api/` route or action needs a line in `internal/gateway/may.go` saying who may use it (a test checks); without one it is for owners only.
 
 ## Gotchas
 - `bin/`, `web/dist/`, `web/node_modules/`, `.dev-data/` and `.claude/` are git-ignored. CI uses Go from `go.mod` and Node 26.

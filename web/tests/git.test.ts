@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '../src/lib/git/diff.ts';
 import { fmtBytes } from '../src/lib/format.ts';
 import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
+import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
 
 test('a patch splits into numbered lines', () => {
@@ -146,4 +147,21 @@ test('the panel follows a build until its log and kept files are here', () => {
   assert.equal(stillChanging({ ...kept, artifactsReady: true }, 10, at), false);
   // Files that never arrive aren't waited on for ever.
   assert.equal(stillChanging({ ...kept, finished: '2026-01-01T11:40:00Z' }, 10, at), false);
+});
+
+test('an error code is found in a message and linked', () => {
+  assert.deepEqual(splitCode("There's no repository called notes (CG-301)"), { before: "There's no repository called notes (", code: 'CG-301', after: ')' });
+  assert.deepEqual(splitCode('Pushed to notes: main (refused, CG-201), side'), { before: 'Pushed to notes: main (refused, ', code: 'CG-201', after: '), side' });
+  for (const none of ['', 'Saved', 'CG-30', 'CG-3011', 'XCG-301']) assert.deepEqual(splitCode(none), { before: none, code: '', after: '' });
+  assert.equal(codeRoute(codeHref('CG-301').slice('#/git/'.length)), 'CG-301');
+  assert.equal(codeRoute(codeHref().slice('#/git/'.length)), '');
+  assert.equal(codeRoute('-/errors/cg-301'), 'CG-301');
+  for (const other of ['', 'notes', 'errors', 'notes/files/main/-/errors']) assert.equal(codeRoute(other), null);
+  assert.equal(validRepoName('-'), false);
+});
+
+test('codes are grouped by their hundred, and a report names no repository', () => {
+  const c = (code: string) => ({ code, kind: 'failed', title: 'T', cause: 'C.', fix: 'F.' });
+  assert.deepEqual(grouped([c('CG-101'), c('CG-102'), c('CG-901')]).map((g) => [g.title, g.codes.length]), [['Signing in and tokens', 2], ['The server', 1]]);
+  assert.equal(reportText(c('CG-101'), '0.13.0'), 'CG-101: T\nC.\nCirrusUX 0.13.0\n');
 });

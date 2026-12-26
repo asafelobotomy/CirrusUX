@@ -2,7 +2,6 @@ package gateway
 
 import (
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -11,16 +10,17 @@ import (
 	"strconv"
 
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 )
 
 // The panel's view of Git hosting: reads under /api/git/, and access
 // tokens. Changes go through /api/actions (git_actions.go).
 
-func (s *Server) gitRoutes(api *http.ServeMux) {
+func (s *Server) gitRoutes(api routes) {
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil {
-				http.Error(w, "Git hosting is off", http.StatusNotFound)
+				gitError(w, errGitOff())
 				return
 			}
 			h(w, r)
@@ -33,35 +33,13 @@ func (s *Server) gitRoutes(api *http.ServeMux) {
 	api.HandleFunc("GET /api/git/repos/{name}/commits", on(s.gitCommits))
 	api.HandleFunc("GET /api/git/repos/{name}/commit/{sha}", on(s.gitCommit))
 	api.HandleFunc("GET /api/git/repos/{name}/archive", on(s.gitArchive))
+	api.HandleFunc("GET /api/git/repos/{name}/last", on(s.gitLast))
+	api.HandleFunc("GET /api/git/activity", on(s.gitActivity))
+	api.HandleFunc("PUT /api/git/me", on(s.gitMePut))
 	api.HandleFunc("GET /api/git/trash", on(s.gitTrash))
 	api.HandleFunc("GET /api/git/tokens", on(s.gitTokenList))
 	api.HandleFunc("POST /api/git/tokens", on(s.gitTokenCreate))
 	api.HandleFunc("DELETE /api/git/tokens/{id}", on(s.gitTokenRevoke))
-}
-
-// gitStatus maps a githost error to an HTTP status.
-func gitStatus(err error) (int, string) {
-	var e *githost.Error
-	if !errors.As(err, &e) {
-		slog.Error("git", "err", err)
-		return http.StatusInternalServerError, "git failed"
-	}
-	switch e.Kind {
-	case githost.Invalid:
-		return http.StatusBadRequest, e.Msg
-	case githost.NotFound:
-		return http.StatusNotFound, e.Msg
-	case githost.Exists, githost.Busy:
-		return http.StatusConflict, e.Msg
-	case githost.Timeout:
-		return http.StatusGatewayTimeout, e.Msg
-	}
-	return http.StatusBadGateway, e.Msg
-}
-
-func gitError(w http.ResponseWriter, err error) {
-	code, msg := gitStatus(err)
-	http.Error(w, msg, code)
 }
 
 func gitReply(w http.ResponseWriter, v any, err error) {
@@ -97,14 +75,21 @@ func (s *Server) gitRepo(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, struct {
 		githost.Repo
-		CloneURL string `json:"cloneUrl"`
-	}{repo, s.cloneBase(r) + "/git/" + repo.Name + ".git"})
+		CloneURL  string `json:"cloneUrl"`
+		MayChange bool   `json:"mayChange"` // whether this person may push to it and change its settings
+	}{repo, s.cloneBase(r) + "/git/" + repo.Name + ".git", s.mayWrite(accessOf(r), repo.Name)})
 }
 
 func (s *Server) gitTree(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	t, err := s.git.Tree(r.Context(), r.PathValue("name"), q.Get("ref"), q.Get("path"))
 	gitReply(w, t, err)
+}
+
+func (s *Server) gitLast(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	m, err := s.git.LastChanges(r.Context(), r.PathValue("name"), q.Get("ref"), q.Get("path"))
+	gitReply(w, m, err)
 }
 
 // download writes a file the browser saves, never shows. Its headers go
@@ -160,7 +145,7 @@ func (s *Server) gitCommits(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("page"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {
-			http.Error(w, "page must be 1 or more", http.StatusBadRequest)
+			gitError(w, githost.Errf(githost.CodeSetting, "page must be 1 or more"))
 			return
 		}
 		page = n
@@ -205,26 +190,40 @@ func (s *Server) gitTokenList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) gitTokenCreate(w http.ResponseWriter, r *http.Request) {
-	var req struct{ Name, Scope string }
+	var req struct {
+		Name, Scope, Repo string
+		Days              int
+	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		http.Error(w, "bad body", http.StatusBadRequest)
+		gitError(w, errBadBody())
 		return
 	}
-	secret, tok, err := s.gitTokens.Create(userOf(r), req.Name, req.Scope)
+	if req.Repo != "" && !s.git.Exists(req.Repo) {
+		gitError(w, errNoRepo(req.Repo))
+		return
+	}
+	secret, tok, err := s.gitTokens.Create(userOf(r), req.Name, req.Scope, req.Repo, req.Days)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: `Made Git access token "` + tok.Name + `" (` + tok.Scope + `)`})
+	what := `Made Git access token "` + tok.Name + `" (` + tok.Scope
+	if tok.Repo != "" {
+		what += ", only " + tok.Repo
+	}
+	if tok.Expires != nil {
+		what += ", until " + tok.Expires.Format("2 January 2006")
+	}
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: what + ")"})
 	writeJSONStatus(w, http.StatusCreated, map[string]any{"token": tok, "secret": secret})
 }
 
 func (s *Server) gitTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	tok, err := s.gitTokens.Revoke(userOf(r), r.PathValue("id"))
 	if err != nil {
-		http.Error(w, "There's no such token", http.StatusNotFound)
+		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: `Revoked Git access token "` + tok.Name + `"`})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: `Revoked Git access token "` + tok.Name + `"`})
 	w.WriteHeader(http.StatusNoContent)
 }

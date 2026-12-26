@@ -2,14 +2,17 @@
   import { onDestroy, tick } from 'svelte';
   import Card from '../lib/components/Card.svelte';
   import Button from '../lib/components/Button.svelte';
+  import PageHead from '../lib/components/PageHead.svelte';
+  import NeedsServer from '../lib/components/NeedsServer.svelte';
+  import StatusDot from '../lib/components/StatusDot.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
   import { live } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
   import { ui, go } from '../lib/state/ui.svelte';
-  import { mode } from '../lib/api.svelte';
+  import { mode, sleeps } from '../lib/api.svelte';
   import { people } from '../lib/access';
   import { openSession, type Session } from '../lib/terminal';
-  import { Play, Square } from '../lib/icons';
+  import { Clock, Play, ShieldCheck, TriangleAlert, X } from '../lib/icons';
 
   // #/terminal/<kind>/<user> picks both, e.g. from the File transfer page.
   const [subKind, subUser] = ui.sub.split('/');
@@ -24,6 +27,14 @@
   let session = $state<Session | null>(null);
   let status = $state<'idle' | 'connecting' | 'open' | 'ended'>('idle');
   let error = $state('');
+  let since = $state(0);
+  let tickNow = $state(Date.now());
+  $effect(() => {
+    if (status !== 'open') return;
+    const t = setInterval(() => (tickNow = Date.now()), 30_000);
+    return () => clearInterval(t);
+  });
+  const minutes = $derived(Math.max(0, Math.floor((tickNow - since) / 60_000)));
   const asleep = $derived(mode.live && power.state !== 'awake');
 
   async function connect() {
@@ -34,6 +45,7 @@
     try {
       session = await openSession(host!, { user, kind }, () => (status = 'ended'));
       status = 'open';
+      since = tickNow = Date.now();
       go('terminal', `${kind}/${user}`);
     } catch (e) {
       error = (e as Error).message;
@@ -48,52 +60,55 @@
   onDestroy(() => session?.close(true));
 </script>
 
-<div class="stack">
+<div class="c-page">
+  <PageHead title="Terminal" lede={status === 'open' ? `${kind === 'sftp' ? 'File commands' : 'A shell'} on ${mode.server} as ${user}, over SSH. Leaving this page ends the session.` : `A shell on ${mode.server}, over SSH, as one of its own accounts.`}>
+    {#snippet actions()}{#if status === 'open'}<Button onclick={disconnect}>{#snippet icon()}<X />{/snippet}End session</Button>{/if}{/snippet}
+  </PageHead>
+
   {#if !mode.live}
     <Card><p class="muted">The terminal needs a gateway: in the demo there's no server to connect to.</p></Card>
-  {:else}
+  {:else if asleep && status !== 'open'}
+    <NeedsServer what="A shell is" />
+  {/if}
+  {#if mode.live && (!asleep || status !== 'idle')}
     <Card>
-      <div class="bar">
-        <Segmented label="Session" bind:value={kind} options={[{ value: 'ssh', label: 'SSH' }, { value: 'sftp', label: 'SFTP' }]} />
-        <label class="who">
-          <span>as</span>
-          {#if accounts.length}
-            <select bind:value={user} disabled={status === 'open' || status === 'connecting'}>
-              {#each accounts as a (a.name)}<option value={a.name}>{a.name}</option>{/each}
-            </select>
+      <div class="c-between">
+        <div class="c-row">
+          {#if status === 'open' || status === 'connecting'}
+            <strong class="mono">{user} · {kind === 'sftp' ? 'files' : 'shell'}</strong>
           {:else}
-            <input bind:value={user} placeholder="login name" autocomplete="username" spellcheck="false" disabled={status === 'open'} />
+            <Segmented label="Session" bind:value={kind} options={[{ value: 'ssh', label: 'Shell' }, { value: 'sftp', label: 'Files (sftp)' }]} />
+            <label class="who"><span>as</span>
+              {#if accounts.length}
+                <select class="c-input" bind:value={user}>{#each accounts as a (a.name)}<option value={a.name}>{a.name}</option>{/each}</select>
+              {:else}
+                <input class="c-input mono" bind:value={user} placeholder="login name" autocomplete="username" autocapitalize="none" spellcheck="false" />
+              {/if}
+            </label>
           {/if}
-        </label>
-        <span class="grow"></span>
+        </div>
         {#if status === 'open'}
-          <Button size="sm" variant="ghost" onclick={disconnect}>{#snippet icon()}<Square />{/snippet}Disconnect</Button>
+          <span class="c-row muted c-small"><StatusDot tone="ok" />{minutes ? `Connected for ${minutes} min` : 'Connected'}{sleeps() ? ` · using it keeps ${mode.server} awake` : ''}</span>
         {:else}
-          <Button size="sm" variant="primary" disabled={!user || status === 'connecting' || asleep} onclick={connect}>
+          <Button variant="primary" disabled={!user || status === 'connecting' || asleep} onclick={connect}>
             {#snippet icon()}<Play />{/snippet}{status === 'connecting' ? 'Connecting…' : status === 'ended' ? 'Connect again' : 'Connect'}
           </Button>
         {/if}
       </div>
-      {#if asleep}<p class="muted">{mode.server} is asleep. Wake it first.</p>{/if}
-      {#if error}<p class="err">{error}</p>{/if}
+      {#if error}<p class="c-bad c-small" role="alert">{error}</p>{/if}
+      <div class="term" class:on={status !== 'idle'} bind:this={host}></div>
     </Card>
-    <div class="term" class:on={status !== 'idle'} bind:this={host}></div>
-    <p class="faint note">
-      An OpenSSH {kind === 'sftp' ? 'sftp' : 'ssh'} session from {mode.gateway} to {mode.server}. The server signs you in as for any SSH client:
-      the panel's key if the account allows it (Accounts page), else its password and one-time code. The first connection asks you to check
-      the server's host key. Opening and closing are logged; a session closes after 30 minutes with nothing typed and nothing new on screen, and after 12 hours whatever it is doing.
-    </p>
   {/if}
+  <div class="c-grid" style="--min: 240px">
+    <p class="c-note"><span class="c-ok"><ShieldCheck size={15} /></span>This is OpenSSH, run by {mode.gateway}. {mode.server} signs you in as for any SSH client: with the panel's key if the account allows it, else its password and one-time code.</p>
+    <p class="c-note"><span class="c-warn"><TriangleAlert size={15} /></span>Everything you type goes to the server as it is. Commands here aren't confirmed or undone. Opening and closing a session is written down in Activity.</p>
+    <p class="c-note"><Clock />The first connection asks you to check the server's host key. A session closes after 30 quiet minutes, and after 12 hours whatever it is doing.</p>
+  </div>
 </div>
 
 <style>
-  .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-  .bar { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
-  .who { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; color: var(--text-muted); }
-  .who select, .who input { height: 32px; padding: 0 8px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: inherit; }
-  .grow { flex: 1; }
-  .err { color: var(--bad); font-size: 0.88rem; margin-top: var(--space-2); }
-  .term { display: none; height: min(70dvh, 640px); padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: #0b0d12; overflow: hidden; }
+  .who { display: flex; gap: 8px; align-items: center; color: var(--text-muted); }
+  .who input { max-width: 180px; }
+  .term { display: none; height: min(66dvh, 640px); padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: #0b0d12; overflow: hidden; }
   .term.on { display: block; }
-  .note { font-size: 0.8rem; }
 </style>

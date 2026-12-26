@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './lib/styles/base.css';
+import './lib/styles/kit.css';
 import App from './App.svelte';
 import { detectGateway } from './lib/api.svelte';
 import { startLive } from './lib/sync.svelte';

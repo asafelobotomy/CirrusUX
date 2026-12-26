@@ -2,7 +2,7 @@
 import { toast } from './ui.svelte';
 import { api, mode, sleeps } from '../api.svelte';
 import { loadChangelog, refreshSoon } from '../sync.svelte';
-import { agentCan, UPDATE_HINT } from './live.svelte';
+import { agentCan, needsAgent, NOT_ALLOWED, UPDATE_HINT } from './live.svelte';
 import { pollCommand, type Command } from './poll';
 
 export type { Command };
@@ -19,6 +19,10 @@ export function offline(action?: string): boolean {
     toast("You're offline. Actions need the gateway.", 'warn');
     return true;
   }
+  if (mode.live && action && mode.cannot.includes(action)) {
+    toast(`${NOT_ALLOWED}.`, 'warn');
+    return true;
+  }
   if (mode.live && action && !agentCan(action)) {
     toast(`${UPDATE_HINT}: upgrade it on the Updates page, or run sudo cirrusux-setup upgrade there.`, 'warn');
     return true;
@@ -30,7 +34,7 @@ export function offline(action?: string): boolean {
 export async function sendAction(req: ActionReq, label: string, quiet = false, opts: { where?: string; waitMs?: number } = {}): Promise<Command | null> {
   if (mode.live && !agentCan(req.action) && !req.action.startsWith('git_') && !req.action.startsWith('gateway_')) {
     // The gateway refuses it too; this saves the round trip and says why.
-    toast(`${label}: ${UPDATE_HINT}.`, 'warn');
+    toast(`${label}: ${needsAgent(req.action)}.`, 'warn');
     return null;
   }
   try {
@@ -41,12 +45,12 @@ export async function sendAction(req: ActionReq, label: string, quiet = false, o
     refreshSoon();
     if (r.kind === 'lost') {
       // The action may well have run: don't say it failed.
-      if (!quiet) toast(`${label}: lost contact with the gateway, so the result isn't known. Check the Changelog to see whether it went through.`, 'warn');
+      if (!quiet) toast(`${label}: lost contact with the gateway, so the result isn't known. Check Activity to see whether it went through.`, 'warn');
       return null;
     }
     const c = r.command;
     if (!quiet) {
-      if (c.state === 'done') toast(`${label}. Logged to CHANGELOG.`, 'ok');
+      if (c.state === 'done') toast(`${label}. Written down in Activity.`, 'ok');
       else toast(`${label} failed: ${c.error ?? `no answer from ${opts.where ?? mode.server}`}`, 'warn');
     }
     return c;

@@ -16,7 +16,7 @@ import (
 
 // The terminal's HTTP side (terminal.go has the sessions).
 
-func (s *Server) terminalRoutes(api *http.ServeMux) {
+func (s *Server) terminalRoutes(api routes) {
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if !s.cfg.Terminal.On {

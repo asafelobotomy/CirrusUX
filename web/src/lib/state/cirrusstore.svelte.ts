@@ -1,11 +1,11 @@
 // CirrusStore's sources: listed from the server's report, fetched by the
 // gateway only when the owner presses Check CirrusStore.
 import { api, mode } from '../api.svelte';
-import type { StoreSource } from '../catalogue';
+import { BUILT_IN, type StoreSource } from '../catalogue';
 import { demoSources } from '../demo/cirrusstore';
 import { now } from '../time.svelte';
 import { loadCatalogue, loadUpdates, store } from './store.svelte';
-import { toast } from './ui.svelte';
+import { go, toast } from './ui.svelte';
 
 interface StoreView {
   fetched?: string;
@@ -49,8 +49,8 @@ export async function checkStore(): Promise<void> {
   }
 }
 
+/** An app's page in the address: its id, after the source it is from. */
+export const appSub = (id: string, source?: string): string => (source && source !== BUILT_IN ? `${encodeURIComponent(source)}/${id}` : id);
+
 /** Opens an app's page, from a given source or whichever offers it. */
-export function openApp(id: string, source?: string): void {
-  store.openSource = source ?? null;
-  store.open = id;
-}
+export const openApp = (id: string, source?: string): void => go('apps', appSub(id, source));

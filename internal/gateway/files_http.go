@@ -1,0 +1,316 @@
+package gateway
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"cirrusux/internal/files"
+	"cirrusux/internal/fsutil"
+	"cirrusux/internal/helperapi"
+	"cirrusux/internal/people"
+)
+
+// The file manager's uploads and downloads, and what has moved.
+
+// PanelTransfer is one file that went through the file manager.
+type PanelTransfer struct {
+	At       time.Time `json:"at"`
+	Who      string    `json:"who"`
+	Received bool      `json:"received"` // the server received it
+	Path     string    `json:"path"`
+	Bytes    int64     `json:"bytes"`
+	Via      string    `json:"via"`
+	Failed   bool      `json:"failed,omitempty"`
+	Error    string    `json:"error,omitempty"`
+}
+
+// moving is one transfer in progress. The browser's request and the
+// agent's meet here.
+type moving struct {
+	// upload: the browser's body, taken once by the agent. download: the
+	// agent's body, once it calls.
+	upload   io.Reader
+	size     int64
+	download chan incoming
+	taken    bool
+	result   chan string // the agent's last word: "" or what went wrong
+}
+
+type incoming struct {
+	body io.Reader
+	size int64
+	done chan struct{} // closed when the browser has all of it
+}
+
+type fileStore struct {
+	path string
+	mu   sync.Mutex
+	now  map[string]*moving
+	past []PanelTransfer
+}
+
+const (
+	keepTransfers = 500
+	maxUpload     = 64 << 30
+	// agentWait is how long the server gets to answer for a transfer.
+	agentWait = 45 * time.Second
+)
+
+func openFiles(p string) *fileStore {
+	f := &fileStore{path: p, now: map[string]*moving{}}
+	_ = readFileJSON(p, &f.past)
+	return f
+}
+
+func (f *fileStore) remember(t PanelTransfer) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.past = append(f.past, t)
+	if n := len(f.past) - keepTransfers; n > 0 {
+		f.past = slices.Clone(f.past[n:])
+	}
+	if err := fsutil.WriteJSON(f.path, f.past, 0o600); err != nil {
+		slog.Warn("file transfers", "err", err)
+	}
+}
+
+func (s *Server) fileRoutes(mux *http.ServeMux, api routes) {
+	api.HandleFunc("GET /api/files/transfers", s.fileTransfers)
+	api.HandleFunc("GET /api/files/download", s.fileDownload)
+	api.HandleFunc("PUT /api/files/upload", s.fileUpload)
+	mux.HandleFunc("GET /agent/files/{id}", s.agentOnly(s.agentFileGet))
+	mux.HandleFunc("POST /agent/files/{id}", s.agentOnly(s.agentFilePost))
+	mux.HandleFunc("POST /agent/files/{id}/done", s.agentOnly(s.agentFileDone))
+}
+
+func (s *Server) fileTransfers(w http.ResponseWriter, r *http.Request) {
+	s.files.mu.Lock()
+	list := slices.Clone(s.files.past)
+	s.files.mu.Unlock()
+	slices.Reverse(list)
+	a := accessOf(r)
+	list = slices.DeleteFunc(list, func(t PanelTransfer) bool {
+		return !a.At(people.Files, people.All) && t.Who != a.ID && !a.MayRead(t.Path)
+	})
+	if list == nil {
+		list = []PanelTransfer{}
+	}
+	writeJSON(w, list)
+}
+
+// startTransfer checks a transfer and sends the server its command.
+func (s *Server) startTransfer(w http.ResponseWriter, r *http.Request, action string, m *moving) (id, p string, ok bool) {
+	p = r.URL.Query().Get("path")
+	snap := s.store.Snapshot()
+	refuse := func(code int, msg string) (string, string, bool) {
+		http.Error(w, msg, code)
+		return "", p, false
+	}
+	switch {
+	case snap == nil || !slices.Contains(snap.Features, helperapi.ModFiles):
+		return refuse(http.StatusConflict, "The file manager isn't switched on for "+s.cfg.ServerName+" (docs/FILES.md)")
+	case files.CleanPath(p) != nil:
+		return refuse(http.StatusBadRequest, "That isn't a full path")
+	}
+	if msg := s.agentRefuses(action, snap); msg != "" {
+		return refuse(http.StatusConflict, msg)
+	}
+	if v := s.power.View(time.Now(), snap); v.State != "awake" {
+		return refuse(http.StatusConflict, s.cfg.ServerName+" isn't awake. Wake it first.")
+	}
+	m.result, m.download = make(chan string, 1), make(chan incoming)
+	c := &Command{ActionReq: ActionReq{Action: action, Args: map[string]string{"file": p, "size": strconv.FormatInt(m.size, 10), "by": userOf(r)}},
+		Label: action, Who: userOf(r), ReadOnly: true}
+	// Known before the agent can hear of it.
+	s.files.mu.Lock()
+	s.queue.Add(c)
+	id = c.ID
+	s.files.now[id] = m
+	s.files.mu.Unlock()
+	return id, p, true
+}
+
+func (f *fileStore) drop(id string) {
+	f.mu.Lock()
+	delete(f.now, id)
+	f.mu.Unlock()
+}
+
+func (f *fileStore) get(id string) *moving {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.now[id]
+}
+
+// take gives the agent a transfer, once.
+func (f *fileStore) take(id string, upload bool) *moving {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	m := f.now[id]
+	if m == nil || m.taken || (m.upload != nil) != upload {
+		return nil
+	}
+	m.taken = true
+	return m
+}
+
+func (s *Server) fileDownload(w http.ResponseWriter, r *http.Request) {
+	id, p, ok := s.startTransfer(w, r, "files_get", &moving{})
+	if !ok {
+		return
+	}
+	defer s.files.drop(id)
+	m := s.files.get(id)
+	t := PanelTransfer{At: time.Now(), Who: userOf(r), Path: p, Via: "Panel"}
+	fail := func(code int, msg string) {
+		t.Failed, t.Error = true, msg
+		s.files.remember(t)
+		http.Error(w, msg, code)
+	}
+	select {
+	case <-r.Context().Done():
+		return
+	case msg := <-m.result:
+		fail(http.StatusConflict, sentence(cmp.Or(msg, "the server sent nothing")))
+	case <-time.After(agentWait):
+		fail(http.StatusGatewayTimeout, s.cfg.ServerName+" didn't answer")
+	case in := <-m.download:
+		defer close(in.done)
+		w.Header().Set("Content-Length", strconv.FormatInt(in.size, 10))
+		w.Header().Set("Cache-Control", "no-store")
+		d := &download{w: w, name: path.Base(p)}
+		d.start()
+		n, err := io.Copy(d, in.body)
+		if err == nil && n != in.size {
+			err = errors.New("it stopped before all of it arrived")
+		}
+		t.Bytes = n
+		if err != nil {
+			t.Failed, t.Error = true, "It stopped before all of it arrived"
+		}
+		s.files.remember(t)
+		s.record(AuditEntry{Who: t.Who, What: "Downloaded " + p, Area: people.Files, Result: t.Error})
+		if err != nil {
+			panic(http.ErrAbortHandler) // so the browser knows the file is cut short
+		}
+	}
+}
+
+func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) {
+	if r.ContentLength < 0 || r.ContentLength > maxUpload {
+		http.Error(w, "An upload needs a size, up to 64 GB", http.StatusLengthRequired)
+		return
+	}
+	m := &moving{upload: http.MaxBytesReader(w, r.Body, r.ContentLength), size: r.ContentLength}
+	id, p, ok := s.startTransfer(w, r, "files_put", m)
+	if !ok {
+		return
+	}
+	defer s.files.drop(id)
+	t := PanelTransfer{At: time.Now(), Who: userOf(r), Received: true, Path: p, Bytes: m.size, Via: "Panel"}
+	msg := ""
+	wait := time.NewTimer(agentWait)
+	defer wait.Stop()
+	for waiting := true; waiting; {
+		select {
+		case msg = <-m.result:
+			waiting = false
+		case <-r.Context().Done():
+			msg, waiting = "the browser went away", false
+		case <-wait.C:
+			// Only the start is timed: a big file takes as long as it takes.
+			s.files.mu.Lock()
+			taken := m.taken
+			m.taken = true
+			s.files.mu.Unlock()
+			if !taken {
+				msg, waiting = s.cfg.ServerName+" didn't answer", false
+			}
+		}
+	}
+	undo := (*ActionReq)(nil)
+	if msg != "" {
+		t.Failed, t.Error, t.Bytes = true, sentence(msg), 0
+	} else {
+		undo = &ActionReq{Action: "files_delete", Args: map[string]string{"file": p}}
+	}
+	s.files.remember(t)
+	e := AuditEntry{Who: t.Who, What: "Uploaded " + p, Area: people.Files, Result: t.Error, UndoAction: undo}
+	if undo != nil {
+		e.Undo = "Delete " + p
+	} else {
+		e.What += " (failed)"
+	}
+	s.record(e)
+	if msg != "" {
+		http.Error(w, t.Error, http.StatusConflict)
+		return
+	}
+	writeJSON(w, t)
+}
+
+// sentence starts a message with a capital letter.
+func sentence(s string) string {
+	if s == "" || strings.HasPrefix(s, "/") {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+func (s *Server) agentFileGet(w http.ResponseWriter, r *http.Request) {
+	m := s.files.take(r.PathValue("id"), true)
+	if m == nil {
+		http.Error(w, "no such transfer", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.FormatInt(m.size, 10))
+	if _, err := io.Copy(w, m.upload); err != nil {
+		panic(http.ErrAbortHandler)
+	}
+}
+
+func (s *Server) agentFilePost(w http.ResponseWriter, r *http.Request) {
+	m := s.files.take(r.PathValue("id"), false)
+	if m == nil || r.ContentLength < 0 {
+		http.Error(w, "no such transfer", http.StatusNotFound)
+		return
+	}
+	in := incoming{body: r.Body, size: r.ContentLength, done: make(chan struct{})}
+	ctx, cancel := context.WithTimeout(r.Context(), agentWait)
+	defer cancel()
+	select {
+	case m.download <- in:
+		<-in.done // the browser's handler reads r.Body until then
+		w.WriteHeader(http.StatusNoContent)
+	case <-ctx.Done():
+		http.Error(w, "nobody is waiting for it", http.StatusGone)
+	}
+}
+
+func (s *Server) agentFileDone(w http.ResponseWriter, r *http.Request) {
+	msg := ""
+	if err := r.ParseForm(); err != nil {
+		msg = fmt.Sprintf("bad answer from the server: %v", err)
+	} else if msg = r.PostForm.Get("error"); len(msg) > 500 {
+		msg = msg[:500]
+	}
+	if m := s.files.get(r.PathValue("id")); m != nil {
+		select {
+		case m.result <- msg:
+		default:
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -69,7 +69,7 @@ func (h *Host) CommitDetail(ctx context.Context, name, sha string) (Detail, erro
 	}
 	f := strings.SplitN(w.buf.String(), "\x00", 8)
 	if len(f) < 7 {
-		return Detail{}, errf(Failed, "git failed")
+		return Detail{}, Errf(CodeGit, "git failed")
 	}
 	d := Detail{Commit: commitFrom(f[:6]), Message: strings.TrimSpace(f[6]), Files: []FileDiff{}}
 	if len(f) == 8 {

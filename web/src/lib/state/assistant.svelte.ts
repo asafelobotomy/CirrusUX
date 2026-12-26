@@ -34,6 +34,13 @@ export function suggestions(): string[] {
   ];
 }
 
+/** What each thing it can read is called. */
+const TOOLS: Record<string, string> = {
+  power_status: 'Power', wake_history: 'Wakes today', containers: 'Apps and containers', backups: 'Backups',
+  disk_usage: 'Disk space', security_status: 'Security checks', changelog_recent: 'Latest activity',
+};
+export const toolName = (t: string): string => TOOLS[t] ?? t.replaceAll('_', ' ');
+
 export const chat = $state<{ messages: Msg[]; thinking: boolean }>({ messages: [], thinking: false });
 
 function answer(q: string): Msg {

@@ -3,7 +3,7 @@
 // Live, the gateway queues the action for the server's agent and logs it; in demo
 // mode it's simulated.
 import { live } from './live.svelte';
-import { allowSleep, power, stayAwake, wake } from './power.svelte';
+import { allowSleep, power, sleep, stayAwake, wake } from './power.svelte';
 import { ask, toast, type Confirm } from './ui.svelte';
 import { now } from '../time.svelte';
 import { api, mode } from '../api.svelte';
@@ -13,6 +13,7 @@ import { installedApp, loadCatalogue, store } from './store.svelte';
 import { d3, offline, sendAction, type ActionReq, type Opts } from './send';
 import { confirmRemove, confirmUpdate } from './actionsStore';
 import { confirmAddKey, confirmCreateAccount, confirmLock, confirmRemoveAccount, confirmRemoveKey } from './actionsAccess';
+import { confirmFiles } from './actionsFiles';
 import { confirmDNS, confirmTailscale } from './actionsNetwork';
 
 export { sendAction, type ActionReq } from './send';
@@ -24,7 +25,7 @@ export * from './actionsNetwork';
 async function liveWake(): Promise<void> {
   try {
     await api('/api/wake', { method: 'POST' });
-    toast('Wake sent. Logged to CHANGELOG.', 'ok');
+    toast('Wake sent. Written down in Activity.', 'ok');
     void loadChangelog();
   } catch (e) {
     toast((e as Error).message, 'warn');
@@ -80,6 +81,20 @@ export function confirmAllowSleep(o: Opts = {}): void {
     confirmLabel: 'Allow sleep',
     changelog: `Allowed ${mode.server} to sleep`,
     run: () => (mode.live ? void sendAction({ action: 'allow_sleep' }, `Allowed ${mode.server} to sleep`) : allowSleep()),
+  });
+}
+
+export function confirmSleepNow(o: Opts = {}): void {
+  if (offline('sleep_now')) return;
+  ask({
+    ...o,
+    title: `Put ${mode.server} to sleep now?`,
+    body: `Its apps stop answering until it wakes. ${mode.server} refuses while an install, an update, a backup or a build is running.`,
+    command: 'cirrusux-helper sleep-now',
+    undoNote: mode.wake ? 'Wake it again from this panel, in 20 to 30 seconds.' : undefined,
+    confirmLabel: 'Sleep now',
+    changelog: `Put ${mode.server} to sleep`,
+    run: () => (mode.live ? void sendAction({ action: 'sleep_now' }, `Putting ${mode.server} to sleep`) : sleep()),
   });
 }
 
@@ -149,6 +164,8 @@ export async function confirmAction(req: ActionReq, o: Opts = {}): Promise<void>
       return confirmStayAwake(a.minutes === 'forever' ? 'forever' : Number(a.minutes), o);
     case 'allow_sleep':
       return confirmAllowSleep(o);
+    case 'sleep_now':
+      return confirmSleepNow(o);
     case 'container_start':
     case 'container_stop':
     case 'container_restart':
@@ -171,6 +188,11 @@ export async function confirmAction(req: ActionReq, o: Opts = {}): Promise<void>
       toast(`Can't undo: ${a.app} isn't in the app catalogue`, 'warn');
       return;
     }
+    case 'files_move':
+    case 'files_permit':
+    case 'files_delete':
+    case 'files_restore':
+      return confirmFiles(req, o);
     case 'ssh_key_add':
       return confirmAddKey(a.user, a.key, o);
     case 'ssh_key_remove': {

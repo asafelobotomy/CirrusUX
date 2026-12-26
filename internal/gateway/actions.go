@@ -3,7 +3,9 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"cirrusux/internal/catalogue"
+	"cirrusux/internal/githost"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/snapshot"
 	"cirrusux/internal/storage"
@@ -190,7 +193,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	// "signed" is never taken from the panel: postAction adds it from the
 	// verified cache.
 	for _, k := range []string{"minutes", "name", "app", "store", "options", "tag", "digest", "source", "lines", "confirm",
-		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "mode", "hours"} {
+		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "mode", "hours", "tags", "file", "match", "was"} {
 		if v, ok := q.Args[k]; ok {
 			if clean.Args == nil {
 				clean.Args = map[string]string{}
@@ -222,7 +225,14 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 	snap := s.store.Snapshot()
 	clean, spec, err := req.Validate(snap)
 	if err != nil {
+		if e := (*githost.Error)(nil); errors.As(err, &e) {
+			slog.Info("git refused", "action", req.Action, "code", e.Code, "msg", e.Msg)
+		}
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if !s.mayAct(accessOf(r), clean) {
+		http.Error(w, mayNot, http.StatusForbidden)
 		return
 	}
 	if err := s.checkSelf(clean, snap); err != nil {
@@ -241,6 +251,7 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, s.cfg.ServerName+" isn't awake. Wake it first.", http.StatusConflict)
 		return
 	}
+	finishFileArgs(&clean, userOf(r))
 	c := &Command{ActionReq: clean, Label: s.label(spec, clean.Args), Who: userOf(r), ReadOnly: spec.readOnly}
 	if spec.undo != nil {
 		c.Undo = spec.undo(clean.Args)
@@ -272,11 +283,11 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) getAction(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.queue.Get(r.PathValue("id"))
-	if !ok {
+	if !ok || c.Who != userOf(r) && !accessOf(r).Owner() {
 		http.Error(w, "no such action", http.StatusNotFound)
 		return
 	}
-	writeJSON(w, c)
+	writeJSON(w, answerFor(accessOf(r), c))
 }
 
 // agentCommands is the agent's long poll: one command, or 204 after ~25 s.
@@ -315,7 +326,7 @@ func (s *Server) recordCommand(c Command) {
 	if c.ReadOnly {
 		return
 	}
-	e := AuditEntry{Who: c.Who, What: c.Label, UndoAction: c.Undo}
+	e := AuditEntry{Who: c.Who, What: c.Label, Area: areaOf(c.Action), UndoAction: c.Undo}
 	if c.Undo != nil {
 		e.Undo = s.label(actionSpecs[c.Undo.Action], c.Undo.Args)
 	}

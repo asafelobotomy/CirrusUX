@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -31,7 +32,7 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 	}
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Opaque != "" || u.Path == "" || u.Path == "/" {
-		return errf(Invalid, "Only https:// addresses can be imported")
+		return Errf(CodeImportAddress, "Only https:// addresses can be imported")
 	}
 	if err := h.checkImportHost(ctx, u.Hostname()); err != nil {
 		return err
@@ -42,7 +43,7 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 	}
 	defer unlock()
 	if h.Exists(name) {
-		return errf(Exists, "A repository called %s already exists", name)
+		return Errf(CodeRepoExists, "A repository called %s already exists", name)
 	}
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
@@ -68,8 +69,8 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 	err = h.exec(ctx, h.Dir, nil, extra, "clone", "--bare", "-q", "--", u.String(), tmp)
 	if err != nil {
 		var e *Error
-		if errors.As(err, &e) && e.Kind == Failed {
-			return errf(Failed, "The import failed: %s", lastLine(redactURL(e.stderr)))
+		if errors.As(err, &e) && e.Code == CodeGit {
+			return importFailed(redactURL(e.stderr))
 		}
 		return err
 	}
@@ -113,7 +114,7 @@ func (h *Host) checkImportHost(ctx context.Context, host string) error {
 	return nil
 }
 
-var errInside = errf(Invalid, "That address points inside your own network. Set CIRRUS_GIT_IMPORT_PRIVATE=1 to allow it")
+var errInside = Errf(CodeImportInside, "That address points inside your own network. Set CIRRUS_GIT_IMPORT_PRIVATE=1 to allow it")
 
 // inside reports an address on this machine or its network.
 func (h *Host) inside(ip netip.Addr) bool {
@@ -133,6 +134,27 @@ func InsideNetwork(ip netip.Addr) bool {
 
 // cgnat is 100.64.0.0/10, which Tailscale uses.
 var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// importFailed says why git couldn't clone, from its own words (always in
+// English: LC_ALL=C), which the message ends with.
+func importFailed(stderr string) *Error {
+	low := strings.ToLower(stderr)
+	has := func(words ...string) bool {
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(low, w) })
+	}
+	code := CodeImport
+	switch {
+	case has("authentication failed", "could not read username", "could not read password", "returned error: 401", "returned error: 403"):
+		code = CodeImportSignIn
+	case has("certificate", "ssl peer"):
+		code = CodeImportCert
+	case has("could not resolve", "failed to connect", "couldn't connect", "timed out", "connection refused", "no route to host", "network is unreachable"):
+		code = CodeImportReach
+	case has("not found", "not valid: is this a git repository"):
+		code = CodeImportNoRepo
+	}
+	return Errf(code, "The import failed: %s", lastLine(stderr))
+}
 
 func lastLine(s string) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")

@@ -3,15 +3,14 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 	"cirrusux/internal/snapshot"
 )
 
@@ -40,11 +39,11 @@ func (st *mirrorStore) view(repo string) MirrorView {
 	return v
 }
 
-func (s *Server) mirrorRoutes(api *http.ServeMux) {
+func (s *Server) mirrorRoutes(api routes) {
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil || s.mirror == nil {
-				http.Error(w, "Git hosting is off", http.StatusNotFound)
+				gitError(w, errGitOff())
 				return
 			}
 			h(w, r)
@@ -61,6 +60,7 @@ func (s *Server) mirrorRoutes(api *http.ServeMux) {
 		writeJSON(w, s.mirror.view(r.PathValue("name")))
 	}))
 	api.HandleFunc("POST /api/git/repos/{name}/mirror/copy", on(s.mirrorCopyNow))
+	api.HandleFunc("POST /api/git/repos/{name}/mirror/pull", on(s.mirrorPullNow))
 }
 
 // mirrorTokenPut sets the GitHub token. Like a build secret, it comes in
@@ -71,12 +71,12 @@ func (s *Server) mirrorTokenPut(w http.ResponseWriter, r *http.Request) {
 		Value string `json:"value"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		http.Error(w, "bad body", http.StatusBadRequest)
+		gitError(w, errBadBody())
 		return
 	}
 	v := strings.TrimSpace(body.Value)
 	if len(v) < 20 || len(v) > 512 || strings.ContainsFunc(v, func(c rune) bool { return c <= ' ' || c > '~' }) {
-		http.Error(w, "That doesn't look like a GitHub token", http.StatusBadRequest)
+		gitError(w, githost.Errf(githost.CodeCopyTokenFormat, "That doesn't look like a GitHub token"))
 		return
 	}
 	s.mirror.mu.Lock()
@@ -86,15 +86,14 @@ func (s *Server) mirrorTokenPut(w http.ResponseWriter, r *http.Request) {
 	err := s.mirror.save()
 	s.mirror.mu.Unlock()
 	if err != nil {
-		slog.Error("copies to GitHub: saving the token", "err", err)
-		http.Error(w, "saving the token failed", http.StatusInternalServerError)
+		gitError(w, errSave("the GitHub token", err))
 		return
 	}
 	what := "Set the GitHub token for copies"
 	if replaced {
 		what = "Replaced the GitHub token for copies"
 	}
-	s.record(AuditEntry{Who: userOf(r), What: what})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: what})
 	writeJSON(w, s.mirror.view(""))
 }
 
@@ -105,11 +104,11 @@ func (s *Server) mirrorTokenDelete(w http.ResponseWriter, r *http.Request) {
 	err := s.mirror.save()
 	s.mirror.mu.Unlock()
 	if err != nil {
-		http.Error(w, "saving the change failed", http.StatusInternalServerError)
+		gitError(w, errSave("the change", err))
 		return
 	}
 	if had {
-		s.record(AuditEntry{Who: userOf(r), What: "Deleted the GitHub token for copies"})
+		s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Deleted the GitHub token for copies"})
 	}
 	writeJSON(w, s.mirror.view(""))
 }
@@ -119,13 +118,13 @@ func (s *Server) mirrorTokenDelete(w http.ResponseWriter, r *http.Request) {
 func (s *Server) mirrorCopyNow(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !s.git.Exists(name) {
-		http.Error(w, "There's no repository called "+name, http.StatusNotFound)
+		gitError(w, errNoRepo(name))
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Asked for a copy of " + name + " to GitHub now"})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Asked for a copy of " + name + " to GitHub now"})
 	done, err := s.mirrorRepo(context.WithoutCancel(r.Context()), name, time.Now(), true)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		gitError(w, err)
 		return
 	}
 	writeJSON(w, map[string]string{"done": done})
@@ -144,7 +143,7 @@ func checkMirror(a gitArgs, snap *snapshot.Snapshot) error {
 	}
 	if a["url"] == "" {
 		if a["mode"] != "" && a["mode"] != MirrorOff {
-			return errors.New("give the repository's GitHub address first")
+			return githost.Errf(githost.CodeCopyAddress, "Give the repository's GitHub address first")
 		}
 		return nil
 	}
@@ -175,7 +174,7 @@ func ruleOf(a gitArgs) MirrorRule {
 
 func mirrorAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string, error) {
 	if !s.git.Exists(a["name"]) {
-		return nil, nil, localErr("There's no repository called " + a["name"])
+		return nil, nil, errNoRepo(a["name"])
 	}
 	st := s.mirror
 	st.mu.Lock()
