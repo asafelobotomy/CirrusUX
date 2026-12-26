@@ -70,14 +70,13 @@ func TestAuditRotation(t *testing.T) {
 }
 
 func TestUIHistoryPruned(t *testing.T) {
-	dir := t.TempDir()
-	s, _ := OpenStore(dir)
+	s, _ := OpenStore(t.TempDir())
 	for v := range uiHistory + 5 {
-		if _, err := s.SaveUI(v, json.RawMessage(fmt.Sprintf(`{"n":%d}`, v))); err != nil {
+		if _, err := s.SaveUIOf("owner@example.com", v, json.RawMessage(fmt.Sprintf(`{"n":%d}`, v))); err != nil {
 			t.Fatal(err)
 		}
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "ui-history", "*.json"))
+	files, _ := filepath.Glob(filepath.Join(s.uiDir("owner@example.com"), "history", "*.json"))
 	if len(files) != uiHistory {
 		t.Fatalf("history files = %d, want %d", len(files), uiHistory)
 	}
@@ -144,6 +143,7 @@ func TestDigestAssistantOptIn(t *testing.T) {
 		cfg := testConfig()
 		cfg.Assistant = AssistantConfig{Provider: "xai", Name: "Grok", Key: "k", Model: "m", Base: xai.URL}
 		cfg.AssistantDailyTokens, cfg.DigestAssistant = 1000, optIn
+		cfg.DataDir = t.TempDir()
 		s := NewServer(cfg, store, testPower(), fstest.MapFS{})
 		before := calls.Load()
 		d := s.makeDigest(context.Background(), time.Now())
@@ -158,6 +158,7 @@ func TestDigestAssistantOptIn(t *testing.T) {
 func TestWakeFailureLogged(t *testing.T) {
 	store, _ := OpenStore(t.TempDir())
 	cfg := testConfig()
+	cfg.DataDir = t.TempDir()
 	s := NewServer(cfg, store, NewPower(PowerOptions{Server: "atlas", Split: true, Wake: "command", WakeCmd: []string{"false"}}), fstest.MapFS{})
 	if w := do(s.Handler(), "POST", "/api/wake", "", actor); w.Code != http.StatusAccepted {
 		t.Fatalf("wake: %d %s", w.Code, w.Body)

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"cirrusux/internal/people"
 )
 
 // newGitServer is the test server with Git hosting on.
@@ -127,7 +129,12 @@ func TestGitHTTPTokenRules(t *testing.T) {
 	if w := do(h, "GET", refs+"git-receive-pack", "", basic(rw)); w.Code != http.StatusOK {
 		t.Errorf("read-write push refs: %d", w.Code)
 	}
-	s.cfg.AllowedUsers = []string{"someone@example.com"}
+	if err := s.people.Add(people.Person{ID: "someone", Role: people.Owner, Tailscale: "someone@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.people.Update("owner@example.com", func(p *people.Person) error { p.Off = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
 	if w := do(h, "GET", refs+"git-upload-pack", "", basic(rw)); w.Code != http.StatusUnauthorized {
 		t.Errorf("owner no longer allowed: %d", w.Code)
 	}

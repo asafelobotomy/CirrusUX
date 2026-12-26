@@ -57,7 +57,7 @@ func (s *Server) hostStatus() (server, gateway *hostsetup.Status) {
 	if !s.cfg.Split() || !s.haveHelper() {
 		return server, nil
 	}
-	c := &s.own
+	c := &s.thisHost
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if time.Since(c.at) > selfStatusFor {

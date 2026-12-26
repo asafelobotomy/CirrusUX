@@ -26,6 +26,7 @@ const (
 	CodeTokenReads   Code = "CG-104"
 	CodeTokenInvalid Code = "CG-105"
 	CodeNoToken      Code = "CG-106"
+	CodePersonReads  Code = "CG-107"
 
 	CodeRewrite       Code = "CG-201"
 	CodeDeleteDefault Code = "CG-202"

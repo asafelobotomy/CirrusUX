@@ -22,6 +22,7 @@ import (
 
 // Kinds of step.
 const (
+	stepPeople  = "people"  // accounts and sign-in rules; done before the run starts
 	stepPanel   = "panel"   // the gateway's own settings, at once
 	stepServer  = "server"  // a setup job on the server, through the agent
 	stepGateway = "gateway" // a setup job on this machine (split setup)
@@ -77,7 +78,19 @@ func (s *Server) applySetup(w http.ResponseWriter, r *http.Request) {
 	for i := range steps {
 		steps[i].State = "waiting"
 	}
-	s.beginSetup(w, &setupRun{Who: userOf(r), Started: time.Now(), Steps: steps})
+	if !s.setup.claim() {
+		http.Error(w, setupBusy, http.StatusConflict)
+		return
+	}
+	// Accounts first, all or none, and now rather than as a saved step: the
+	// plan may hold someone's first password, which is never written down.
+	made, err := s.applyPeople(userOf(r), plan.People)
+	if err != nil {
+		s.setup.release()
+		peopleError(w, err)
+		return
+	}
+	s.beginSetup(w, &setupRun{Who: userOf(r), Started: time.Now(), Steps: append(made, steps...)})
 }
 
 // retrySetup runs the last run's failed steps again.
@@ -92,15 +105,18 @@ func (s *Server) retrySetup(w http.ResponseWriter, r *http.Request) {
 			run.Steps[i].State, run.Steps[i].Error, run.Steps[i].Detail, run.Steps[i].Job = "waiting", "", "", ""
 		}
 	}
+	if !s.setup.claim() {
+		http.Error(w, setupBusy, http.StatusConflict)
+		return
+	}
 	run.Who, run.Failed, run.Finished = userOf(r), false, nil
 	s.beginSetup(w, run)
 }
 
+const setupBusy = "setup is already being applied"
+
+// beginSetup starts a run whose place the caller has claimed.
 func (s *Server) beginSetup(w http.ResponseWriter, run *setupRun) {
-	if !s.setup.claim() {
-		http.Error(w, "setup is already being applied", http.StatusConflict)
-		return
-	}
 	if err := s.setup.update(func(st *setupState) { st.Run, st.Draft = run, nil }); err != nil {
 		s.setup.release()
 		http.Error(w, "save failed", http.StatusInternalServerError)

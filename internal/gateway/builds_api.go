@@ -23,7 +23,7 @@ import (
 // /agent/builds/. Starting and cancelling go to the server as commands,
 // like any action, and are written to the Changelog.
 
-func (s *Server) buildRoutes(mux, api *http.ServeMux) {
+func (s *Server) buildRoutes(mux *http.ServeMux, api routes) {
 	s.mirrorRoutes(api)
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {

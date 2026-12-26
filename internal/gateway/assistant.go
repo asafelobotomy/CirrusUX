@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"cirrusux/internal/assistant"
+	"cirrusux/internal/people"
 	"cirrusux/internal/snapshot"
 )
 
@@ -75,7 +76,8 @@ func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	snap := s.store.Snapshot()
+	a := accessOf(r)
+	snap := viewFor(a, s.store.Snapshot())
 	view := s.power.View(time.Now(), snap)
 	system := s.systemPrompt() + "\n\nNow: " + s.stamp(time.Now()) + ". Server state: " + view.State + "."
 	if snap != nil {
@@ -84,14 +86,14 @@ func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	reply, err := s.assistant.Ask(ctx, system, body.Messages, s.assistantTools(snap, view))
+	reply, err := s.assistant.Ask(ctx, system, body.Messages, s.assistantTools(a, snap, view))
 	s.store.AssistantUsage(settleDelta(reserved, reply, len(system)+prompt))
 	if err != nil {
 		slog.Warn("assistant", "err", err)
 		http.Error(w, s.cfg.Assistant.Name+" could not answer: "+err.Error(), http.StatusBadGateway)
 		return
 	}
-	reply.Proposal = s.checkProposal(reply.Proposal, view, snap)
+	reply.Proposal = s.checkProposal(a, reply.Proposal, view, snap)
 	writeJSON(w, map[string]any{"text": reply.Text, "tools": reply.Tools, "proposal": reply.Proposal, "cached": view.State != "awake"})
 }
 
@@ -112,7 +114,7 @@ func settleDelta(reserved int, reply assistant.Reply, sentChars int) int {
 }
 
 // assistantTools exposes the cached snapshot in small, summarised pieces.
-func (s *Server) assistantTools(snap *snapshot.Snapshot, view PowerView) []assistant.Tool {
+func (s *Server) assistantTools(a people.Access, snap *snapshot.Snapshot, view PowerView) []assistant.Tool {
 	none := func(f func() any) func(json.RawMessage) (any, error) {
 		return func(json.RawMessage) (any, error) {
 			if snap == nil {
@@ -191,7 +193,7 @@ func (s *Server) assistantTools(snap *snapshot.Snapshot, view PowerView) []assis
 		})},
 		{Name: "changelog_recent", Description: "Recent actions taken through the panel.", Run: func(json.RawMessage) (any, error) {
 			var out []string
-			for _, e := range s.store.RecentAudit(15) {
+			for _, e := range s.auditFor(a, 15) {
 				out = append(out, s.stamp(e.At)+" "+e.What)
 			}
 			return out, nil
@@ -227,7 +229,7 @@ func proposalTools(snap *snapshot.Snapshot) []assistant.Tool {
 
 // checkProposal drops a proposal that couldn't run right now, so the UI
 // never shows a button that would fail.
-func (s *Server) checkProposal(p *assistant.Proposal, view PowerView, snap *snapshot.Snapshot) *assistant.Proposal {
+func (s *Server) checkProposal(a people.Access, p *assistant.Proposal, view PowerView, snap *snapshot.Snapshot) *assistant.Proposal {
 	if p == nil {
 		return nil
 	}
@@ -245,7 +247,7 @@ func (s *Server) checkProposal(p *assistant.Proposal, view PowerView, snap *snap
 	if err != nil {
 		return nil
 	}
-	if s.agentRefuses(clean.Action, snap) != "" {
+	if !s.mayAct(a, clean) || s.agentRefuses(clean.Action, snap) != "" {
 		return nil
 	}
 	p.Args = clean.Args

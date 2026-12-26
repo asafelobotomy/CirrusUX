@@ -318,3 +318,56 @@ func TestAssistantLevel(t *testing.T) {
 		t.Errorf("asked while off: %d", w.Code)
 	}
 }
+
+// Accounts are made together or not at all, and a first password is never
+// written into the saved run.
+func TestSetupPeople(t *testing.T) {
+	s, h := setupServer(t, true)
+	bad := `{"people":{"add":[{"id":"sam","role":"member"},{"id":"Not OK"}]}}`
+	if w := do(h, "POST", "/api/setup/apply", bad, ownerPost); w.Code != http.StatusBadRequest {
+		t.Fatalf("a bad name: %d %s", w.Code, w.Body)
+	}
+	if _, ok := s.people.Get("sam"); ok || s.setup.get().Run != nil {
+		t.Fatal("half of a refused plan was carried out")
+	}
+	good := `{"people":{"add":[{"id":"sam","role":"member","password":"correct horse battery"},{"id":"morgan","role":"viewer"}],
+		"rules":{"tailscale":true,"password":true,"twoStep":"admins","where":"home","wrong":"1h","stayHours":12,"askNew":false}},"panel":{"updateCheck":"off"}}`
+	if w := do(h, "POST", "/api/setup/apply", good, ownerPost); w.Code != http.StatusAccepted {
+		t.Fatalf("apply: %d %s", w.Code, w.Body)
+	}
+	if p, ok := s.people.Get("sam"); !ok || p.Password == "" || !p.MustChange || s.people.Rules().Wrong != "1h" {
+		t.Errorf("sam %+v, rules %+v", p, s.people.Rules())
+	}
+	c := nextCommand(t, s)
+	b, _ := os.ReadFile(s.setup.path)
+	if strings.Contains(string(b), "correct horse") {
+		t.Error("the password was saved with the run")
+	}
+	s.queue.Complete(c.ID, true, nil, "")
+	reportSetup(t, s, snapshot.Job{ID: c.ID, State: "done"})
+	eventually(t, "done", func() bool { return view(t, h).State == "done" })
+	if n := len(view(t, h).Run.Steps); n != 4 { // accounts, rules, panel, close the window
+		t.Errorf("%d steps", n)
+	}
+}
+
+// Setup, and the sign-in link in its jobs, are for owners alone.
+func TestSetupOwnersOnly(t *testing.T) {
+	s, h := setupServer(t, true)
+	login, role, id := "sam@example.com", "admin", "sam"
+	if _, err := s.AddPerson("owner@example.com", PersonEdit{ID: id, Role: &role, Tailscale: &login}); err != nil {
+		t.Fatal(err)
+	}
+	sam := map[string]string{"Tailscale-User-Login": login, "X-Cirrus-Request": "1"}
+	for _, r := range []string{"GET /api/setup", "PUT /api/setup/draft", "POST /api/setup/apply", "POST /api/setup/tailscale", "GET /api/setup/tailscale"} {
+		m, p, _ := strings.Cut(r, " ")
+		if w := do(h, m, p, "{}", sam); w.Code != http.StatusForbidden {
+			t.Errorf("%s as an admin: %d", r, w.Code)
+		}
+	}
+	reportSetup(t, s, snapshot.Job{ID: "aaaa1111", Action: "tailscale", State: "running", Detail: "https://login.tailscale.com/a/1b2c3d"}, snapshot.Job{ID: "bbbb1111", Action: "install", State: "running"})
+	w := do(h, "GET", "/api/state", "", sam)
+	if strings.Contains(w.Body.String(), "login.tailscale.com") || !strings.Contains(w.Body.String(), "bbbb1111") {
+		t.Errorf("an admin's state: %s", w.Body)
+	}
+}

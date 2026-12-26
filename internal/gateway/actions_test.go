@@ -10,6 +10,7 @@ import (
 
 	"cirrusux/internal/assistant"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/people"
 	"cirrusux/internal/snapshot"
 	"cirrusux/internal/storage"
 )
@@ -149,16 +150,16 @@ func TestCheckProposal(t *testing.T) {
 	s, _ := newTestServer(t)
 	snap := awakeSnap()
 	awake, asleep := PowerView{State: "awake"}, PowerView{State: "asleep"}
-	if s.checkProposal(&assistant.Proposal{Action: "wake"}, awake, &snap) != nil {
+	if s.checkProposal(people.Everything("dev", ""), &assistant.Proposal{Action: "wake"}, awake, &snap) != nil {
 		t.Error("wake proposed while awake")
 	}
-	if s.checkProposal(&assistant.Proposal{Action: "container_restart", Args: map[string]string{"name": "kavita"}}, asleep, &snap) != nil {
+	if s.checkProposal(people.Everything("dev", ""), &assistant.Proposal{Action: "container_restart", Args: map[string]string{"name": "kavita"}}, asleep, &snap) != nil {
 		t.Error("restart proposed while asleep")
 	}
-	if s.checkProposal(&assistant.Proposal{Action: "container_restart", Args: map[string]string{"name": "made-up"}}, awake, &snap) != nil {
+	if s.checkProposal(people.Everything("dev", ""), &assistant.Proposal{Action: "container_restart", Args: map[string]string{"name": "made-up"}}, awake, &snap) != nil {
 		t.Error("restart of an unknown container proposed")
 	}
-	if s.checkProposal(&assistant.Proposal{Action: "container_restart", Args: map[string]string{"name": "kavita"}}, awake, &snap) == nil {
+	if s.checkProposal(people.Everything("dev", ""), &assistant.Proposal{Action: "container_restart", Args: map[string]string{"name": "kavita"}}, awake, &snap) == nil {
 		t.Error("valid restart dropped")
 	}
 }

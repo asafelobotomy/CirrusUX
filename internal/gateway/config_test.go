@@ -96,6 +96,7 @@ func TestUntrustedProxy(t *testing.T) {
 	store, _ := OpenStore(t.TempDir())
 	cfg := testConfig()
 	cfg.TrustedProxies = nil // 127.0.0.1/::1 only in real configs; nothing here
+	cfg.DataDir = t.TempDir()
 	h := NewServer(cfg, store, testPower(), fstest.MapFS{}).Handler()
 	if w := do(h, "GET", "/api/me", "", owner); w.Code != http.StatusForbidden {
 		t.Errorf("header from an untrusted address was believed: %d", w.Code)
@@ -106,6 +107,7 @@ func TestHeaderAuth(t *testing.T) {
 	store, _ := OpenStore(t.TempDir())
 	cfg := testConfig()
 	cfg.Auth = "header"
+	cfg.DataDir = t.TempDir()
 	h := NewServer(cfg, store, testPower(), fstest.MapFS{}).Handler()
 	if w := do(h, "GET", "/api/me", "", owner); w.Code != http.StatusForbidden {
 		t.Errorf("Tailscale header accepted in header mode: %d", w.Code)
@@ -137,6 +139,7 @@ func TestSingleSetup(t *testing.T) {
 	store, _ := OpenStore(t.TempDir())
 	cfg := testConfig()
 	cfg.Setup = "single"
+	cfg.DataDir = t.TempDir()
 	h := NewServer(cfg, store, p, fstest.MapFS{}).Handler()
 	if w := do(h, "POST", "/api/wake", "", actor); w.Code != http.StatusNotImplemented {
 		t.Errorf("wake without a method: %d", w.Code)

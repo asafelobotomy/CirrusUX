@@ -80,6 +80,9 @@ var actionSpecs = map[string]actionSpec{
 	"backup_run": {
 		label: func(map[string]string) string { return "Started a system backup" },
 	},
+	"av_run": {
+		label: func(map[string]string) string { return "Started a virus scan" },
+	},
 	// The app store (Phase 5b). The gateway checks the app and the shape of
 	// the options; the helper checks everything again against the server.
 	"app_install": {
@@ -231,6 +234,10 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if !s.mayAct(accessOf(r), clean) {
+		http.Error(w, mayNot, http.StatusForbidden)
+		return
+	}
 	if err := s.checkSelf(clean, snap); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
@@ -279,11 +286,11 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) getAction(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.queue.Get(r.PathValue("id"))
-	if !ok {
+	if !ok || c.Who != userOf(r) && !accessOf(r).Owner() {
 		http.Error(w, "no such action", http.StatusNotFound)
 		return
 	}
-	writeJSON(w, c)
+	writeJSON(w, answerFor(accessOf(r), c))
 }
 
 // agentCommands is the agent's long poll: one command, or 204 after ~25 s.
@@ -322,7 +329,7 @@ func (s *Server) recordCommand(c Command) {
 	if c.ReadOnly {
 		return
 	}
-	e := AuditEntry{Who: c.Who, What: c.Label, UndoAction: c.Undo}
+	e := AuditEntry{Who: c.Who, What: c.Label, Area: areaOf(c.Action), UndoAction: c.Undo}
 	if c.Undo != nil {
 		e.Undo = s.label(actionSpecs[c.Undo.Action], c.Undo.Args)
 	}

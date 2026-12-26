@@ -17,8 +17,9 @@ type setupPlan struct {
 	Panel PanelSettings `json:"panel"`
 	// Host is for the server's and, in a split setup, the gateway's own
 	// settings; planHost shares the pages out between the two.
-	Host hostsetup.Settings `json:"host"`
-	Apps []setupApp         `json:"apps"`
+	Host   hostsetup.Settings `json:"host"`
+	Apps   []setupApp         `json:"apps"`
+	People setupPeople        `json:"people"`
 }
 
 type setupApp struct {

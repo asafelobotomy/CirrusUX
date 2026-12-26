@@ -12,12 +12,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 )
 
 // Smart HTTP for git clients at /git/<name>.git/..., run through
@@ -54,6 +54,7 @@ type gitCaller struct {
 	Label   string // for the audit log
 	CanPush bool
 	Repo    string // the one repository a token is limited to, if any
+	Access  people.Access
 }
 
 // gitCaller signs a git client in: Tailscale's identity header first,
@@ -62,26 +63,35 @@ type gitCaller struct {
 // proxy's login, so a client could send that header itself. Tailscale
 // sets or removes its header on every request it serves.
 func (s *Server) gitCaller(r *http.Request) (gitCaller, error) {
-	allowed := func(u string) bool { return u != "" && slices.Contains(s.cfg.AllowedUsers, u) }
 	if s.cfg.Auth == "tailscale" && s.fromTrustedProxy(r) {
-		if u := strings.ToLower(strings.TrimSpace(r.Header.Get("Tailscale-User-Login"))); allowed(u) {
-			return gitCaller{User: u, Label: u, CanPush: true}, nil
+		if a, ok := s.people.ByLogin(strings.ToLower(strings.TrimSpace(r.Header.Get("Tailscale-User-Login")))); ok {
+			return s.gitAs(a, a.ID, true, "")
 		}
 	}
 	if _, secret, ok := r.BasicAuth(); ok {
 		tok, ok := s.gitTokens.Check(secret)
-		switch {
-		case !ok:
+		if !ok {
 			return gitCaller{}, githost.Errf(githost.CodeBadToken, "This access token isn't accepted")
-		case !allowed(tok.Owner):
+		}
+		a, ok := s.accessNow(tok.Owner)
+		if !ok {
 			return gitCaller{}, githost.Errf(githost.CodeTokenOwner, "This token's owner may no longer sign in")
 		}
-		return gitCaller{User: tok.Owner, Label: `token "` + tok.Name + `" of ` + tok.Owner, CanPush: tok.Scope == "read-write", Repo: tok.Repo}, nil
+		return s.gitAs(a, `token "`+tok.Name+`" of `+a.ID, tok.Scope == "read-write", tok.Repo)
 	}
 	if s.cfg.Dev {
-		return gitCaller{User: "dev", Label: "dev", CanPush: true}, nil
+		return gitCaller{User: "dev", Label: "dev", CanPush: true, Access: people.Everything("dev", "dev")}, nil
 	}
 	return gitCaller{}, githost.Errf(githost.CodeSignIn, "Sign in with an access token from the panel")
+}
+
+// gitAs is a person as a git client. Someone with nothing in the code
+// area isn't let in at all.
+func (s *Server) gitAs(a people.Access, label string, push bool, repo string) (gitCaller, error) {
+	if !a.At(people.Code, people.Look) {
+		return gitCaller{}, githost.Errf(githost.CodeTokenOwner, "Your account has no access to repositories")
+	}
+	return gitCaller{User: a.ID, Label: label, CanPush: push, Repo: repo, Access: a}, nil
 }
 
 var gitProtocolRe = regexp.MustCompile(`^[a-z0-9=:.]{1,64}$`)
@@ -106,6 +116,10 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if push && !caller.CanPush {
 		s.gitRefuse(w, r, repo, githost.Errf(githost.CodeTokenReads, "This token can only read"))
+		return
+	}
+	if push && !s.mayWrite(caller.Access, repo) {
+		s.gitRefuse(w, r, repo, githost.Errf(githost.CodePersonReads, "Your account can read this repository, not push to it"))
 		return
 	}
 	if s.cfg.GitMaxPush > 0 && r.ContentLength > s.cfg.GitMaxPush {
@@ -151,7 +165,7 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	if receiving {
 		head, body = peekPush(r, body)
 		if tags, unreadable := s.git.RefusedTags(ctx, repo, head); unreadable || len(tags) > 0 {
-			s.record(AuditEntry{Who: caller.Label, What: refusePush(w, body, repo, head, tags, unreadable)})
+			s.record(AuditEntry{Who: caller.Label, Area: people.Code, What: refusePush(w, body, repo, head, tags, unreadable)})
 			return
 		}
 	}
@@ -194,7 +208,7 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		if sum := s.pushSummary(after, repo, head, report.refused); sum != "" {
 			what += ": " + sum
 		}
-		s.record(AuditEntry{Who: caller.Label, What: what})
+		s.record(AuditEntry{Who: caller.Label, Area: people.Code, What: what})
 		go s.afterPush(repo, caller.Label, before, head.HasOption(skipBuildsOption))
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"cirrusux/internal/build"
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 )
 
 // Secrets for builds (docs/BUILDS.md): values a repository's pipeline can
@@ -175,7 +176,7 @@ func (s *Server) secretPut(w http.ResponseWriter, r *http.Request) {
 	if replaced {
 		what = "Replaced secret " + key + " for builds of " + repo
 	}
-	s.record(AuditEntry{Who: userOf(r), What: what})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: what})
 	writeJSON(w, s.secrets.list(repo))
 }
 
@@ -189,7 +190,7 @@ func (s *Server) secretDelete(w http.ResponseWriter, r *http.Request) {
 	case !ok:
 		http.Error(w, "There's no secret called "+key, http.StatusNotFound)
 	default:
-		s.record(AuditEntry{Who: userOf(r), What: "Deleted secret " + key + " for builds of " + repo})
+		s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Deleted secret " + key + " for builds of " + repo})
 		writeJSON(w, s.secrets.list(repo))
 	}
 }

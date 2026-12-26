@@ -84,6 +84,12 @@ The token was already revoked, or belongs to someone else.
 
 **What to do:** Reload the Git page to see the tokens you have.
 
+### CG-107: Your account can only read this repository
+
+What your account may do in Code lets you read repositories, and change only the ones you made, or none.
+
+**What to do:** Push to a repository of your own, or ask an owner to change it on the People page.
+
 ## Pushes
 
 ### CG-201: The push would rewrite a protected branch

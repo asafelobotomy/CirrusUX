@@ -10,12 +10,13 @@ import (
 	"strconv"
 
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 )
 
 // The panel's view of Git hosting: reads under /api/git/, and access
 // tokens. Changes go through /api/actions (git_actions.go).
 
-func (s *Server) gitRoutes(api *http.ServeMux) {
+func (s *Server) gitRoutes(api routes) {
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil {
@@ -212,7 +213,7 @@ func (s *Server) gitTokenCreate(w http.ResponseWriter, r *http.Request) {
 	if tok.Expires != nil {
 		what += ", until " + tok.Expires.Format("2 January 2006")
 	}
-	s.record(AuditEntry{Who: userOf(r), What: what + ")"})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: what + ")"})
 	writeJSONStatus(w, http.StatusCreated, map[string]any{"token": tok, "secret": secret})
 }
 
@@ -222,6 +223,6 @@ func (s *Server) gitTokenRevoke(w http.ResponseWriter, r *http.Request) {
 		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: `Revoked Git access token "` + tok.Name + `"`})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: `Revoked Git access token "` + tok.Name + `"`})
 	w.WriteHeader(http.StatusNoContent)
 }

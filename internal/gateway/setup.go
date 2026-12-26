@@ -99,7 +99,7 @@ type panelView struct {
 	AssistantName  string `json:"assistantName"`
 }
 
-func (s *Server) setupRoutes(api *http.ServeMux) {
+func (s *Server) setupRoutes(api routes) {
 	api.HandleFunc("GET /api/setup", s.getSetup)
 	api.HandleFunc("PUT /api/setup/draft", s.putSetupDraft)
 	api.HandleFunc("POST /api/setup/leave", s.leaveSetup)

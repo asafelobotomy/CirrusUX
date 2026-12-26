@@ -45,7 +45,7 @@ func (s *Server) putWallpaper(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not a PNG, JPEG, WebP, GIF or AVIF image", http.StatusUnsupportedMediaType)
 		return
 	}
-	meta, err := s.store.SaveWallpaper(b, typ)
+	meta, err := s.store.SaveWallpaper(userOf(r), b, typ)
 	if err != nil {
 		http.Error(w, "save failed", http.StatusInternalServerError)
 		return
@@ -54,7 +54,7 @@ func (s *Server) putWallpaper(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getWallpaper(w http.ResponseWriter, r *http.Request) {
-	b, meta, err := s.store.Wallpaper()
+	b, meta, err := s.store.Wallpaper(userOf(r))
 	if err != nil {
 		http.Error(w, "no wallpaper", http.StatusNotFound)
 		return
@@ -65,27 +65,34 @@ func (s *Server) getWallpaper(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
-func (s *Store) SaveWallpaper(b []byte, typ string) (wallpaperMeta, error) {
+func (s *Store) SaveWallpaper(who string, b []byte, typ string) (wallpaperMeta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	meta := wallpaperMeta{Type: typ, SavedAt: time.Now()}
-	if err := writeFileAtomic(filepath.Join(s.dir, "wallpaper.bin"), b); err != nil {
+	meta, dir := wallpaperMeta{Type: typ, SavedAt: time.Now()}, s.uiDir(who)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return meta, err
 	}
-	return meta, writeFileJSON(filepath.Join(s.dir, "wallpaper.json"), meta)
+	if err := writeFileAtomic(filepath.Join(dir, "wallpaper.bin"), b); err != nil {
+		return meta, err
+	}
+	return meta, writeFileJSON(filepath.Join(dir, "wallpaper.json"), meta)
 }
 
-func (s *Store) Wallpaper() ([]byte, wallpaperMeta, error) {
+func (s *Store) Wallpaper(who string) ([]byte, wallpaperMeta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var meta wallpaperMeta
-	if err := readFileJSON(filepath.Join(s.dir, "wallpaper.json"), &meta); err != nil {
-		return nil, meta, err
+	dir := s.uiDir(who)
+	if err := readFileJSON(filepath.Join(dir, "wallpaper.json"), &meta); err != nil {
+		dir = s.dir // the one from before there were accounts
+		if err := readFileJSON(filepath.Join(dir, "wallpaper.json"), &meta); err != nil {
+			return nil, meta, err
+		}
 	}
 	// Only a type this server accepted is ever served.
 	if !slices.Contains(wallpaperTypes, meta.Type) {
 		return nil, meta, os.ErrNotExist
 	}
-	b, err := os.ReadFile(filepath.Join(s.dir, "wallpaper.bin"))
+	b, err := os.ReadFile(filepath.Join(dir, "wallpaper.bin"))
 	return b, meta, err
 }

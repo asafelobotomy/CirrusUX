@@ -18,6 +18,7 @@ import (
 	"cirrusux/internal/files"
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/people"
 )
 
 // The file manager's uploads and downloads, and what has moved.
@@ -84,7 +85,7 @@ func (f *fileStore) remember(t PanelTransfer) {
 	}
 }
 
-func (s *Server) fileRoutes(mux, api *http.ServeMux) {
+func (s *Server) fileRoutes(mux *http.ServeMux, api routes) {
 	api.HandleFunc("GET /api/files/transfers", s.fileTransfers)
 	api.HandleFunc("GET /api/files/download", s.fileDownload)
 	api.HandleFunc("PUT /api/files/upload", s.fileUpload)
@@ -98,6 +99,10 @@ func (s *Server) fileTransfers(w http.ResponseWriter, r *http.Request) {
 	list := slices.Clone(s.files.past)
 	s.files.mu.Unlock()
 	slices.Reverse(list)
+	a := accessOf(r)
+	list = slices.DeleteFunc(list, func(t PanelTransfer) bool {
+		return !a.At(people.Files, people.All) && t.Who != a.ID && !a.MayRead(t.Path)
+	})
 	if list == nil {
 		list = []PanelTransfer{}
 	}
@@ -195,7 +200,7 @@ func (s *Server) fileDownload(w http.ResponseWriter, r *http.Request) {
 			t.Failed, t.Error = true, "It stopped before all of it arrived"
 		}
 		s.files.remember(t)
-		s.record(AuditEntry{Who: t.Who, What: "Downloaded " + p, Result: t.Error})
+		s.record(AuditEntry{Who: t.Who, What: "Downloaded " + p, Area: people.Files, Result: t.Error})
 		if err != nil {
 			panic(http.ErrAbortHandler) // so the browser knows the file is cut short
 		}
@@ -241,7 +246,7 @@ func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) {
 		undo = &ActionReq{Action: "files_delete", Args: map[string]string{"file": p}}
 	}
 	s.files.remember(t)
-	e := AuditEntry{Who: t.Who, What: "Uploaded " + p, Result: t.Error, UndoAction: undo}
+	e := AuditEntry{Who: t.Who, What: "Uploaded " + p, Area: people.Files, Result: t.Error, UndoAction: undo}
 	if undo != nil {
 		e.Undo = "Delete " + p
 	} else {

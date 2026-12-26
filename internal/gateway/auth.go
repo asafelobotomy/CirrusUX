@@ -2,50 +2,93 @@ package gateway
 
 import (
 	"context"
+	"log/slog"
+	"mime"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strings"
+
+	"cirrusux/internal/people"
 )
 
 type ctxKey struct{}
 
-func userOf(r *http.Request) string {
-	u, _ := r.Context().Value(ctxKey{}).(string)
-	return u
+// accessOf is who made a request and what they may do. Without a sign-in
+// it is the zero Access, which may do nothing.
+func accessOf(r *http.Request) people.Access {
+	a, _ := r.Context().Value(ctxKey{}).(people.Access)
+	return a
 }
 
-// auth reads the signed-in user. On the local address (local.go) that is
+func userOf(r *http.Request) string { return accessOf(r).ID }
+
+// devUser is who everyone is in development mode.
+const devUser = "dev"
+
+// openPeople loads the accounts (internal/people). The logins the
+// gateway's settings name are owners from the start.
+func (s *Server) openPeople() {
+	cfg := s.cfg
+	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers)
+	if err := s.people.Broken(); err != nil {
+		slog.Error("only the logins in CIRRUS_ALLOWED_USERS and the local address's own password can sign in", "err", err)
+	}
+	s.people.WayIn = func(p people.Person, r people.Rules) bool {
+		return p.Tailscale != "" && r.Tailscale || p.Password != "" && !p.Locked && r.Password && cfg.Local.On()
+	}
+	if cfg.Local.On() {
+		s.local = newLocalAuth(cfg.Local, cfg.DataDir, s.people)
+		s.people.SharedOn = s.local.sharedOn
+	}
+}
+
+// accessNow is what the holder of a sign-in name may do at this moment.
+func (s *Server) accessNow(id string) (people.Access, bool) {
+	switch {
+	case s.cfg.Dev && id == devUser:
+		return people.Everything(devUser, devUser), true
+	case s.local != nil && id == s.cfg.Local.User && s.local.sharedOn(s.people.SharedOff()):
+		return people.Everything(id, "Home network password"), true
+	}
+	return s.people.Access(id)
+}
+
+// auth finds out who is asking. On the local address (local.go) that is
 // the panel's own password sign-in, kept in a cookie. Everywhere else it is
 // a header that a trusted front end sets: `tailscale serve`
 // (Tailscale-User-Login) or a reverse proxy that has already signed the
 // user in (CIRRUS_AUTH_HEADER). The header is only believed on connections
 // from CIRRUS_TRUSTED_PROXIES, and the gateway should listen on 127.0.0.1
-// so nothing else can reach it. State-changing API calls also need a
-// custom header and a same-origin Origin, which cross-site pages can't
-// fake.
+// so nothing else can reach it. What the person may do is looked up afresh
+// each time, so a change takes hold at once. State-changing API calls also
+// need a custom header and a same-origin Origin, which cross-site pages
+// can't fake.
 func (s *Server) auth(next http.Handler) http.Handler {
 	header := "Tailscale-User-Login"
 	if s.cfg.Auth == "header" {
 		header = s.cfg.AuthHeader
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user := ""
-		switch {
-		case viaLocal(r):
-			if user = s.local.signedIn(r); user == "" {
-				s.local.refuse(w, r, next)
+		var a people.Access
+		ok := false
+		if viaLocal(r) {
+			if a, ok = s.signedIn(r); !ok {
+				refuseLocal(w, r, next)
 				return
 			}
-		default:
+		} else {
+			login := ""
 			if s.fromTrustedProxy(r) {
-				user = strings.ToLower(strings.TrimSpace(r.Header.Get(header)))
+				login = strings.ToLower(strings.TrimSpace(r.Header.Get(header)))
 			}
-			if s.cfg.Dev && user == "" {
-				user = "dev"
+			a, ok = s.people.ByLogin(login)
+			if !ok && s.cfg.Dev {
+				a, ok = people.Everything(devUser, devUser), true
 			}
-			if !s.cfg.Dev && !slices.Contains(s.cfg.AllowedUsers, user) {
-				http.Error(w, "not allowed", http.StatusForbidden)
+			if !ok {
+				s.turnAway(w, r, login)
 				return
 			}
 		}
@@ -55,8 +98,34 @@ func (s *Server) auth(next http.Handler) http.Handler {
 				return
 			}
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user)))
+		s.people.Seen(a.ID)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, a)))
 	})
+}
+
+// turnAway answers someone the front end knows and the panel doesn't. When
+// the owners want to hear about it, opening the panel's page is asking.
+func (s *Server) turnAway(w http.ResponseWriter, r *http.Request, login string) {
+	page := r.Method == http.MethodGet && r.URL.Path == "/"
+	known := slices.ContainsFunc(s.people.People(), func(p people.Person) bool { return p.Tailscale == login })
+	if login == "" || known || !page || !s.people.Rules().AskNew {
+		http.Error(w, "not allowed", http.StatusForbidden)
+		return
+	}
+	name, err := new(mime.WordDecoder).DecodeHeader(r.Header.Get("Tailscale-User-Name"))
+	if err != nil {
+		name = ""
+	}
+	added, err := s.people.Ask(login, name)
+	if err != nil {
+		slog.Warn("a request to be let in wasn't saved", "err", err)
+		http.Error(w, "not allowed", http.StatusForbidden)
+		return
+	}
+	if added {
+		s.record(AuditEntry{Who: login, Area: areaPeople, What: "Asked to be let into the panel"})
+	}
+	s.signPage(w, http.StatusForbidden, signView{Page: "asked", Name: login})
 }
 
 // fromTrustedProxy reports a request from the front end: through the
