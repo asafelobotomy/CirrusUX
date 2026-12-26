@@ -9,6 +9,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **The file manager shows what is in files and folders.** Thumbnails for
+  pictures and films, a viewer that shows pictures and plays video and music
+  without a download, and sizes for folders, also in Deleted files
+  (docs/FILES.md "Looking and listening", "Folder sizes").
 - **Signed commits.** A commit's page says whether it is signed, and by one of the keys you list under **Signing keys**. SSH signatures with Ed25519 keys are checked on the server (docs/GIT.md "Signed commits").
 - **Links in messages.** `#12` in a commit message or a to-do links to pull request 12, and a repository can add rules such as `TICKET-` for a tracker elsewhere (docs/GIT.md "Links in messages").
 - **Dependency check.** A repository's Settings tab can look up its Go, npm, Python and Rust packages in osv.dev for known vulnerabilities. It runs only when you press Check, and sends only names and versions (docs/GIT.md "Dependency check").
@@ -146,6 +150,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- A download stopped in the browser went on reading on the server, and kept
+  it awake for up to six hours.
 - An action always gets an entry in Activity. One the server never picked up,
   one it didn't answer for within four minutes and one cut off by a gateway
   restart used to leave nothing. An answer that comes up to an hour late is

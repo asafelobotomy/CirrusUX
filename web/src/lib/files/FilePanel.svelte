@@ -3,16 +3,17 @@
   // got here.
   import Button from '../components/Button.svelte';
   import Card from '../components/Card.svelte';
-  import { fmtBytes } from '../format';
+  import { fmtBytes, fmtNum } from '../format';
   import { fmtDayTime } from '../time.svelte';
   import { Lock } from '../icons';
   import EntryIcon from './EntryIcon.svelte';
-  import { join, mayChange, mayRead, rwx, WHO, withMode, type Entry, type Listing } from './files';
+  import { join, mayChange, mayRead, rwx, sumOf, WHO, withMode, type Entry, type Listing, type Sizes } from './files';
   import type { Transfer } from './transfers';
-  let { list, picked, why, busy, history, permit }: {
+  let { list, picked, why, busy, history, sizes, counting, permit }: {
     list: Listing; picked: Entry[];
     /** Why permissions can't be changed here, or ''. */
     why: string; busy: boolean; history: Transfer[];
+    sizes: Sizes | null; counting: boolean;
     permit: (list: Entry[], mode: string, words: string[]) => void;
   } = $props();
   const about = $derived(picked.length ? picked : [list.self]);
@@ -27,13 +28,15 @@
     return draft && say(draft) !== say(about[0].mode) ? [`${i === 2 ? 'Everyone else' : people[i][0]} can ${say(draft)} ${about.length === 1 ? 'it' : 'them'}`] : [];
   }));
   const came = $derived(one && picked.length ? history.find((t) => t.path === join(list.path, one.name)) : null);
-  const total = $derived(about.reduce((n, e) => n + e.size, 0));
+  const total = $derived(picked.length ? sumOf(picked) : (sizes?.total ?? sumOf(list.entries)));
+  const folders = $derived((picked.length ? picked : list.entries).some((e) => e.type === 'folder'));
+  const much = $derived(folders && total.more && counting ? 'Counting…' : `${total.more ? 'over ' : ''}${fmtBytes(total.size, true, true)}${folders ? ` · ${fmtNum(total.files)} ${total.files === 1 ? 'file' : 'files'}` : ''}`);
 </script>
 
 <Card>
   <div class="top">
     <span class="tile"><EntryIcon entry={about[0]} size={20} /></span>
-    <div class="c-item"><strong>{one ? one.name : `${about.length} selected`}</strong><span>{!picked.length ? 'This folder' : folder && one ? 'Folder' : fmtBytes(total, true, true)}</span></div>
+    <div class="c-item"><strong>{one ? one.name : `${about.length} selected`}</strong><span>{!picked.length ? 'This folder · ' : ''}{much}</span></div>
   </div>
   {#if one && picked.length}<p class="c-small muted">Changed {fmtDayTime(new Date(one.modified))}</p>{/if}
   <div class="who">

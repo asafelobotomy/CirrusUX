@@ -11,11 +11,12 @@
   import FileTable from '../lib/files/FileTable.svelte';
   import MoveDialog from '../lib/files/MoveDialog.svelte';
   import NameDialog from '../lib/files/NameDialog.svelte';
+  import Viewer from '../lib/files/Viewer.svelte';
   import Uploads from '../lib/files/Uploads.svelte';
   import { panelTransfers, serverTransfers } from '../lib/files/api';
-  import { fromSub, toSub, trail } from '../lib/files/files';
+  import { fromSub, sumOf, toSub, trail, withSizes, type Size } from '../lib/files/files';
   import { merged, type Transfer } from '../lib/files/transfers';
-  import { download, fixed, fm, loadPlaces, makeFolder, move, openFolder, permit, picked, reload, remove, rename, send } from '../lib/files/manager.svelte';
+  import { download, fixed, fm, loadPlaces, makeFolder, move, openFolder, permit, picked, reload, remove, rename, send, stopCounting } from '../lib/files/manager.svelte';
   import { fmtBytes } from '../lib/format';
   import { has, mode } from '../lib/api.svelte';
   import { power } from '../lib/state/power.svelte';
@@ -26,12 +27,17 @@
   const awake = $derived(!mode.live || power.state === 'awake');
   const deletedOpen = $derived(ui.sub === '~deleted');
   const path = $derived(deletedOpen ? '' : fromSub(ui.sub) || (fm.places?.drives[0]?.path ?? ''));
+  const entries = $derived(withSizes(fm.list?.entries ?? [], fm.sizes));
   const pick = $derived(picked());
+  const chosen = $derived(entries.filter((e) => fm.picked.includes(e.name)));
   const why = $derived(fixed());
   const names = $derived(fm.list?.entries.map((e) => e.name) ?? []);
-  const sum = (l: { size: number }[]) => fmtBytes(l.reduce((n, e) => n + e.size, 0), true, true);
+  const say = (n: Size) => (n.more && fm.counting ? 'counting…' : (n.more ? 'over ' : '') + fmtBytes(n.size, true, true));
+  // A search shows some of the folder, so it is what is shown that adds up.
+  const all = $derived(fm.match || !fm.sizes ? sumOf(entries) : fm.sizes.total);
   const drive = $derived(fm.places?.drives.filter((d) => path === d.path || path.startsWith(d.path + '/')).sort((a, b) => b.path.length - a.path.length)[0]);
 
+  let viewing = $state('');
   let grid = $state(false);
   let over = $state(false);
   let newFolder = $state(false);
@@ -48,8 +54,10 @@
   $effect(() => {
     if (!on || !awake || !path) return;
     fm.match = '';
+    viewing = '';
     void openFolder(path);
   });
+  $effect(() => stopCounting);
   let timer = 0;
   function search(): void {
     clearTimeout(timer);
@@ -100,7 +108,7 @@
               <Button size="sm" disabled={!!why || fm.busy} title={why || undefined} onclick={() => (newFolder = true)}>{#snippet icon()}<Plus />{/snippet}New folder</Button>
               <Button size="sm" variant="ghost" label="Refresh" onclick={() => void reload()}>{#snippet icon()}<RefreshCw />{/snippet}</Button>
               {#if pick.length}
-                <span class="c-small picked"><b>{pick.length} picked</b>{pick.some((e) => e.type === 'folder') ? '' : ` · ${sum(pick)}`}</span>
+                <span class="c-small picked"><b>{pick.length} picked</b> · {say(sumOf(chosen))}</span>
                 {#if pick.length === 1 && pick[0].type === 'file'}<Button size="sm" variant="ghost" label="Download" onclick={() => download(pick[0])}>{#snippet icon()}<Download />{/snippet}</Button>{/if}
                 {#if !why}
                   <Button size="sm" variant="ghost" label="Move…" disabled={fm.busy} onclick={() => (moving = true)}>{#snippet icon()}<Move />{/snippet}</Button>
@@ -112,13 +120,13 @@
             <input bind:this={input} type="file" multiple hidden onchange={() => { void send([...(input.files ?? [])]); input.value = ''; }} />
             {#if fm.error}<p class="c-warn" role="alert">{fm.error}</p>
             {:else if fm.list}
-              {#if fm.list.entries.length}<div class:loading={fm.loading}><FileTable {path} entries={fm.list.entries} bind:picked={fm.picked} {grid} /></div>
+              {#if fm.list.entries.length}<div class:loading={fm.loading}><FileTable path={fm.list.path} {entries} bind:picked={fm.picked} {grid} counting={fm.counting} show={(n) => { if (mode.live) viewing = n; else toast("Sample files can't be opened", 'info'); }} /></div>
               {:else}<div class="c-empty"><FolderPlus size={22} /><p>{fm.match ? `Nothing here has “${fm.match}” in its name.` : 'This folder is empty.'}</p></div>{/if}
-              <p class="c-small faint">{fm.list.total === 1 ? '1 item' : `${fm.list.total} items`} · {sum(fm.list.entries)} in files{fm.list.total > fm.list.entries.length ? `. The first ${fm.list.entries.length} are shown. Search for the rest` : ''}{why ? '' : ' · drop files here to upload'}</p>
+              <p class="c-small faint">{fm.list.total === 1 ? '1 item' : `${fm.list.total} items`} · {say(all)}{fm.list.total > fm.list.entries.length ? `. The first ${fm.list.entries.length} are shown. Search for the rest` : ''}{why ? '' : ' · drop files here to upload'}</p>
             {:else}<p class="muted">Loading…</p>{/if}
           </Card>
         </div>
-        {#if fm.list && !fm.error}<FilePanel list={fm.list} picked={pick} {why} busy={fm.busy} {history} {permit} />{/if}
+        {#if fm.list && !fm.error}<FilePanel list={fm.list} picked={chosen} {why} busy={fm.busy} {history} sizes={fm.match ? null : fm.sizes} counting={fm.counting} {permit} />{/if}
       </div>
     {/if}
     <div class="c-grid" style:--min="240px">
@@ -132,6 +140,7 @@
 
 <NameDialog bind:open={newFolder} title="New folder" taken={names} label="Create" done={makeFolder} />
 {#if pick.length === 1}<NameDialog bind:open={renaming} title="Rename {pick[0].name}" start={pick[0].name} taken={names} label="Rename…" done={(n) => rename(pick[0], n)} />{/if}
+{#if fm.list}<Viewer bind:at={viewing} dir={fm.list.path} list={entries} {download} />{/if}
 {#if fm.list && pick.length}<MoveDialog bind:open={moving} from={fm.list} things={pick} done={(to) => move(pick, to)} />{/if}
 
 <style>

@@ -80,6 +80,7 @@ export { default as ArrowLeft } from '@lucide/svelte/icons/arrow-left';
 export { default as ArrowLeftRight } from '@lucide/svelte/icons/arrow-left-right';
 export { default as UserLock } from '@lucide/svelte/icons/user-lock';
 export { default as Globe } from '@lucide/svelte/icons/globe';
+export { default as ChevronLeft } from '@lucide/svelte/icons/chevron-left';
 export { default as ChevronRight } from '@lucide/svelte/icons/chevron-right';
 export { default as ChevronDown } from '@lucide/svelte/icons/chevron-down';
 export { default as Hammer } from '@lucide/svelte/icons/hammer';

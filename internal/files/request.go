@@ -27,7 +27,14 @@ type Request struct {
 	// By is who asked; Size is an upload's length.
 	By   string `json:"by,omitempty"`
 	Size int64  `json:"size,omitempty"`
+	// From and Length are the part of a file to read. A From below zero
+	// counts from the end; a Length of 0 is all the rest.
+	From   int64 `json:"from,omitempty"`
+	Length int64 `json:"length,omitempty"`
 }
+
+// WholeHeader is the whole file's size, when the agent sends a part of it.
+const WholeHeader = "X-Cirrus-Whole"
 
 // The operations.
 const (
@@ -41,6 +48,8 @@ const (
 	OpPurge   = "purge"
 	OpGet     = "get"
 	OpPut     = "put"
+	OpPart    = "part"
+	OpSizes   = "sizes"
 )
 
 // ParseRequest reads a request, refusing anything it doesn't know.
@@ -54,7 +63,7 @@ func ParseRequest(raw []byte, job string) (Request, error) {
 	if q.Job != job {
 		return q, errors.New("file request: made for another job")
 	}
-	if len(q.By) > 200 || len(q.Match) > 255 || q.Size < 0 {
+	if len(q.By) > 200 || len(q.Match) > 255 || q.Size < 0 || q.Length < 0 {
 		return q, errors.New("file request: a value is too long")
 	}
 	return q, nil
