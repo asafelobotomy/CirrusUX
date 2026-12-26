@@ -93,9 +93,23 @@ func filesCommand(c conf, sub, job string) (helperapi.Result, error) {
 	return helperapi.Result{Output: []string{said}}, nil
 }
 
-// sendFile prints a file's size on a line of its own, then the file.
+// sendFile prints a length on a line of its own, then that many bytes: a
+// file, a part of one (its line also has the whole file's size), or the
+// sizes of folders as JSON, which take longer than files-do may.
 func sendFile(r files.Rules, q files.Request, out io.Writer) error {
-	if q.Op != files.OpGet {
+	switch q.Op {
+	case files.OpGet, files.OpPart:
+	case files.OpSizes:
+		v, err := r.Sizes(q.Path)
+		if err != nil {
+			return err
+		}
+		b, err := json.Marshal(v)
+		if err == nil {
+			_, err = fmt.Fprintf(out, "%d\n%s", len(b), b)
+		}
+		return err
+	default:
 		return errors.New("not a download")
 	}
 	f, size, err := r.Open(q.Path)
@@ -103,7 +117,22 @@ func sendFile(r files.Rules, q files.Request, out io.Writer) error {
 		return err
 	}
 	defer f.Close()
-	if _, err := fmt.Fprintln(out, size); err != nil {
+	if q.Op == files.OpPart {
+		whole := size
+		from := min(q.From, whole)
+		if from < 0 {
+			from = max(0, whole+from)
+		}
+		if size = whole - from; q.Length > 0 {
+			size = min(size, q.Length)
+		}
+		if _, err := f.Seek(from, io.SeekStart); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintln(out, size, whole); err != nil {
+			return err
+		}
+	} else if _, err := fmt.Fprintln(out, size); err != nil {
 		return err
 	}
 	// As long as it said, also if the file grows meanwhile.

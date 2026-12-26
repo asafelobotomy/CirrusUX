@@ -48,7 +48,7 @@ var cliNeeds = func() map[string]int {
 		"GET /api/chat/{id}", "PATCH /api/chat/{id}", "DELETE /api/chat/{id}", "POST /api/chat/{id}/messages", "POST /api/models",
 		"PUT /api/models/default", "PUT /api/models/{id}", "DELETE /api/models/{id}", "POST /api/models/probe", "POST /api/models/test",
 		"POST /api/models/{id}/pull", "POST /api/store/refresh", "POST /api/store/preview", "POST /api/apps/preview", "POST /api/apps/pin", "POST /api/updates/check",
-		"POST /api/release/check", "GET /api/changelog/{id}", "GET /api/gateway-log", "GET /api/model-use", "GET /api/model-reports", "GET /api/files/transfers", "GET /api/files/download", "PUT /api/files/upload", "GET /api/terminal",
+		"POST /api/release/check", "GET /api/changelog/{id}", "GET /api/gateway-log", "GET /api/model-use", "GET /api/model-reports", "GET /api/files/transfers", "GET /api/files/download", "GET /api/files/view", "GET /api/files/thumb", "GET /api/files/sizes", "PUT /api/files/upload", "GET /api/terminal",
 		"POST /api/terminal", "GET /api/terminal/{id}/output", "POST /api/terminal/{id}/input", "POST /api/terminal/{id}/resize",
 		"DELETE /api/terminal/{id}", "GET /api/git/repos/{name}/tree", "GET /api/git/repos/{name}/blob", "GET /api/git/repos/{name}/commit/{sha}",
 		"GET /api/git/repos/{name}/archive", "GET /api/git/repos/{name}/compare", "POST /api/git/repos/{name}/pulls",

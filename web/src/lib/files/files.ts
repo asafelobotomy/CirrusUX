@@ -5,6 +5,8 @@ import type { PersonFolder } from '../people/people';
 export interface Entry {
   name: string; type: 'folder' | 'file' | 'link' | 'other'; size: number; modified: string;
   owner: string; group: string; mode: string; locked?: string;
+  /** What a folder holds, once counted (withSizes). */
+  held?: Size;
 }
 export interface Listing {
   path: string; place: string; label: string; locked?: string; readOnly?: boolean;
@@ -17,8 +19,22 @@ export interface Drive {
   path: string; label: string; locked?: string; diskSize: number; diskFree: number;
   owner: string; group: string; mode: string; reach: Record<string, Reach> | null;
 }
-export interface Deleted { id: string; place: string; path: string; type: string; size: number; by: string; at: string }
+export interface Deleted { id: string; place: string; path: string; type: string; size: number; by: string; at: string; /** At least size. */ more?: boolean; /** Size is known; a folder deleted before 0.16.0 has none. */ counted?: boolean }
 export interface Places { readOnly?: boolean; drives: Drive[]; deleted: Deleted[] }
+
+/** What a folder holds; more: at least this. */
+export interface Size { size: number; files: number; more?: boolean }
+export interface Sizes { path: string; total: Size; folders: Record<string, Size> }
+
+/** The entries with each folder's size filled in, where it is known. */
+export const withSizes = (list: Entry[], s: Sizes | null): Entry[] =>
+  s ? list.map((e) => { const h = e.type === 'folder' && Object.hasOwn(s.folders, e.name) ? s.folders[e.name] : null; return h ? { ...e, size: h.size, held: h } : e; }) : list;
+
+/** What a selection adds up to; more: at least that, or not counted yet. */
+export const sumOf = (list: Entry[]): Size => ({
+  size: list.reduce((n, e) => n + e.size, 0), files: list.reduce((n, e) => n + (e.type === 'folder' ? (e.held?.files ?? 0) : 1), 0),
+  more: list.some((e) => e.type === 'folder' && (!e.held || e.held.more)),
+});
 
 export const join = (dir: string, name: string): string => (dir === '/' ? '/' : dir + '/') + name;
 export const baseOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1) || '/';

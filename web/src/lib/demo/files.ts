@@ -2,7 +2,7 @@
 import { ApiError } from '../api.svelte';
 import { at } from '../time.svelte';
 import type { ActionReq } from '../state/send';
-import { baseOf, dirOf, join, within, type Entry, type Listing, type Places } from '../files/files';
+import { baseOf, dirOf, join, within, type Entry, type Listing, type Places, type Size, type Sizes } from '../files/files';
 import type { Transfer } from '../files/transfers';
 
 const f = (name: string, size: number, day: string, o: Partial<Entry> = {}): Entry => ({ name, type: 'file', size, modified: at('14:20', day).toISOString(), owner: 'alice', group: 'media', mode: '644', ...o });
@@ -34,6 +34,7 @@ const drives: Places['drives'] = [
 let deleted: Places['deleted'] = [{ id: '20261030-101500-0a1b2c3d', place: '/srv/media', path: '/srv/media/Movies/Old trailer.mp4', type: 'file', size: 84e6, by: 'alice', at: at('10:15', '2026-10-30').toISOString() }];
 const kept = new Map<string, Entry>([[deleted[0].id, f('Old trailer.mp4', 84e6, '2026-06-01')]]);
 
+const heldBy = (p: string): number => (tree[p] ?? []).reduce((n, e) => n + (e.type === 'folder' ? heldBy(join(p, e.name)) : e.size), 0) || (get(p)?.size ?? 0);
 const wait = <T>(v: T): Promise<T> => new Promise((r) => setTimeout(() => r(structuredClone(v)), 120));
 const get = (p: string): Entry | undefined => tree[dirOf(p)]?.find((e) => e.name === baseOf(p));
 const take = (p: string): Entry => {
@@ -58,6 +59,13 @@ export function list(path: string, match: string): Promise<Listing> {
   const self = get(path) ?? d(baseOf(path), '2026-10-31', { owner: dr.owner, group: dr.group, mode: dr.mode });
   return wait({ path, place: dr.path, label: dr.label, locked: dr.locked, self, entries: all, total: all.length });
 }
+export function sizes(path: string): Promise<Sizes> {
+  const of = (p: string): Size => (tree[p] ?? []).reduce((n, e) => {
+    const x = e.type === 'folder' ? of(join(p, e.name)) : { size: e.size, files: 1 };
+    return { size: n.size + x.size, files: n.files + x.files };
+  }, { size: 0, files: 0 });
+  return wait({ path, total: of(path), folders: Object.fromEntries((tree[path] ?? []).filter((e) => e.type === 'folder').map((e) => [e.name, of(join(path, e.name))])) });
+}
 export async function change({ action, args = {} }: ActionReq): Promise<void> {
   await wait(0);
   const { file, to } = args;
@@ -65,10 +73,11 @@ export async function change({ action, args = {} }: ActionReq): Promise<void> {
   if (action === 'files_move') { const e = take(file); put(to, e); moveTree(file, to); }
   if (action === 'files_permit') get(file)!.mode = args.mode;
   if (action === 'files_delete') {
+    const held = heldBy(file);
     const e = take(file);
     const id = `demo-${deleted.length + 1}`;
     kept.set(id, e);
-    deleted = [{ id, place: drives.find((x) => within(file, x.path))!.path, path: file, type: e.type, size: e.size, by: 'alice', at: new Date(at('20:41')).toISOString() }, ...deleted];
+    deleted = [{ id, place: drives.find((x) => within(file, x.path))!.path, path: file, type: e.type, size: held, counted: true, by: 'alice', at: new Date(at('20:41')).toISOString() }, ...deleted];
   }
   if (action === 'files_restore') put(file, kept.get(args.trash)!);
   if (action === 'files_restore' || action === 'files_purge') deleted = deleted.filter((x) => x.id !== args.trash);

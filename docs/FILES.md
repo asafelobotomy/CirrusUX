@@ -34,6 +34,30 @@ The helper decides this on the server, whatever the panel asks for:
 - Permissions are the plain owner, group and everyone ones. The special
   bits (setuid, setgid, sticky) can't be set.
 
+## Looking and listening
+
+Press a picture, a film or a song to open it in the page; the arrows go to
+the next one in the folder. Nothing is copied or converted on the way, so it
+plays if your browser knows that kind of file. MP4, WebM, MP3 and FLAC play
+in most browsers. Many MKV films, HEVC video and HEIC photos don't: download
+those, or use a media app such as Jellyfin.
+
+- **Thumbnails** of JPEG, PNG and GIF pictures are made by the agent, which
+  isn't root. Small WebP, AVIF, BMP and SVG pictures are shown as they are.
+  Your browser takes the ones of films itself, in **Grid** only, which reads
+  a few MB of each film.
+- Your browser keeps picture thumbnails for up to 30 days.
+- Activity gets one entry an hour for a file you open, and one for the
+  thumbnails of a folder.
+- Something that plays keeps the server awake. Something paused doesn't.
+
+## Folder sizes
+
+Sizes are counted each time a folder is opened, for at most 30 seconds. If
+that isn't enough, a size reads "over 1.2 TB", and pressing Refresh usually
+gets further. Hidden files count. A file with several names (hard links)
+counts once, and the folder of deleted files isn't included.
+
 ## Deleting
 
 Deleting moves the file to a folder on the same disk that only root can

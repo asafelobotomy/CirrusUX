@@ -1,7 +1,11 @@
 package agent
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"cirrusux/internal/files"
 )
@@ -99,5 +104,66 @@ func TestFileTransfers(t *testing.T) {
 	transferAgent(t, helper, gateway).transferFile(t.Context(), command{ID: fileJob, Action: "files_put", Args: map[string]string{"file": "/srv/a", "size": "16"}})
 	if in := read(t, dir+"/in"); in != "from the browser" || said != "done:" {
 		t.Errorf("upload: %q %q", in, said)
+	}
+}
+
+// The gateway answers before it has all of a file when the browser went
+// away. The helper mustn't be left behind, still trying to write.
+func TestAStoppedDownloadEndsTheHelper(t *testing.T) {
+	helper, _ := fileHelper(t, `echo 100000000000; exec cat /dev/zero`)
+	gateway := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }
+	ended := make(chan struct{})
+	go func() {
+		transferAgent(t, helper, gateway).transferFile(t.Context(), command{ID: fileJob, Action: "files_get", Args: map[string]string{"file": "/srv/a"}})
+		close(ended)
+	}()
+	select {
+	case <-ended:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the transfer goes on")
+	}
+}
+
+func TestPartsAndThumbnails(t *testing.T) {
+	var got []byte
+	var whole, said string
+	gateway := func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/done") {
+			said = r.PostFormValue("error")
+			return
+		}
+		got, _ = io.ReadAll(r.Body)
+		whole = r.Header.Get(files.WholeHeader)
+		w.WriteHeader(http.StatusNoContent)
+	}
+	helper, dir := fileHelper(t, `printf '3 10\n456'`)
+	transferAgent(t, helper, gateway).transferFile(t.Context(), command{ID: fileJob, Action: "files_part", Args: map[string]string{"file": "/srv/a", "from": "4", "length": "3"}})
+	q, err := files.ParseRequest([]byte(read(t, dir+"/request")), fileJob)
+	if err != nil || q.Op != files.OpPart || q.From != 4 || q.Length != 3 {
+		t.Errorf("%+v %v", q, err)
+	}
+	if string(got) != "456" || whole != "10" || said != "" {
+		t.Errorf("part: %q of %s, %q", got, whole, said)
+	}
+
+	pic := filepath.Join(t.TempDir(), "a.png")
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, 900, 600))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pic, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	helper, _ = fileHelper(t, fmt.Sprintf("echo %d %d; cat %s", b.Len(), b.Len(), pic))
+	transferAgent(t, helper, gateway).transferFile(t.Context(), command{ID: fileJob, Action: "files_thumb", Args: map[string]string{"file": "/srv/a.png"}})
+	if m, kind, err := image.DecodeConfig(bytes.NewReader(got)); err != nil || kind != "jpeg" || m.Width != 360 || m.Height != 240 {
+		t.Errorf("thumbnail: %+v %s %v", m, kind, err)
+	}
+
+	got = nil
+	helper, _ = fileHelper(t, `printf '5 5\nhello'`)
+	transferAgent(t, helper, gateway).transferFile(t.Context(), command{ID: fileJob, Action: "files_thumb", Args: map[string]string{"file": "/srv/a.png"}})
+	if got != nil || said == "" {
+		t.Errorf("a thumbnail of text: %q %q", got, said)
 	}
 }

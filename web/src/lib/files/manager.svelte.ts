@@ -6,7 +6,7 @@ import { d3, offline } from '../state/send';
 import { ask, go, toast } from '../state/ui.svelte';
 import { loadChangelog } from '../sync.svelte';
 import * as api from './api';
-import { baseOf, dirOf, join, mayChangeAt, rwx, toSub, type Deleted, type Entry, type Listing, type Places } from './files';
+import { baseOf, dirOf, join, mayChangeAt, rwx, toSub, type Deleted, type Entry, type Listing, type Places, type Sizes } from './files';
 
 export interface Sending { name: string; to: string; size: number; sent: number; state: 'waiting' | 'going' | 'done' | 'failed'; error?: string; stop: AbortController }
 
@@ -15,6 +15,9 @@ export const fm = $state({
   list: null as Listing | null,
   error: '',
   loading: false,
+  /** How much the folders in the open one hold, and whether that is being counted. */
+  sizes: null as Sizes | null,
+  counting: false,
   /** Names ticked in the open folder. */
   picked: [] as string[],
   match: '',
@@ -23,6 +26,28 @@ export const fm = $state({
 });
 
 let asked = 0;
+let count = new AbortController();
+
+/** Counts the folders here. The list is there already, so this may take its
+ *  time, and a failure only leaves the sizes out. */
+async function countSizes(l: Listing): Promise<void> {
+  count.abort();
+  const mine = (count = new AbortController());
+  if (fm.sizes?.path !== l.path) fm.sizes = null;
+  fm.counting = l.entries.some((e) => e.type === 'folder') || l.total > l.entries.length;
+  if (!fm.counting) return;
+  try {
+    const s = await api.folderSizes(l.path, mine.signal);
+    if (!mine.signal.aborted) fm.sizes = s;
+  } catch {
+    if (!mine.signal.aborted) fm.sizes = null;
+  } finally {
+    if (!mine.signal.aborted) fm.counting = false;
+  }
+}
+/** Stops counting, when the page is left. */
+export const stopCounting = (): void => { count.abort(); fm.counting = false; fm.sizes = null; };
+
 
 export async function loadPlaces(): Promise<void> {
   try {
@@ -33,12 +58,14 @@ export async function loadPlaces(): Promise<void> {
 }
 
 /** Opens a folder. Only the last one asked for counts. */
-export async function openFolder(path: string, match = ''): Promise<void> {
+export async function openFolder(path: string, match = '', again = false): Promise<void> {
   const n = ++asked;
   fm.loading = true;
   try {
     const l = await api.listFolder(path, match);
     if (n !== asked) return;
+    // A search in the same folder changes no sizes.
+    if (again || !match || fm.list?.path !== path) void countSizes(l);
     if (fm.list?.path !== path) fm.picked = [];
     fm.list = l;
     fm.picked = fm.picked.filter((x) => l.entries.some((e) => e.name === x));
@@ -52,7 +79,7 @@ export async function openFolder(path: string, match = ''): Promise<void> {
   }
 }
 export const reload = async (): Promise<void> => {
-  await Promise.all([fm.list ? openFolder(fm.list.path, fm.match) : null, loadPlaces()]);
+  await Promise.all([fm.list ? openFolder(fm.list.path, fm.match, true) : null, loadPlaces()]);
 };
 
 export const picked = (): Entry[] => fm.list?.entries.filter((e) => fm.picked.includes(e.name)) ?? [];
@@ -144,7 +171,7 @@ export function purge(d: Deleted): void {
   if (offline('files_purge')) return;
   const name = baseOf(d.path);
   ask({
-    title: `Delete ${name} for good?`, body: `Frees ${fmtBytes(d.size, false, true)}. This can't be undone.${d3()}`, command: d.path, confirmLabel: 'Delete for good', danger: true, typed: name,
+    title: `Delete ${name} for good?`, body: `${d.size || d.type !== 'folder' ? `Frees ${d.more ? 'over ' : ''}${fmtBytes(d.size, false, true)}. ` : ''}This can't be undone.${d3()}`, command: d.path, confirmLabel: 'Delete for good', danger: true, typed: name,
     changelog: `Deleted ${name} for good`, run: () => void run([{ action: 'files_purge', args: { trash: d.id, file: d.path, confirm: name } }], `Deleted ${name} for good`),
   });
 }

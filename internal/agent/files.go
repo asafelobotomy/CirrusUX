@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -39,14 +40,14 @@ var fileClient = &http.Client{
 var fileOps = map[string]string{
 	"files_places": files.OpPlaces, "files_list": files.OpList, "files_folder": files.OpFolder, "files_move": files.OpMove,
 	"files_permit": files.OpPermit, "files_delete": files.OpDelete, "files_restore": files.OpRestore, "files_purge": files.OpPurge,
-	"files_get": files.OpGet, "files_put": files.OpPut,
+	"files_get": files.OpGet, "files_put": files.OpPut, "files_part": files.OpPart, "files_thumb": files.OpPart, "files_sizes": files.OpSizes,
 }
 
 func fileRequest(c command) files.Request {
-	size, _ := strconv.ParseInt(c.Args["size"], 10, 64)
+	num := func(k string) int64 { n, _ := strconv.ParseInt(c.Args[k], 10, 64); return n }
 	return files.Request{Job: c.ID, Op: fileOps[c.Action], Path: c.Args["file"], To: c.Args["to"], Match: c.Args["match"],
 		Was: c.Args["was"], Mode: c.Args["mode"], Trash: c.Args["trash"], Confirm: c.Args["confirm"],
-		By: c.Args["by"], Size: size}
+		By: c.Args["by"], Size: num("size"), From: num("from"), Length: num("length")}
 }
 
 // leaveFileRequest writes the request where the helper reads it, and
@@ -67,7 +68,7 @@ func leaveFileRequest(c command) (func(), error) {
 }
 
 func (a *Agent) fileAction(ctx context.Context, c command, helper func(string, ...string) ([]string, error)) ([]string, error) {
-	if c.Action == "files_get" || c.Action == "files_put" {
+	if c.Action == "files_get" || c.Action == "files_put" || quietActions[c.Action] {
 		if !helperapi.JobRe.MatchString(c.ID) {
 			return nil, fmt.Errorf("bad job %q", c.ID)
 		}
@@ -85,10 +86,20 @@ func (a *Agent) fileAction(ctx context.Context, c command, helper func(string, .
 // transferFile moves one file between the helper and the gateway, and tells
 // the gateway how it went.
 func (a *Agent) transferFile(ctx context.Context, c command) {
-	ctx, cancel := context.WithTimeout(ctx, maxTransfer)
+	limit := maxTransfer
+	if quietActions[c.Action] {
+		limit = maxPart
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	if c.Action == "files_part" {
+		a.stillWatching(ctx)
+	}
 	// A long transfer mustn't have the server fall asleep under it.
 	go func() {
+		if quietActions[c.Action] {
+			return
+		}
 		t := time.NewTicker(5 * time.Minute)
 		defer t.Stop()
 		for {
@@ -104,7 +115,11 @@ func (a *Agent) transferFile(ctx context.Context, c command) {
 	said := ""
 	if err != nil {
 		said = err.Error()
-		slog.Warn("file transfer", "action", c.Action, "err", err)
+		level := slog.LevelWarn
+		if quietActions[c.Action] {
+			level = slog.LevelDebug // a player that skips ahead ends each part this way
+		}
+		slog.Log(ctx, level, "file transfer", "action", c.Action, "err", err)
 	}
 	form := strings.NewReader(url.Values{"error": {said}}.Encode())
 	req, rerr := http.NewRequestWithContext(ctx, http.MethodPost, a.endpoint("files/"+c.ID+"/done"), form)
@@ -141,7 +156,7 @@ func (a *Agent) moveFile(ctx context.Context, c command) error {
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if sub == helperapi.CmdFilesGet {
-		err = a.sendFromHelper(ctx, c.ID, cmd)
+		err = a.sendFromHelper(ctx, c, cmd)
 	} else {
 		err = a.fetchToHelper(ctx, c.ID, cmd)
 	}
@@ -152,7 +167,15 @@ func (a *Agent) moveFile(ctx context.Context, c command) error {
 	return err
 }
 
-func (a *Agent) sendFromHelper(ctx context.Context, id string, cmd *exec.Cmd) error {
+func (a *Agent) sendFromHelper(ctx context.Context, c command, cmd *exec.Cmd) error {
+	if c.Action == "files_thumb" {
+		select {
+		case thumbSlots <- struct{}{}:
+			defer func() { <-thumbSlots }()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -161,38 +184,56 @@ func (a *Agent) sendFromHelper(ctx context.Context, id string, cmd *exec.Cmd) er
 		return err
 	}
 	r := bufio.NewReaderSize(out, 256<<10)
-	head, err := r.ReadString('\n')
-	size, perr := strconv.ParseInt(strings.TrimSpace(head), 10, 64)
-	if err != nil || perr != nil {
+	size, whole, err := readHead(r)
+	if err != nil {
 		_, _ = io.Copy(io.Discard, r)
 		if err := cmd.Wait(); err != nil {
 			return err
 		}
 		return errors.New("the helper sent no file")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.endpoint("files/"+id), io.NopCloser(io.LimitReader(r, size)))
+	body := io.LimitReader(r, size)
+	if c.Action == "files_thumb" {
+		var b []byte
+		if b, err = thumbnail(body, size, whole); err == nil {
+			body, size, whole = bytes.NewReader(b), int64(len(b)), int64(len(b))
+		}
+	}
 	if err == nil {
-		req.ContentLength = size
-		if size == 0 {
-			req.Body = http.NoBody
-		}
-		req.Header.Set("Authorization", "Bearer "+a.cfg.Token)
-		req.Header.Set("Content-Type", "application/octet-stream")
-		var resp *http.Response
-		if resp, err = fileClient.Do(req); err == nil {
-			resp.Body.Close()
-			if resp.StatusCode/100 != 2 {
-				err = fmt.Errorf("gateway: %s", resp.Status)
-			}
-		}
+		err = a.postFile(ctx, c.ID, body, size, whole)
 	}
-	if err != nil {
-		_ = cmd.Process.Kill()
-	}
-	if werr := cmd.Wait(); err == nil {
-		err = werr
-	}
+	// The gateway answers early when the browser went away. The helper is
+	// still writing then, and the agent may not stop root's process, so its
+	// output is closed, which ends it. A file that came up short has failed
+	// already, so how the helper ended says nothing more.
+	out.Close()
+	_ = cmd.Process.Kill()
+	_ = cmd.Wait()
 	return err
+}
+
+// postFile gives the gateway a file, or whole's part of size bytes.
+func (a *Agent) postFile(ctx context.Context, id string, body io.Reader, size, whole int64) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.endpoint("files/"+id), io.NopCloser(body))
+	if err != nil {
+		return err
+	}
+	req.ContentLength = size
+	if size == 0 {
+		req.Body = http.NoBody
+	}
+	req.Header.Set("Authorization", "Bearer "+a.cfg.Token)
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set(files.WholeHeader, strconv.FormatInt(whole, 10))
+	resp, err := fileClient.Do(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("gateway: %s", resp.Status)
+	}
+	return nil
 }
 
 func (a *Agent) fetchToHelper(ctx context.Context, id string, cmd *exec.Cmd) error {
