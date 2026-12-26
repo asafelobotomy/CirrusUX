@@ -16,7 +16,7 @@ var (
 // characters, not ending in .git.
 func ValidName(name string) error {
 	if !nameRe.MatchString(name) || strings.HasSuffix(name, ".git") {
-		return errf(Invalid, "A repository name uses lower-case letters, digits, dots, dashes and underscores, starts with a letter or digit, is up to 64 characters and doesn't end in .git")
+		return Errf(CodeRepoName, "A repository name uses lower-case letters, digits, dots, dashes and underscores, starts with a letter or digit, is up to 64 characters and doesn't end in .git")
 	}
 	return nil
 }
@@ -35,7 +35,7 @@ func validBranch(name string) error {
 		}
 	}
 	if bad {
-		return errf(Invalid, "%q isn't a usable branch or tag name", name)
+		return Errf(CodeRefName, "%q isn't a usable branch or tag name", name)
 	}
 	return nil
 }
@@ -43,7 +43,7 @@ func validBranch(name string) error {
 // validCommit checks a commit id: 4 to 64 lower-case hex digits.
 func validCommit(sha string) error {
 	if !commitRe.MatchString(sha) {
-		return errf(Invalid, "%q isn't a commit id", sha)
+		return Errf(CodeRefName, "%q isn't a commit id", sha)
 	}
 	return nil
 }
@@ -54,14 +54,14 @@ func cleanPath(p string) (string, error) {
 		return "", nil
 	}
 	if strings.HasPrefix(p, "/") {
-		return "", errf(Invalid, "A path inside a repository can't start with /")
+		return "", Errf(CodePath, "A path inside a repository can't start with /")
 	}
 	c := path.Clean(p)
 	for _, part := range strings.Split(c, "/") {
 		// A leading "-" is fine: every use puts the path after "--" or
 		// inside a <commit>:<path> spec.
 		if part == ".." {
-			return "", errf(Invalid, "%q isn't a usable path", p)
+			return "", Errf(CodePath, "%q isn't a usable path", p)
 		}
 	}
 	if c == "." {

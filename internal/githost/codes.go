@@ -1,0 +1,117 @@
+package githost
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+)
+
+// Every failure of Git hosting has a code, such as CG-301, that stays the
+// same between releases while its words may change. codes.json holds what
+// each one means and what to do about it; the panel is built from the same
+// file, and docs/GIT-ERRORS.md is written from it (codes_test.go).
+//
+// The hundreds say where it went wrong: 1 signing in, 2 pushes, 3
+// repositories and what is in them, 4 importing, 5 copies to GitHub, 9 the
+// server itself. 6 is kept for builds. A code is never given a new meaning
+// or used again, and none looks like an HTTP status (400-409, 500-509).
+
+// Code names one kind of failure.
+type Code string
+
+const (
+	CodeSignIn       Code = "CG-101"
+	CodeBadToken     Code = "CG-102"
+	CodeTokenOwner   Code = "CG-103"
+	CodeTokenReads   Code = "CG-104"
+	CodeTokenInvalid Code = "CG-105"
+	CodeNoToken      Code = "CG-106"
+
+	CodeRewrite       Code = "CG-201"
+	CodeDeleteDefault Code = "CG-202"
+	CodePushTooLarge  Code = "CG-203"
+	CodeBadObjects    Code = "CG-204"
+	CodePushBusy      Code = "CG-205"
+	CodeRefUpdate     Code = "CG-206"
+	CodePushName      Code = "CG-207"
+	CodePushRefused   Code = "CG-208"
+
+	CodeNoRepo       Code = "CG-301"
+	CodeRepoName     Code = "CG-302"
+	CodeRepoExists   Code = "CG-303"
+	CodeRepoBusy     Code = "CG-304"
+	CodeSetting      Code = "CG-305"
+	CodeNoRef        Code = "CG-306"
+	CodeRefName      Code = "CG-307"
+	CodeRefExists    Code = "CG-308"
+	CodeCommitGone   Code = "CG-309"
+	CodeNoPath       Code = "CG-310"
+	CodePath         Code = "CG-311"
+	CodeEmpty        Code = "CG-312"
+	CodeNoTrash      Code = "CG-313"
+	CodePurgeConfirm Code = "CG-314"
+
+	CodeImportAddress  Code = "CG-421"
+	CodeImportInside   Code = "CG-422"
+	CodeImportRedirect Code = "CG-423"
+	CodeImportSignIn   Code = "CG-424"
+	CodeImportNoRepo   Code = "CG-425"
+	CodeImportReach    Code = "CG-426"
+	CodeImportCert     Code = "CG-427"
+	CodeImport         Code = "CG-428"
+
+	CodeCopyAddress     Code = "CG-521"
+	CodeCopyNoToken     Code = "CG-522"
+	CodeCopyBehind      Code = "CG-523"
+	CodeCopyDenied      Code = "CG-524"
+	CodeCopyNoRepo      Code = "CG-525"
+	CodeCopyReach       Code = "CG-526"
+	CodeCopy            Code = "CG-527"
+	CodeCopyTokenFormat Code = "CG-528"
+	CodeCopyRule        Code = "CG-529"
+	CodeCopyOff         Code = "CG-530"
+
+	CodeOff        Code = "CG-901"
+	CodeServerBusy Code = "CG-902"
+	CodeTimeout    Code = "CG-903"
+	CodeGit        Code = "CG-904"
+	CodeSave       Code = "CG-905"
+	CodeOutput     Code = "CG-906"
+	CodeGitMissing Code = "CG-907"
+	CodeRequest    Code = "CG-908"
+	CodeAddress    Code = "CG-909"
+)
+
+// CodeInfo is what codes.json says about a code.
+type CodeInfo struct {
+	Code  Code   `json:"code"`
+	Kind  Kind   `json:"kind"`
+	Title string `json:"title"`
+	Cause string `json:"cause"`
+	Fix   string `json:"fix"`
+}
+
+//go:embed codes.json
+var codesJSON []byte
+
+var codes = readCodes()
+
+func readCodes() map[Code]CodeInfo {
+	var list []CodeInfo
+	if err := json.Unmarshal(codesJSON, &list); err != nil {
+		panic("githost: codes.json: " + err.Error()) // built in, and read by the tests
+	}
+	m := make(map[Code]CodeInfo, len(list))
+	for _, c := range list {
+		m[c.Code] = c
+	}
+	return m
+}
+
+// Info is what a code means.
+func (c Code) Info() CodeInfo { return codes[c] }
+
+// Errf is a failure with its code and a message fit to show a person.
+func Errf(c Code, format string, a ...any) *Error {
+	return &Error{Code: c, Kind: c.Info().Kind, Msg: fmt.Sprintf(format, a...)}
+}

@@ -79,9 +79,9 @@ func (s *Server) gitServeConfig(denyRewrite bool) []string {
 const maxPushNamed = 6
 
 // pushSummary says what a push did, from what it asked for and where the
-// branches and tags are now: "main, new tag v1.2". Empty when that can't
-// be told.
-func (s *Server) pushSummary(ctx context.Context, repo string, head githost.PushHead) string {
+// branches and tags are now: "main, new tag v1.2". refused is the code of
+// each one git refused. Empty when it can't be told.
+func (s *Server) pushSummary(ctx context.Context, repo string, head githost.PushHead, refused map[string]githost.Code) string {
 	if !head.OK || len(head.Commands) == 0 {
 		return ""
 	}
@@ -107,7 +107,11 @@ func (s *Server) pushSummary(ctx context.Context, repo string, head githost.Push
 		case c.Deletes() && !there:
 			parts = append(parts, "deleted "+kind+" "+name)
 		case c.Deletes() || now != c.New:
-			parts = append(parts, name+" (refused)")
+			why := " (refused)"
+			if code := refused[c.Ref]; code != "" {
+				why = " (refused, " + string(code) + ")"
+			}
+			parts = append(parts, name+why)
 		case c.Creates():
 			parts = append(parts, "new "+kind+" "+name)
 		case kind == "tag":

@@ -34,11 +34,11 @@ func (h *Host) trashPath(id string) string { return filepath.Join(h.Dir, ".trash
 func parseTrash(id string) (string, time.Time, error) {
 	m := trashRe.FindStringSubmatch(id)
 	if m == nil || ValidName(m[1]) != nil {
-		return "", time.Time{}, errf(Invalid, "%q isn't a deleted repository", id)
+		return "", time.Time{}, Errf(CodeNoTrash, "%q isn't a deleted repository", id)
 	}
 	t, err := time.Parse(stampLayout, m[2])
 	if err != nil {
-		return "", time.Time{}, errf(Invalid, "%q isn't a deleted repository", id)
+		return "", time.Time{}, Errf(CodeNoTrash, "%q isn't a deleted repository", id)
 	}
 	return m[1], t, nil
 }
@@ -70,7 +70,7 @@ func (h *Host) needTrash(id string) (string, error) {
 		return "", err
 	}
 	if _, err := os.Stat(h.trashPath(id)); err != nil {
-		return "", errf(NotFound, "There's no deleted repository %s", id)
+		return "", Errf(CodeNoTrash, "There's no deleted repository %s", id)
 	}
 	return name, nil
 }
@@ -92,7 +92,7 @@ func (h *Host) Restore(ctx context.Context, id string) (string, error) {
 	}
 	defer unlock()
 	if h.Exists(name) {
-		return "", errf(Exists, "A repository called %s already exists. Rename it first", name)
+		return "", Errf(CodeRepoExists, "A repository called %s already exists. Rename it first", name)
 	}
 	return name, os.Rename(h.trashPath(id), h.path(name))
 }
@@ -105,7 +105,7 @@ func (h *Host) Purge(ctx context.Context, id, confirm string) error {
 		return err
 	}
 	if confirm != name {
-		return errf(Invalid, "Type the repository's name to delete it for good")
+		return Errf(CodePurgeConfirm, "Type the repository's name to delete it for good")
 	}
 	unlock, err := h.lock("trash:" + id)
 	if err != nil {

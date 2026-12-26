@@ -11,7 +11,7 @@ func kindOf(err error) (Kind, bool) {
 	if errors.As(err, &e) {
 		return e.Kind, true
 	}
-	return 0, false
+	return "", false
 }
 
 func TestValidName(t *testing.T) {

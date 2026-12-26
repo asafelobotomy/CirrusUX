@@ -60,53 +60,60 @@ type gitCaller struct {
 // mode) isn't believed here: /git/ is usually let through without the
 // proxy's login, so a client could send that header itself. Tailscale
 // sets or removes its header on every request it serves.
-func (s *Server) gitCaller(r *http.Request) (gitCaller, bool) {
+func (s *Server) gitCaller(r *http.Request) (gitCaller, error) {
 	allowed := func(u string) bool { return u != "" && slices.Contains(s.cfg.AllowedUsers, u) }
 	if s.cfg.Auth == "tailscale" && s.fromTrustedProxy(r) {
 		if u := strings.ToLower(strings.TrimSpace(r.Header.Get("Tailscale-User-Login"))); allowed(u) {
-			return gitCaller{User: u, Label: u, CanPush: true}, true
+			return gitCaller{User: u, Label: u, CanPush: true}, nil
 		}
 	}
 	if _, secret, ok := r.BasicAuth(); ok {
-		if tok, ok := s.gitTokens.Check(secret); ok && allowed(tok.Owner) {
-			return gitCaller{User: tok.Owner, Label: `token "` + tok.Name + `" of ` + tok.Owner, CanPush: tok.Scope == "read-write"}, true
+		tok, ok := s.gitTokens.Check(secret)
+		switch {
+		case !ok:
+			return gitCaller{}, githost.Errf(githost.CodeBadToken, "This access token isn't accepted")
+		case !allowed(tok.Owner):
+			return gitCaller{}, githost.Errf(githost.CodeTokenOwner, "This token's owner may no longer sign in")
 		}
-		return gitCaller{}, false
+		return gitCaller{User: tok.Owner, Label: `token "` + tok.Name + `" of ` + tok.Owner, CanPush: tok.Scope == "read-write"}, nil
 	}
 	if s.cfg.Dev {
-		return gitCaller{User: "dev", Label: "dev", CanPush: true}, true
+		return gitCaller{User: "dev", Label: "dev", CanPush: true}, nil
 	}
-	return gitCaller{}, false
+	return gitCaller{}, githost.Errf(githost.CodeSignIn, "Sign in with an access token from the panel")
 }
 
 var gitProtocolRe = regexp.MustCompile(`^[a-z0-9=:.]{1,64}$`)
 
 func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	// Sign in first, so nobody can learn which repositories exist.
-	caller, ok := s.gitCaller(r)
-	if !ok {
-		w.Header().Set("WWW-Authenticate", `Basic realm="CirrusUX Git"`)
-		http.Error(w, "sign in with an access token from the panel", http.StatusUnauthorized)
+	caller, err := s.gitCaller(r)
+	if err != nil {
+		s.gitRefuse(w, r, "", err)
 		return
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/git/")
 	repo, push, ok := gitService(rest, r.URL.Query(), r.Method)
-	if !ok || !s.git.Exists(repo) {
-		http.Error(w, "not found", http.StatusNotFound)
+	if !ok {
+		s.gitRefuse(w, r, "", githost.Errf(githost.CodeAddress, "This isn't an address git can clone from or push to"))
+		return
+	}
+	if !s.git.Exists(repo) {
+		s.gitRefuse(w, r, repo, errNoRepo(repo))
 		return
 	}
 	if push && !caller.CanPush {
-		http.Error(w, "This token can only read", http.StatusForbidden)
+		s.gitRefuse(w, r, repo, githost.Errf(githost.CodeTokenReads, "This token can only read"))
 		return
 	}
 	if s.cfg.GitMaxPush > 0 && r.ContentLength > s.cfg.GitMaxPush {
-		http.Error(w, "the push is larger than CIRRUS_GIT_MAX_PUSH_MB allows", http.StatusRequestEntityTooLarge)
+		s.gitRefuse(w, r, repo, errPushTooLarge())
 		return
 	}
 	if push {
 		unlock, err := s.git.LockPush(repo)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusConflict)
+			s.gitRefuse(w, r, repo, err)
 			return
 		}
 		defer unlock()
@@ -115,13 +122,13 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	release, err := s.git.AcquireBackend(ctx)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		s.gitRefuse(w, r, repo, err)
 		return
 	}
 	defer release()
 	body, length, err := s.gitBody(w, r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+		s.gitRefuse(w, r, repo, err)
 		return
 	}
 	defer body.Close()
@@ -158,7 +165,12 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		pw.CloseWithError(err)
 		done <- err
 	}()
-	code := relayCGI(w, pr)
+	var report pushReport
+	send := passOn
+	if receiving {
+		send = func(w http.ResponseWriter, out *bufio.Reader) { report.copy(w, out, s.refusalNote(r)) }
+	}
+	code := relayCGI(w, pr, send)
 	_ = pr.Close()
 	err = <-done
 	if err != nil {
@@ -169,13 +181,20 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		if err := s.git.FixHead(after, repo); err != nil {
 			slog.Warn("git default branch", "repo", repo, "err", err)
 		}
+		for ref, c := range report.refused {
+			slog.Info("git refused", "code", c, "repo", repo, "ref", ref)
+		}
 		what := "Pushed to " + repo
-		if sum := s.pushSummary(after, repo, head); sum != "" {
+		if sum := s.pushSummary(after, repo, head, report.refused); sum != "" {
 			what += ": " + sum
 		}
 		s.record(AuditEntry{Who: caller.Label, What: what})
 		go s.afterPush(repo, caller.Label, before, head.HasOption(skipBuildsOption))
 	}
+}
+
+func errPushTooLarge() error {
+	return githost.Errf(githost.CodePushTooLarge, "The push is larger than CIRRUS_GIT_MAX_PUSH_MB allows")
 }
 
 // gitBody limits the request body. A chunked body (git sends pushes over
@@ -192,7 +211,7 @@ func (s *Server) gitBody(w http.ResponseWriter, r *http.Request) (io.ReadCloser,
 	dir := filepath.Join(s.cfg.DataDir, "git-home")
 	f, err := os.CreateTemp(dir, "push-*")
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, errSave("the push", err)
 	}
 	_ = os.Remove(f.Name()) // gone when closed
 	n, err := io.Copy(f, limited)
@@ -203,20 +222,20 @@ func (s *Server) gitBody(w http.ResponseWriter, r *http.Request) (io.ReadCloser,
 		f.Close()
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			return nil, 0, errors.New("the push is larger than CIRRUS_GIT_MAX_PUSH_MB allows")
+			return nil, 0, errPushTooLarge()
 		}
-		return nil, 0, err
+		return nil, 0, errSave("the push", err)
 	}
 	return f, n, nil
 }
 
-// relayCGI copies a CGI reply (headers, a blank line, the body) to w and
-// returns the status it sent.
-func relayCGI(w http.ResponseWriter, out io.Reader) int {
+// relayCGI copies a CGI reply (headers, a blank line, the body) to w,
+// the body with send, and returns the status it sent.
+func relayCGI(w http.ResponseWriter, out io.Reader, send func(http.ResponseWriter, *bufio.Reader)) int {
 	br := bufio.NewReader(out)
 	hdr, err := textproto.NewReader(br).ReadMIMEHeader()
 	if err != nil {
-		http.Error(w, "git didn't answer", http.StatusBadGateway)
+		http.Error(w, githost.Errf(githost.CodeGit, "git didn't answer").Error(), http.StatusBadGateway)
 		return http.StatusBadGateway
 	}
 	code := http.StatusOK
@@ -232,18 +251,24 @@ func relayCGI(w http.ResponseWriter, out io.Reader) int {
 		}
 	}
 	w.WriteHeader(code)
+	send(w, br)
+	return code
+}
+
+// passOn copies a body as it comes.
+func passOn(w http.ResponseWriter, br *bufio.Reader) {
 	rc := http.NewResponseController(w)
 	buf := make([]byte, 32<<10)
 	for {
 		n, err := br.Read(buf)
 		if n > 0 {
 			if _, werr := w.Write(buf[:n]); werr != nil {
-				return code
+				return
 			}
 			_ = rc.Flush()
 		}
 		if err != nil {
-			return code
+			return
 		}
 	}
 }

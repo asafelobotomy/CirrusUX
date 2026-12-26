@@ -1,6 +1,7 @@
 <script lang="ts">
   // Personal access tokens: git's password where the panel's sign-in
   // can't reach it (a reverse proxy's login page, scripts).
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
@@ -76,7 +77,7 @@
       <p class="muted">No tokens. Over <code>tailscale serve</code>, git signs in without one.</p>
     {/if}
   {:catch e}
-    <p class="gx-warn">{e.message}</p>
+    <p class="gx-warn"><CodeText text={e.message} /></p>
   {/await}
   <form class="gx-row make" onsubmit={make}>
     <input type="text" bind:value={name} placeholder="What it's for, e.g. Laptop" maxlength="60" aria-label="Token name" />

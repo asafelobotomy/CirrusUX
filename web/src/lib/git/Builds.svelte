@@ -1,5 +1,6 @@
 <script lang="ts">
   // A repository's builds, newest first, and the button that starts one.
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
@@ -105,7 +106,7 @@
   </div>
 
   {#if error}
-    <p class="gx-warn pad">{error}</p>
+    <p class="gx-warn pad"><CodeText text={error} /></p>
   {:else if !list}
     <p class="muted pad">Loading…</p>
   {:else}

@@ -49,7 +49,7 @@ const maxBackends = 16
 func New(dir, home string) (*Host, error) {
 	git, err := exec.LookPath("git")
 	if err != nil {
-		return nil, fmt.Errorf("git isn't installed: %w", err)
+		return nil, Errf(CodeGitMissing, "git isn't installed: %v", err)
 	}
 	for _, d := range []string{filepath.Join(dir, ".trash"), home} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -69,7 +69,7 @@ func New(dir, home string) (*Host, error) {
 		return nil, fmt.Errorf("can't read git's version from %q", strings.TrimSpace(string(out)))
 	}
 	if major < 2 || major == 2 && minor < 30 {
-		return nil, fmt.Errorf("git %d.%d is too old: 2.30 or newer is needed", major, minor)
+		return nil, Errf(CodeGitMissing, "git %d.%d is too old: 2.30 or newer is needed", major, minor)
 	}
 	return h, nil
 }
@@ -109,7 +109,7 @@ func (h *Host) run(ctx context.Context, dir string, limit int64, args ...string)
 	w := &limitWriter{n: limit}
 	err := h.exec(ctx, dir, w, nil, args...)
 	if w.over {
-		return nil, errf(Failed, "git's answer was too large")
+		return nil, Errf(CodeOutput, "git's answer was too large")
 	}
 	return w.buf.Bytes(), err
 }
@@ -127,7 +127,7 @@ func (h *Host) exec(ctx context.Context, dir string, stdout io.Writer, extraEnv 
 
 func (h *Host) execIn(ctx context.Context, dir string, stdin io.Reader, stdout io.Writer, extraEnv []string, args ...string) error {
 	if err := ctx.Err(); err != nil {
-		return errf(Timeout, "git took too long and was stopped")
+		return Errf(CodeTimeout, "git took too long and was stopped")
 	}
 	cmd := exec.CommandContext(ctx, h.git, args...)
 	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Env = dir, stdin, stdout, h.env(extraEnv...)
@@ -140,10 +140,10 @@ func (h *Host) execIn(ctx context.Context, dir string, stdin io.Reader, stdout i
 		return nil
 	}
 	if ctx.Err() != nil {
-		return errf(Timeout, "git took too long and was stopped")
+		return Errf(CodeTimeout, "git took too long and was stopped")
 	}
 	slog.Warn("git", "args", redactArgs(args), "err", err, "stderr", strings.TrimSpace(stderr.buf.String()))
-	e := errf(Failed, "git failed")
+	e := Errf(CodeGit, "git failed")
 	e.stderr = stderr.buf.String()
 	return e
 }
@@ -177,7 +177,7 @@ func (h *Host) rw(name string) *sync.RWMutex {
 func (h *Host) lock(name string) (unlock func(), err error) {
 	l := h.rw(name)
 	if !l.TryLock() {
-		return nil, errf(Busy, "Another change to %s is still running", name)
+		return nil, Errf(CodeRepoBusy, "Another change to %s is still running", name)
 	}
 	return l.Unlock, nil
 }
@@ -188,7 +188,7 @@ func (h *Host) lock(name string) (unlock func(), err error) {
 func (h *Host) LockPush(name string) (unlock func(), err error) {
 	l := h.rw(name)
 	if !l.TryRLock() {
-		return nil, errf(Busy, "%s is being changed. Try again in a moment", name)
+		return nil, Errf(CodePushBusy, "%s is being changed. Try again in a moment", name)
 	}
 	return l.RUnlock, nil
 }
@@ -202,9 +202,9 @@ func (h *Host) AcquireBackend(ctx context.Context) (release func(), err error) {
 	case h.backends <- struct{}{}:
 		return func() { <-h.backends }, nil
 	case <-t.C:
-		return nil, errf(Busy, "Git is busy with other requests. Try again in a moment")
+		return nil, Errf(CodeServerBusy, "Git is busy with other requests. Try again in a moment")
 	case <-ctx.Done():
-		return nil, errf(Timeout, "git took too long and was stopped")
+		return nil, Errf(CodeTimeout, "git took too long and was stopped")
 	}
 }
 

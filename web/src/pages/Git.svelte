@@ -8,13 +8,18 @@
   import RepoList from '../lib/git/RepoList.svelte';
   import Tokens from '../lib/git/Tokens.svelte';
   import Trash from '../lib/git/Trash.svelte';
+  import ErrorCodes from '../lib/git/ErrorCodes.svelte';
+  import { codeHref, codeRoute } from '../lib/git/codes';
   import RepoView from '../lib/git/RepoView.svelte';
 
+  const code = $derived(codeRoute(ui.sub));
   const route = $derived(parseGitRoute(ui.sub));
 </script>
 
 <div class="gx">
-  {#if !mode.git}
+  {#if code !== null}
+    <ErrorCodes {code} />
+  {:else if !mode.git}
     <p class="muted">Git hosting is off. Set <code>CIRRUS_GIT=1</code> in the gateway's settings to turn it on (docs/GIT.md).</p>
   {:else if route.repo}
     {#key route.repo}<RepoView {route} />{/key}
@@ -23,6 +28,7 @@
       <RepoList />
       <Tokens />
       <Trash />
+      <p class="faint gx-small">Got a message with a code such as CG-301? <a href={codeHref()}>Error codes</a> says what each one means.</p>
     </div>
   {/if}
 </div>

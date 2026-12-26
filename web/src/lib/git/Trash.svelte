@@ -1,6 +1,7 @@
 <script lang="ts">
   // Deleted repositories wait here: restore one, or delete it for good
   // (the only real deletion, with the name typed).
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import { listTrash } from './api';
@@ -34,5 +35,5 @@
     </Card>
   {/if}
 {:catch e}
-  <Card title="Deleted repositories"><p class="gx-warn">{e.message}</p></Card>
+  <Card title="Deleted repositories"><p class="gx-warn"><CodeText text={e.message} /></p></Card>
 {/await}

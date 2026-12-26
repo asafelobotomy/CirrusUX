@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -30,7 +29,7 @@ func checkGitRef(key string) func(gitArgs, *snapshot.Snapshot) error {
 			return err
 		}
 		if v := a[key]; v == "" || strings.HasPrefix(v, "-") {
-			return fmt.Errorf("pick a %s", key)
+			return githost.Errf(githost.CodeRefName, "Pick a %s", key)
 		}
 		return nil
 	}
@@ -38,7 +37,7 @@ func checkGitRef(key string) func(gitArgs, *snapshot.Snapshot) error {
 
 func checkGitTrash(a gitArgs, _ *snapshot.Snapshot) error {
 	if githost.TrashName(a["trash"]) == "" {
-		return errors.New("pick a deleted repository")
+		return githost.Errf(githost.CodeNoTrash, "Pick a deleted repository")
 	}
 	return nil
 }
@@ -70,7 +69,7 @@ var gitActionSpecs = map[string]actionSpec{
 		label: func(a gitArgs) string { return "Imported " + cleanURL(a["url"]) + " as repository " + a["name"] },
 		check: func(a gitArgs, snap *snapshot.Snapshot) error {
 			if a["url"] == "" {
-				return errors.New("give the address to import from")
+				return githost.Errf(githost.CodeImportAddress, "Give the address to import from")
 			}
 			return checkGitName(a, snap)
 		},
@@ -196,7 +195,7 @@ func init() {
 // postLocal starts a local action and answers as postAction does.
 func (s *Server) postLocal(w http.ResponseWriter, r *http.Request, req ActionReq, spec actionSpec) {
 	if s.git == nil && strings.HasPrefix(req.Action, "git_") {
-		http.Error(w, "Git hosting is off", http.StatusNotFound)
+		gitError(w, errGitOff())
 		return
 	}
 	// The stored command (shown by /api/actions) never holds a password
@@ -229,15 +228,13 @@ func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 	msg := ""
 	if err != nil {
 		undo = nil
-		var e *githost.Error
 		var le localErr
-		if errors.As(err, &e) {
-			msg = e.Msg
-		} else if errors.As(err, &le) {
+		if errors.As(err, &le) {
 			msg = string(le)
 		} else {
-			slog.Error("git action", "err", err)
-			msg = "git failed"
+			e := gitCoded(err)
+			msg = e.Error()
+			slog.Info("git action failed", "action", c.Action, "code", e.Code, "msg", e.Msg)
 		}
 	}
 	done, ok := s.queue.CompleteLocal(c.ID, err == nil, out, msg, undo)

@@ -8,6 +8,10 @@ you clone, push and pull with ordinary `git` over HTTPS.
 
 It is off until you turn it on.
 
+When something fails, the message ends with a code such as `CG-301`, in
+git's output and in the panel. [GIT-ERRORS.md](GIT-ERRORS.md) says what each
+one means and what to do.
+
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
 Not there yet: SSH access, issues and pull requests, editing files in the
@@ -112,7 +116,7 @@ says where that is allowed:
 - **No branch can be rewritten.**
 - **Any branch can be rewritten.**
 
-A refused push says `non-fast-forward`, and the Changelog lists it as
+A refused push says `non-fast-forward` and `CG-201`, and the Changelog lists it as
 refused. git's switch for this covers a whole push, so one push that
 rewrites the default branch together with another branch is refused for
 both: push the other one by itself. Deleting the default branch by a push
@@ -225,7 +229,7 @@ These changes run on the gateway, so they work while the server sleeps.
 - Pushes take a shared lock on the repository: a rename, delete or
   default-branch change waits (it is refused as busy) until pushes finish,
   and a push is refused for a moment while one of those runs. Up to 16 git
-  requests are served at once; others wait up to 10 seconds, then get 503.
+  requests are served at once; others wait up to 10 seconds, then get `CG-902`.
 - A push larger than the limit is refused straight away when the client
   states its size, and git also stops reading at the limit after unzipping.
 - A push is checked before it is kept: damaged objects, and the file

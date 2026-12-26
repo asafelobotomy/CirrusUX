@@ -3,7 +3,9 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"cirrusux/internal/catalogue"
+	"cirrusux/internal/githost"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/snapshot"
 	"cirrusux/internal/storage"
@@ -222,6 +225,9 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 	snap := s.store.Snapshot()
 	clean, spec, err := req.Validate(snap)
 	if err != nil {
+		if e := (*githost.Error)(nil); errors.As(err, &e) {
+			slog.Info("git refused", "action", req.Action, "code", e.Code, "msg", e.Msg)
+		}
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

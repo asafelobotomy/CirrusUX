@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import { getCommits } from './api';
@@ -36,7 +37,7 @@
       </div>
     {/if}
   {:catch e}
-    <p class="gx-warn pad">{e.message}</p>
+    <p class="gx-warn pad"><CodeText text={e.message} /></p>
   {/await}
 </Card>
 

@@ -16,7 +16,7 @@ func splitRef(ref string) (kind, short string, err error) {
 	case strings.HasPrefix(ref, "refs/tags/"):
 		kind, short = "tag", strings.TrimPrefix(ref, "refs/tags/")
 	default:
-		return "", "", errf(Invalid, "%q isn't a branch or tag", ref)
+		return "", "", Errf(CodeRefName, "%q isn't a branch or tag", ref)
 	}
 	if err := validBranch(short); err != nil {
 		return "", "", err
@@ -42,7 +42,7 @@ func (h *Host) DeleteRef(ctx context.Context, name, ref string) (string, error) 
 	p := h.path(name)
 	out, err := h.run(ctx, p, 4096, "rev-parse", "--verify", "--quiet", "--end-of-options", ref)
 	if err != nil {
-		return "", errf(NotFound, "There's no %s called %s in %s", kind, short, name)
+		return "", Errf(CodeNoRef, "There's no %s called %s in %s", kind, short, name)
 	}
 	sha := strings.TrimSpace(string(out))
 	if kind == "branch" {
@@ -51,7 +51,7 @@ func (h *Host) DeleteRef(ctx context.Context, name, ref string) (string, error) 
 			return "", err
 		}
 		if strings.TrimSpace(string(head)) == ref {
-			return "", errf(Invalid, "%s is the default branch. Pick another default first", short)
+			return "", Errf(CodeDeleteDefault, "%s is the default branch. Pick another default first", short)
 		}
 	}
 	// Deleting a ref deletes its reflog too, so nothing would hold its
@@ -111,10 +111,10 @@ func (h *Host) RestoreRef(ctx context.Context, name, ref, sha string) error {
 	defer unlock()
 	p := h.path(name)
 	if _, err := h.run(ctx, p, 4096, "rev-parse", "--verify", "--quiet", "--end-of-options", ref); err == nil {
-		return errf(Exists, "%s already exists", short)
+		return Errf(CodeRefExists, "%s already exists", short)
 	}
 	if _, err := h.run(ctx, p, 4096, "cat-file", "-e", sha+"^{commit}"); err != nil {
-		return errf(NotFound, "The commit %s is gone, so %s can't be restored", sha[:min(len(sha), 12)], short)
+		return Errf(CodeCommitGone, "The commit %s is gone, so %s can't be restored", sha[:min(len(sha), 12)], short)
 	}
 	_, err = h.run(ctx, p, 4096, "update-ref", ref, sha, "")
 	return err

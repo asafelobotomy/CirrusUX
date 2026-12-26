@@ -23,7 +23,7 @@ func ValidProtect(mode string) error {
 	case ProtectDefault, ProtectAll, ProtectOff:
 		return nil
 	}
-	return errf(Invalid, "Protection is default, all or off")
+	return Errf(CodeSetting, "Protection is default, all or off")
 }
 
 // Protect is a repository's protection: ProtectDefault unless set.

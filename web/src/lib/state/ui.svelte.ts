@@ -2,6 +2,7 @@
 import { live } from './live.svelte';
 import { now } from '../time.svelte';
 import { mode } from '../api.svelte';
+import { splitCode } from '../git/codes';
 
 export type Route =
   | 'home' | 'services' | 'apps' | 'backups' | 'storage' | 'security'
@@ -104,5 +105,5 @@ export function toast(text: string, tone: Toast['tone'] = 'info'): void {
   setTimeout(() => {
     const i = toasts.findIndex((t) => t.id === id);
     if (i >= 0) toasts.splice(i, 1);
-  }, 4200);
+  }, splitCode(text).code ? 12_000 : 4200); // time to read an error code, and to follow its link
 }

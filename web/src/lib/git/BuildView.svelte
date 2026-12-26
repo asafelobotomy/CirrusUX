@@ -1,5 +1,6 @@
 <script lang="ts">
   // One build: its steps and its log, followed live while it runs.
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
@@ -86,7 +87,7 @@
 
 <a class="faint gx-small back" href={gitHref({ repo, tab: 'builds' })}>All builds</a>
 {#if error && !b}
-  <p class="gx-warn">{error}</p>
+  <p class="gx-warn"><CodeText text={error} /></p>
 {:else if !b}
   <p class="muted">Loading…</p>
 {:else}
@@ -145,7 +146,7 @@
     {#if b.release}
       <div class="files gx-small">
         {#if b.release.error}
-          The release wasn't published on GitHub: {b.release.error}
+          The release wasn't published on GitHub: <CodeText text={b.release.error} />
         {:else}
           Published on GitHub with {b.release.files ?? 0} {b.release.files === 1 ? 'file' : 'files'}: <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a>
         {/if}

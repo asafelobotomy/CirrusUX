@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copies to GitHub: this repository's address and rule, then the
   // server's own rule and the token, which is typed once and never shown.
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import { ask, toast } from '../state/ui.svelte';
@@ -101,7 +102,7 @@
   </form>
   {#if url && !validGitHubURL(url)}<p class="gx-warn gx-small">Write it as https://github.com/owner/repository.</p>{/if}
   {#if view?.repo?.url && !view.tokenSet}<p class="gx-warn gx-small">No GitHub token is set, so nothing is copied yet.</p>{/if}
-  {#if view?.error}<p class="gx-warn gx-small">The last copy failed: {view.error}</p>
+  {#if view?.error}<p class="gx-warn gx-small">The last copy failed: <CodeText text={view.error} /></p>
   {:else if view?.lastCopy}<p class="muted gx-small">Last copied {new Date(view.lastCopy).toLocaleString()}.</p>{/if}
 </Card>
 

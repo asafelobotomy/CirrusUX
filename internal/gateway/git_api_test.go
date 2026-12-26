@@ -91,7 +91,7 @@ func TestGitReadAPI(t *testing.T) {
 		t.Errorf("bad sha: %d", c)
 	}
 	w = do(h, "GET", "/api/git/repos/notes/tree?ref=nope", "", owner)
-	if w.Code != 404 || strings.TrimSpace(w.Body.String()) != "There's no branch, tag or commit called nope in notes" {
+	if w.Code != 404 || strings.TrimSpace(w.Body.String()) != "There's no branch, tag or commit called nope in notes (CG-306)" {
 		t.Errorf("missing ref: %d %q", w.Code, w.Body.String())
 	}
 	if c := getJSON(t, h, "/api/git/repos/nope", nil); c != 404 {
@@ -179,7 +179,7 @@ func TestMeReportsGit(t *testing.T) {
 func TestGitAPIOff(t *testing.T) {
 	_, h := newTestServer(t)
 	w := do(h, "GET", "/api/git/repos", "", owner)
-	if w.Code != http.StatusNotFound || strings.TrimSpace(w.Body.String()) != "Git hosting is off" {
+	if w.Code != http.StatusNotFound || strings.TrimSpace(w.Body.String()) != "Git hosting is off (CG-901)" {
 		t.Errorf("off: %d %q", w.Code, w.Body.String())
 	}
 }

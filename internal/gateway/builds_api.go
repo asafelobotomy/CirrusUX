@@ -28,7 +28,7 @@ func (s *Server) buildRoutes(mux, api *http.ServeMux) {
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil || s.builds == nil {
-				http.Error(w, "Git hosting is off", http.StatusNotFound)
+				gitError(w, errGitOff())
 				return
 			}
 			h(w, r)

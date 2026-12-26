@@ -60,7 +60,7 @@ func TestGitProtectedBranches(t *testing.T) {
 	if ok || !strings.Contains(out, "non-fast-forward") {
 		t.Fatalf("a forced push to main went through: %s", out)
 	}
-	if got := lastAudit(s).What; got != "Pushed to notes: main (refused)" {
+	if got := lastAudit(s).What; got != "Pushed to notes: main (refused, CG-201)" {
 		t.Errorf("audit: %q", got)
 	}
 	if _, ok := tryGit(t, work, "push", "--force", remote, first+":refs/heads/side"); !ok {

@@ -43,11 +43,11 @@ func TestTrashRoundTrip(t *testing.T) {
 	if _, err := h.Restore(ctx, "nope-20261107-120000"); !isKind(err, NotFound) {
 		t.Errorf("restore missing: %v", err)
 	}
-	if _, err := h.Restore(ctx, "../x"); !isKind(err, Invalid) {
+	if _, err := h.Restore(ctx, "../x"); !isKind(err, NotFound) {
 		t.Errorf("restore bad id: %v", err)
 	}
 	err = h.Purge(ctx, id2, "wrong")
-	if !isKind(err, Invalid) || err.Error() != "Type the repository's name to delete it for good" {
+	if !isKind(err, Invalid) || err.Error() != "Type the repository's name to delete it for good (CG-314)" {
 		t.Errorf("purge without the name: %v", err)
 	}
 	if err := h.Purge(ctx, id2, "notes"); err != nil {

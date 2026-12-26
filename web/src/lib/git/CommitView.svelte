@@ -1,5 +1,6 @@
 <script lang="ts">
   // One commit: its message and, per file, a unified diff.
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Badge from '../components/Badge.svelte';
   import { getCommit } from './api';
@@ -53,7 +54,7 @@
     </Card>
   {/each}
 {:catch e}
-  <p class="gx-warn">{e.message}</p>
+  <p class="gx-warn"><CodeText text={e.message} /></p>
 {/await}
 
 <style>

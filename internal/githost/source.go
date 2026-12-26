@@ -38,7 +38,7 @@ func (h *Host) Source(ctx context.Context, spec SourceSpec, w io.Writer) error {
 		return err
 	}
 	if empty {
-		return errf(Exists, "There's nothing to build yet")
+		return Errf(CodeEmpty, "There's nothing to build yet")
 	}
 	zw := gzip.NewWriter(w)
 	tw := tar.NewWriter(zw)
@@ -51,7 +51,7 @@ func (h *Host) Source(ctx context.Context, spec SourceSpec, w io.Writer) error {
 			return err
 		}
 		if empty {
-			return errf(NotFound, "%s has no commits yet", x.Repo)
+			return Errf(CodeEmpty, "%s has no commits yet", x.Repo)
 		}
 		if err := h.addArchive(ctx, tw, x.Repo, xsha, strings.Trim(x.Path, "/")+"/"); err != nil {
 			return err

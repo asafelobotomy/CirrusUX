@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"cirrusux/internal/build"
+	"cirrusux/internal/githost"
 )
 
 // Releases on GitHub (docs/BUILDS.md). A pipeline with release: asks for
@@ -67,7 +69,7 @@ func (g *gitHub) do(ctx context.Context, token, method, addr, typ string, body i
 	}
 	resp, err := g.client.Do(req)
 	if err != nil {
-		return 0, errors.New("GitHub couldn't be reached")
+		return 0, githost.Errf(githost.CodeCopyReach, "GitHub couldn't be reached")
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -82,11 +84,11 @@ func (g *gitHub) do(ctx context.Context, token, method, addr, typ string, body i
 func gitHubSays(code int) error {
 	switch code {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return errors.New("GitHub refused the token: it needs write access to this repository's contents")
+		return githost.Errf(githost.CodeCopyDenied, "GitHub refused the token: it needs write access to this repository's contents")
 	case http.StatusNotFound:
-		return errors.New("GitHub has no such repository, or the token can't see it")
+		return githost.Errf(githost.CodeCopyNoRepo, "GitHub has no such repository, or the token can't see it")
 	}
-	return fmt.Errorf("GitHub answered %d", code)
+	return githost.Errf(githost.CodeCopy, "GitHub answered %d", code)
 }
 
 type ghRelease struct {
@@ -113,6 +115,7 @@ func (s *Server) publishRelease(run BuildRun) {
 	_, _ = s.builds.update(run.ID, func(b *BuildRun) error { b.Release = &res; return nil })
 	const who = "Releases on GitHub"
 	if err != nil {
+		slog.Info("release on GitHub failed", "repo", run.Repo, "tag", run.Ref, "err", res.Error)
 		s.record(AuditEntry{Who: who, What: "Release of " + run.Repo + " " + run.Ref + " on GitHub (failed)", Result: res.Error})
 		return
 	}
@@ -127,9 +130,9 @@ func (s *Server) release(ctx context.Context, run BuildRun) (string, int, error)
 	st.mu.Unlock()
 	switch {
 	case cfg.URL == "" || rule.Mode == MirrorOff:
-		return "", 0, errors.New("copies to GitHub are off for " + run.Repo + ", so its release wasn't published. Turn them on in the repository's Settings")
+		return "", 0, githost.Errf(githost.CodeCopyOff, "Copies to GitHub are off for %s, so its release wasn't published. Turn them on in the repository's Settings", run.Repo)
 	case token == "":
-		return "", 0, errors.New("no GitHub token is set")
+		return "", 0, githost.Errf(githost.CodeCopyNoToken, "No GitHub token is set")
 	}
 	// The tag must still name what was built.
 	ref := tagsPrefix + run.Ref

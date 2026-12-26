@@ -6,12 +6,13 @@ import (
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/hex"
-	"errors"
 	"log/slog"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"cirrusux/internal/githost"
 )
 
 // Personal access tokens let git sign in where the identity header can't
@@ -37,7 +38,7 @@ type gitTokenStore struct {
 
 const tokenPrefix = "cxg_"
 
-var errNoToken = errors.New("there's no such token")
+var errNoToken = githost.Errf(githost.CodeNoToken, "There's no such token")
 
 func openGitTokens(path string) *gitTokenStore {
 	t := &gitTokenStore{path: path, now: time.Now}
@@ -56,10 +57,10 @@ func (t *gitTokenStore) save() error { return writeFileJSON(t.path, t.list) }
 func (t *gitTokenStore) Create(owner, name, scope string) (string, GitToken, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > 60 || strings.ContainsAny(name, "\r\n") {
-		return "", GitToken{}, errors.New("a token's name is one line of up to 60 characters")
+		return "", GitToken{}, githost.Errf(githost.CodeTokenInvalid, "a token's name is one line of up to 60 characters")
 	}
 	if scope != "read" && scope != "read-write" {
-		return "", GitToken{}, errors.New("a token can read, or read and write")
+		return "", GitToken{}, githost.Errf(githost.CodeTokenInvalid, "a token can read, or read and write")
 	}
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw)
@@ -72,7 +73,7 @@ func (t *gitTokenStore) Create(owner, name, scope string) (string, GitToken, err
 	t.list = append(t.list, tok)
 	if err := t.save(); err != nil {
 		t.list = t.list[:len(t.list)-1]
-		return "", GitToken{}, err
+		return "", GitToken{}, errSave("the token", err)
 	}
 	tok.Hash = ""
 	return secret, tok, nil
@@ -100,7 +101,7 @@ func (t *gitTokenStore) Revoke(owner, id string) (GitToken, error) {
 		if tok.ID == id && tok.Owner == owner {
 			t.list = append(t.list[:i:i], t.list[i+1:]...)
 			if err := t.save(); err != nil {
-				return GitToken{}, err
+				return GitToken{}, errSave("the change", err)
 			}
 			tok.Hash = ""
 			return tok, nil

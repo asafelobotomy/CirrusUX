@@ -7,6 +7,23 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- Git hosting: every failure has a code, such as `CG-301`, that stays the
+  same between releases. It ends the message in the panel, in git's own
+  output, in the Changelog and in the gateway's log. The panel links each
+  one to what it means and what to do, with a button that copies it for a
+  report, and docs/GIT-ERRORS.md lists them all.
+
+### Changed
+
+- Git hosting: a refused push says in your terminal why and what to do,
+  where git showed only its own short reason. A clone or push that fails
+  after it has started says why too, instead of an HTTP status number.
+- Git hosting: a failed import says whether the other site wanted a
+  sign-in, has no such repository, couldn't be reached, or has a
+  certificate that isn't trusted.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

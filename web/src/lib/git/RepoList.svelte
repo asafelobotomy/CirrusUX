@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
@@ -46,7 +47,7 @@
       <p class="muted">No repositories yet. Make a new one, or import one from GitHub or anywhere else.</p>
     {/if}
   {:catch e}
-    <p class="gx-warn">{e.message}</p>
+    <p class="gx-warn"><CodeText text={e.message} /></p>
   {/await}
 </Card>
 

@@ -120,7 +120,7 @@ func TestGitHTTPTokenRules(t *testing.T) {
 	if w := do(h, "GET", refs+"git-upload-pack", "", basic(read)); w.Code != http.StatusOK {
 		t.Errorf("read token fetch: %d", w.Code)
 	}
-	if w := do(h, "GET", refs+"git-receive-pack", "", basic(read)); w.Code != http.StatusForbidden || strings.TrimSpace(w.Body.String()) != "This token can only read" {
+	if w := do(h, "GET", refs+"git-receive-pack", "", basic(read)); w.Code != http.StatusForbidden || strings.TrimSpace(w.Body.String()) != "This token can only read (CG-104)" {
 		t.Errorf("read token push: %d %q", w.Code, w.Body.String())
 	}
 	rw, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write")

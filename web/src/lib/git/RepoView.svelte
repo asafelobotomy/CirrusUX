@@ -1,5 +1,6 @@
 <script lang="ts">
   // One repository: its clone address, a branch picker and the tabs.
+  import CodeText from './CodeText.svelte';
   import Card from '../components/Card.svelte';
   import CloneBox from './CloneBox.svelte';
   import Files from './Files.svelte';
@@ -93,7 +94,7 @@ git push {mode.server} main</pre>
     {/if}
   </div>
 {:catch e}
-  <p class="gx-warn">{e.message}</p>
+  <p class="gx-warn"><CodeText text={e.message} /></p>
   <p><a href="#/git">Back to the repositories</a></p>
 {/await}
 

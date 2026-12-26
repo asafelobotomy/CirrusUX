@@ -29,12 +29,27 @@ function catalogue(): Plugin {
   };
 }
 
+// Git hosting's error codes, from the file the gateway embeds.
+function gitCodes(): Plugin {
+  const id = 'virtual:git-codes';
+  const file = new URL('../internal/githost/codes.json', import.meta.url);
+  return {
+    name: 'cirrusux-git-codes',
+    resolveId: (i) => (i === id ? '\0' + id : undefined),
+    load(i) {
+      if (i !== '\0' + id) return;
+      this.addWatchFile(file.pathname);
+      return `export default ${JSON.stringify(JSON.parse(readFileSync(file, 'utf8')))};`;
+    },
+  };
+}
+
 const devCsp =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; " +
   "connect-src 'self' ws://127.0.0.1:* ws://localhost:*; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
 export default defineConfig({
-  plugins: [svelte(), catalogue()],
+  plugins: [svelte(), catalogue(), gitCodes()],
   define: { __CIRRUSUX_VERSION__: JSON.stringify(version) },
   build: { target: 'es2022', assetsInlineLimit: 0 },
   // With a local gateway running (make dev-gateway) the dev server uses it;

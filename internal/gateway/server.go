@@ -116,7 +116,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	if cfg.Git {
 		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
 		if err != nil {
-			slog.Error("git hosting is off", "err", err)
+			slog.Error("git hosting is off", "code", githost.CodeOff, "err", err)
 		} else {
 			h.AllowPrivateImport = cfg.GitImportPrivate
 			s.git, s.gitTokens = h, openGitTokens(filepath.Join(cfg.DataDir, "git-tokens.json"))

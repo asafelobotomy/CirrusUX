@@ -32,7 +32,7 @@ func TestRunTimeoutAndLimit(t *testing.T) {
 		t.Errorf("expired context: %v, want Timeout", err)
 	}
 	_, err := h.run(context.Background(), "", 10, "version")
-	if !isKind(err, Failed) || err.Error() != "git's answer was too large" {
+	if !isKind(err, Failed) || err.Error() != "git's answer was too large (CG-906)" {
 		t.Errorf("limit: %v", err)
 	}
 	out, err := h.run(context.Background(), "", 1<<20, "version")
@@ -53,7 +53,7 @@ func TestLockRefusesSecondChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = h.lock("a")
-	if !isKind(err, Busy) || err.Error() != "Another change to a is still running" {
+	if !isKind(err, Busy) || err.Error() != "Another change to a is still running (CG-304)" {
 		t.Errorf("second lock: %v", err)
 	}
 	unlockB, err := h.lock("b")

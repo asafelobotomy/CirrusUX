@@ -143,7 +143,7 @@ func (s *Server) secretList(w http.ResponseWriter, r *http.Request) {
 func (s *Server) secretPut(w http.ResponseWriter, r *http.Request) {
 	repo, key := r.PathValue("name"), r.PathValue("key")
 	if !s.git.Exists(repo) {
-		http.Error(w, "There's no repository called "+repo, http.StatusNotFound)
+		gitError(w, errNoRepo(repo))
 		return
 	}
 	if !build.SecretNameRe.MatchString(key) || build.ReservedName(key) {

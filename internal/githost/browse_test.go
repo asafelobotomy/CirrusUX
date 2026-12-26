@@ -128,7 +128,7 @@ func TestBrowseRefusesOptionLikeInput(t *testing.T) {
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Errorf("git wrote %s", out)
 	}
-	if _, err := h.Tree(ctx, "notes", "nope", ""); !isKind(err, NotFound) || err.Error() != "There's no branch, tag or commit called nope in notes" {
+	if _, err := h.Tree(ctx, "notes", "nope", ""); !isKind(err, NotFound) || err.Error() != "There's no branch, tag or commit called nope in notes (CG-306)" {
 		t.Errorf("missing ref: %v", err)
 	}
 }
@@ -146,7 +146,7 @@ func TestEmptyRepoBrowse(t *testing.T) {
 		t.Errorf("info: %+v %v", r, err)
 	}
 	err := h.Archive(ctx, "empty", "", "zip", &bytes.Buffer{})
-	if !isKind(err, Exists) || err.Error() != "There's nothing to download yet" {
+	if !isKind(err, Exists) || err.Error() != "There's nothing to download yet (CG-312)" {
 		t.Errorf("archive: %v", err)
 	}
 }
