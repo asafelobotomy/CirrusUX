@@ -24,6 +24,7 @@ import (
 // like any action, and are written to the Changelog.
 
 func (s *Server) buildRoutes(mux, api *http.ServeMux) {
+	s.mirrorRoutes(api)
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil || s.builds == nil {

@@ -31,6 +31,7 @@ BUILDS=yes
 #BUILD_CACHE_MB=5120     # the most one cache folder may hold before it starts empty
 #BUILD_ARTIFACTS_MB=256  # the most the files one build keeps may add up to
 #BUILD_ROOT=no           # yes lets a step ask to run as root in its container
+#BUILD_PRIVILEGED=       # repositories whose steps may ask for the whole machine, such as uq,kyko
 ```
 
 The agent runs the helper's `build-job` and `build-cancel` through sudo.
@@ -83,7 +84,7 @@ steps:
 The file is a small part of YAML: mappings, lists, plain or quoted text
 and `|` blocks. Anything else (`[a, b]` lists, anchors, `>` blocks) is
 refused with the line number, as is any setting CirrusUX doesn't know,
-`privileged:` and `services:` among them.
+`services:` among them.
 
 Each step gets `CI=true`, `CIRRUS_REPO`, `CIRRUS_REF`, `CIRRUS_COMMIT`,
 `CIRRUS_STEP` and `CIRRUS_BUILD`.
@@ -234,10 +235,79 @@ push as you would with a shell on the server's containers, which is what
 GitHub's own `container:` jobs assume. `sudo` isn't needed in a root step
 (and `sudo` from another user doesn't work in any step).
 
+## Steps that need the machine
+
+Some jobs can't run in a closed container at all: GUI tests that load a
+kernel module (`modprobe vkms`), `docker build` or `docker run` inside the
+job, Flatpak's builder, anything that makes user namespaces or mounts. For
+those a step can ask for the whole machine:
+
+```yaml
+steps:
+  - name: gui
+    image: archlinux:latest
+    privileged: true
+    commands:
+      - pacman -Syu --noconfirm --needed kmod mesa weston
+      - modprobe vkms
+      - ./scripts/gui-test.sh
+```
+
+Such a step is root with every device and every kernel call, the host's
+`/lib/modules` (read-only, so `modprobe` works), and room at
+`/var/lib/docker` and `/var/lib/containers` for a container runtime of its
+own. Start that runtime in the step (`dockerd &` in an image that has
+Docker, such as `docker:dind`); the server's own runtime is never handed
+in. A module the step loads stays loaded on the server after the build.
+The step is still on the build network, with the same memory, CPU and
+time limits, and still gets secrets only in a build started by hand.
+
+**Nothing holds a privileged step in.** It can read the server's disks,
+load kernel code and reach everything root can. It is off for every
+repository until the server's owner names the repository in helper.env:
+
+```sh
+BUILD_PRIVILEGED=uq,kyko
+```
+
+A pipeline with such a step in any other repository fails before anything
+runs and says why. Name a repository only if you would give everyone who
+can push to it (each person, and each read-write access token) root on the
+server, because with builds on push that is what a push can now do. Keep
+`privileged: true` to the steps that need it; the rest of the pipeline
+stays as closed as before.
+
+## Builds at set times
+
+A pipeline can list times to build by itself:
+
+```yaml
+# .cirrus/nightly.yml
+schedule:
+  - daily 03:00
+  - weekly mon 12:30
+  - hourly
+steps: …
+```
+
+`hourly` is on the hour; times are by the gateway's clock, up to five a
+pipeline. They count only once you turn them on for the repository:
+**Settings**, **Builds by themselves**, **At the times its pipelines
+list**, with or without waking the server. That is confirmed, logged and
+can be undone, like builds on push.
+
+- What builds is the default branch, under each pipeline there that lists
+  a time that has come. Other branches' schedules are not read.
+- The build waits for the server like one from a push, for up to a day,
+  and replaces an earlier scheduled build of the same pipeline that is
+  still waiting.
+- These builds never get secrets.
+- A time that passes while the gateway is stopped is not made up later.
+
 ## Builds on push
 
 Off for every repository. To turn it on, open the repository's **Settings**
-tab, **Builds on push**, and choose:
+tab, **Builds by themselves**, and choose:
 
 - **On every push, once the server is awake.** A push makes a build that
   waits on the gateway until the server is awake, then goes to it. It waits
@@ -302,13 +372,14 @@ Every step's container runs with settings the pipeline can't change:
 | Files | The source at `/workspace`, which later steps see too, and `$HOME` (`/workspace/.cirrus-home`) for caches. The image's own files are read-only; `/tmp` is a 1 GB scratch space |
 | Network | Its own network, `cirrusux-build`: the internet, but not this machine, your local network, Tailscale addresses or cloud metadata. DNS is allowed through |
 | Limits | `BUILD_MEMORY_MB`, `BUILD_CPUS`, 1024 processes, and the pipeline's timeout |
-| Never | Privileged mode, the host's network, the Docker or Podman socket, devices, other folders |
+| Never | Privileged mode (unless the step asks and the server names its repository), the host's network, the Docker or Podman socket, devices, other folders |
 
-So a step can download packages and run tests, but it can't install
-system packages as root (use an image that has what you need), and it
-can't build container images, since that needs privileges or the
-runtime's socket. That may come later, with a rootless builder, if it can
-be done safely.
+So a step can download packages and run tests. Installing system packages
+takes a [root step](#steps-that-install-packages), and building container
+images or anything else that needs the machine takes a
+[privileged step](#steps-that-need-the-machine); both are off until the
+server's owner allows them, and the table above is what every other step
+gets. The runtime's socket is never handed to any step.
 
 The firewall rules are an nftables table, `inet cirrusux_build`, loaded
 before every build; if they can't be loaded, the build stops before
@@ -360,6 +431,9 @@ counterpart.
 | Other workflows (`release.yml`, …), `workflow_dispatch` | [Other pipelines](#more-than-one-pipeline), started with Run build |
 | `on: push`, `branches:` | [Builds on push](#builds-on-push), `branches:` in the pipeline |
 | `on: push: tags:` | `tags:` in the pipeline |
+| `on: schedule:` with a cron line | [`schedule:`](#builds-at-set-times) in the pipeline: `hourly`, `daily 03:00`, `weekly mon 03:00` |
+| `options: --privileged`, `modprobe`, `docker run` in a job, Flatpak's builder | A [privileged step](#steps-that-need-the-machine), for repositories the server names |
+| A workflow that pushes the repository on to another host | [Copies to GitHub](GIT.md#copying-to-github), done by the gateway, not by a build |
 | `if: always()`, `if: failure()` clean-up steps | `always: true` on the step |
 | `continue-on-error: true` | `allow_failure: true` on the step |
 | `fetch-depth: 0`, `git describe` | `git: full`; `git: true` for the last 50 commits |
@@ -401,15 +475,13 @@ jobs:                                      cache: true
 What has no counterpart yet, so those jobs stay where they are or run by
 hand:
 
-- **Scheduled runs** (`on: schedule`). Nothing here starts by the clock.
 - **A matrix.** Write a step per variant.
 - **Jobs side by side.** Steps run one after another.
 - **Secrets in a build a push or tag starts.** Start those by hand.
-- **Pushing from a build** (a bot commit, a tag, a mirror to GitHub). A
-  build has no way in to this server's Git, by design.
-- **Anything that needs the machine itself**: kernel modules
-  (`modprobe vkms`), `docker build` or `docker run` inside a step,
-  Flatpak's builder, extra capabilities (`--cap-add`), user namespaces.
+- **Pushing from a build** (a bot commit, a tag). A build has no way in
+  to this server's Git, by design.
+- **Services beside a job** (`services:`). Start the service in the step,
+  or in a privileged step with its own container runtime.
 - **GitHub's own services**: build attestations, Pages, code scanning
   uploads, Dependabot. Publishing a GitHub release from a step works with
   a token, since a step can reach the internet.

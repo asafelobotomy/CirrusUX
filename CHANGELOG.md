@@ -9,6 +9,20 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- Builds at set times: a pipeline lists them under `schedule:` (`hourly`,
+  `daily 03:00`, `weekly mon 03:00`), and they count once the
+  repository's owner turns them on under Settings, **Builds by
+  themselves**. The default branch is what builds; no secrets, as for
+  builds on push (docs/BUILDS.md).
+- Builds: a step marked `privileged: true` has the whole machine, for GUI
+  tests that load `vkms`, Docker inside a job and Flatpak builds. Only in
+  repositories the server's owner names in `BUILD_PRIVILEGED` in
+  helper.env; nothing holds such a step in, so read docs/BUILDS.md first.
+- Git hosting can copy repositories to GitHub: every so many hours, when
+  a change's builds pass, or on every change, set for all repositories or
+  one at a time, with a **Copy now** button. It needs a GitHub token,
+  kept on the gateway, and never overwrites or deletes anything on GitHub
+  (docs/GIT.md).
 - Builds: `git: true` in a pipeline adds a `.git` folder with the last 50
   commits to the workspace (`git: full` for every branch and tag), so
   `git ls-files`, `git describe` and the like work in a step.

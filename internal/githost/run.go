@@ -29,6 +29,9 @@ type Host struct {
 	// AllowPrivateImport lets Import reach loopback, private and
 	// link-local addresses (CIRRUS_GIT_IMPORT_PRIVATE).
 	AllowPrivateImport bool
+	// GitHubBase stands in for https://github.com/ in PushOut. Tests set it
+	// to a local folder; nothing in service does.
+	GitHubBase string
 	// insideFn replaces InsideNetwork in tests, whose servers are on loopback.
 	insideFn func(netip.Addr) bool
 

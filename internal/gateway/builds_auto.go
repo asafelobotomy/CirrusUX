@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,6 +31,9 @@ type BuildSettings struct {
 	// Wake: a push wakes a sleeping server to run its build, rather than
 	// waiting for it to wake by itself.
 	Wake bool `json:"wake"`
+	// OnSchedule: pipelines that list times (schedule:) build at them, on
+	// the default branch.
+	OnSchedule bool `json:"onSchedule,omitempty"`
 }
 
 type buildSettingsStore struct {
@@ -68,6 +72,20 @@ func (st *buildSettingsStore) set(repo string, v BuildSettings) (BuildSettings, 
 	return old, st.save()
 }
 
+// scheduled names the repositories whose scheduled builds are on.
+func (st *buildSettingsStore) scheduled() []string {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	var out []string
+	for name, v := range st.m {
+		if v.OnSchedule {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // rename moves a repository's settings with it.
 func (st *buildSettingsStore) rename(from, to string) {
 	st.mu.Lock()
@@ -98,8 +116,8 @@ func buildSettingsAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, [
 	if !s.git.Exists(a["name"]) {
 		return nil, nil, localErr("There's no repository called " + a["name"])
 	}
-	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes"})
-	return gitUndo("git_build_settings", gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake)}), nil, err
+	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes", OnSchedule: a["on_schedule"] == "yes"})
+	return gitUndo("git_build_settings", gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake), "on_schedule": yesNo(old.OnSchedule)}), nil, err
 }
 
 func checkBuildSettings(a gitArgs, snap *snapshot.Snapshot) error {
@@ -108,20 +126,30 @@ func checkBuildSettings(a gitArgs, snap *snapshot.Snapshot) error {
 			return fmt.Errorf("%s: yes or no", k)
 		}
 	}
-	if a["wake"] == "yes" && a["on_push"] != "yes" {
-		return errors.New("waking the server only means something when builds run on push")
+	if v := a["on_schedule"]; v != "" && v != "yes" && v != "no" {
+		return errors.New("on_schedule: yes or no")
+	}
+	if a["wake"] == "yes" && a["on_push"] != "yes" && a["on_schedule"] != "yes" {
+		return errors.New("waking the server only means something when builds run on push or at set times")
 	}
 	return checkGitName(a, snap)
 }
 
 func buildSettingsLabel(a gitArgs) string {
-	switch {
-	case a["on_push"] != "yes":
-		return "Stopped running builds of " + a["name"] + " on push"
-	case a["wake"] == "yes":
-		return "Run builds of " + a["name"] + " on push, waking the server if it sleeps"
+	var when []string
+	if a["on_push"] == "yes" {
+		when = append(when, "on push")
 	}
-	return "Run builds of " + a["name"] + " on push, once the server is awake"
+	if a["on_schedule"] == "yes" {
+		when = append(when, "at the times its pipelines list")
+	}
+	switch {
+	case len(when) == 0:
+		return "Stopped running builds of " + a["name"] + " by themselves"
+	case a["wake"] == "yes":
+		return "Run builds of " + a["name"] + " " + strings.Join(when, " and ") + ", waking the server if it sleeps"
+	}
+	return "Run builds of " + a["name"] + " " + strings.Join(when, " and ") + ", once the server is awake"
 }
 
 func init() {

@@ -60,7 +60,7 @@ func TestParseRefuses(t *testing.T) {
 		"unknown top":   "steps: []\nservices: x\n",
 		"no steps":      "steps: []\n",
 		"unknown step":  "steps:\n  - name: a\n    image: alpine\n    commands: [x]\n",
-		"privileged":    "steps:\n  - name: a\n    image: alpine\n    privileged: true\n    commands:\n      - x\n",
+		"privileged":    "steps:\n  - name: a\n    image: alpine\n    privileged: maybe\n    commands:\n      - x\n",
 		"bad name":      "steps:\n  - name: A B\n    image: alpine\n    commands:\n      - x\n",
 		"dup name":      "steps:\n  - name: a\n    image: alpine\n    commands:\n      - x\n  - name: a\n    image: alpine\n    commands:\n      - x\n",
 		"bad image":     "steps:\n  - name: a\n    image: --privileged\n    commands:\n      - x\n",

@@ -117,6 +117,50 @@ still get through. Afterwards, point your clones at the new address:
 git remote set-url origin https://homeserver.example.ts.net/git/project.git
 ```
 
+## Copying to GitHub
+
+The gateway can push a repository on to GitHub, so GitHub stays a copy of
+what is kept here. It is off until you set three things, each confirmed
+and written to the Changelog:
+
+1. **A GitHub token**, on any repository's **Settings** tab under
+   **Copies to GitHub, for every repository**. A fine-grained token with
+   read and write access to *Contents* of only the repositories you copy
+   is enough. It is typed once, kept on the gateway in a file only its
+   user can read, never shown again, and sent only to `github.com`.
+2. **The repository's GitHub address**, under **Copy to GitHub** on its
+   Settings tab: `https://github.com/owner/repository`. The repository has
+   to exist there already.
+3. **When to copy**, for the repository or for every repository that has
+   no rule of its own:
+
+   - **Never by itself.** Only when you press **Copy now**.
+   - **Every so many hours** (1 to 720): what has changed since the last
+     copy and passed its builds.
+   - **When changes are detected, once all builds pass**: a branch or tag
+     goes as soon as none of its builds is waiting or running and the
+     newest build under each pipeline passed. A commit nothing built
+     counts as passed.
+   - **When changes are detected, whatever the builds say.**
+
+The gateway looks once a minute. Each branch and tag is judged by itself,
+so a failing branch stays here while the others go.
+
+Nothing on GitHub is overwritten or deleted. If a branch there has commits
+this server lacks (a pull request merged on GitHub, say), the copy of that
+repository fails, the Changelog and the Settings tab say so once, and it
+is tried again every 15 minutes or when something new is pushed here.
+Bring the commits here first: pull from GitHub, push to CirrusUX. Branches
+and tags deleted here stay on GitHub, and history rewritten here is never
+forced onto it.
+
+**Copy now** sends everything GitHub lacks at once, whatever the rule and
+the builds say; still without force.
+
+This is the second thing the gateway does by itself that reaches outside
+your network (the first is the daily check for a new CirrusUX release),
+and it only happens for repositories you set it for.
+
 ## Changes and undo
 
 Every change on the Git page is confirmed first and written to the
@@ -128,6 +172,7 @@ Changelog, with an **Undo** where one is possible:
 | Rename | Rename it back |
 | Delete | Restore it from Deleted repositories |
 | Description, default branch | Set the old one again |
+| Copy to GitHub: a repository's address and rule, the server's rule | Set the old one again. What was already copied stays on GitHub |
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 

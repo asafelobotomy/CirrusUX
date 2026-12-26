@@ -175,10 +175,10 @@ func TestNewerPushReplacesAWaitingBuild(t *testing.T) {
 func TestBrokenPipelineOnPushShowsAsAFailedBuild(t *testing.T) {
 	p := newPushRepo(t)
 	p.setBuildSettings("yes", "no")
-	p.push("main", map[string]string{build.File: "steps:\n  - name: x\n    image: alpine\n    privileged: true\n    commands:\n      - id\n"})
+	p.push("main", map[string]string{build.File: "steps:\n  - name: x\n    image: alpine\n    host_network: true\n    commands:\n      - id\n"})
 	waitFor(t, "the build", func() bool { return len(p.builds()) == 1 })
 	b := p.builds()[0]
-	if b.State != build.Failed || !strings.Contains(b.Error, "privileged") || b.Finished == nil {
+	if b.State != build.Failed || !strings.Contains(b.Error, "host_network") || b.Finished == nil {
 		t.Fatalf("%+v", b)
 	}
 }

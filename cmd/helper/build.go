@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -222,10 +223,13 @@ func pruneBuilds(dir string, keep time.Duration, now time.Time) {
 	}
 }
 
-// rootAllowed refuses a pipeline with a root step on a server that hasn't
-// been set to run them.
+// rootAllowed refuses a pipeline with a root or privileged step on a
+// server that hasn't been set to run it.
 func rootAllowed(c conf, r build.Request) error {
 	for _, s := range r.Pipeline.Steps {
+		if s.Privileged && !slices.Contains(c.Build.Privileged, r.Repo) {
+			return fmt.Errorf("step %s asks for the whole machine (privileged: true), which this server doesn't allow for %s. To allow it, add %s to BUILD_PRIVILEGED in its helper.env; such a step can do anything root can (docs/BUILDS.md)", s.Name, r.Repo, r.Repo)
+		}
 		if s.Root && !c.Build.Root {
 			return fmt.Errorf("step %s asks to run as root (root: true), which this server doesn't allow. To allow it, set BUILD_ROOT=yes in its helper.env (docs/BUILDS.md)", s.Name)
 		}

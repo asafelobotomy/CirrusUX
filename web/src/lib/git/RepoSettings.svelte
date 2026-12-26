@@ -10,7 +10,8 @@
   import { go } from '../state/ui.svelte';
   import { getBuildSettings } from './api';
   import Secrets from './Secrets.svelte';
-  import { modeArgs, pushMode, type PushMode } from './builds';
+  import { pushMode, scheduleMode, settingsArgs, type PushMode } from './builds';
+  import Mirror from './Mirror.svelte';
   import { has, mode } from '../api.svelte';
   import { gitData } from './state.svelte';
   import { Trash2 } from '../icons';
@@ -30,9 +31,11 @@
   // Builds on push, when the server can build (docs/BUILDS.md).
   let pushNow = $state<PushMode>('off');
   let push = $state<PushMode>('off');
+  let schedNow = $state<PushMode>('off');
+  let sched = $state<PushMode>('off');
   $effect(() => {
     void gitData.v;
-    getBuildSettings(repo.name).then((s) => { pushNow = push = pushMode(s); }, () => {});
+    getBuildSettings(repo.name).then((s) => { pushNow = push = pushMode(s); schedNow = sched = scheduleMode(s); }, () => {});
   });
 </script>
 
@@ -45,18 +48,26 @@
   </Card>
 
   {#if has('builds') || !mode.live}
-    <Card title="Builds on push" subtitle="Off unless you turn it on. Only branches the pipeline file names are built, or every branch if it names none. Builds from pushes never get secrets.">
-      <form class="gx-row" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_build_settings', args: { name: repo.name, ...modeArgs(push) } }, reload); }}>
+    <Card title="Builds by themselves" subtitle="Off unless you turn it on. A push builds the branches the pipeline file names, or every branch if it names none. Set times are the ones pipelines list under schedule:, on the default branch. These builds never get secrets, and waking the server is one choice for both.">
+      <form class="stack" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_build_settings', args: { name: repo.name, ...settingsArgs(push, sched) } }, reload); }}>
         <select bind:value={push} aria-label="Builds on push">
-          <option value="off">Only when I press Run build</option>
+          <option value="off">Not on push: only when I press Run build</option>
           <option value="wait">On every push, once the server is awake</option>
           <option value="wake">On every push, waking the server if it sleeps</option>
         </select>
-        <Button size="sm" type="submit" disabled={push === pushNow}>Save…</Button>
+        <div class="gx-row">
+          <select bind:value={sched} aria-label="Builds at set times">
+            <option value="off">Not at set times</option>
+            <option value="wait">At the times its pipelines list, once the server is awake</option>
+            <option value="wake">At the times its pipelines list, waking the server if it sleeps</option>
+          </select>
+          <Button size="sm" type="submit" disabled={push === pushNow && sched === schedNow}>Save…</Button>
+        </div>
       </form>
     </Card>
     <Secrets {repo} />
   {/if}
+  <Mirror {repo} />
 
   <Card title="Default branch" subtitle="What new clones check out, and what the panel shows first.">
     {#if repo.branches.length}

@@ -92,6 +92,7 @@ var gitActionSpecs = map[string]actionSpec{
 			if err == nil && s.buildSettings != nil {
 				s.buildSettings.rename(a["name"], a["to"])
 				s.secrets.rename(a["name"], a["to"])
+				s.mirror.rename(a["name"], a["to"])
 			}
 			return gitUndo("git_rename", gitArgs{"name": a["to"], "to": a["name"]}), nil, err
 		},

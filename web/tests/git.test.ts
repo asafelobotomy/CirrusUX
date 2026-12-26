@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '../src/lib/git/diff.ts';
 import { fmtBytes } from '../src/lib/format.ts';
-import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
+import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
+import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
@@ -104,6 +105,21 @@ test('the push setting is one choice of three', () => {
   assert.deepEqual(modeArgs('off'), { on_push: 'no', wake: 'no' });
   assert.deepEqual(modeArgs('wait'), { on_push: 'yes', wake: 'no' });
   assert.deepEqual(modeArgs('wake'), { on_push: 'yes', wake: 'yes' });
+  assert.equal(scheduleMode({ onPush: false, wake: true, onSchedule: true }), 'wake');
+  assert.deepEqual(settingsArgs('off', 'wake'), { on_push: 'no', on_schedule: 'yes', wake: 'yes' });
+  assert.deepEqual(settingsArgs('wait', 'off'), { on_push: 'yes', on_schedule: 'no', wake: 'no' });
+});
+
+test('copies to GitHub: addresses, hours and words', () => {
+  assert.ok(validGitHubURL('https://github.com/me/notes'));
+  for (const bad of ['http://github.com/me/notes', 'https://github.com/me', 'https://example.com/me/notes', 'https://github.com/me/notes/x', 'https://token@github.com/me/notes']) {
+    assert.ok(!validGitHubURL(bad), bad);
+  }
+  assert.ok(validHours(1) && validHours(720) && !validHours(0) && !validHours(1.5) && !validHours(721));
+  assert.deepEqual(ruleArgs('timer', 6), { mode: 'timer', hours: '6' });
+  assert.deepEqual(ruleArgs('green', 6), { mode: 'green', hours: '' });
+  assert.match(ruleWords('timer', 6), /every 6 hours/);
+  assert.match(ruleWords('always', 0), /whatever its builds say/);
 });
 
 test('the pipelines of a .cirrus folder, build first', () => {

@@ -120,3 +120,6 @@ func matchAny(patterns []string, name string) bool {
 	}
 	return false
 }
+
+// RepoName reports whether s could name a repository here.
+func RepoName(s string) bool { return repoRe.MatchString(s) && !strings.HasSuffix(s, ".git") }

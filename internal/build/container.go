@@ -36,6 +36,9 @@ type Limits struct {
 	MemoryMB int
 	CPUs     int
 	Pids     int
+	// Modules is the host's kernel modules folder, if it has one, for
+	// privileged steps to load modules from.
+	Modules string
 }
 
 // ContainerName is a step's container: one per step, removed after it.
@@ -49,13 +52,8 @@ func ContainerName(job string, step int) string {
 func RunArgs(r Request, i int, workspace, cache string, lim Limits) []string {
 	s := r.Pipeline.Steps[i]
 	mem := strconv.Itoa(lim.MemoryMB) + "m"
-	args := []string{
-		"run", "--rm", "--name", ContainerName(r.Job, i),
-		"--network", Network,
-		"--cap-drop", "ALL",
-		"--security-opt", "no-new-privileges",
-	}
-	args = append(args, userArgs(s.Root)...)
+	args := []string{"run", "--rm", "--name", ContainerName(r.Job, i), "--network", Network}
+	args = append(args, userArgs(s, lim.Modules)...)
 	args = append(args,
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g",
 		"--memory", mem, "--memory-swap", mem,
@@ -95,18 +93,32 @@ func RunArgs(r Request, i int, workspace, cache string, lim Limits) []string {
 // kernel or other processes outside the container.
 var rootCaps = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "SETGID", "SETUID", "SETFCAP", "SYS_CHROOT", "KILL"}
 
-// userArgs is who a step runs as. Most run as UID with the image's files
-// read-only. A root step is root inside its container only, with rootCaps
-// and files it can change, and is still held by everything else here.
-func userArgs(root bool) []string {
-	if !root {
-		return []string{"--user", fmt.Sprintf("%d:%d", UID, UID), "--read-only"}
+// userArgs is who a step runs as and what it may do. Most run as UID
+// with the image's files read-only and no capabilities. A root step is
+// root inside its container only, with rootCaps and files it can change.
+// A privileged step is root with the machine's devices and kernel: it can
+// load modules, run containers of its own and use user namespaces, and
+// nothing here holds it. The helper runs one only for a repository the
+// server's owner has named.
+func userArgs(s Step, modules string) []string {
+	switch {
+	case s.Privileged:
+		// A container runtime inside needs storage that isn't the image's
+		// own layered files; modprobe needs the host's modules.
+		args := []string{"--privileged", "--user", "0:0", "--volume", "/var/lib/docker", "--volume", "/var/lib/containers"}
+		if modules != "" {
+			args = append(args, "--mount", "type=bind,src="+modules+",dst=/lib/modules,readonly")
+		}
+		return args
+	case s.Root:
+		args := []string{"--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "0:0"}
+		for _, c := range rootCaps {
+			args = append(args, "--cap-add", c)
+		}
+		return args
 	}
-	args := []string{"--user", "0:0"}
-	for _, c := range rootCaps {
-		args = append(args, "--cap-add", c)
-	}
-	return args
+	return []string{"--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+		"--user", fmt.Sprintf("%d:%d", UID, UID), "--read-only"}
 }
 
 // Script runs commands in order and stops at the first that fails, showing

@@ -4,6 +4,7 @@ import { api, mode } from '../api.svelte';
 import * as demo from '../demo/git';
 import * as demoBuilds from '../demo/builds';
 import type { BuildLog, BuildRun, BuildSettings, SecretInfo } from './builds';
+import type { MirrorView } from './mirror';
 
 export interface RepoSummary {
   name: string;
@@ -80,6 +81,14 @@ export const putSecret = (name: string, key: string, value: string): Promise<Sec
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteSecret = (name: string, key: string): Promise<SecretInfo[]> =>
   api(repoPath(name) + '/secrets/' + encodeURIComponent(key), { method: 'DELETE' });
+// Copies to GitHub. The token goes straight to the gateway, like a secret.
+export const getMirror = (name: string): Promise<MirrorView> =>
+  mode.live ? api(repoPath(name) + '/mirror') : Promise.resolve({ tokenSet: null, default: { mode: 'off' }, repo: { url: '', mode: '' } });
+export const putMirrorToken = (value: string): Promise<MirrorView> =>
+  api('/api/git/mirror/token', { method: 'PUT', body: JSON.stringify({ value }) });
+export const deleteMirrorToken = (): Promise<MirrorView> => api('/api/git/mirror/token', { method: 'DELETE' });
+export const copyToGitHub = (name: string): Promise<{ done: string }> =>
+  api(repoPath(name) + '/mirror/copy', { method: 'POST' });
 export const startBuild = (name: string, ref: string, pipeline = 'build'): Promise<BuildRun> =>
   api(repoPath(name) + '/builds', { method: 'POST', body: JSON.stringify({ ref, pipeline }) });
 export const cancelBuild = (id: string): Promise<BuildRun> =>

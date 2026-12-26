@@ -91,3 +91,31 @@ func TestBuildStepThatAlwaysRuns(t *testing.T) {
 		t.Fatalf("%+v %v", st, states)
 	}
 }
+
+func TestPrivilegedStepNeedsTheRepositoryNamed(t *testing.T) {
+	p, err := build.Parse([]byte("steps:\n  - name: gui\n    image: archlinux:latest\n    privileged: true\n    commands:\n      - modprobe vkms\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := build.Request{Job: testJob, Repo: "notes", Ref: "main", Commit: strings.Repeat("a", 40), Pipeline: p}
+	c := testConf
+	c.Build.Root = true // root steps being allowed doesn't allow this
+	if err := rootAllowed(c, req); err == nil || !strings.Contains(err.Error(), "BUILD_PRIVILEGED") {
+		t.Fatal(err)
+	}
+	c.Build.Privileged = []string{"other"}
+	if rootAllowed(c, req) == nil {
+		t.Fatal("another repository's permission was used")
+	}
+	c.Build.Privileged = []string{"other", "notes"}
+	if err := rootAllowed(c, req); err != nil {
+		t.Fatal(err)
+	}
+	var got conf
+	if err := keys["BUILD_PRIVILEGED"](&got, "uq, kyko"); err != nil || len(got.Build.Privileged) != 2 || got.Build.Privileged[1] != "kyko" {
+		t.Fatal(got.Build.Privileged, err)
+	}
+	if keys["BUILD_PRIVILEGED"](&got, "yes please") == nil {
+		t.Fatal("took a name with a space")
+	}
+}

@@ -69,6 +69,8 @@ type Pipeline struct {
 	// workspace (sources.go).
 	Git     string   `json:"git,omitempty"`
 	Sources []Source `json:"sources,omitempty"`
+	// Schedule is when the pipeline builds by itself (schedule.go).
+	Schedule []string `json:"schedule,omitempty"`
 }
 
 // Step runs its commands, in order, in a fresh container of Image, with
@@ -85,6 +87,10 @@ type Step struct {
 	// Root runs the step as root inside its container, so it can install
 	// packages. Only a server that allows it (BUILD_ROOT=yes) runs one.
 	Root bool `json:"root,omitempty"`
+	// Privileged gives the step the whole machine: every device and
+	// kernel call, as root. Only for a repository the server names in
+	// BUILD_PRIVILEGED (container.go).
+	Privileged bool `json:"privileged,omitempty"`
 	// Always runs the step even when an earlier one failed (not when the
 	// build was cancelled or ran out of time). AllowFailure lets the build
 	// carry on, and pass, when this step fails.
@@ -120,7 +126,7 @@ func Parse(src []byte) (Pipeline, error) {
 	if !ok {
 		return Pipeline{}, fmt.Errorf("the file should start with steps:")
 	}
-	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources"); err != nil {
+	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule"); err != nil {
 		return Pipeline{}, err
 	}
 	p := Pipeline{Minutes: DefaultMinutes}
@@ -153,6 +159,9 @@ func Parse(src []byte) (Pipeline, error) {
 		return Pipeline{}, err
 	}
 	if p.Sources, err = readSources(top["sources"]); err != nil {
+		return Pipeline{}, err
+	}
+	if p.Schedule, err = textList(top["schedule"], "schedule: write a list of times, one per line; "+scheduleHelp); err != nil {
 		return Pipeline{}, err
 	}
 	if p.Artifacts, err = textList(top["artifacts"], "artifacts: write a list of files or folders, one per line"); err != nil {
@@ -195,6 +204,9 @@ func (p Pipeline) Validate() error {
 		}
 	}
 	if err := checkSources(p.Git, p.Sources); err != nil {
+		return err
+	}
+	if err := checkSchedule(p.Schedule); err != nil {
 		return err
 	}
 	if p.Cache != "" && !cacheNameRe.MatchString(p.Cache) {

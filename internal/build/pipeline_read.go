@@ -21,7 +21,7 @@ func readStep(i int, raw any) (Step, error) {
 	if n, ok := m["name"].(string); ok {
 		where = "step " + n
 	}
-	if err := onlyKeys(m, where, "name", "image", "commands", "env", "secrets", "root", "always", "allow_failure"); err != nil {
+	if err := onlyKeys(m, where, "name", "image", "commands", "env", "secrets", "root", "privileged", "always", "allow_failure"); err != nil {
 		return Step{}, err
 	}
 	var st Step
@@ -56,7 +56,7 @@ func readStep(i int, raw any) (Step, error) {
 	for _, f := range []struct {
 		key string
 		to  *bool
-	}{{"root", &st.Root}, {"always", &st.Always}, {"allow_failure", &st.AllowFailure}} {
+	}{{"root", &st.Root}, {"privileged", &st.Privileged}, {"always", &st.Always}, {"allow_failure", &st.AllowFailure}} {
 		switch m[f.key] {
 		case nil, "false":
 		case "true":

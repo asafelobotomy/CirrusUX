@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"net/netip"
+	"os"
 	"strconv"
+	"strings"
 
 	"cirrusux/internal/build"
 )
@@ -20,9 +22,15 @@ type buildConf struct {
 	Parallel   int
 	// Root lets a pipeline's steps ask to run as root in their container.
 	Root bool
+	// Privileged names the repositories whose steps may ask for the whole
+	// machine (privileged: true).
+	Privileged []string
 	// ArtifactsMB is the most a build's kept files may add up to.
 	ArtifactsMB int
 }
+
+// hostModules is where the kernel's modules are, for privileged steps.
+const hostModules = "/lib/modules"
 
 // Defaults for a step's container and a build's length.
 const (
@@ -42,6 +50,9 @@ func (b buildConf) limits() build.Limits {
 	}
 	if l.CPUs == 0 {
 		l.CPUs = defaultBuildCPUs
+	}
+	if fi, err := os.Stat(hostModules); err == nil && fi.IsDir() {
+		l.Modules = hostModules
 	}
 	return l
 }
@@ -95,6 +106,19 @@ func init() {
 			return fmt.Errorf("yes or no")
 		}
 		c.Build.Root = v == "yes"
+		return nil
+	}
+	keys["BUILD_PRIVILEGED"] = func(c *conf, v string) error {
+		c.Build.Privileged = nil
+		for _, name := range strings.Split(v, ",") {
+			if name = strings.TrimSpace(name); name == "" {
+				continue
+			}
+			if !build.RepoName(name) {
+				return fmt.Errorf("repository names with commas between, such as uq,kyko")
+			}
+			c.Build.Privileged = append(c.Build.Privileged, name)
+		}
 		return nil
 	}
 	keys["BUILD_ARTIFACTS_MB"] = number(1, 1024, func(c *conf) *int { return &c.Build.ArtifactsMB })

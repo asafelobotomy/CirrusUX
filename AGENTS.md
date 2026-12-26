@@ -21,7 +21,7 @@ Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agen
 - No source file over 400 lines, comments and blanks included (`scripts/check-file-length.sh`); split by what the parts do.
 - Catalogue images are pinned by tag and digest, never `:latest`.
 - No secrets and no personal details (real addresses, MACs, host names) in the repo; use `homeserver`, `192.0.2.x`, `aa:bb:cc:dd:ee:ff`.
-- Anything that changes the server is confirmed by a person, logged, and undoable where possible. Nothing runs by itself that phones out, with one exception: the gateway asks GitHub once a day which CirrusUX release is the latest (`CIRRUS_UPDATE_CHECK=off` stops it). Installing a release is still a confirmed action.
+- Anything that changes the server is confirmed by a person, logged, and undoable where possible. Nothing runs by itself that phones out, with two exceptions: the gateway asks GitHub once a day which CirrusUX release is the latest (`CIRRUS_UPDATE_CHECK=off` stops it; installing a release is still a confirmed action), and it copies a repository to GitHub once a person has set that up for it, which is itself confirmed and logged (docs/GIT.md).
 - Plain English in UI and docs. Add tests for new behaviour, especially root-run code. AGPL-3.0-or-later.
 - Versions: `VERSION` is the source. Bump with `make bump V=x.y.z` (writes `VERSION`, `web/package.json`, and a dated CHANGELOG section from `[Unreleased]`); it does not commit or tag. Then commit, tag and push as in CONTRIBUTING.md. Record changes under `## [Unreleased]` in `CHANGELOG.md`.
 

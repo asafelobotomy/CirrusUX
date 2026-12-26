@@ -36,12 +36,20 @@ export interface BuildRun {
   file?: string;
 }
 
-export interface BuildSettings { onPush: boolean; wake: boolean }
+export interface BuildSettings { onPush: boolean; wake: boolean; onSchedule?: boolean }
 
 /** The three choices for building on push, as one setting. */
 export type PushMode = 'off' | 'wait' | 'wake';
 export const pushMode = (s: BuildSettings): PushMode => (!s.onPush ? 'off' : s.wake ? 'wake' : 'wait');
 export const modeArgs = (m: PushMode): { on_push: string; wake: string } => ({ on_push: m === 'off' ? 'no' : 'yes', wake: m === 'wake' ? 'yes' : 'no' });
+
+/** Builds at the times pipelines list, the same three ways. Waking is one setting for both. */
+export const scheduleMode = (s: BuildSettings): PushMode => (!s.onSchedule ? 'off' : s.wake ? 'wake' : 'wait');
+export const settingsArgs = (push: PushMode, schedule: PushMode): { on_push: string; wake: string; on_schedule: string } => ({
+  on_push: push === 'off' ? 'no' : 'yes',
+  on_schedule: schedule === 'off' ? 'no' : 'yes',
+  wake: push === 'wake' || schedule === 'wake' ? 'yes' : 'no',
+});
 
 export interface BuildLog { text: string; next: number }
 

@@ -152,8 +152,8 @@ func TestBuildRefusals(t *testing.T) {
 	if w := do(h, "POST", "/api/git/repos/notes/builds", `{"ref":"main"}`, actor); w.Code != 400 || !strings.Contains(w.Body.String(), ".cirrus/build.yml") {
 		t.Errorf("no pipeline: %d %s", w.Code, w.Body)
 	}
-	s, h, _ := buildServer(t, "steps:\n  - name: x\n    image: alpine\n    privileged: true\n    commands:\n      - id\n")
-	if w := do(h, "POST", "/api/git/repos/notes/builds", `{"ref":"main"}`, actor); w.Code != 400 || !strings.Contains(w.Body.String(), "privileged") {
+	s, h, _ := buildServer(t, "steps:\n  - name: x\n    image: alpine\n    host_network: true\n    commands:\n      - id\n")
+	if w := do(h, "POST", "/api/git/repos/notes/builds", `{"ref":"main"}`, actor); w.Code != 400 || !strings.Contains(w.Body.String(), "host_network") {
 		t.Errorf("bad pipeline: %d %s", w.Code, w.Body)
 	}
 	snap := awakeSnap()

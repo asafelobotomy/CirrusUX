@@ -69,6 +69,7 @@ func main() {
 	gw := gateway.NewServer(cfg, store, power, web.Dist())
 	go gw.RunDigest(ctx)
 	go gw.RunReleaseCheck(ctx)
+	go gw.RunTimers(ctx)
 
 	newServer := func(h http.Handler) *http.Server {
 		return &http.Server{
