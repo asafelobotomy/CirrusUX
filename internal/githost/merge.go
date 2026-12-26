@@ -120,9 +120,14 @@ func (h *Host) lockMerge(name string) (unlock func(), err error) {
 	if err := h.need(name); err != nil {
 		return nil, err
 	}
+	// A push or a read holds the repository for a moment at a time, so
+	// a short wait is usually enough.
 	l := h.rw(name)
-	if !l.TryLock() {
-		return nil, Errf(CodeMergeMoved, "Something else is changing %s right now. Try again in a moment", name)
+	for tries := 0; !l.TryLock(); tries++ {
+		if tries == 60 {
+			return nil, Errf(CodeMergeMoved, "Something else is changing %s right now. Try again in a moment", name)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	own := h.rw("pulls:" + name)
 	own.Lock()
