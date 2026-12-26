@@ -92,7 +92,7 @@
         <div class="c-tight">
           <h2>{r.title} {#if r.draft}<Badge tone="warn">Draft</Badge>{:else if r.latest}<Badge tone="ok">Latest</Badge>{/if}{#if r.prerelease} <Badge>Pre-release</Badge>{/if}</h2>
           <p class="muted c-small">{#if r.draft || r.tagGone}<code>{r.tag}</code>{:else}<a href={gitHref({ repo: repo.name, tab: 'files', ref: r.tag })}><code>{r.tag}</code></a>{/if}
-            · <span title={fmtDayTime(new Date(r.published ?? r.created))}>{r.published ? 'released' : 'made'} {fmtAgo(new Date(r.published ?? r.created))}</span> by {r.who}{#if r.build} · <a href={gitHref({ repo: repo.name, tab: 'build', build: r.build })}>its build</a>{/if}{#if r.github?.url} · <a href={r.github.url} target="_blank" rel="noreferrer noopener">on GitHub</a>{/if}</p>
+            · <span title={fmtDayTime(new Date(r.published ?? r.created))}>{r.published ? 'released' : 'made'} {fmtAgo(new Date(r.published ?? r.created))}</span> by {r.who}{#if r.build}{' · '}<a href={gitHref({ repo: repo.name, tab: 'build', build: r.build })}>its build</a>{/if}{#if r.github?.url}{' · '}<a href={r.github.url} target="_blank" rel="noreferrer noopener">on GitHub</a>{/if}</p>
         </div>
         {#if mayChange}<div class="c-end">
           <Button size="sm" variant={r.draft ? 'primary' : 'secondary'} onclick={() => edit(r)}>{r.draft ? 'Look over and publish…' : 'Change…'}</Button>
@@ -106,7 +106,7 @@
       {#if r.files.length}
         <ul class="c-list">
           {#each r.files as f (f.id)}
-            <li><div class="c-item"><span>{f.name}</span><span>{fmtBytes(f.size)} · SHA-256 <code title={f.sha256}>{f.sha256.slice(0, 16)}…</code></span></div>
+            <li><div class="c-item"><span>{f.name}</span><span>{fmtBytes(f.size, false, true)} · SHA-256 <code title={f.sha256}>{f.sha256.slice(0, 16)}…</code></span></div>
               <div class="c-end">
                 {#if mode.live}<Button size="sm" aria-label="Download {f.name}" onclick={() => (location.href = releaseFileUrl(repo.name, r.id, f.name))}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
                 {#if mayChange}<Button size="sm" variant="ghost" aria-label="Delete {f.name}" onclick={() => delFile(r, f.name)}>Delete…</Button>{/if}

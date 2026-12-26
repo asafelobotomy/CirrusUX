@@ -97,5 +97,7 @@
 <style>
   h2 { font-size: 1.334rem; font-weight: 700; }
   textarea { resize: vertical; }
+  .opts { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .opts label { display: flex; align-items: center; gap: 10px; }
   .end { display: flex; justify-content: flex-end; gap: 10px; }
 </style>
