@@ -15,12 +15,27 @@ var ctx = context.Background()
 // deleteFile as a value in commitOn's files removes that file.
 const deleteFile = "\x00delete"
 
+// foregroundGit has git do its housekeeping before it finishes, for a git
+// whose home is dir. In the background it could still be writing to a
+// repository while the test's folder is deleted.
+func foregroundGit(t *testing.T, dir string) string {
+	t.Helper()
+	conf := "[gc]\n\tautoDetach = false\n[maintenance]\n\tautoDetach = false\n"
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitconfig"), []byte(conf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 // gitIn runs git in dir as a person's own git would, for test setup.
 func gitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+t.TempDir(),
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+foregroundGit(t, t.TempDir()),
 		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
 		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com")
 	out, err := cmd.CombinedOutput()

@@ -16,7 +16,7 @@ func newHost(t *testing.T) *Host {
 		t.Skip("git isn't installed")
 	}
 	d := t.TempDir()
-	h, err := New(filepath.Join(d, "repos"), filepath.Join(d, "home"))
+	h, err := New(filepath.Join(d, "repos"), foregroundGit(t, filepath.Join(d, "home")))
 	if err != nil {
 		t.Fatal(err)
 	}

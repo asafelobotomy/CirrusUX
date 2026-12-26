@@ -96,7 +96,7 @@ func TestSourceWithHistoryAndOtherRepositories(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, ".git/hooks")); !os.IsNotExist(err) {
 		t.Error("the .git folder brings hooks")
 	}
-	if ents, _ := os.ReadDir(h.home); len(ents) != 0 {
+	if ents, _ := filepath.Glob(filepath.Join(h.home, "source-*")); len(ents) != 0 {
 		t.Errorf("scratch folders left behind: %v", ents)
 	}
 
