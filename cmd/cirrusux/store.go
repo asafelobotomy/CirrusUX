@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -60,12 +62,12 @@ func storeCmd(t *tool, args []string) error {
 		what, args = args[0], args[1:]
 	}
 	one := what == "show" || what == "remove"
-	if one && len(args) != 1 || what == "install" && len(args) == 0 || !one && what != "install" && len(args) != 0 ||
-		!slices.Contains([]string{"", "show", "install", "remove", "check", "sources"}, what) {
-		return usagef("use it as: cirrusux store [show APP|install APP [NAME=VALUE…]|remove APP|check|sources]")
+	if one && len(args) != 1 || what == "install" && len(args) == 0 || what == "change" && len(args) < 2 || !one && what != "install" && what != "change" && len(args) != 0 ||
+		!slices.Contains([]string{"", "show", "install", "change", "remove", "check", "sources"}, what) {
+		return usagef("use it as: cirrusux store [show APP|install APP [NAME=VALUE…]|change APP NAME=VALUE…|remove APP|check|sources]")
 	}
-	if t.flags.on("wait") && what != "install" && what != "remove" {
-		return usagef("--wait goes with cirrusux store install and remove")
+	if t.flags.on("wait") && !slices.Contains([]string{"install", "change", "remove"}, what) {
+		return usagef("--wait goes with cirrusux store install, change and remove")
 	}
 	c, v, err := t.look(nil)
 	if err != nil {
@@ -83,8 +85,11 @@ func storeCmd(t *tool, args []string) error {
 	if err != nil {
 		return err
 	}
-	if what == "show" {
+	switch what {
+	case "show":
 		return t.storeShow(a, v)
+	case "change":
+		return t.storeChange(c, v, a, args[1:])
 	}
 	return t.storeInstall(c, v, a, args[1:])
 }
@@ -144,24 +149,29 @@ func (t *tool) storeList(c *client, v state) error {
 }
 
 // choices are what an install can be told, as NAME=VALUE.
-func (a storeApp) choices() [][]string {
+// Those of an installed app show what it has, o.
+func (a storeApp) choices(o appOptions) [][]string {
 	rows := [][]string{}
 	for _, p := range a.Ports {
-		rows = append(rows, []string{p.Name + "=" + strconv.Itoa(p.Host), "Port on the server"})
+		rows = append(rows, []string{p.Name + "=" + strconv.Itoa(cmp.Or(o.Ports[p.Name], p.Host)), "Port on the server"})
 	}
 	for _, m := range a.Volumes {
 		if m.Kind == "media" {
-			rows = append(rows, []string{m.Name + "=/FOLDER", m.Label})
+			rows = append(rows, []string{m.Name + "=" + cmp.Or(o.Media[m.Name], "/FOLDER"), m.Label})
 		}
 	}
 	for _, e := range a.Env {
 		if len(e.Choices) > 0 {
-			rows = append(rows, []string{e.Name + "=" + e.Default, e.Label + " (" + strings.Join(e.Choices, ", ") + ")"})
+			rows = append(rows, []string{e.Name + "=" + cmp.Or(o.Env[e.Name], e.Default), e.Label + " (" + strings.Join(e.Choices, ", ") + ")"})
 		}
 	}
 	for _, d := range a.Devices {
 		if d.Optional {
-			rows = append(rows, []string{d.Path + "=on", d.Why})
+			on := "off"
+			if o.Devices[d.Path] {
+				on = "on"
+			}
+			rows = append(rows, []string{d.Path + "=" + on, d.Why})
 		}
 	}
 	return rows
@@ -171,15 +181,18 @@ func (t *tool) storeShow(a storeApp, v state) error {
 	if t.flags.on("json") {
 		return t.printJSON(a)
 	}
-	is := "not installed"
+	is, o := "not installed", appOptions{}
 	if has, ok := v.installed(a.ID); ok {
+		if has.Options != nil {
+			o = *has.Options
+		}
 		is = "installed, " + has.Tag
 	}
 	t.print(fmt.Sprintf("%s %s (%s)\n%s\n%s\n", a.Name, a.Tag, is, a.Description, a.Website))
 	if a.Notes != "" {
 		t.print("\n" + a.Notes + "\n")
 	}
-	if rows := a.choices(); len(rows) > 0 {
+	if rows := a.choices(o); len(rows) > 0 {
 		t.print("\n")
 		t.table([]string{"CHOICE", ""}, rows)
 	}
@@ -187,8 +200,9 @@ func (t *tool) storeShow(a storeApp, v state) error {
 }
 
 // options sorts NAME=VALUE into what each names.
-func (a storeApp) options(args []string) (appOptions, error) {
-	o := appOptions{Ports: map[string]int{}, Media: map[string]string{}, Env: map[string]string{}, Devices: map[string]bool{}}
+// They are added to o, the ones it has.
+func (a storeApp) options(o appOptions, args []string) (appOptions, error) {
+	o = appOptions{Ports: added(o.Ports), Media: added(o.Media), Env: added(o.Env), Devices: added(o.Devices)}
 next:
 	for _, arg := range args {
 		k, v, ok := strings.Cut(arg, "=")
@@ -232,6 +246,13 @@ next:
 	return o, nil
 }
 
+// added is a copy of m that can be added to.
+func added[V any](m map[string]V) map[string]V {
+	c := map[string]V{}
+	maps.Copy(c, m)
+	return c
+}
+
 func onOff(name, v string) (bool, error) {
 	switch v {
 	case "on", "yes":
@@ -243,7 +264,10 @@ func onOff(name, v string) (bool, error) {
 }
 
 func (t *tool) storeInstall(c *client, v state, a storeApp, args []string) error {
-	o, err := a.options(args)
+	if _, ok := v.installed(a.ID); ok {
+		return fmt.Errorf("%s is installed already. cirrusux store change %s changes its choices", a.Name, a.ID)
+	}
+	o, err := a.options(appOptions{}, args)
 	if err != nil {
 		return err
 	}
@@ -269,6 +293,26 @@ func (t *tool) storeInstall(c *client, v state, a storeApp, args []string) error
 		fmt.Fprintln(t.err, clean(a.Notes))
 	}
 	return t.start(c, v, "app_install", map[string]string{"app": a.ID, "store": a.Source, "options": string(b)}, "install", a.ID, t.flags.on("wait"))
+}
+
+// storeChange changes an installed app's choices, and leaves the rest.
+func (t *tool) storeChange(c *client, v state, a storeApp, args []string) error {
+	has, ok := v.installed(a.ID)
+	if !ok {
+		return fmt.Errorf("%s isn't installed", a.Name)
+	}
+	if has.Options == nil {
+		return fmt.Errorf("the server doesn't report the choices of %s, so change them in the panel", a.Name)
+	}
+	o, err := a.options(*has.Options, args)
+	if err != nil {
+		return err
+	}
+	b, err := json.Marshal(o)
+	if err != nil {
+		return err
+	}
+	return t.start(c, v, "app_configure", map[string]string{"app": a.ID, "options": string(b)}, "configure", a.ID, t.flags.on("wait"))
 }
 
 func (t *tool) storeSources(c *client, check bool) error {

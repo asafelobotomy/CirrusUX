@@ -26,6 +26,8 @@ type app struct {
 	Tag            string `json:"tag"`
 	PreviousTag    string `json:"previousTag"`
 	PreviousDigest string `json:"previousDigest"`
+	// Options are the choices it runs with; an older one has none.
+	Options *appOptions `json:"options"`
 }
 
 const jobWait = 2 * time.Hour

@@ -61,11 +61,7 @@ func ValidPushRules(r PushRules) error {
 
 // ParseBlocked splits a list of names written with spaces or commas.
 func ParseBlocked(s string) []string {
-	out := []string{}
-	for _, f := range strings.FieldsFunc(s, func(c rune) bool { return c == ' ' || c == ',' || c == '\n' || c == '\t' }) {
-		out = append(out, f)
-	}
-	return out
+	return append([]string{}, strings.FieldsFunc(s, func(c rune) bool { return c == ' ' || c == ',' || c == '\n' || c == '\t' })...)
 }
 
 // readPushRules reads rules through get, which answers a config key.

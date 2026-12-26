@@ -36,7 +36,7 @@ func TestStore(t *testing.T) {
 		if action == "app_remove" {
 			end = `"state":"failed","error":"it is in use"`
 		}
-		jobs = `,"jobs":[{"id":"` + id + `","action":"` + strings.TrimPrefix(action, "app_") + `","app":"` + a["app"] + `",` + end + `}],"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0"}]`
+		jobs = `,"jobs":[{"id":"` + id + `","action":"` + strings.TrimPrefix(action, "app_") + `","app":"` + a["app"] + `",` + end + `}],"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","options":{"ports":{"web":5001},"media":{"books":"/srv/media/books"}}}]`
 		r.report()
 		return "started", true
 	}
@@ -54,6 +54,13 @@ func TestStore(t *testing.T) {
 		t.Errorf("asked: %v", a)
 	}
 	r.want(r.run("", "store"), 0, "installed, 0.8.0", "")
+	r.want(r.run("", "store", "show", "kavita"), 0, "web=5001", "")
+	r.want(r.run("", "store", "install", "kavita", "-y"), exitFailed, "", "installed already")
+	r.want(r.run("", "store", "change", "jellyfin", "web=1", "-y"), exitFailed, "", "isn't installed")
+	r.want(r.run("", "store", "change", "kavita", "web=5002", "-y", "--wait"), 0, "", "Finished.")
+	if a := <-asked; !strings.Contains(a["options"], `"web":5002`) || !strings.Contains(a["options"], `"books":"/srv/media/books"`) {
+		t.Errorf("asked: %v", a)
+	}
 	r.want(r.run("", "store", "remove", "kavita", "-y", "--wait"), exitFailed, "", "it failed: it is in use")
 	r.want(r.run("", "store", "--wait"), exitUsage, "", "goes with")
 	r.want(r.run("", "store", "install"), exitUsage, "", "use it as")
