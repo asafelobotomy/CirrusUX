@@ -15,9 +15,10 @@ one means and what to do.
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
 Not there yet: SSH access, issues and pull requests, editing files in the
-browser, and per-person permissions. Every person on
-`CIRRUS_ALLOWED_USERS` can do everything with every repository; an access
-token can be limited to one.
+browser. What each person may do is set on the People page
+([PEOPLE.md](PEOPLE.md)): nothing, look, change the repositories they made,
+or change them all. Everyone who can look sees every repository. An access
+token does what its owner may, and can be limited to one repository.
 
 ## Turning it on
 
@@ -82,7 +83,7 @@ which leaves file contents on the server until you need them) both work.
 
 - **Through `tailscale serve`** (the default sign-in), git needs no
   password. Tailscale tells the gateway who you are, the same as for the
-  panel, and anyone on `CIRRUS_ALLOWED_USERS` may clone and push.
+  panel, and what a person may clone and push is what their account allows.
 - **Through a reverse proxy with its own login page** (Authelia, Authentik,
   oauth2-proxy), git can't get past the login page. Make an **access token**
   on the Git page and use it as the password when git asks. The user name
@@ -101,7 +102,7 @@ tokens for scripts and other machines this way.
 
 A token is shown once, when you make it; only a hash of it is kept. Revoke
 a token on the Git page when you no longer need it. A token stops working
-by itself if its owner is removed from `CIRRUS_ALLOWED_USERS`.
+by itself if its owner has no account any more.
 
 So you aren't asked every time, let git remember the token:
 
@@ -122,7 +123,7 @@ says where that is allowed:
 - **No branch can be rewritten.**
 - **Any branch can be rewritten.**
 
-A refused push says `non-fast-forward` and `CG-201`, and the Changelog lists it as
+A refused push says `non-fast-forward` and `CG-201`, and Activity lists it as
 refused. git's switch for this covers a whole push, so one push that
 rewrites the default branch together with another branch is refused for
 both: push the other one by itself. Deleting the default branch by a push
@@ -154,7 +155,7 @@ site in the address (`https://user:token@github.com/you/project.git`). It is
 used for the copy and not kept; it goes to git in its environment, not on
 its command line, and a redirect to another address is not followed while
 it is in use. Don't put a token in a `?query` part of the address: the
-panel drops everything after the path when it writes the Changelog, and git
+panel drops everything after the path when it writes to Activity, and git
 can't use it anyway.
 
 Addresses that point inside your own network (this machine, `10.x`,
@@ -172,7 +173,7 @@ git remote set-url origin https://homeserver.example.ts.net/git/project.git
 
 The gateway can push a repository on to GitHub, so GitHub stays a copy of
 what is kept here. It is off until you set three things, each confirmed
-and written to the Changelog:
+and written to Activity:
 
 1. **A GitHub token**, on any repository's **Settings** tab under
    **Copies to GitHub, for every repository**. A fine-grained token with
@@ -201,7 +202,7 @@ so a failing branch stays here while the others go.
 
 Nothing on GitHub is overwritten or deleted. If a branch there has commits
 this server lacks (a pull request merged on GitHub, say), the copy of that
-repository fails, the Changelog and the Settings tab say so once, and it
+repository fails, Activity and the Settings tab say so once, and it
 is tried again every 15 minutes or when something new is pushed here.
 Bring the commits here first: pull from GitHub, push to CirrusUX. Branches
 and tags deleted here stay on GitHub, and history rewritten here is never
@@ -216,7 +217,7 @@ moves forward: a branch whose history differs here, and a tag that names
 something else here, are left as they are and named in the answer.
 Nothing is deleted. What comes in is checked like a push, builds start
 for it as for a push if the repository builds on push, and it is written
-to the Changelog. It has no undo, but the commits a branch had before
+to Activity. It has no undo, but the commits a branch had before
 are all still part of it. A public repository needs no token for this.
 
 **Copy now** sends everything GitHub lacks at once, whatever the rule and
@@ -231,8 +232,7 @@ and it only happens for repositories you set it for.
 
 ## Changes and undo
 
-Every change on the Git page is confirmed first and written to the
-Changelog, with an **Undo** where one is possible:
+Every change on the Git page is confirmed first and written to Activity, with an **Undo** where one is possible:
 
 | Change | Undo |
 |---|---|
@@ -244,7 +244,7 @@ Changelog, with an **Undo** where one is possible:
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 
-Pushes are written to the Changelog too, with who pushed (or which token)
+Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history
 rewritten)`.
 

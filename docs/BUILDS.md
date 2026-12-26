@@ -11,7 +11,7 @@ Actions](#coming-from-github-actions) says what moves over and how.
 
 It is off until you turn it on. Builds start when you press Run build and
 confirm it, or, for a repository where you've turned on **Builds on push**,
-when someone pushes to it. Every build is in the Changelog.
+when someone pushes to it. Every build is in Activity.
 
 ## Turning it on
 
@@ -359,13 +359,13 @@ tab, **Builds by themselves**, and choose:
   gateway also sends the wake you'd send from the panel. This is the only
   thing that wakes the server for a build.
 
-Both are confirmed once, logged, and can be undone from the Changelog.
+Both are confirmed once, logged, and can be undone from Activity.
 
 To push without starting builds, say so with the push:
 `git push -o ci.skip`. Or say so in the commit: a branch whose newest
 commit has `[skip ci]` in its message (also `[ci skip]`, `[no ci]`,
 `[skip actions]`, `[actions skip]`) builds nothing when it is pushed. A
-pushed tag still builds, since that is usually the release. The Changelog
+pushed tag still builds, since that is usually the release. Activity
 notes either.
 
 What a push builds:
@@ -405,7 +405,7 @@ What a push builds:
   reason, so the push that broke it is noticed.
 - A newer push to a branch replaces its build that is still waiting for the
   server. A build already sent to the server isn't stopped.
-- At most 5 builds per push, however much it moved. The Changelog says
+- At most 5 builds per push, however much it moved. Activity says
   when some were left out.
 
 Anyone who can push to the repository (every person you've allowed, and
@@ -426,8 +426,7 @@ A repository can tag its own releases. On its **Settings** tab, under
 When a push changes that version on the default branch, the gateway tags
 the commit `v<version>`, and the tag builds like one you pushed: under
 every pipeline that lists it under `tags:`, if builds on push are on.
-The setting is confirmed and can be undone, and each tag made is in the
-Changelog.
+The setting is confirmed and can be undone, and each tag made is in Activity.
 
 - Only a version such as `1.4.0` or `1.4.0-rc.1` is tagged.
 - A tag that exists is never moved. Delete it on the Branches tab first if
@@ -517,7 +516,7 @@ its files have reached the gateway, the gateway:
    already has is left as it is.
 
 The build's page says where the release is, or why it wasn't published,
-and so does the Changelog.
+and so does Activity.
 
 - **No step sees a token.** The gateway publishes with the token of
   [Copies to GitHub](GIT.md#copying-to-github), which needs read and

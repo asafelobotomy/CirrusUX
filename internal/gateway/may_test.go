@@ -325,3 +325,18 @@ func TestPanelHearsWhatItCannotDo(t *testing.T) {
 		}
 	}
 }
+
+// The Activity page asks for more entries than the pages that show the
+// latest few, up to a limit.
+func TestActivityLimit(t *testing.T) {
+	s, h := newTestServer(t)
+	for range 130 {
+		s.record(AuditEntry{Who: "sam", What: "x"})
+	}
+	for query, want := range map[string]int{"": 100, "?limit=5": 5, "?limit=120": 120, "?limit=-1": 100, "?limit=x": 100, "?limit=99999": 130} {
+		var got []AuditEntry
+		if c := getJSON(t, h, "/api/changelog"+query, &got); c != 200 || len(got) != want {
+			t.Errorf("%q: %d, %d entries, want %d", query, c, len(got), want)
+		}
+	}
+}

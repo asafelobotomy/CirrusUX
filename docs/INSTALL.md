@@ -351,7 +351,10 @@ gateway's own local address (below):
   `X-Forwarded-Host`, and list its name in `CIRRUS_HOSTS`. A proxy that can
   only reach TCP can use 127.0.0.1:8064 without `CIRRUS_SOCKET`.
 
-Logins not in `CIRRUS_ALLOWED_USERS` get 403. Over HTTPS the browser offers
+Logins in `CIRRUS_ALLOWED_USERS` are owners. Add everyone else on the
+**People** page, where each gets a role and what they may do
+([PEOPLE.md](PEOPLE.md)); until then a login the panel doesn't know sees a
+page that lets them ask you. Over HTTPS the browser offers
 to install CirrusUX as an app.
 
 ### Without Tailscale: the local address
@@ -392,7 +395,11 @@ How it is kept safe:
 - Don't forward the port on your router: the local address is for your
   own network. For the panel away from home, use Tailscale.
 
-Sign out from the Accounts page. To turn the local address off, remove
+The shared password is an owner's. Once you're in, give everyone an account
+of their own on the People page, with a password and a code, and switch the
+shared one off there ([PEOPLE.md](PEOPLE.md)).
+
+Sign out on your own sign-in page (Server → People). To turn the local address off, remove
 `CIRRUS_LOCAL_LISTEN` from `gateway.env` (and `CIRRUS_LOCAL` from
 host.env) and restart the gateway.
 

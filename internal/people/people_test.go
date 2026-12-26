@@ -39,7 +39,7 @@ func TestLoginsBecomeOwners(t *testing.T) {
 		t.Error("a removed login came back")
 	}
 	// Taken out of the settings and put back, by root: an owner again.
-	st = Load(file, nil)
+	Load(file, nil)
 	st = Load(file, []string{"ana@example.com"})
 	if a, _ := st.ByLogin("ana@example.com"); !a.Owner() {
 		t.Error("putting a login back doesn't rescue")

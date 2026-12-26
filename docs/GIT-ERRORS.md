@@ -17,7 +17,7 @@ report a problem.
 
 - **In the panel**, in messages on the Git page. The code is a link to what
   it means. **Error codes** at the foot of the Git page lists them all.
-- **In the Changelog**, for a push that was refused in part or whole:
+- **In Activity**, for a push that was refused in part or whole:
   `Pushed to notes: main (refused, CG-201)`.
 - **In the gateway's log**, each time a code is given out, with git's own
   words where there are any:
@@ -188,7 +188,7 @@ A description, a protection choice, a page number or a download type isn't one t
 
 It was deleted or never pushed, or its name is mistyped.
 
-**What to do:** Look at the repository's Branches and Tags tabs. A branch or tag deleted in the panel can be put back from the Changelog for 30 days.
+**What to do:** Look at the repository's Branches and Tags tabs. A branch or tag deleted in the panel can be put back from Activity for 30 days.
 
 ### CG-307: The branch, tag or commit name can't be used
 

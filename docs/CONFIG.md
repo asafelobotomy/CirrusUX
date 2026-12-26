@@ -47,7 +47,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_AUTH` | `tailscale` | `tailscale`: trust `Tailscale-User-Login` from `tailscale serve`. `header`: trust `CIRRUS_AUTH_HEADER` from a reverse proxy that signed the user in |
 | `CIRRUS_AUTH_HEADER` | `Remote-User` | The header a reverse proxy sets (header mode) |
 | `CIRRUS_TRUSTED_PROXIES` | `127.0.0.1,::1` | Addresses or prefixes the identity header is believed from |
-| `CIRRUS_ALLOWED_USERS` | — (required unless `CIRRUS_LOCAL_LISTEN` is set) | Comma-separated logins allowed in through Tailscale or the proxy |
+| `CIRRUS_ALLOWED_USERS` | — (required unless `CIRRUS_LOCAL_LISTEN` is set) | Comma-separated logins that come in through Tailscale or the proxy as owners. Everyone else gets an account on the People page ([PEOPLE.md](PEOPLE.md)). A login taken out of here is shut out |
 | `CIRRUS_LOCAL_LISTEN` | — (off) | The panel's local address, e.g. `:8443`: HTTPS straight from the local network with a password of its own, no Tailscale or proxy needed (INSTALL.md, "Without Tailscale"). Set the password with `sudo cirrusux-setup panel-passwd`. With it set, `CIRRUS_ALLOWED_USERS` may be empty |
 | `CIRRUS_LOCAL_ALLOW` | private networks | Addresses or prefixes that may open the local address at all: by default loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fe80::/10, fc00::/7. Others get 403 |
 | `CIRRUS_LOCAL_TLS_CERT`, `CIRRUS_LOCAL_TLS_KEY` | — (self-signed) | A certificate and key of your own (PEM) for the local address, read again when they change. Without them the gateway makes a self-signed one in `CIRRUS_DATA_DIR/local-tls/` and logs its fingerprint |
@@ -101,9 +101,9 @@ codes, security keys. Nothing on the server changes to allow it.
   nothing typed and no output reaching an open page (12 hours at most,
   whatever it's doing), and at most 4 are open at once. Opening and
   closing go in the audit log; what is typed doesn't.
-- The panel's key gives anyone who can sign in to the panel a shell as that
-  account. Accept it only on accounts every panel user may have, and keep
-  `CIRRUS_ALLOWED_USERS` short.
+- The panel's key gives everyone who may use the Terminal page (owners and
+  admins, unless you change it on the People page) a shell as that account.
+  Accept it only on accounts all of them may have.
 
 ## agent.env
 
@@ -139,6 +139,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_MAX_PARALLEL`, `BUILD_SUBNET`, `BUILD_CACHE_MB`, `BUILD_ARTIFACTS_MB`, `BUILD_ROOT`, `BUILD_PRIVILEGED`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
 | store | `STORE_OFFICIAL` (`yes`), and the sources in `/etc/cirrusux/store.d/` | CirrusStore's online catalogues: the keys every app from one is checked against before it runs |
 | network-edit | `NETWORK_EDIT=yes` | The Network page's DNS and Tailscale settings. Needs the sudoers `CIRRUS_NETWORK` rules. Every change undoes itself after two minutes unless kept ([below](#network-changes)) |
+| files | `FILES=yes` or `read` | The file manager, over the media, storage, backup, apps and archive folders. Needs the sudoers `CIRRUS_FILES` rules ([FILES.md](FILES.md)) |
 | access | `ACCESS=yes` | The Accounts and File transfer pages: login accounts, their SSH keys (security keys marked), one-time codes, sshd's settings, SFTP and FTPS. With the sudoers `CIRRUS_ACCOUNTS` rules, adding and removing keys and locking accounts (below) |
 
 Paths must be absolute; unit and jail names may only use letters, digits and
@@ -192,7 +193,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `CIRRUS_TAILSCALE_SERVE` | `no` | cirrusux: `yes` publishes the panel on the tailnet with `tailscale serve --https=443` (single and gateway roles) |
 | `CIRRUS_LOCAL` | `no` | cirrusux: `yes` opens the panel straight from the local network with its own password: adds `CIRRUS_LOCAL_LISTEN` to gateway.env once. Then `sudo cirrusux-setup panel-passwd` sets the password |
 | `CIRRUS_LOCAL_PORT` | `8443` | cirrusux: the local address's port (1024 to 65535) |
-| `CIRRUS_FEATURES` | — | features: optional pages to switch on, from `git`, `builds`, `terminal`, `accounts` and `network` (space-separated). Installs what each needs and writes the settings: `CIRRUS_GIT` and `CIRRUS_TERMINAL` in gateway.env, `BUILDS`, `ACCESS` and `NETWORK_EDIT` in `helper.d/features.env`. Taking a name away switches it off again; a line you set by hand in gateway.env stays. In a split setup, name git and terminal on the gateway and the rest on the server |
+| `CIRRUS_FEATURES` | — | features: optional pages to switch on, from `git`, `builds`, `terminal`, `accounts`, `files` and `network` (space-separated). Installs what each needs and writes the settings: `CIRRUS_GIT` and `CIRRUS_TERMINAL` in gateway.env, `BUILDS`, `ACCESS`, `FILES` and `NETWORK_EDIT` in `helper.d/features.env`. Taking a name away switches it off again; a line you set by hand in gateway.env stays. In a split setup, name git and terminal on the gateway and the rest on the server |
 | `CIRRUS_PAIR_URL` | `https://<this machine's Tailscale name>/agent/snapshot` | `pair`: the address the server's agent reports to |
 | `CIRRUS_INIT` | `systemd` when it's running, else `runit` | `runit`: a gateway machine without systemd; only base, cirrusux (`CIRRUS_ROLE=gateway`), network and features run (see INSTALL.md) |
 | `FIREWALL_ALLOW` | — | firewall: networks allowed in (IPv4 and IPv6) |
