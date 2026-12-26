@@ -101,17 +101,21 @@ trust:
   envelope, and the helper verifies it against its own keys (signature,
   source name, expiry, serial) before the definition is even parsed. A
   compromised gateway or panel can't install an unsigned app, swap an app
-  for another source's, or replay an older definition.
+  for another source's, or move an installed app back to an older
+  definition. (For a first install the helper has no earlier serial to
+  compare with, so an older definition that hasn't expired would pass.)
 - **Definitions stay limited.** A signed definition is checked like a
   built-in one: pinned by digest, no privileged mode, host networking,
-  capabilities or arbitrary mounts, and unknown fields refused. Trusting a
+  capabilities or arbitrary mounts, unknown fields refused, and every text
+  and path held to one plain line, so nothing in it can add a setting to
+  the file the runtime reads. Trusting a
   source means trusting its publisher to pick sensible images; it doesn't
   give the publisher root.
 - **Old files can't come back.** Every file carries a serial and an expiry.
   A serial older than one already seen is refused, and an expired catalogue
   can't be installed from until it's re-signed.
 - **Offline first.** Nothing is fetched until the owner presses Check
-  CirrusStore. Built-in apps never need the network, and installed apps keep
+  for new apps. Built-in apps never need the network, and installed apps keep
   the definition they were installed from.
 - **The official signing key is kept offline** by the maintainers. A leaked
   or lost key is a security problem: report it as above. A release then

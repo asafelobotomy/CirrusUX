@@ -21,6 +21,18 @@ func checkInstall(a map[string]string, snap *snapshot.Snapshot) error {
 	if src := a["store"]; src != "" && src != store.BuiltIn && !store.ValidName(src) {
 		return fmt.Errorf("no source %q", src)
 	}
+	if err := checkOptions(a); err != nil {
+		return err
+	}
+	if snap != nil && slices.ContainsFunc(snap.Apps, func(x snapshot.App) bool { return x.ID == a["app"] }) {
+		return fmt.Errorf("%s is already installed", appName(a["app"]))
+	}
+	return nil
+}
+
+// checkOptions checks the shape of the owner's choices; what they may be is
+// the helper's to say, against the definition the server holds.
+func checkOptions(a map[string]string) error {
 	if len(a["options"]) > 4096 {
 		return fmt.Errorf("options too long")
 	}
@@ -29,10 +41,19 @@ func checkInstall(a map[string]string, snap *snapshot.Snapshot) error {
 			return fmt.Errorf("options: %v", err)
 		}
 	}
-	if snap != nil && slices.ContainsFunc(snap.Apps, func(x snapshot.App) bool { return x.ID == a["app"] }) {
-		return fmt.Errorf("%s is already installed", appName(a["app"]))
-	}
 	return nil
+}
+
+// checkConfigure checks a change of an installed app's settings: all of its
+// choices, as an install gives them.
+func checkConfigure(a map[string]string, snap *snapshot.Snapshot) error {
+	if err := checkInstalled(a, snap); err != nil {
+		return err
+	}
+	if a["options"] == "" {
+		return errors.New("no settings to change to")
+	}
+	return checkOptions(a)
 }
 
 // installApp picks the app an install names from the merged catalogue and,

@@ -87,6 +87,14 @@ func (d Docker) Down(ctx context.Context, appID, appDir string) error {
 	return d.Exec(ctx, nil, "docker", "compose", "-p", appID, "-f", file, "down")
 }
 
+func (d Docker) Stop(ctx context.Context, appID, appDir string) error {
+	file := filepath.Join(appDir, "compose.yml")
+	if _, err := os.Stat(file); err != nil {
+		return nil // never got that far
+	}
+	return d.Exec(ctx, nil, "docker", "compose", "-p", appID, "-f", file, "stop")
+}
+
 // Podman runs apps as Quadlet units: systemd starts them at boot and
 // restarts them, and `systemctl` stops them.
 type Podman struct {
@@ -145,6 +153,13 @@ func (p Podman) Down(ctx context.Context, appID, _ string) error {
 		return err
 	}
 	return p.systemctl(ctx, "daemon-reload")
+}
+
+func (p Podman) Stop(ctx context.Context, appID, _ string) error {
+	if _, err := os.Stat(p.unit(appID)); err != nil {
+		return nil
+	}
+	return p.systemctl(ctx, "stop", p.service(appID))
 }
 
 // CopyTree copies a folder, keeping owners, modes and times (cp -a).

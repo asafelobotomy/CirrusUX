@@ -9,6 +9,21 @@ import (
 	"testing"
 )
 
+func TestNewer(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"0.66.0", "0.64.2", true}, {"0.64.2", "0.66.0", false}, {"0.64.2", "0.64.2", false},
+		{"36.0.1-apache", "35.0.2-apache", true}, {"36.0.1-fpm", "35.0.2-apache", false},
+		{"4.0.20.3014-ls4", "4.0.20.3014-ls329", false}, {"latest", "1.0", false},
+	} {
+		if got := Newer(c.a, c.b); got != c.want {
+			t.Errorf("Newer(%q, %q) = %v", c.a, c.b, got)
+		}
+	}
+}
+
 func TestNewest(t *testing.T) {
 	cases := []struct {
 		pinned string
@@ -16,12 +31,19 @@ func TestNewest(t *testing.T) {
 		want   string
 	}{
 		{"0.64.2", []string{"0.64.1", "0.64.2", "0.65.0", "0.65.1", "latest", "0.66.0-rc1", "develop"}, "0.65.1"},
-		{"35.0.2-apache", []string{"35.0.3-apache", "36.0.0-fpm-alpine", "36.0.1-apache", "36.0.1", "36-apache"}, "36.0.1-apache"},
+		{"35.0.2-apache", []string{"35.0.3-apache", "36.0.0-fpm-alpine", "36.0.1-apache", "36.0.1", "36-apache"}, "35.0.3-apache"},
+		{"35.0.3-apache", []string{"35.0.3-apache", "36.0.0-fpm-alpine", "36.0.1-apache", "36.0.1", "36-apache"}, "36.0.1-apache"},
 		{"12.4.20261026-211555", []string{"12.4.20261026-211555", "12.4.20261102-080000", "12.5.20261110-090000", "12.5", "2026110213", "unstable"}, "12.5.20261110-090000"},
 		{"2026.10.4", []string{"2026.10.3", "2026.11.0b2", "2026.11.0", "2026.11", "dev"}, "2026.11.0"},
 		{"v0.9.1", []string{"v0.9.2", "0.9.3", "v0.10.0", "v0.10.1-beta"}, "v0.10.0"},
 		{"1.37.5", []string{"1.37.5-alpine", "1.37.6-alpine", "1.37.4"}, ""},
 		{"2.1.7", []string{"2.1.10", "2.1.9"}, "2.1.10"},
+		// One major version at a time: the rest of this one first, then the
+		// next one there is, never past it.
+		{"35.0.2-apache", []string{"37.0.1-apache", "36.0.4-apache", "35.0.9-apache", "36.0.1-apache"}, "35.0.9-apache"},
+		{"35.0.9-apache", []string{"37.0.1-apache", "36.0.4-apache", "35.0.9-apache", "36.0.1-apache"}, "36.0.4-apache"},
+		{"36.0.4-apache", []string{"37.0.1-apache", "36.0.4-apache", "38.0.0-apache"}, "37.0.1-apache"},
+		{"1.9.0", []string{"3.0.0", "3.1.0", "4.0.0"}, "3.1.0"},
 		{"latest", []string{"1.0"}, ""},
 		// LinuxServer restarts its build counter: ls329 came before ls4.
 		// Only a higher version is offered, never another build of this one.

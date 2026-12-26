@@ -9,6 +9,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Settings** on an installed app's page: change its ports, folders and
+  choices (such as "Allow new accounts"). The app restarts with them on the
+  same version and data, and goes back by itself if it doesn't start.
 - `cirrusux`, a command line tool for the whole panel except sign-in
   settings: status, apps, backups, power, logs and activity, `cirrusux do`
   for every other action, and `cirrusux api` for the rest. It signs in
@@ -32,7 +35,20 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   as `--password x`, logins in addresses (`https://name:password@host`),
   `curl -u name:password` and `mysql -ppassword`.
 
+### Security
+
+- App definitions are checked more strictly. Text must be one plain line,
+  and paths plain paths, so a signed definition can't add settings of its
+  own to the file the container runtime reads. Only someone holding a
+  signing key the server trusts could have used this. The official
+  catalogue never did.
+
 ### Changed
+
+- An app update stops the app while its settings and data are copied, so
+  the copy can be relied on. It is refused first if the disk has no room.
+- The update check offers one major version at a time, since some apps
+  (Nextcloud) can't skip one.
 
 - The panel's text is shorter and plainer: titles, buttons, descriptions,
   confirmations, errors, and the sign-in pages. The same thing has the same
@@ -45,6 +61,12 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- A newer app definition no longer fails to install over choices it has
+  dropped, asks for a folder it adds, checks the ports it adds, and never
+  moves an app back to an older version than the one it runs.
+- Apps no catalogue lists any more (an expired or removed catalogue) are
+  still checked for updates.
+- An installed app's page shows the ports and folders it really uses.
 - Git access tokens made while signed in with the home network password are
   deleted when that password is switched off. They used to work again once a
   new password was set, without showing in the owner's list, which now has

@@ -101,8 +101,12 @@ var actionSpecs = map[string]actionSpec{
 			if !catalogue.ValidPin(a["tag"], a["digest"]) {
 				return errBadPin
 			}
-			return nil
+			return checkOptions(a)
 		},
+	},
+	"app_configure": {
+		label: func(a map[string]string) string { return "Started changing " + appName(a["app"]) + "'s settings" },
+		check: checkConfigure,
 	},
 	"app_remove": {
 		label: func(a map[string]string) string {
@@ -278,6 +282,16 @@ func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapsh
 	if clean.Action == "app_install" {
 		if err := s.installApp(clean.Args); err != nil {
 			return nil, http.StatusBadRequest, err
+		}
+	}
+	if clean.Action == "app_configure" {
+		// Its undo goes back to the choices it runs with now.
+		for _, x := range snap.Apps {
+			if x.ID == clean.Args["app"] && x.Options != nil {
+				if b, err := json.Marshal(x.Options); err == nil {
+					c.Undo = &ActionReq{Action: "app_configure", Args: map[string]string{"app": x.ID, "options": string(b)}}
+				}
+			}
 		}
 	}
 	if clean.Action == "app_update" {

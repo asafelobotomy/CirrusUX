@@ -11,7 +11,7 @@ places:
 - **Third-party sources** that the server's owner chose to trust, each
   with its own key (below, "Hosting your own source").
 
-Nothing is fetched until the owner presses **Check CirrusStore**. The
+Nothing is fetched until the owner presses **Check for new apps**. The
 gateway then fetches each source's index and changed apps, checks every
 signature, and caches them. When an app is installed, the root helper on
 the server checks the signature again against keys only root can change,
@@ -27,6 +27,10 @@ no field for privileged mode, host networking, capabilities or arbitrary
 mounts, and a file with a field CirrusUX doesn't know is refused, so none
 can be slipped in. The same definition becomes a Podman Quadlet unit or a
 Docker compose file, depending on the server's runtime.
+
+Every piece of text (names, descriptions, notes, labels, choices) is one
+line of plain text: a line break or a control character is refused. Paths
+are plain too, as the tables below say.
 
 ## An example
 
@@ -142,7 +146,7 @@ Each:
 | Field | Required | What it is |
 |---|---|---|
 | `name` | yes | A unique lowercase word |
-| `path` | yes | Where it's mounted in the container: a clean, unique absolute path, not `/` |
+| `path` | yes | Where it's mounted in the container: a clean, unique absolute path, not `/`, of letters, digits and `. _ / @ + -` (no spaces, no `:`) |
 | `kind` | yes | `config`, `data`, `cache` or `media` (below) |
 | `writable` | no | Media only: mount it read-write. Without it, media is read-only |
 | `label` | no | Media only: what the owner is asked for, e.g. "Music folder" |
@@ -161,9 +165,10 @@ which must already exist; a writable one must belong to the apps' user
 
 ## Devices
 
-Optional. Only these paths (or ones under them) are allowed: `/dev/dri`
-(graphics, for video transcoding), `/dev/ttyUSB`, `/dev/ttyACM` (USB
-radios and serial devices) and `/dev/snd` (sound).
+Optional. Only these are allowed: `/dev/dri` (graphics, for video
+transcoding) and `/dev/snd` (sound), or a path under either, and numbered
+USB serial ports, `/dev/ttyUSB0` or `/dev/ttyACM0` (USB radios and serial
+devices).
 
 | Field | Required | What it is |
 |---|---|---|
@@ -188,12 +193,17 @@ There is no free-text variable, and no field for secrets: an app that
 needs an admin password should ask for it on its first visit (say so in
 `notes`).
 
+The owner picks from `choices` when installing, and can change the pick
+later: **Settings** on the installed app's page restarts it with the new
+choices, ports and folders, on the same version and data. So a choice such
+as "Allow new accounts" can be open for the first visit and closed after.
+
 ## Running it
 
 | Field | What it is |
 |---|---|
 | `runAsUser` | `true` runs the container as the apps' own user instead of the image's default. Use it for images that run as any user; images that take `PUID`/`PGID` use those instead |
-| `check` | How an install or update knows the app is up: `{"port": "<port name>", "path": "/health"}`, an HTTP GET that must answer. Without it, the container running is enough. An update whose check fails is rolled back by itself, so give one wherever the app has a health or status URL |
+| `check` | How an install or update knows the app is up: `{"port": "<port name>", "path": "/health"}`, an HTTP GET that must answer (a plain path: letters, digits and `. _ ~ / ? = & % @ + -`). Without it, the container running is enough. An update whose check fails is rolled back by itself, so give one wherever the app has a health or status URL |
 
 Every container restarts unless stopped, and carries the labels
 `io.cirrusux.app` and `io.cirrusux.version`.
@@ -256,7 +266,22 @@ definition (backed up first, and rolled back if its check fails), and the
 server records which source, serial and definition it runs. Updates,
 rollback and removal use that recorded definition, so an app keeps working
 when its source drops it or goes away. Tag-only updates from the registry
-still appear as before.
+still appear as before, also for an app no catalogue lists any more.
+
+A newer definition keeps the owner's choices that it still has, and drops
+the rest. If it adds a folder to choose, the update asks for it. If the
+app already runs a later version than the definition pins (taken from the
+registry), that version stays: an update never goes back.
+
+### Updates
+
+The update check offers one major version at a time: the newest release
+of the major version installed, then the newest of the next one. Some
+apps refuse to start on data from two major versions back.
+
+An update stops the app, copies its settings and data aside, and starts
+the new version. It is refused beforehand if the disk has no room for the
+copy.
 
 The index has its own serial, one up each time it's rebuilt.
 
@@ -323,7 +348,7 @@ digits and `-`; `cirrusstore` and `built-in` are taken).
 To check it first, open **Add a source** in the Store's Sources card and
 give the catalogue's URL and `friends.pub` (the whole line, or just its last
 field). The gateway fetches the catalogue once and checks every file
-against that key, as Check CirrusStore would. It lists the apps it offers,
+against that key, as **Check for new apps** would. It lists the apps it offers,
 marks any that would be left out (a bad signature, a definition CirrusUX
 refuses, such as one asking for privileged mode or host networking) or that
 clash with an app id you already have, and shows the key's fingerprint and
@@ -360,14 +385,10 @@ maintainers, and only the public half is ever in the code. With no key in that f
 official source is listed but never fetched. `STORE_OFFICIAL=no` leaves
 it out altogether.
 
-To move the built-in apps into the official catalogue:
-
-```bash
-make store-site KEY=/path/to/offline/cirrusstore.key OUT=site
-```
-
-which runs `cirrusstore sign` on `internal/catalogue/apps/*.json` and then
-`cirrusstore index`. Publish `site/` to the catalogue's repository.
+The official catalogue is made in its own repository,
+`asafelobotomy/cirrusstore`: its `defs/` are signed into `site/` with
+`scripts/sign.sh` and published with `scripts/publish-site.sh`. It holds
+the built-in apps and more.
 
 The built-in definitions stay in the binaries as the offline fallback. An
 official definition with the same id replaces the built-in one once the

@@ -4,12 +4,13 @@
 package snapshot
 
 import (
-	"cirrusux/internal/access"
-	"cirrusux/internal/netinfo"
 	"time"
 
+	"cirrusux/internal/access"
+	"cirrusux/internal/catalogue"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/hostsetup"
+	"cirrusux/internal/netinfo"
 	"cirrusux/internal/osupdate"
 	"cirrusux/internal/selfupgrade"
 	"cirrusux/internal/storage"
@@ -153,6 +154,12 @@ type App struct {
 	MainPort  int       `json:"mainPort"`
 	HTTPS     bool      `json:"https,omitempty"`
 	Installed time.Time `json:"installed"`
+	// Image is the image its recorded definition names, so updates can be
+	// looked for when no catalogue lists the app any more.
+	Image string `json:"image,omitempty"`
+	// Options are the owner's choices it runs with; Change settings starts
+	// from them.
+	Options *catalogue.Options `json:"options,omitempty"`
 }
 
 // Job is an app-store install or removal, running or recent.

@@ -12,7 +12,7 @@
   import { agentCan, live, needsAgent } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
   import { checkOS, confirmOSUpgrade, confirmUpdate } from '../lib/state/actions';
-  import { checkUpdates, findApp, installedApp, loadCatalogue, loadUpdates, runningJob, store } from '../lib/state/store.svelte';
+  import { checkUpdates, findApp, loadCatalogue, loadUpdates, runningJob, store, updatable } from '../lib/state/store.svelte';
   import { needsMessage, sourceLabel } from '../lib/catalogue';
   import { fmtAgo, fmtDayTime } from '../lib/time.svelte';
   import { countWords } from '../lib/git/people';
@@ -67,7 +67,7 @@
       {:else}
         <ul class="c-list">
           {#each rows as { a, u } (a.id)}
-            {@const cat = installedApp(a.id)}
+            {@const cat = updatable(a)}
             {@const next = u?.definition && u.source ? findApp(a.id, u.source) : undefined}
             {@const Icon = (cat && (Icons as unknown as Record<string, Component>)[cat.icon]) || Icons.Package}
             <li>
