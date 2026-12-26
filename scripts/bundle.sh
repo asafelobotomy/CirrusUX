@@ -23,7 +23,7 @@ mkdir -p "$dir/bin" "$dir/docs"
 GOOS=linux GOARCH="$arch" make --no-print-directory build-go BIN="$dir/bin" >/dev/null
 rm -f "$dir/bin/cirrusstore" # for catalogue publishers, not servers
 
-cp -r deploy "$dir/"
+cp -R deploy "$dir/"
 rm -rf "$dir/deploy/host/tests" "$dir/deploy/dev" "$dir/deploy/profiles"
 cp install.sh README.md LICENSE CHANGELOG.md VERSION "$dir/"
 cp docs/INSTALL.md docs/CONFIG.md docs/APPS.md docs/GIT.md "$dir/docs/"
