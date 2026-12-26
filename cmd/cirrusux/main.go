@@ -70,6 +70,12 @@ func init() {
 		{"awake", "30|120|forever|off", "Keep the server awake, in minutes", nil, awake},
 		{"logs", "NAME", "Show an app's recent log", []string{"lines"}, logs},
 		{"activity", "", "Show what was changed lately", []string{"limit"}, activity},
+		{"repos", "[create NAME|clone NAME [FOLDER]]", "List the Git repositories, make one or clone one", nil, repos},
+		{"pr", "[create|show N|merge N|close N|reopen N|comment N TEXT]", "Pull requests", []string{"repo", "all", "title", "body", "base", "head", "method", "after-builds"}, pr},
+		{"builds", "[run|show|log|again|cancel|files] [BUILD]", "Builds; without BUILD, the newest", []string{"repo", "all", "ref", "pipeline", "wait", "follow", "output"}, builds},
+		{"releases", "[create|show|upload|download|publish|delete] TAG [FILE…]", "Releases and their files", []string{"repo", "ref", "title", "notes", "draft", "output"}, releases},
+		{"secrets", "[set NAME|remove NAME]", "Values a repository's builds can use", []string{"repo"}, secrets},
+		{"git", "setup|remove", "Let git sign in with this tool", nil, git},
 		{"actions", "[ACTION]", "List every action, or explain one", nil, actions},
 		{"do", "ACTION [NAME=VALUE…]", "Take any action by name", nil, do},
 		{"api", "[METHOD] PATH", "Call any of the panel's addresses", []string{"data"}, apiCall},
@@ -127,6 +133,9 @@ func (t *tool) run(args []string) error {
 			return usagef("say what to do")
 		}
 	}
+	if rest[0] == "git-credential" {
+		return gitCredential(t, rest[1:]) // git runs this, not a person
+	}
 	i := slices.IndexFunc(commands, func(c command) bool { return c.name == rest[0] })
 	if i < 0 {
 		return usagef("there is no command %q. cirrusux help lists them", rest[0])
@@ -150,7 +159,11 @@ func (t *tool) run(args []string) error {
 func (t *tool) help() {
 	fmt.Fprint(t.out, "cirrusux: your CirrusUX server from the command line\n\n")
 	for _, c := range commands {
-		fmt.Fprintf(t.out, "  %-34s %s\n", c.name+" "+c.args, c.about)
+		use := c.name + " " + c.args
+		if len(use) > 36 {
+			use = c.name + " …"
+		}
+		fmt.Fprintf(t.out, "  %-37s %s\n", use, c.about)
 	}
 	fmt.Fprint(t.out, "\ncirrusux help COMMAND says more. The guide is docs/CLI.md.\n")
 }
@@ -166,24 +179,39 @@ func (f flags) on(name string) bool { return f[name] != "" }
 var everyFlag = []string{"json", "yes", "confirm", "no-input", "server", "help"}
 
 var flagAbout = map[string]string{
-	"json":        "Print JSON, for scripts",
-	"yes":         "Don't ask before a change",
-	"confirm":     "Confirm a change that can't be undone, by its name",
-	"no-input":    "Never ask anything: fail instead",
-	"server":      "Use this server instead of the usual one",
-	"help":        "Explain the command",
-	"version":     "Show the version",
-	"name":        "What to call this computer in the panel",
-	"key":         "Read a key made in the panel from standard input",
-	"fingerprint": "Accept the certificate with this fingerprint",
-	"wait":        "Wait until it is finished",
-	"lines":       "How many lines, up to 1000",
-	"limit":       "How many entries, up to 1000",
-	"data":        "Send this file, or - for standard input",
+	"json":         "Print JSON, for scripts",
+	"yes":          "Don't ask before a change",
+	"confirm":      "Confirm a change that can't be undone, by its name",
+	"no-input":     "Never ask anything: fail instead",
+	"server":       "Use this server instead of the usual one",
+	"help":         "Explain the command",
+	"version":      "Show the version",
+	"name":         "What to call this computer in the panel",
+	"key":          "Read a key made in the panel from standard input",
+	"fingerprint":  "Accept the certificate with this fingerprint",
+	"wait":         "Wait until it is finished",
+	"lines":        "How many lines, up to 1000",
+	"limit":        "How many entries, up to 1000",
+	"data":         "Send this file, or - for standard input",
+	"repo":         "The repository, instead of the one this folder is a clone of",
+	"all":          "Show closed pull requests, or every repository's builds",
+	"title":        "Its title",
+	"body":         "What it is about",
+	"base":         "The branch it goes into, instead of the default one",
+	"head":         "The branch it brings, instead of the one checked out",
+	"method":       "How to merge: merge, squash or forward",
+	"after-builds": "Merge once its builds have passed",
+	"ref":          "The branch, tag or commit, instead of the default branch",
+	"pipeline":     "Run .cirrus/NAME.yml instead of .cirrus/build.yml",
+	"follow":       "Go on showing it until the build ends",
+	"output":       "Save it as this file, or - for standard output",
+	"notes":        "Take the notes from this file, or - for standard input",
+	"draft":        "Make a draft, which only you see",
 }
 
 // flagTakes are the flags with a value, and what stands for it in the help.
-var flagTakes = map[string]string{"confirm": "NAME", "server": "NAME", "name": "NAME", "fingerprint": "SHA256", "lines": "N", "limit": "N", "data": "FILE"}
+var flagTakes = map[string]string{"confirm": "NAME", "server": "NAME", "name": "NAME", "fingerprint": "SHA256", "lines": "N", "limit": "N", "data": "FILE",
+	"repo": "NAME", "title": "TEXT", "body": "TEXT", "base": "BRANCH", "head": "BRANCH", "method": "HOW", "ref": "REF", "pipeline": "NAME", "output": "FILE", "notes": "FILE"}
 
 func flagForm(name string) string {
 	if v := flagTakes[name]; v != "" {

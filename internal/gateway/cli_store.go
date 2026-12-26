@@ -47,10 +47,12 @@ type cliStore struct {
 	// them too.
 	going map[string]map[int]func()
 	next  int
+	// passes are git's, by the hash of their secret (cli_git.go).
+	passes map[string]gitPass
 }
 
 func openCLI(path string) *cliStore {
-	st := &cliStore{path: path, now: time.Now, going: map[string]map[int]func(){}}
+	st := &cliStore{path: path, now: time.Now, going: map[string]map[int]func(){}, passes: map[string]gitPass{}}
 	if err := readFileJSON(path, &st.keys); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Error("command line keys: not readable, so none works; the file is left as it is", "err", err)
 		st.keys, st.broken = nil, err

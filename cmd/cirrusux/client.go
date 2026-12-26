@@ -78,6 +78,23 @@ func fingerprint(c tls.ConnectionState) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// certificate is the one the server shows, once it was found right.
+func (c *client) certificate() ([]byte, error) {
+	r, err := http.NewRequest("HEAD", c.URL+"/cli/", nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.http.Do(r)
+	if err != nil {
+		return nil, reachError(err)
+	}
+	defer res.Body.Close()
+	if res.TLS == nil || len(res.TLS.PeerCertificates) == 0 {
+		return nil, errors.New("the server showed no certificate")
+	}
+	return res.TLS.PeerCertificates[0].Raw, nil
+}
+
 // plainHex is a fingerprint without the colons it is shown with.
 func plainHex(s string) string { return strings.ToLower(strings.ReplaceAll(s, ":", "")) }
 

@@ -226,7 +226,7 @@ func (s *Server) gitTokenCreate(w http.ResponseWriter, r *http.Request) {
 	if tok.Expires != nil {
 		what += ", until " + tok.Expires.Format("2 January 2006")
 	}
-	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: what + ")"})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: what + ")" + via(r.Context())})
 	writeJSONStatus(w, http.StatusCreated, map[string]any{"token": tok, "secret": secret})
 }
 
@@ -236,6 +236,6 @@ func (s *Server) gitTokenRevoke(w http.ResponseWriter, r *http.Request) {
 		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: `Revoked Git access token "` + tok.Name + `"`})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: `Revoked Git access token "` + tok.Name + `"` + via(r.Context())})
 	w.WriteHeader(http.StatusNoContent)
 }

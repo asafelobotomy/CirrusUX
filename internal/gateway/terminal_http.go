@@ -82,7 +82,7 @@ func (s *Server) terminalOpen(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
-	s.record(AuditEntry{Who: sess.owner, What: fmt.Sprintf("Opened %s to %s as %s", kindName(sess.kind), s.serverName(), sess.user)})
+	s.record(AuditEntry{Who: sess.owner, What: fmt.Sprintf("Opened %s to %s as %s", kindName(sess.kind), s.serverName(), sess.user) + via(r.Context())})
 	writeJSONStatus(w, http.StatusCreated, map[string]string{"id": sess.id})
 }
 

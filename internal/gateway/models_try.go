@@ -180,7 +180,7 @@ func (s *Server) pullModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conn := conns[i]
-	s.record(AuditEntry{Who: userOf(r), What: "Started downloading the model " + body.Model + " to " + conn.Name})
+	s.record(AuditEntry{Who: userOf(r), What: "Started downloading the model " + body.Model + " to " + conn.Name + via(r.Context())})
 	out := startSSE(w)
 	err := s.clientOf(conn, body.Model).OllamaPull(r.Context(), body.Model, func(p assistant.PullProgress) { out.send("progress", p) })
 	if err != nil {
@@ -198,6 +198,6 @@ func (s *Server) pullModel(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Downloaded the model " + body.Model + " to " + conn.Name})
+	s.record(AuditEntry{Who: userOf(r), What: "Downloaded the model " + body.Model + " to " + conn.Name + via(r.Context())})
 	out.send("done", map[string]string{"model": body.Model})
 }

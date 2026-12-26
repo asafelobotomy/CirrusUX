@@ -235,7 +235,7 @@ func (s *Server) dispatchBuilds() {
 			return nil
 		})
 		if run != nil {
-			s.queueBuild(run)
+			s.queueBuild(run, "")
 		}
 	}
 }
