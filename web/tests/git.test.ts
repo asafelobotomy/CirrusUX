@@ -226,13 +226,13 @@ test('pull request words', () => {
 
   assert.equal(standing({ ahead: 2, behind: 0 }, 'main', 'work'), 'work has 2 commits that main lacks.');
   assert.equal(standing({ ahead: 1, behind: 1 }, 'main', 'work'), 'work has 1 commit that main lacks. main has 1 commit that work lacks.');
-  assert.match(standing({ ahead: 0, behind: 4 }, 'main', 'work'), /nothing to merge/);
+  assert.match(standing({ ahead: 0, behind: 4 }, 'main', 'work'), /nothing new for main/);
 
   assert.equal(openProblem('Add two', '', 'main', 'work'), '');
   assert.match(openProblem('Add two', '', 'main', 'main'), /different/);
   assert.match(openProblem('  ', '', 'main', 'work'), /title/);
   assert.match(openProblem('x'.repeat(MAX_TITLE + 1), '', 'main', 'work'), /200/);
-  assert.match(openProblem('x', 'é'.repeat(40_000), 'main', 'work'), /too long/);
+  assert.match(openProblem('x', 'é'.repeat(40_000), 'main', 'work'), /64 KB/);
   assert.match(openProblem('x', '', 'main', ''), /Pick/);
 
   assert.equal(mergeCommands({ base: 'main', head: 'work' }, 'homeserver'),
@@ -248,10 +248,10 @@ test('the ways to merge on offer', () => {
   assert.deepEqual(mergeWays({ clean: false, forward: false, clashes: [], oldGit: true }), []);
 
   assert.equal(mergeBlock({ clean: true, forward: false, clashes: [] }, 'main', 'work'), '');
-  assert.match(mergeBlock({ clean: false, forward: false, clashes: ['a.txt'] }, 'main', 'work'), /the same file,/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: ['a.txt'] }, 'main', 'work'), /the same file\./);
   assert.match(mergeBlock({ clean: false, forward: false, clashes: ['a', 'b'] }, 'main', 'work'), /the same 2 files/);
   assert.match(mergeBlock({ clean: false, forward: false, clashes: [] }, 'main', 'work'), /share no history/);
-  assert.match(mergeBlock({ clean: false, forward: false, clashes: [], oldGit: true }, 'main', 'work'), /older than 2\.38/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: [], oldGit: true }, 'main', 'work'), /2\.38 or newer/);
   assert.equal(mergeBlock({ clean: true, forward: true, clashes: [], oldGit: true }, 'main', 'work'), '');
   assert.equal(settleCommands({ base: 'main', head: 'work' }, 'homeserver').split('\n')[2], 'git merge homeserver/main');
 });

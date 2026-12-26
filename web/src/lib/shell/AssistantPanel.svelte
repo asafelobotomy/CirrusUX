@@ -54,7 +54,7 @@
   <aside class="panel" role={modal ? 'dialog' : 'complementary'} aria-modal={modal ? 'true' : undefined} transition:fly={{ x: 40, duration: 220 }} aria-label="Assistant">
     <header>
       <h2 class="title"><Sparkles size={17} />{mode.assistant.name}</h2>
-      <a class="full" href="#/chat" onclick={() => (ui.assistantOpen = false)}>Open the chat page</a>
+      <a class="full" href="#/chat" onclick={() => (ui.assistantOpen = false)}>Open chat</a>
       <Button variant="ghost" size="sm" aria-label="Close {mode.assistant.name}" onclick={() => (ui.assistantOpen = false)}>{#snippet icon()}<X />{/snippet}</Button>
     </header>
 
@@ -63,7 +63,7 @@
         <div class="intro">
           <IconTile size={44}><Sparkles /></IconTile>
           <h3>Ask about {mode.server}</h3>
-          <p class="muted">It reads the panel's last report{sleeps() ? ", so asking doesn't wake the server" : ''}. It can suggest something to do, and nothing runs until you confirm it.</p>
+          <p class="muted">Answers come from the last report{sleeps() ? ", so asking doesn't wake the server" : ''}. Nothing runs until you confirm it.</p>
           <div class="sugg">
             {#each starters as s}<button onclick={() => submit(s)}>{s}</button>{/each}
           </div>
@@ -75,14 +75,14 @@
           {#if m.role === 'assistant' && (m.tools?.length || m.cached)}
             <div class="meta">
               {#if m.tools?.length}<span class="c-eyebrow">Looked at</span>{#each m.tools as t}<Badge>{toolName(t)}</Badge>{/each}{/if}
-              {#if m.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}Last report, server not woken</Badge>{/if}
+              {#if m.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}From the last report</Badge>{/if}
             </div>
           {/if}
           {#if m.proposal}
             <div class="prop">
               <strong>{m.proposal.label}</strong>
               <div class="c-row">
-                <Button size="sm" variant="primary" onclick={() => m.proposal?.run()}>Review and confirm…</Button>
+                <Button size="sm" variant="primary" onclick={() => m.proposal?.run()}>Review…</Button>
                 <Button size="sm" variant="ghost" onclick={() => (m.proposal = undefined)}>Not now</Button>
               </div>
             </div>
@@ -96,7 +96,7 @@
       <input bind:this={input} bind:value={q} placeholder="Ask about {mode.server}" aria-label="Ask about {mode.server}" />
       <button class="send" aria-label="Send" type="submit" disabled={!q.trim() || chat.thinking}><CornerDownLeft size={16} /></button>
     </form>
-    <p class="policy">A quick question about {mode.server}: everything sent is masked, and nothing here is saved. Anything that changes the server comes back to you to confirm. For longer or general conversations, use the chat page.</p>
+    <p class="policy">Everything sent is masked. Nothing here is saved.</p>
   </aside>
 {/if}
 

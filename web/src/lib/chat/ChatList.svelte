@@ -34,33 +34,33 @@
 </script>
 
 <div class="list">
-  <Button variant="primary" onclick={() => open('')}>{#snippet icon()}<Plus />{/snippet}New conversation</Button>
-  {#if chats.list.length > 6}<input class="c-input" type="search" bind:value={find} placeholder="Find a conversation" aria-label="Find a conversation" />{/if}
+  <Button variant="primary" onclick={() => open('')}>{#snippet icon()}<Plus />{/snippet}New chat</Button>
+  {#if chats.list.length > 6}<input class="c-input" type="search" bind:value={find} placeholder="Search chats" aria-label="Search chats" />{/if}
   <ul>
     {#each shown as c (c.id)}
       <li class:on={chats.current?.id === c.id}>
         <a href="#/chat/{c.id}" onclick={() => onpick?.()} aria-current={chats.current?.id === c.id ? 'page' : undefined}>
-          <span class="c-trim">{c.title || 'New conversation'}</span>
+          <span class="c-trim">{c.title || 'New chat'}</span>
           <small>{fmtAgo(new Date(c.updated))}</small>
         </a>
-        <Menu label="More for {c.title || 'this conversation'}" items={[
+        <Menu label="More for {c.title || 'this chat'}" items={[
           { label: 'Rename', icon: Pencil, run: () => (renaming = { id: c.id, title: c.title }) },
           { label: 'Delete…', icon: Trash2, danger: true, run: () => (removing = { id: c.id, title: c.title }) },
         ]} />
       </li>
     {:else}
-      <li class="none">{chats.list.length ? 'Nothing by that name.' : 'Conversations you have are kept here, on the gateway, for you alone.'}</li>
+      <li class="none">{chats.list.length ? 'Nothing by that name.' : 'Chats are saved here, on the gateway, only for you.'}</li>
     {/each}
   </ul>
-  {#if chats.list.length > 1}<button class="c-link all" onclick={() => (removing = 'all')}>Delete all conversations…</button>{/if}
+  {#if chats.list.length > 1}<button class="c-link all" onclick={() => (removing = 'all')}>Delete all…</button>{/if}
 </div>
 
-<Dialog bind:open={() => !!renaming, (v) => { if (!v) renaming = null; }} label="Rename the conversation">
+<Dialog bind:open={() => !!renaming, (v) => { if (!v) renaming = null; }} label="Rename chat">
   {#if renaming}
     <form class="c-stack" onsubmit={rename}>
-      <h2>Rename the conversation</h2>
+      <h2>Rename chat</h2>
       <!-- svelte-ignore a11y_autofocus -->
-      <input class="c-input" bind:value={renaming.title} maxlength="80" aria-label="Its name" autofocus />
+      <input class="c-input" bind:value={renaming.title} maxlength="80" aria-label="Name" autofocus />
       <div class="c-row end"><Button variant="ghost" type="button" onclick={() => (renaming = null)}>Cancel</Button><Button variant="primary" type="submit" disabled={!renaming.title.trim()}>Rename</Button></div>
     </form>
   {/if}
@@ -69,9 +69,9 @@
 <Dialog bind:open={() => !!removing, (v) => { if (!v) removing = null; }} label="Delete" danger>
   {#if removing}
     <div class="c-stack">
-      <h2>{removing === 'all' ? `Delete all ${chats.list.length} conversations?` : `Delete “${removing.title || 'this conversation'}”?`}</h2>
-      <p class="muted">{removing === 'all' ? 'They are' : 'It is'} removed from the gateway for good. This can't be undone.</p>
-      <div class="c-row end"><Button variant="ghost" onclick={() => (removing = null)}>Keep</Button><Button variant="danger" onclick={remove}>Delete</Button></div>
+      <h2>{removing === 'all' ? `Delete all ${chats.list.length} chats?` : `Delete “${removing.title || 'this chat'}”?`}</h2>
+      <p class="muted">This can't be undone.</p>
+      <div class="c-row end"><Button variant="ghost" onclick={() => (removing = null)}>Cancel</Button><Button variant="danger" onclick={remove}>Delete</Button></div>
     </div>
   {/if}
 </Dialog>

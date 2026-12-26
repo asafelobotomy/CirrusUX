@@ -75,18 +75,18 @@ const n = (count: number, one: string, many = one + 's') => `${count.toLocaleStr
 
 /** "2 commits that main lacks. main has 1 commit that work lacks." */
 export function standing(c: Pick<Comparison, 'ahead' | 'behind'>, base: string, head: string): string {
-  if (c.ahead === 0) return `${head} has no commits that ${base} lacks, so there is nothing to merge.`;
+  if (c.ahead === 0) return `${head} has nothing new for ${base}.`;
   const first = `${head} has ${n(c.ahead, 'commit')} that ${base} lacks.`;
   return c.behind === 0 ? first : `${first} ${base} has ${n(c.behind, 'commit')} that ${head} lacks.`;
 }
 
 /** Why a pull request can't be opened from what was typed, or ''. */
 export function openProblem(title: string, body: string, base: string, head: string): string {
-  if (!head || !base) return 'Pick the two branches.';
+  if (!head || !base) return 'Pick two branches.';
   if (head === base) return 'Pick two different branches.';
-  if (!title.trim()) return 'Give it a title.';
+  if (!title.trim()) return 'Enter a title.';
   if ([...title.trim()].length > MAX_TITLE) return `A title can be up to ${MAX_TITLE} characters.`;
-  if (new TextEncoder().encode(body).length > MAX_BODY) return 'The description is too long: keep it under 64 KB.';
+  if (new TextEncoder().encode(body).length > MAX_BODY) return 'The description can be up to 64 KB.';
   return '';
 }
 
@@ -95,9 +95,9 @@ export const mergeCommands = (p: Pick<Pull, 'base' | 'head'>, remote: string): s
   [`git fetch ${remote}`, `git checkout ${p.base}`, `git merge ${remote}/${p.head}`, `git push ${remote} ${p.base}`].join('\n');
 
 export const MERGE_WAYS: { value: MergeMethod; label: string; lands: string }[] = [
-  { value: 'merge', label: 'Merge commit', lands: "The branch's commits, plus one commit that joins them." },
-  { value: 'squash', label: 'Squash', lands: 'One new commit that holds all the changes.' },
-  { value: 'forward', label: 'Move forward', lands: "The branch's own commits and nothing new." },
+  { value: 'merge', label: 'Merge commit', lands: "Keeps every commit, plus one that joins them." },
+  { value: 'squash', label: 'Squash', lands: 'Puts all changes in one new commit.' },
+  { value: 'forward', label: 'Move forward', lands: "Keeps every commit and adds none." },
 ];
 
 /** The ways on offer: moving forward only while the target has nothing new, and only that on an old git. */
@@ -108,10 +108,10 @@ export function mergeWays(c: MergeCheck): MergeMethod[] {
 
 /** Why it can't be merged here as it stands, or ''. */
 export function mergeBlock(c: MergeCheck, base: string, head: string): string {
-  if (c.oldGit && !c.forward) return `git on the gateway is older than 2.38, so the panel can only move ${base} forward, and ${base} has commits that ${head} lacks.`;
+  if (c.oldGit && !c.forward) return `${base} has commits that ${head} lacks. Merging them needs git 2.38 or newer on the gateway.`;
   if (c.clean || c.oldGit) return '';
-  if (c.clashes.length === 0) return `${head} and ${base} share no history, so they can't be merged here.`;
-  return `${head} and ${base} both changed ${c.clashes.length === 1 ? 'the same file' : `the same ${c.clashes.length} files`}, so one of you has to settle it.`;
+  if (c.clashes.length === 0) return `${head} and ${base} share no history, so they can't be merged.`;
+  return `${head} and ${base} both changed ${c.clashes.length === 1 ? 'the same file' : `the same ${c.clashes.length} files`}.`;
 }
 
 /** The commands that settle a clash on a computer. */

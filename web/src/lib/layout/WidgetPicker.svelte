@@ -17,9 +17,9 @@
   }
 </script>
 
-<Dialog bind:open label="Add a widget" wide>
-  <h2>Add a widget</h2>
-  <p class="muted sub">Adds to the {ui.boardDevice} layout of this board. Drag it into place afterwards.</p>
+<Dialog bind:open label="Add widget" wide>
+  <h2>Add widget</h2>
+  <p class="muted sub">Added to the {ui.boardDevice} layout. Drag it into place after.</p>
   <ul>
     {#each Object.entries(WIDGETS).filter(([type]) => usable(type)) as [type, m]}
       {@const Icon = m.icon}

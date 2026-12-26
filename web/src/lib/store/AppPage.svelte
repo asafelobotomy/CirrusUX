@@ -12,7 +12,7 @@
   import Toggle from '../components/Toggle.svelte';
   import JobList from './JobList.svelte';
   import * as Icons from '../icons';
-  import { api, can, mode, sleeps } from '../api.svelte';
+  import { api, can, mode } from '../api.svelte';
   import { appKey, BUILT_IN, cleanOptions, defaultOptions, needsMessage, sourceLabel, type AppOptions } from '../catalogue';
   import { findApp, isInstalled, runningJob, store } from '../state/store.svelte';
   import { agentCan, needsAgent, UPDATE_HINT } from '../state/live.svelte';
@@ -72,7 +72,7 @@
     if (app.needsVersion) return needsMessage(app.needsVersion);
     if (!agentCan('app_install')) return needsAgent('app_install') ?? UPDATE_HINT;
     if (job) return `${job.action === 'install' ? 'Installing' : 'Removing'}…`;
-    if (mode.live && !awake) return `${mode.server} is asleep: wake it first`;
+    if (mode.live && !awake) return `${mode.server} is asleep. Wake it first`;
     if (mode.live && (previewing || !preview)) return 'Checking…';
     if (preview?.error) return 'Fix the choices above first';
     return '';
@@ -91,7 +91,7 @@
 </script>
 
 {#if !app}
-  <PageHead title={store.catalogue.length ? 'No such app' : 'Loading the catalogue…'} lede={store.catalogue.length ? "No catalogue this server trusts has it. It may have been taken out, or renamed." : undefined} />
+  <PageHead title={store.catalogue.length ? 'No such app' : 'Loading…'} lede={store.catalogue.length ? "It may have been removed or renamed." : undefined} />
 {:else}
   <div class="c-page">
     <PageHead title={app.name} lede={app.description} />
@@ -101,7 +101,7 @@
       <div class="c-stack">
         {#if app.notes}<Card title="Good to know"><p class="muted">{app.notes}</p></Card>{/if}
 
-        <Card title={installed ? 'What it uses' : 'What installing changes'} subtitle={installed ? undefined : 'You see this again, with the exact file it writes, before anything happens.'}>
+        <Card title={installed ? 'What it uses' : 'What changes'} subtitle={installed ? undefined : 'You confirm this before it installs.'}>
           <ol>
             <li><div class="c-item"><span>{installed ? 'Its image' : 'Downloads the image'}</span><span><code>{app.image}:{rec?.tag ?? app.tag}</code>, pinned by its digest.</span></div></li>
             {#if own.length}<li><div class="c-item"><span>{installed ? 'Its folder' : 'Creates its folder'}</span><span><code>{appsDir}/{app.id}</code>, for its {own.map((v) => ({ config: 'settings', cache: 'cache', data: 'data', media: '' })[v.kind]).filter((v, i, l) => l.indexOf(v) === i).join(' and ')}.</span></div></li>{/if}
@@ -109,35 +109,35 @@
               <li><div class="c-item"><span>{installed ? 'Uses' : 'Gives it'} the {(v.label ?? v.name).toLowerCase()}, {v.writable ? 'to read and change' : 'read-only'}</span><span>{#if !installed}<code>{options.media?.[v.name]}</code>.{' '}{/if}{v.writable ? 'It can add, change and delete files there.' : "It can't change or delete them."}</span></div></li>
             {/each}
             {#each app.ports as p}
-              <li><div class="c-item"><span>{installed ? 'Its port' : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. CirrusUX doesn't open it to the internet.</span></div></li>
+              <li><div class="c-item"><span>{installed ? 'Its port' : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. Not open to the internet.</span></div></li>
             {/each}
             {#each fixedDevices as d}<li><div class="c-item"><span>{d.why}</span><span><code>{d.path}</code>{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}</span></div></li>{/each}
           </ol>
         </Card>
 
         {#if !installed && may && !app.unavailable && !app.needsVersion}
-          <Card title="Your choices" subtitle="What it suggests fits most servers.">
+          <Card title="Your choices" subtitle="The defaults fit most servers.">
             <div class="c-grid" style:--min="240px">
               {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} /></label>{/each}
               {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'}</small></label>{/each}
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
             {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}
-            {#if !mode.live}<p class="c-small faint">Sample data: the real panel shows here the exact file it writes, made with the server's own settings.</p>
+            {#if !mode.live}<p class="c-small faint">Sample data. The real panel shows the exact file here.</p>
             {:else if preview?.error}<p class="c-note c-bad" role="alert"><Icons.TriangleAlert />{preview.error}</p>
             {:else if preview?.file}
               {#each preview.warnings ?? [] as w}<p class="c-note c-warn"><Icons.TriangleAlert />{w}</p>{/each}
-              <details><summary>What it writes: <code>{preview.file}</code></summary><pre class="c-pre" style:--max="280px">{preview.content}</pre></details>
+              <details><summary>Writes: <code>{preview.file}</code></summary><pre class="c-pre" style:--max="280px">{preview.content}</pre></details>
             {:else}<p class="c-small faint">Checking with {mode.server}…</p>{/if}
           </Card>
         {/if}
 
-        <Card title="It can't" subtitle="Limits every app from CirrusStore runs under, whatever it asks for.">
+        <Card title="It can't" info="These limits apply to every app from CirrusStore.">
           <ul class="cant">
             <li><Icons.ShieldCheck size={16} />Use {mode.server}'s network directly</li>
             <li><Icons.ShieldCheck size={16} />Have extra privileges on {mode.server}</li>
             <li><Icons.ShieldCheck size={16} />Read other apps' folders</li>
-            <li><Icons.ShieldCheck size={16} />Change version without you</li>
+            <li><Icons.ShieldCheck size={16} />Update without you</li>
           </ul>
         </Card>
       </div>
@@ -149,10 +149,10 @@
           {#if installed}
             {#if openUrl}<a class="big" href={openUrl} target="_blank" rel="noopener noreferrer"><Icons.ArrowUpRight size={17} />Open</a>{/if}
             <Button variant="danger" disabled={!!job || (mode.live && !awake) || !agentCan('app_remove')} title={needsAgent('app_remove')} onclick={() => confirmRemove(app)}>{#snippet icon()}<Icons.Trash2 />{/snippet}Remove…</Button>
-            <p class="c-small faint">Removing it keeps its folder in the archive until you delete it.</p>
+            <p class="c-small faint">Its folder is kept in the archive.</p>
           {:else}
             <Button variant="primary" size="lg" disabled={!!blocked} onclick={() => confirmInstall(app, $state.snapshot(options), preview?.file ? { file: preview.file, content: preview.content ?? '' } : null)}>{#snippet icon()}<Icons.Download />{/snippet}Install…</Button>
-            <p class="c-small faint">{blocked || `You confirm on the next step. Removing it later keeps its folder until you delete it.${sleeps() ? ` Installing keeps ${mode.server} awake until it's done.` : ''}`}</p>
+            <p class="c-small faint">{blocked || `You confirm on the next step.`}</p>
           {/if}
         </Card>
         <Card>

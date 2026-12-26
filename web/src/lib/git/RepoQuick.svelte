@@ -52,9 +52,9 @@
     return out;
   });
   const PUSH = $derived<{ v: PushMode; l: string }[]>([
-    { v: 'off', l: 'Only when I press Run a build' },
-    { v: 'wait', l: sleeps() ? 'Once the server is awake' : 'On every push' },
-    ...(sleeps() ? [{ v: 'wake' as PushMode, l: 'Wake the server for it' }] : []),
+    { v: 'off', l: 'By hand only' },
+    { v: 'wait', l: sleeps() ? 'When the server is awake' : 'On every push' },
+    ...(sleeps() ? [{ v: 'wake' as PushMode, l: 'And wake the server' }] : []),
   ]);
 
   // One confirmation after another: the next opens when the last has worked.
@@ -80,15 +80,15 @@
     {#if build}
       <section>
         <fieldset>
-          <legend>Build when someone pushes</legend>
-          <p class="muted c-small">Builds started by a push never get secrets.</p>
+          <legend>Build on push</legend>
+          <p class="muted c-small">These builds never get secrets.</p>
           {#each PUSH as o (o.v)}<label class="radio"><input type="radio" bind:group={push} value={o.v} />{o.l}</label>{/each}
         </fieldset>
       </section>
     {/if}
     <section>
       <label class="c-field"><strong>Protected branches</strong>
-        <span class="muted">What a forced push may not replace.</span>
+        <span class="muted">Safe from forced pushes.</span>
         <select class="c-input" bind:value={protect}>
           <option value="default">{repo.defaultBranch || 'The default branch'} can't be rewritten</option>
           <option value="all">No branch can be rewritten</option>
@@ -99,7 +99,7 @@
     {#if mirror}
       <section>
         <h3>Copy to GitHub</h3>
-        <p class="muted c-small c-wrap">{mirror.repo?.url ? `${mirror.repo.url}, ${ruleWords(mirror.repo.mode || mirror.default.mode, mirror.repo.hours || mirror.default.hours || 6)}.` : 'Not set up for this repository.'}</p>
+        <p class="muted c-small c-wrap">{mirror.repo?.url ? `${mirror.repo.url}, ${ruleWords(mirror.repo.mode || mirror.default.mode, mirror.repo.hours || mirror.default.hours || 6)}.` : 'Not set up.'}</p>
         <a class="c-link" href={full}>{mirror.repo?.url ? 'Change it' : 'Set it up'}</a>
       </section>
     {/if}
@@ -107,12 +107,12 @@
       <section>
         <h3>Build secrets</h3>
         <p class="muted c-small">{#if secrets.length}{#each secrets as s, i (s.name)}{i ? ', ' : ''}<Lock size={12} /> <code>{s.name}</code>, set {fmtDay(new Date(s.updated))}{/each}{:else}None yet.{/if}</p>
-        <a class="c-link add" href={full}><Plus size={14} />Add a secret</a>
+        <a class="c-link add" href={full}><Plus size={14} />Add secret</a>
       </section>
     {/if}
   {/if}
   {#snippet footer()}
-    <a class="c-link" href={full}>All settings for {name}</a>
+    <a class="c-link" href={full}>All settings</a>
     <div class="c-row"><Button onclick={() => (open = false)}>Cancel</Button><Button variant="primary" disabled={!changes.length} onclick={save}>Save…</Button></div>
   {/snippet}
 </Drawer>

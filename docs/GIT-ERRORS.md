@@ -39,7 +39,7 @@ again for something else.
 
 ## Reporting a problem
 
-Open the code's page in the panel and press **Copy for a report**: it
+Open the code's page in the panel and press **Copy details**: it
 copies the code, what it means and the version of CirrusUX, and nothing
 about your repositories. Add what you did, and the lines from the log if you
 can. Look through them first: they can name your repositories and branches.
@@ -156,7 +156,7 @@ The repository protects tags, and the list of what the push changes was compress
 
 The repository's default branch only takes commits whose builds passed. This one was never built, is still building, or failed. Nothing else in the same push was kept.
 
-**What to do:** Push the commit to another branch, let it build there, and push it to the default branch once it has passed. To push without that, change Tests before the default branch on the repository's Settings tab.
+**What to do:** Push the commit to another branch, let it build there, and push it to the default branch once it has passed. To push without that, change Require passing builds on the repository's Settings tab.
 
 ### CG-221: The push couldn't be checked for passed builds
 
@@ -396,7 +396,7 @@ Copying needs the repository's address on GitHub, written as https://github.com/
 
 The gateway needs a token to sign in to GitHub, and none has been given.
 
-**What to do:** Set one on any repository's Settings tab, under Copies to GitHub, for every repository.
+**What to do:** Set one on any repository's Settings tab, under Copies to GitHub.
 
 ### CG-523: GitHub has commits this server doesn't
 
@@ -488,7 +488,7 @@ The title is empty or longer than 200 characters, or the description is longer t
 
 It was closed or merged already, or it is open, so what was asked doesn't apply: only an open one can be closed or pointed at another branch, and only a closed one reopened.
 
-**What to do:** Reload the page to see where it stands. A merged pull request stays merged; open a new one for further work.
+**What to do:** Reload the page to see its status. A merged pull request stays merged; open a new one for further work.
 
 ### CG-708: The pull requests couldn't be read or saved
 
@@ -542,7 +542,7 @@ Undoing puts the target branch back where it was, which is only safe while the m
 
 The repository's default branch only takes commits whose builds passed, and what this merge would put there hasn't been built, is still building, or failed.
 
-**What to do:** Use Merge when builds pass on the pull request's page: the merged result is built first and lands by itself once it passes. To merge without that, change Tests before the default branch on the repository's Settings tab.
+**What to do:** Use Merge when builds pass on the pull request's page: the merged result is built first and lands by itself once it passes. To merge without that, change Require passing builds on the repository's Settings tab.
 
 ### CG-719: Nothing would build the merged result
 

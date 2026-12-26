@@ -41,12 +41,12 @@
 {:else if list.length}
   <Card><RunTable runs={list} repo={false} /></Card>
 {:else}
-  <Card title="No builds yet" subtitle={repo.empty ? 'Push something to it first.' : `Add ${PIPELINE_FILE} to the repository to say what to run, push it, then press Run a build.`}>
+  <Card title="No builds yet" subtitle={repo.empty ? 'Push something first.' : `Add ${PIPELINE_FILE} to say what to run, push it, then press Run build.`}>
     {#await starter then s}
       {#if s}
-        <p class="muted c-small">{KINDS[s.kind] ? `It looks like a ${KINDS[s.kind]} project, so this is a start. Change it to fit.` : 'For example:'}</p>
-        <CodeLine wrap label="Copy the pipeline" text={s.text} />
+        <p class="muted c-small">{KINDS[s.kind] ? `A start for a ${KINDS[s.kind]} project:` : 'For example:'}</p>
+        <CodeLine wrap label="Copy pipeline" text={s.text} />
       {/if}
-    {:catch}<p class="muted">docs/BUILDS.md has examples.</p>{/await}
+    {:catch}<p class="muted">More examples: docs/BUILDS.md.</p>{/await}
   </Card>
 {/if}

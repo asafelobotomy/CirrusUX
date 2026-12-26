@@ -50,7 +50,7 @@
   function revoke(t: GitToken) {
     ask({
       title: `Revoke the token "${t.name}"?`,
-      body: 'Anything still using it is refused from now on. This can\'t be undone: make a new token instead.',
+      body: 'Anything using it stops working. This can\'t be undone.',
       command: `revoke token ${t.name}`,
       confirmLabel: 'Revoke',
       danger: true,
@@ -60,8 +60,8 @@
   }
 </script>
 
-<Card title="Access tokens" subtitle="Passwords for git on machines that can't sign in through the panel. Each one can be limited and revoked.">
-  {#snippet actions()}<Button size="sm" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}Make a token</Button>{/snippet}
+<Card title="Access tokens" subtitle="Passwords for git on your other machines.">
+  {#snippet actions()}<Button size="sm" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}New token</Button>{/snippet}
   {#await tokens then list}
     {#if list.length}
       <div class="c-scroll">
@@ -88,29 +88,29 @@
   {/await}
 </Card>
 
-<Dialog bind:open={making} label="Make a token">
+<Dialog bind:open={making} label="New token">
   <form class="c-stack" onsubmit={make}>
-    <h2>Make a token</h2>
-    <label class="c-field">What it's for<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" /></label>
+    <h2>New token</h2>
+    <label class="c-field">Name<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" /></label>
     <div class="c-grid" style="--min: 150px">
-      <label class="c-field">It can<select class="c-input" bind:value={scope}><option value="read">Read only</option><option value="read-write">Read and write</option></select></label>
-      <label class="c-field">It reaches<select class="c-input" bind:value={repo}>
+      <label class="c-field">Access<select class="c-input" bind:value={scope}><option value="read">Read only</option><option value="read-write">Read and write</option></select></label>
+      <label class="c-field">Repositories<select class="c-input" bind:value={repo}>
         <option value="">Every repository</option>
         {#await repos then names}{#each names as n (n)}<option value={n}>Only {n}</option>{/each}{/await}
       </select></label>
-      <label class="c-field">It lasts<select class="c-input" bind:value={days}>
-        <option value={0}>Until revoked</option><option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>A year</option>
+      <label class="c-field">Expires after<select class="c-input" bind:value={days}>
+        <option value={0}>Never</option><option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>A year</option>
       </select></label>
     </div>
-    <div class="end"><Button type="button" onclick={() => (making = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim()}>Make the token</Button></div>
+    <div class="end"><Button type="button" onclick={() => (making = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim()}>Create token</Button></div>
   </form>
 </Dialog>
 
-<Dialog bind:open={shown} label="Your new token">
+<Dialog bind:open={shown} label="New token">
   <div class="c-stack">
-    <h2>Your new token</h2>
-    <p class="muted">Use it as the password when git asks. It won't be shown again.</p>
-    <CodeLine text={secret} label="Copy the token" wrap />
+    <h2>New token</h2>
+    <p class="muted">Copy it now: it won't be shown again. Use it as the password when git asks.</p>
+    <CodeLine text={secret} label="Copy token" wrap />
     <div class="end"><Button variant="primary" onclick={() => ((shown = false), (secret = ''))}>Done</Button></div>
   </div>
 </Dialog>

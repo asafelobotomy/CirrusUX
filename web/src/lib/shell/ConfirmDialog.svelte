@@ -35,7 +35,7 @@
 
     <div class="box">
       {#if c.will?.length}
-        <span class="c-eyebrow">This will</span>
+        <span class="c-eyebrow">Changes</span>
         <ul>{#each c.will as w}<li><Check size={16} />{w}</li>{/each}</ul>
       {/if}
       <div class="cmd"><span class="c-eyebrow">Runs</span><code>{c.command}</code></div>
@@ -50,20 +50,20 @@
 
     {#if c.typed}
       <label class="c-field typed">
-        <span>Type <code>{c.typed}</code> to go on</span>
+        <span>Type <code>{c.typed}</code> to continue</span>
         <input class="c-input mono" bind:value={typed} autocomplete="off" autocapitalize="off" spellcheck="false" />
         <small>{Math.min(typed.trim().length, c.typed.length)} of {c.typed.length} characters</small>
       </label>
     {/if}
 
     {#if c.undo || c.undoNote}
-      <p class="c-note note ok"><Undo2 />You can undo this. {c.undoNote ?? 'It is written down in Activity, with the way back.'}</p>
+      <p class="c-note note ok"><Undo2 />{c.undoNote ?? 'You can undo this in Activity.'}</p>
     {:else if !forGood}
-      <p class="c-note note"><TriangleAlert />There is nothing to undo this with afterwards. It is written down in Activity.</p>
+      <p class="c-note note"><TriangleAlert />There's no undo for this.</p>
     {/if}
 
     <div class="row">
-      <Button size="lg" onclick={() => (open = false)}>{forGood ? 'Keep it' : 'Cancel'}</Button>
+      <Button size="lg" onclick={() => (open = false)}>{'Cancel'}</Button>
       <Button size="lg" variant={c.danger ? 'danger' : 'primary'} disabled={blocked} onclick={runConfirmed}>{c.confirmLabel}</Button>
     </div>
   {/if}

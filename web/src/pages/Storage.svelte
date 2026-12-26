@@ -39,7 +39,7 @@
 
   // Two folders on one disk have the same free space, which counts once.
   const disks = $derived([...new Map((s?.roots ?? []).filter((r) => r.diskSize).map((r) => [`${r.diskSize}/${r.diskFree}`, r])).values()]);
-  const title = $derived(!s ? 'Storage' : disks.length ? `${fmtBytes(disks.reduce((n, d) => n + d.diskFree, 0))} free ${disks.length === 1 ? 'on its disk' : `across ${countWords(disks.length, 'disk').toLowerCase()}`}` : 'What takes up space');
+  const title = $derived(!s ? 'Storage' : disks.length ? `${fmtBytes(disks.reduce((n, d) => n + d.diskFree, 0))} free ${disks.length === 1 ? 'on its disk' : `across ${countWords(disks.length, 'disk').toLowerCase()}`}` : 'Storage');
 
   let reviewing = $state<ArchiveEntry | null>(null);
   let reviewOpen = $state(false);
@@ -54,10 +54,10 @@
 </script>
 
 <div class="c-page">
-  <PageHead {title} lede={s ? `Sizes were measured ${fmtAgo(s.measured)}. Measuring reads every file, so it only runs when you ask.` : 'Nothing is measured yet. Measuring reads every file, so it only runs when you ask.'}>
+  <PageHead {title} lede={s ? `Measured ${fmtAgo(s.measured)}.` : 'Not measured yet.'}>
     {#snippet actions()}
-      {#if has('files')}<Button variant="primary" onclick={() => go('file-manager')}>{#snippet icon()}<Folder />{/snippet}Open the file manager</Button>{/if}
-      <Button disabled={!canAct || busy || !agentCan('storage_scan')} title={needsAgent('storage_scan') ?? (canAct ? undefined : `${mode.server} has to be awake`)} onclick={measureStorage}>{#snippet icon()}<RefreshCw />{/snippet}{busy ? 'Measuring…' : 'Measure now'}</Button>
+      {#if has('files')}<Button variant="primary" onclick={() => go('file-manager')}>{#snippet icon()}<Folder />{/snippet}File manager</Button>{/if}
+      <Button disabled={!canAct || busy || !agentCan('storage_scan')} title={needsAgent('storage_scan') ?? (canAct ? undefined : `Wake ${mode.server} first`)} onclick={measureStorage}>{#snippet icon()}<RefreshCw />{/snippet}{busy ? 'Measuring…' : 'Measure now'}</Button>
     {/snippet}
   </PageHead>
 
@@ -69,7 +69,7 @@
     <Card>
       <div class="c-between top">
         <div class="c-item"><h2>{r.label}</h2><span><code>{r.path}</code>{#if has('files')}{' · '}<a href="#/file-manager/{toSub(r.path)}">Browse</a>{/if}</span></div>
-        <div class="free">{#if r.diskSize}<strong>{size(r.diskFree)} free</strong><span>{size(r.diskSize - r.diskFree)} used of {size(r.diskSize)} on this disk</span>{:else}<strong>{size(r.bytes)}</strong>{/if}</div>
+        <div class="free">{#if r.diskSize}<strong>{size(r.diskFree)} free</strong><span>{size(r.diskSize - r.diskFree)} of {size(r.diskSize)} used</span>{:else}<strong>{size(r.bytes)}</strong>{/if}</div>
       </div>
       {#if r.diskSize}<Meter value={r.diskSize - r.diskFree} max={r.diskSize} label="{r.label}: disk used" tone={r.diskFree / r.diskSize < 0.1 ? 'warn' : 'accent'} />{/if}
       <ul class="kids">
@@ -79,10 +79,10 @@
   {/each}
 
   {#if s}
-    <Card title="Archive" subtitle="{s.archive.length === 1 ? '1 item' : `${s.archive.length} items`}, {size(archiveTotal)}. Things CirrusUX set aside instead of deleting. They stay until you delete them.">
+    <Card title="Archive" subtitle="{s.archive.length === 1 ? '1 item' : `${s.archive.length} items`}, {size(archiveTotal)}. Kept until you delete them." info="What CirrusUX set aside instead of deleting: removed apps' folders, and settings from before an update.">
       {#if s.archive.length}
         <div class="c-scroll"><table class="c-table" style:--min-table="660px">
-          <thead><tr><th scope="col">What it is</th><th scope="col">Why it was kept</th><th scope="col">Size</th><th scope="col">Kept since</th><th scope="col"><span class="sr-only">What to do</span></th></tr></thead>
+          <thead><tr><th scope="col">Item</th><th scope="col">Why</th><th scope="col">Size</th><th scope="col">Since</th><th scope="col"><span class="sr-only">What to do</span></th></tr></thead>
           <tbody>{#each s.archive as e (e.name)}
             <tr>
               <th scope="row"><span class="c-item"><span>{what(e)}</span><code>{e.name}</code></span></th>
@@ -92,24 +92,24 @@
           {/each}</tbody>
         </table></div>
       {:else}<p class="muted">The archive is empty.</p>{/if}
-      <p class="c-note"><Info />Old system backups beyond the number to keep are the only thing CirrusUX removes by itself.</p>
+      <p class="c-note"><Info />CirrusUX deletes only old system backups by itself.</p>
     </Card>
   {/if}
 </div>
 
-<Dialog bind:open={reviewOpen} label="Review what goes">
+<Dialog bind:open={reviewOpen} label="Check what is deleted">
   {#if reviewing}
     <h2>Delete {what(reviewing)}?</h2>
-    <p class="muted step">Step 1 of 2: check this is what you mean.</p>
+    <p class="muted step">Step 1 of 2: check the details.</p>
     <dl class="review">
       <dt>Name</dt><dd class="mono">{reviewing.name}</dd>
       <dt>Where</dt><dd>{where(reviewing)}</dd>
       <dt>Size</dt><dd class="num">{size(reviewing.bytes)}</dd>
       <dt>From</dt><dd>{fmtDayTime(reviewing.modified)}</dd>
     </dl>
-    <p class="warn">Once deleted, it's gone for good.{reviewing.kind === 'pre-update' ? ` You couldn't go back to ${reviewing.tag} with these settings any more.` : ''}</p>
+    <p class="warn">This can't be undone.{reviewing.kind === 'pre-update' ? ` You won't be able to go back to ${reviewing.tag} with these settings.` : ''}</p>
     <div class="row">
-      <Button variant="ghost" onclick={() => (reviewOpen = false)}>Keep it</Button>
+      <Button variant="ghost" onclick={() => (reviewOpen = false)}>Cancel</Button>
       <Button variant="danger" onclick={() => { const e = reviewing!; reviewOpen = false; confirmArchiveDelete(e, what(e)); }}>Continue</Button>
     </div>
   {/if}

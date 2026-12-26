@@ -31,7 +31,7 @@
 
 <div class="plan">
   <div class="top">
-    <div class="t"><span class="n">Back up</span><span class="h">A full system backup, encrypted.{sleeps() ? ' The server wakes for it and sleeps again.' : ''}</span></div>
+    <div class="t"><span class="n">Back up</span><span class="h">The system, encrypted.{sleeps() ? ' The server wakes for it.' : ''}</span></div>
     <Segmented label="Back up" bind:value={() => b?.every ?? ('' as Schedule['every']), every} options={EVERY} />
   </div>
   {#if b}
@@ -58,14 +58,14 @@
               {#if b.times.length > 1}<button type="button" aria-label="Remove {t}" onclick={() => (wizard.a.backup!.times = b.times.filter((_, j) => j !== i))}><X size={13} /></button>{/if}
             </span>
           {/each}
-          {#if b.times.length < MAX_TIMES}<Button size="sm" variant="ghost" onclick={addTime}>{#snippet icon()}<Plus />{/snippet}Add a time</Button>{/if}
+          {#if b.times.length < MAX_TIMES}<Button size="sm" variant="ghost" onclick={addTime}>{#snippet icon()}<Plus />{/snippet}Add time</Button>{/if}
         </div>
       </div>
     </div>
     {#if bad}<p class="c-note c-bad" role="status"><Calendar /><span>{bad}</span></p>
     {:else}<p class="c-note"><Calendar /><span>Backs up {howOften(b)}. Next: <strong>{nextBackup(b)}</strong>.</span></p>{/if}
   {:else}
-    <p class="c-note"><Calendar /><span>Backs up on a schedule written in the terminal (<code>{wizard.view!.server?.backupText}</code>). Choose one above to replace it.</span></p>
+    <p class="c-note"><Calendar /><span>Uses a schedule set in the terminal (<code>{wizard.view!.server?.backupText}</code>). Choose one above to replace it.</span></p>
   {/if}
 </div>
 

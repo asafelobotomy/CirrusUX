@@ -114,9 +114,9 @@ func (s *Server) signinPost(w http.ResponseWriter, r *http.Request) {
 	}
 	if !good {
 		slog.Warn("wrong password on the local address", "from", from.String())
-		msg := "That name and password don't go together."
+		msg := "Wrong name or password."
 		if shared {
-			msg = "That password isn't right."
+			msg = "Wrong password."
 		}
 		s.signinForm(w, r, http.StatusUnauthorized, msg, name)
 		return
@@ -281,11 +281,11 @@ func (s *Server) stepPost(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			slog.Error("sign-in", "err", err)
-			bad(http.StatusInternalServerError, "Something went wrong on the gateway. Its log says what.")
+			bad(http.StatusInternalServerError, "Something went wrong. See the gateway's log.")
 			return
 		}
 		if !good {
-			msg := "That code isn't right, or it ran out."
+			msg := "Wrong or expired code."
 			if left > 0 {
 				msg += fmt.Sprintf(" %s left.", count(left, "try", "tries"))
 			}
@@ -300,7 +300,7 @@ func (s *Server) stepPost(w http.ResponseWriter, r *http.Request) {
 		}
 		n := people.CheckCode(st.secret, r.PostForm.Get("code"), 0, time.Now())
 		if n == 0 {
-			bad(http.StatusUnauthorized, "That code isn't right. Type the one the app shows now.")
+			bad(http.StatusUnauthorized, "Wrong code. Type the one the app shows now.")
 			return
 		}
 		codes, hashes := people.NewRecoveryCodes()

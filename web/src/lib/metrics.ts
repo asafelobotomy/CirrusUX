@@ -72,7 +72,7 @@ export const METRICS: Metric[] = [
   },
   {
     id: 'next-wake',
-    label: 'Next scheduled wake',
+    label: 'Next wake',
     available: sleeps,
     read: () => (live.nextWakes[0] ? { text: fmtDayTime(live.nextWakes[0].at) } : null),
   },

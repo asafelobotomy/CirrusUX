@@ -15,7 +15,7 @@ there.
 
 ### On your own hardware
 
-**Find or add one** looks for Ollama, LM Studio and a llama.cpp server on
+**Find models** looks for Ollama, LM Studio and a llama.cpp server on
 the machine the panel runs on, and on the server too when the two are
 separate machines and the server is awake. Pick one that was found, or
 type the address of another computer of yours, for example
@@ -34,7 +34,7 @@ asleep. The chat says so and never wakes the server by itself.
 
 ### A hosted service
 
-**Add one with a key** has Anthropic, OpenAI, xAI, Google Gemini and
+**Add with a key** has Anthropic, OpenAI, xAI, Google Gemini and
 OpenRouter ready, and takes any other service with an OpenAI-style
 address. Paste a key from the service's console, press **Check that it
 answers**, and tick the models to offer in the chat.
@@ -50,7 +50,7 @@ be reached over `https`.
 model answers, and whether it can look things up on the server. A model
 that can't use tools still chats, and the chat says so under its answers.
 
-**Use first** picks the model that new conversations, the Ask panel and
+**Make default** picks the model that new conversations, the Ask panel and
 the morning digest's summary use.
 
 ## Chatting
@@ -62,7 +62,7 @@ and ask again, and pick another model for a conversation at any time.
 
 Conversations are saved on the gateway, under `chat/` in its data folder,
 separately for each person, so they are there on your phone too. Rename or
-delete one from its menu; **Delete all conversations** removes the lot.
+delete one from its menu; **Delete all** removes the lot.
 A conversation holds up to 400 messages, and the last 40 are sent to the
 model with each new one.
 

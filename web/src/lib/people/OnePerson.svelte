@@ -50,25 +50,25 @@
   function remove(p: Person): void {
     openId = '';
     ask({
-      title: `Remove ${name(p)}?`, body: p.id === info?.owner ? 'This is your own account. Without it, the home network password is the only way in until you make another.' : `${p.tailscale || p.id} can't open the panel as it is. This deletes what is left of the account.`,
-      will: ['Its settings, boards and Git access tokens are deleted', 'Repositories and files stay', 'What it did stays in Activity'],
+      title: `Remove ${name(p)}?`, body: p.id === info?.owner ? 'This is your own account. Without it, you can only get in with the home network password.' : `${p.tailscale || p.id} can't open the panel. This deletes the leftover account.`,
+      will: ['Deletes its settings, boards and Git access tokens', 'Keeps repositories and files', 'Keeps its entries in Activity'],
       command: `Account ${p.id}`, confirmLabel: 'Remove', danger: true, typed: p.id, changelog: `Removed the account ${p.id}`, run: () => void run(() => removePerson(p.id), `${name(p)} was removed`),
     });
   }
   function reset(p: Person, twoStep: boolean): void {
     if (!twoStep) return void run(() => resetPerson(p.id, false), 'Unlocked');
-    ask({ title: `Turn off codes for ${name(p)}?`, body: 'Until they are set up again, the password alone is enough.', command: `Two-step codes of ${p.id}`, confirmLabel: 'Turn off codes', danger: true, undo: 'Set up codes', undoNote: 'Set them up again at the next sign-in.', changelog: `Turned off codes for ${name(p)}`, run: () => void run(() => resetPerson(p.id, true), 'Codes are off') });
+    ask({ title: `Turn off codes for ${name(p)}?`, body: 'The password alone will be enough to sign in.', command: `Two-step codes of ${p.id}`, confirmLabel: 'Turn off codes', danger: true, undo: 'Set up codes', undoNote: 'You can set them up again.', changelog: `Turned off codes for ${name(p)}`, run: () => void run(() => resetPerson(p.id, true), 'Codes are off') });
   }
   function setRules(r: Rules): void {
-    const weaker = !info ? '' : info.rules.twoStep !== 'optional' && r.twoStep === 'optional' ? 'Your password alone will be enough to sign in, unless you have set up codes.'
-      : info.rules.tailscale && !r.tailscale ? 'You can only sign in with a password then, on the home address.'
+    const weaker = !info ? '' : info.rules.twoStep !== 'optional' && r.twoStep === 'optional' ? 'Your password alone will be enough to sign in, unless you set up codes.'
+      : info.rules.tailscale && !r.tailscale ? 'You can then only sign in with a password, at the home address.'
       : info.rules.password && !r.password ? 'Your own password stops working until you turn this on again.' : '';
     if (!weaker) return void run(() => putRules(r), 'Sign-in rules saved');
-    ask({ title: 'Change the sign-in rules?', body: weaker, command: 'Sign-in rules', confirmLabel: 'Change them', undo: 'Change them back', undoNote: 'Change it back here at any time.', changelog: 'Changed the sign-in rules', run: () => void run(() => putRules(r), 'Sign-in rules saved') });
+    ask({ title: 'Change the sign-in rules?', body: weaker, command: 'Sign-in rules', confirmLabel: 'Change', undo: 'Change back', undoNote: 'Change it back here at any time.', changelog: 'Changed the sign-in rules', run: () => void run(() => putRules(r), 'Sign-in rules saved') });
   }
   function setShared(on: boolean): void {
     if (on) return void run(() => putShared(true), 'The home network password works again');
-    ask({ title: 'Turn off the home network password?', body: 'Any device signed in with it is signed out, and it stops opening the panel. Check first that you can sign in another way.', will: [`If you can't get in, sudo cirrusux-setup panel-passwd on ${mode.gateway} makes a new one that works`], command: 'Home network password', confirmLabel: 'Turn it off', undo: 'Turn it on again here', undoNote: 'Turn it on again here.', changelog: 'Turned off the home network password', run: () => void run(() => putShared(false), 'The home network password is off') });
+    ask({ title: 'Turn off the home network password?', body: 'Devices signed in with it are signed out. Check first that you can sign in another way.', will: [`Locked out? Run sudo cirrusux-setup panel-passwd on ${mode.gateway} for a new one`], command: 'Home network password', confirmLabel: 'Turn off', undo: 'Turn it on again here', undoNote: 'Turn it on again here.', changelog: 'Turned off the home network password', run: () => void run(() => putShared(false), 'The home network password is off') });
   }
 </script>
 
@@ -77,19 +77,19 @@
 {/snippet}
 
 <div class="c-page">
-  <PageHead title="Only you use this panel" lede="CirrusUX is for one person: you, its owner. Nobody else can be added or let in.">
+  <PageHead title="Only you use this panel" lede="Nobody else can be added.">
     {#snippet actions()}{#if mode.local}<Button onclick={signOut}>{#snippet icon()}<LogOut />{/snippet}Sign out</Button>{/if}{/snippet}
   </PageHead>
-  {#if error && !info}<Card tone="bad" title="The accounts didn't load"><p class="muted">{error}</p></Card>{/if}
-  {#if info?.broken}<Card tone="bad" title="The accounts can't be changed"><p class="muted">{info.broken}. Until it is repaired, only the first login in CIRRUS_ALLOWED_USERS and the home network password get in. The file is people.json in the gateway's data folder.</p></Card>{/if}
+  {#if error && !info}<Card tone="bad" title="Couldn't load the accounts"><p class="muted">{error}</p></Card>{/if}
+  {#if info?.broken}<Card tone="bad" title="Accounts can't be changed"><p class="muted">{info.broken}. Repair people.json in the gateway's data folder. Until then, only the first login in CIRRUS_ALLOWED_USERS and the home network password work.</p></Card>{/if}
 
   {#if yours}
-    <Card title="Your account" subtitle="You are using the home network password now. Sign in with this account to change its password or codes yourself.">
+    <Card title="Your account" subtitle="To change its password or codes, sign in with this account.">
       <div class="c-between">{@render about(yours)}<Button size="sm" onclick={() => (openId = yours.id)}>Open</Button></div>
     </Card>
   {/if}
   {#if old.length}
-    <Card tone="warn" title="Accounts that open nothing" subtitle="Left from a version that let every login in CIRRUS_ALLOWED_USERS in. The panel refuses them now, and their access tokens. If one of these is really yours, put its login first there and restart the gateway.">
+    <Card tone="warn" title="Unused accounts" subtitle="From an older version. They can't sign in." info="Older versions let in every login in CIRRUS_ALLOWED_USERS. If one of these is yours, put its login first there and restart the gateway.">
       <ul class="c-list">{#each old as p (p.id)}<li class="c-between">{@render about(p)}<Button size="sm" variant="danger" onclick={() => remove(p)}>Remove…</Button></li>{/each}</ul>
     </Card>
   {/if}
@@ -100,10 +100,10 @@
     <RulesCard rules={info.rules} people={info.people.filter((p) => !old.includes(p))} change={setRules} local={info.local} shared={info.shared === 'on'} header={info.auth === 'header'} one />
     {#if info.shared !== 'none'}
       <Card tone={info.shared === 'on' && info.people.length ? 'warn' : undefined}>
-        <Toggle label="The home network password" hint={info.shared === 'on' ? (info.people.length ? `It opens everything without a code. Turn it off once you can sign in with your own account.` : 'The only way in for now, and it asks for no code. Make your own account above, then turn this off.') : "It's off."} bind:checked={() => info!.shared === 'on', setShared} />
+        <Toggle label="Home network password" hint={info.shared === 'on' ? (info.people.length ? `Opens everything, without a code. Turn it off once your own account works.` : 'The only way in for now, and without a code. Create your account above, then turn this off.') : "Off."} bind:checked={() => info!.shared === 'on', setShared} />
       </Card>
     {/if}
     <PersonDrawer person={opened} {info} {me} one close={() => (openId = '')} save={(p, e, said) => run(() => putPerson(p.id, e), said)} link={() => {}} {reset} {remove} />
   {/if}
-  <p class="c-note"><Info size={15} /><span>Logging in to {mode.server} itself, for SSH and file transfer, is separate from the panel: see <a href="#/accounts">Accounts</a>.</span></p>
+  <p class="c-note"><Info size={15} /><span>For SSH and file transfer logins, see <a href="#/accounts">Accounts</a>.</span></p>
 </div>

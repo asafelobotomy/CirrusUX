@@ -41,18 +41,18 @@
   <AppPage />
 {:else}
   <div class="c-page">
-    <PageHead title="CirrusStore" lede="Apps you can install with one confirmation. Every image is pinned to an exact version and checked before it runs.">
-      {#snippet actions()}{#if can('apps', 'all')}<Button disabled={checking} title={store.sources.fetched ? `Checked ${fmtAgo(store.sources.fetched)}` : 'Nothing is fetched unless you ask'} onclick={check}>{#snippet icon()}<Icons.RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check for new apps'}</Button>{/if}{/snippet}
+    <PageHead title="CirrusStore" lede="Apps to install on {mode.server}." info="Every app is pinned to an exact version and checked before it runs.">
+      {#snippet actions()}{#if can('apps', 'all')}<Button disabled={checking} title={store.sources.fetched ? `Checked ${fmtAgo(store.sources.fetched)}` : 'Not checked yet'} onclick={check}>{#snippet icon()}<Icons.RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check for new apps'}</Button>{/if}{/snippet}
     </PageHead>
 
-    {#if recentJobs.length}<Card title="Installs and removals" subtitle="They run on {mode.server}; this page follows them."><JobList /></Card>{/if}
+    {#if recentJobs.length}<Card title="Installs and removals"><JobList /></Card>{/if}
 
     <div class="find">
       <label><Icons.Search size={16} /><input class="c-input" type="search" bind:value={q} placeholder="Search apps" aria-label="Search apps" /></label>
       <Segmented label="Kind" bind:value={group} options={groups.map((g) => ({ value: g, label: g }))} />
     </div>
 
-    {#if !store.catalogue.length}<p class="muted">Loading the catalogue…</p>
+    {#if !store.catalogue.length}<p class="muted">Loading…</p>
     {:else if !shown.length}<p class="muted">No app matches{q.trim() ? ` “${q.trim()}”` : ''}.</p>{/if}
     <ul class="grid">
       {#each shown as a (appKey(a))}

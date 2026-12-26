@@ -223,7 +223,7 @@ func TestMCPSignInLocally(t *testing.T) {
 	if got := w.Header().Get("Location"); got != loc {
 		t.Fatalf("after signing in: %d, sent to %q, not %q", w.Code, got, loc)
 	}
-	if w = do(h, "GET", loc, "", sessionOf(t, w)); w.Code != 200 || !strings.Contains(w.Body.String(), "Connect it") {
+	if w = do(h, "GET", loc, "", sessionOf(t, w)); w.Code != 200 || !strings.Contains(w.Body.String(), ">Connect<") {
 		t.Errorf("the page: %d", w.Code)
 	}
 }

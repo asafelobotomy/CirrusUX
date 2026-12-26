@@ -65,9 +65,9 @@
   function toGitHub(r: Release) {
     ask({
       title: `Publish ${r.tag} on GitHub?`,
-      body: 'The gateway copies the tag there, makes the release if it isn\'t there, and sends the files it lacks. Nothing there is overwritten or deleted.',
+      body: 'Sends the tag, the release and any missing files. Nothing there is overwritten or deleted.',
       command: `release_to_github repo=${repo.name} tag=${r.tag}`,
-      confirmLabel: 'Publish on GitHub',
+      confirmLabel: 'Publish',
       changelog: `Published ${repo.name} ${r.tag} on GitHub`,
       run: () => {
         if (!mode.live) return toast('Demo: nothing was published', 'info');
@@ -79,7 +79,7 @@
 </script>
 
 <div class="c-between">
-  <p class="muted">A tag with notes and files to download. A build can make one by itself: <code>release:</code> in its pipeline.</p>
+  <p class="muted">A tag with notes and files. A build can make one with <code>release:</code> in its pipeline.</p>
   {#if mayChange && !repo.empty}<Button variant="primary" onclick={() => edit(null)}>{#snippet icon()}<Plus />{/snippet}New release</Button>{/if}
 </div>
 
@@ -100,8 +100,8 @@
           <Button size="sm" variant="ghost" aria-label="Delete the release {r.tag}" onclick={() => del(r)}>Delete…</Button>
         </div>{/if}
       </div>
-      {#if r.tagGone}<p class="c-warn c-small">Its tag was deleted. The files are still here.</p>{:else if r.tagMoved}<p class="c-warn c-small">Its tag names another commit now than when it was released.</p>{/if}
-      {#if r.github?.error}<p class="c-warn c-small">Not all of it is on GitHub: <CodeText text={r.github.error} /></p>{/if}
+      {#if r.tagGone}<p class="c-warn c-small">Its tag was deleted. The files are kept.</p>{:else if r.tagMoved}<p class="c-warn c-small">Its tag has moved to another commit since the release.</p>{/if}
+      {#if r.github?.error}<p class="c-warn c-small">Not fully on GitHub: <CodeText text={r.github.error} /></p>{/if}
       {#if r.notes.trim()}<Markdown text={r.notes} href={(p) => gitHref({ repo: repo.name, tab: 'files', ref: r.tagGone || r.draft ? repo.defaultBranch : r.tag, path: p })} />{/if}
       {#if r.files.length}
         <ul class="c-list">

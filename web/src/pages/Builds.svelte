@@ -60,18 +60,18 @@
 
 <div class="c-page">
   <PageHead {title}>
-    Pipelines live in each repository under <code>.cirrus/</code>. They run on {mode.server} in throwaway containers.
-    {#snippet actions()}{#if on}<Button variant="primary" disabled={!repos.length} onclick={() => (picking = true)}>{#snippet icon()}<Play />{/snippet}Run a build</Button>{/if}{/snippet}
+    Pipelines live in each repository under <code>.cirrus/</code>.
+    {#snippet actions()}{#if on}<Button variant="primary" disabled={!repos.length} onclick={() => (picking = true)}>{#snippet icon()}<Play />{/snippet}Run build…</Button>{/if}{/snippet}
   </PageHead>
 
   {#if allBuilds.error}<p class="c-warn"><CodeText text={allBuilds.error} /></p>{/if}
   {#if !on}
-    <Card title="Builds are off on {mode.server}" subtitle="Turn them on there with BUILDS=yes in its settings (docs/BUILDS.md). Builds already made stay listed here." />
+    <Card title="Builds are off on {mode.server}" subtitle="To switch them on, set BUILDS=yes there (docs/BUILDS.md)." />
   {/if}
   {#if allBuilds.runs.length}<BuildStats />{/if}
   <Running />
 
-  <Card title="Pipelines" subtitle="Every pipeline file on a default branch, and what starts it.">
+  <Card title="Pipelines" subtitle="On default branches.">
     {#if allBuilds.pipelines.length}
       <div class="c-scroll">
         <table class="c-table" style="--min-table: 800px">
@@ -94,7 +94,7 @@
         </table>
       </div>
     {:else}
-      <p class="muted">No repository has a pipeline yet. Add <code>.cirrus/build.yml</code> to one to say what to run:</p>
+      <p class="muted">No pipelines yet. Add <code>.cirrus/build.yml</code> to a repository:</p>
       <pre class="c-pre">steps:
   - name: test
     image: node:24
@@ -105,31 +105,31 @@
   </Card>
 
   {#if allBuilds.runs.length}
-    <Card title="History" subtitle="From every repository, newest first.">
+    <Card title="History" >
       {#snippet actions()}<Segmented bind:value={filter} options={[{ value: 'all', label: 'All' }, { value: 'failed', label: 'Failed' }, { value: 'scheduled', label: 'Scheduled' }, { value: 'mine', label: 'Mine' }]} label="Which builds" />{/snippet}
-      {#if history.length}<RunTable runs={history.slice(0, many)} />{:else}<p class="muted">None of these.</p>{/if}
+      {#if history.length}<RunTable runs={history.slice(0, many)} />{:else}<p class="muted">None.</p>{/if}
       <div class="c-between"><span class="muted c-small">Showing {Math.min(many, history.length)} of {history.length}</span>{#if history.length > many}<Button variant="ghost" size="sm" onclick={() => (many += 20)}>Show more</Button>{/if}</div>
     </Card>
   {/if}
 
   <div class="c-grid" style="--min: 400px">
     {#if lim}
-      <Card title="What a build may use" subtitle="Set on the server. A step can't go past these.">
+      <Card title="Build limits" subtitle="Set on the server.">
         <dl class="c-facts">
-          <div><dt>Memory for each step</dt><dd>{mb(lim.memoryMB)}</dd></div>
-          <div><dt>Processors for each step</dt><dd>{lim.cpus}</dd></div>
+          <div><dt>Memory per step</dt><dd>{mb(lim.memoryMB)}</dd></div>
+          <div><dt>Processors per step</dt><dd>{lim.cpus}</dd></div>
           <div><dt>Builds at once</dt><dd>{lim.parallel}</dd></div>
-          <div><dt>Longest a build may run</dt><dd>{lim.minutes} min</dd></div>
+          <div><dt>Time limit</dt><dd>{lim.minutes} min</dd></div>
           <div><dt>Steps as root</dt><dd>{lim.root ? 'Allowed' : 'Not allowed'}</dd></div>
         </dl>
-        <p class="c-note ok"><ShieldCheck />Steps run in throwaway containers with no way in to your apps, your files or the rest of your network.</p>
+        <p class="c-note ok"><ShieldCheck />Steps can't reach your apps, files or network.</p>
       </Card>
     {/if}
-    <Card title="Kept by builds" subtitle="Files a build keeps can be downloaded here and from its page.">
+    <Card title="Build files">
       {#if lim}
         <dl class="c-facts">
-          <div><dt>Caches, for each pipeline that keeps one</dt><dd>up to {mb(lim.cacheMB)}</dd></div>
-          <div><dt>Files, for each build</dt><dd>up to {mb(lim.artifactsMB)}</dd></div>
+          <div><dt>Cache per pipeline</dt><dd>up to {mb(lim.cacheMB)}</dd></div>
+          <div><dt>Files per build</dt><dd>up to {mb(lim.artifactsMB)}</dd></div>
         </dl>
       {/if}
       <ul class="c-list">
@@ -138,7 +138,7 @@
             <div class="c-item"><a href={gitHref({ repo: r.repo, tab: 'build', build: r.id })}>{plural(r.artifacts!.files, 'file')} from {r.repo}</a><span>“{r.subject}” · {fmtBytes(r.artifacts!.bytes)}{r.record ? ' · signed record' : ''}{r.release?.url ? ' · also on GitHub' : ''}</span></div>
             <Button size="sm" disabled={!mode.live} onclick={() => (location.href = artifactsUrl(r.id))}>{#snippet icon()}<Download />{/snippet}Download</Button>
           </li>
-        {:else}<li class="muted">No build has kept files yet.</li>{/each}
+        {:else}<li class="muted">No files yet.</li>{/each}
       </ul>
     </Card>
   </div>

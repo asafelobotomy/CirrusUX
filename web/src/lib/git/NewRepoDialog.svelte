@@ -44,21 +44,21 @@
   }
 </script>
 
-<Dialog bind:open label={kind === 'import' ? 'Bring in a repository' : 'New repository'}>
+<Dialog bind:open label={kind === 'import' ? 'Import repository' : 'New repository'}>
   <form onsubmit={submit} class="c-stack">
-    <h2>{kind === 'import' ? 'Bring in a repository' : 'New repository'}</h2>
+    <h2>{kind === 'import' ? 'Import repository' : 'New repository'}</h2>
     {#if kind === 'import'}
       <label class="c-field">
-        Address to copy from
+        Address
         <input class="c-input" type="text" bind:value={url} placeholder="https://github.com/you/project.git" autocomplete="off" spellcheck="false" />
-        <small>GitHub or anywhere else that speaks Git. Fetched once, now, over https. For a private repository, put an access token in the address (https://user:token@…); it isn't kept.</small>
+        <small>Copied once, over https. For a private one, use https://user:token@… The token isn't kept.</small>
       </label>
     {/if}
     <label class="c-field">
       Name
       <input class="c-input" type="text" bind:value={name} placeholder="my-project" autocomplete="off" spellcheck="false" />
       {#if name && !nameOk}
-        <span class="c-warn">Lower-case letters, digits, dots, dashes and underscores; starts with a letter or digit; up to 64; not ending in .git.</span>
+        <span class="c-warn">Lower-case letters, digits and . - _ Start with a letter or digit, up to 64, not ending in .git.</span>
       {/if}
     </label>
     {#if kind === 'create'}

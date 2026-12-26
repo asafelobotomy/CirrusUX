@@ -137,7 +137,7 @@ export async function sendMessage(text: string, from?: number): Promise<void> {
   } catch (e) {
     if (stopper.signal.aborted) {
       if (chats.writing.text) doc.messages.push({ role: 'assistant', text: chats.writing.text, at: new Date().toISOString(), stopped: true, tools: chats.writing.tools });
-    } else fail(e instanceof ApiError ? e.message : `The connection to the gateway dropped before the answer finished. What was written is kept: open the conversation again to see it.`);
+    } else fail(e instanceof ApiError ? e.message : `Lost contact with the gateway. Open the chat again to see what was saved.`);
   }
   chats.busy = false;
   chats.writing = { text: '', thinking: '', tools: [] };
@@ -223,7 +223,7 @@ export async function deleteAllChats(): Promise<void> {
     demoDocs.clear();
     chats.list = [];
     chats.current = null;
-    toast('Every saved conversation is deleted.', 'ok');
+    toast('All saved chats deleted.', 'ok');
   } catch (e) {
     toast((e as Error).message, 'warn');
   }

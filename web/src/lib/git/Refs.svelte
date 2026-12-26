@@ -32,7 +32,7 @@
 </script>
 
 {#if kind === 'tags' && mayChange && !repo.empty}
-  <div class="c-between"><p class="muted">A tag is a name for one commit, such as a version.</p><Button variant="primary" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}New tag</Button></div>
+  <div class="c-between"><p class="muted">A tag names one commit, such as a version.</p><Button variant="primary" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}New tag</Button></div>
   <NewTagDialog bind:open={making} {repo} />
 {/if}
 <Card>
@@ -46,7 +46,7 @@
           {#if kind === 'branches'}
             {@const pull = openFor(pulls, r.name)}
             {#if pull}<a class="c-link c-small" href={gitHref({ repo: repo.name, tab: 'pull', pull: pull.number })}>Pull request #{pull.number}</a>
-            {:else if mayChange}<Button size="sm" variant="ghost" onclick={() => (location.hash = gitHref({ repo: repo.name, tab: 'pull-new', ref: r.name }))}>Open a pull request</Button>{/if}
+            {:else if mayChange}<Button size="sm" variant="ghost" onclick={() => (location.hash = gitHref({ repo: repo.name, tab: 'pull-new', ref: r.name }))}>Pull request</Button>{/if}
           {/if}
           {#if mayChange}<Button size="sm" variant="ghost" aria-label="Delete {r.name}" onclick={() => del(r.name)}>Delete…</Button>{/if}
         {/if}

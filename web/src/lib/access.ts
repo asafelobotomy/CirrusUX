@@ -88,10 +88,10 @@ export function keyProblem(text: string): string | null {
   const f = text.trim().split(/\s+/);
   const types = ['ssh-ed25519', 'sk-ssh-ed25519@openssh.com', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384', 'ecdsa-sha2-nistp521', 'sk-ecdsa-sha2-nistp256@openssh.com', 'ssh-rsa'];
   if (!text.trim()) return 'Paste a public key.';
-  if (/PRIVATE KEY/.test(text)) return "That's a private key. Never paste it anywhere: paste the .pub file instead.";
+  if (/PRIVATE KEY/.test(text)) return "That's a private key. Never share it. Paste the .pub file instead.";
   if (!types.includes(f[0])) return 'A public key starts with ssh-ed25519, sk-ssh-ed25519@openssh.com, ecdsa-sha2-… or ssh-rsa.';
-  if (f.length < 2 || !/^[A-Za-z0-9+/]+=*$/.test(f[1])) return "The key part after the type doesn't look right.";
-  if (f.length > 2 && !/^[A-Za-z0-9@._+:-][A-Za-z0-9@._+: -]{0,99}$/.test(f.slice(2).join(' '))) return 'The comment may use letters, digits, spaces and @._+:- (up to 100).';
+  if (f.length < 2 || !/^[A-Za-z0-9+/]+=*$/.test(f[1])) return "This key looks incomplete.";
+  if (f.length > 2 && !/^[A-Za-z0-9@._+:-][A-Za-z0-9@._+: -]{0,99}$/.test(f.slice(2).join(' '))) return 'Comment: letters, digits, spaces and @._+:- only, up to 100.';
   return null;
 }
 
@@ -103,13 +103,13 @@ export function keyProblem(text: string): string | null {
 export function terminalKeyAsk(server: string, account: { name: string; admin: boolean }): { title: string; body: string } {
   const { name, admin } = account;
   return {
-    title: `Let the panel's Terminal log in as ${name}?`,
+    title: `Allow Terminal for ${name}?`,
     body:
-      `The gateway holds this key. Once ${name} accepts it, anyone who can use this panel can open a terminal on ${server} as ${name}, ` +
-      `with no password or key of their own.` +
+      `Anyone who can use this panel will be able to open a terminal on ${server} as ${name}, ` +
+      `without a password or key.` +
       (admin
-        ? ` This account is an administrator, so that gives all of them a way to root on ${server} (sudo may still ask for ${name}'s password).`
+        ? ` ${name} is an administrator, so that can lead to root on ${server} (sudo may still ask for a password).`
         : '') +
-      ` Removing the key marked "panel terminal" takes it back.`,
+      ` To undo, remove the key marked "panel terminal".`,
   };
 }

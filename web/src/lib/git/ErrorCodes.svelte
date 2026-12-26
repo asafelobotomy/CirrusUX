@@ -22,14 +22,14 @@
       await navigator.clipboard.writeText(reportText(one, mode.version || __CIRRUSUX_VERSION__));
       toast('Copied', 'ok');
     } catch {
-      toast("Couldn't copy: select the text and copy it yourself", 'warn');
+      toast("Couldn't copy. Select the text instead", 'warn');
     }
   }
 </script>
 
 <div class="c-page">
-  <PageHead title="What an error code means" lede="Git shows these codes at the end of a message. Each one has a plain explanation and a next step." />
-  {#if code && !one}<p class="c-warn">There's no code {code} in this version. These are the ones there are.</p>{/if}
+  <PageHead title="Error codes" lede="Shown at the end of Git's messages." />
+  {#if code && !one}<p class="c-warn">There's no code {code}. Pick one below.</p>{/if}
   <div class="two" class:one={!!one}>
     <nav class="list" aria-label="Error codes">
       {#each grouped(codes) as g (g.title)}
@@ -40,21 +40,21 @@
     {#if one}
       <div class="c-stack about">
         <Card>
-          <div class="c-between"><span class="tag">{one.code}</span><Button size="sm" onclick={copy}>{#snippet icon()}<Copy />{/snippet}Copy for a report</Button></div>
+          <div class="c-between"><span class="tag">{one.code}</span><Button size="sm" onclick={copy}>{#snippet icon()}<Copy />{/snippet}Copy details</Button></div>
           <h2 class="c-state">{one.title}</h2>
-          <div class="c-tight"><h3 class="c-eyebrow">Why it happens</h3><p>{one.cause}</p></div>
+          <div class="c-tight"><h3 class="c-eyebrow">Why</h3><p>{one.cause}</p></div>
           <div class="c-tight"><h3 class="c-eyebrow">What to do</h3><p>{one.fix}</p></div>
-          <div><Button variant="primary" onclick={() => (location.hash = '#/git')}>Open repositories</Button></div>
+          <div><Button variant="primary" onclick={() => (location.hash = '#/git')}>Repositories</Button></div>
         </Card>
         {#if one.code !== 'CG-101'}<!-- never logged: git gets it before every sign-in -->
-          <Card title="Each time it happened here" subtitle="Run this on {mode.gateway}, which writes every one down.">
-            <CodeLine text="journalctl -u cirrusux-gateway | grep {one.code}" label="Copy the command" />
+          <Card title="When it happened here" subtitle="Run this on {mode.gateway}.">
+            <CodeLine text="journalctl -u cirrusux-gateway | grep {one.code}" label="Copy command" />
           </Card>
         {/if}
         <a class="c-link back" href={codeHref()}>All {codes.length} codes</a>
       </div>
     {:else}
-      <Card><p class="muted">Pick a code to see why it happens and what to do.</p></Card>
+      <Card><p class="muted">Pick a code to see what to do.</p></Card>
     {/if}
   </div>
 </div>

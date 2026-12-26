@@ -61,11 +61,11 @@
       <IconTile tone="warn"><CalendarClock /></IconTile>
       <div class="c-item">
         <span>{ne.pending.what} on trial{left > 0 ? `: ${left >= 60 ? `${Math.floor(left / 60)} min ` : ''}${left % 60} s left` : ', and being undone'}</span>
-        <span>If this page still loads, the change works. Keep it, or it goes back by itself.</span>
+        <span>This page still loads, so the change works. Keep it?</span>
       </div>
       <div class="c-end">
-        <Button variant="primary" disabled={left <= 0} onclick={keepNetChange}>Keep the change</Button>
-        <Button onclick={undoNetChange}>{#snippet icon()}<Undo2 />{/snippet}Undo now</Button>
+        <Button variant="primary" disabled={left <= 0} onclick={keepNetChange}>Keep</Button>
+        <Button onclick={undoNetChange}>{#snippet icon()}<Undo2 />{/snippet}Undo</Button>
       </div>
     </div>
   </Card>
@@ -75,7 +75,7 @@
   <div class="c-grid" style="--min: 340px">
     <Card title="DNS" subtitle={ne.resolved ? 'Up to 3 servers, IPv4 or IPv6.' : undefined}>
       {#if !ne.resolved}
-        <p class="muted">DNS here isn't managed by systemd-resolved, so it can't be changed from the panel.</p>
+        <p class="muted">Can't be changed here: this server doesn't use systemd-resolved.</p>
       {:else}
         <div class="two">
           <label class="c-field">Servers
@@ -89,21 +89,21 @@
         <div class="c-row">
           <Button variant={waiting ? 'secondary' : 'primary'} title={needsAgent('net_dns_set')}
             disabled={asleep || waiting || !!dnsProblem || !!searchProblem || !dnsChanged || !agentCan('net_dns_set')}
-            onclick={() => confirmDNS(dnsArg, searchArg)}>Try it for 2 minutes…</Button>
+            onclick={() => confirmDNS(dnsArg, searchArg)}>Try…</Button>
           {#if ne.dns.length || ne.search.length}
-            <Button variant="ghost" title={needsAgent('net_dns_set')} disabled={asleep || waiting || !agentCan('net_dns_set')} onclick={() => { touched = false; confirmDNS('-', '-'); }}>Use the system's own…</Button>
+            <Button variant="ghost" title={needsAgent('net_dns_set')} disabled={asleep || waiting || !agentCan('net_dns_set')} onclick={() => { touched = false; confirmDNS('-', '-'); }}>Use system DNS…</Button>
           {/if}
         </div>
       {/if}
     </Card>
 
     {#if ne.tailscale}
-      <Card title="Tailscale" subtitle="How {mode.server} uses your tailnet.">
-        <Toggle bind:checked={ts.dns} label="Use DNS from the tailnet" hint="Names of your other devices work." />
-        <Toggle bind:checked={ts.routes} label="Accept subnet routes" hint="Reach networks other devices share. Turn off if it clashes with this network." />
+      <Card title="Tailscale">
+        <Toggle bind:checked={ts.dns} label="Tailscale DNS" hint="Reach your devices by name." />
+        <Toggle bind:checked={ts.routes} label="Subnet routes" hint="Reach networks your other devices share." info="Turn this off if a shared network uses the same addresses as this one." />
         <div>
           <Button title={needsAgent('net_tailscale_set')} disabled={asleep || waiting || !tsChanged || !agentCan('net_tailscale_set')}
-            onclick={() => confirmTailscale(ts.dns, ts.routes)}>Try it for 2 minutes…</Button>
+            onclick={() => confirmTailscale(ts.dns, ts.routes)}>Try…</Button>
         </div>
       </Card>
     {/if}

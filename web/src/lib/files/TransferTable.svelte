@@ -22,10 +22,10 @@
   }
 </script>
 
-<Card title="What has been transferred" subtitle={note}>
+<Card title="Transfers" subtitle={note}>
   {#snippet actions()}
     <Segmented label="Which transfers" bind:value={() => show, (v) => { show = v; shown = 10; }} options={[{ value: 'all', label: 'All' }, { value: 'received', label: 'Received' }, { value: 'sent', label: 'Sent' }, { value: 'failed', label: 'Failed' }]} />
-    <Button variant="ghost" disabled={!rows.length} onclick={save}>{#snippet icon()}<Download />{/snippet}Download the list</Button>
+    <Button variant="ghost" disabled={!rows.length} onclick={save}>{#snippet icon()}<Download />{/snippet}Download list</Button>
   {/snippet}
   {#if rows.length}
     <div class="c-scroll"><table class="c-table" style:--min-table="760px">

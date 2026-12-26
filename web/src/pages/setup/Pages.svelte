@@ -19,13 +19,13 @@
   const assistantOn = $derived(wizard.a.assistant !== 'off');
 </script>
 
-<Head title="What do you want it to do?" lede="Turn on the parts you'll use. You can come back to change them." />
+<Head title="What will you use?" lede="You can change this later." />
 
-<Card title="Optional pages" subtitle="Each adds a part of CirrusUX. Off ones stay out of the menu and out of the way.">
+<Card title="Optional pages" >
   {#if closed && v.server?.managed}
-    <Note title="Switching a page on needs your go-ahead in the terminal" tone="warn">
-      <span>Each one lets the panel do more on the machine, so only someone who can sign in to {where.join(' and ') || mode.server} can allow it. Run this there, then come back:</span>
-      <div class="cmd"><CodeLine text={v.reopen} label="Copy the command" /></div>
+    <Note title="Allow this in the terminal first" tone="warn">
+      <span>These pages let the panel do more. Run this on {where.join(' and ') || mode.server}, then come back:</span>
+      <div class="cmd"><CodeLine text={v.reopen} label="Copy command" /></div>
     </Note>
   {/if}
   <div class="c-grid" style="--min: 330px">
@@ -34,7 +34,7 @@
       <div class="feat" class:on={t.on} class:off={!!t.blocked && !t.on} inert={!!t.blocked && !t.on}>
         <IconTile tone={t.on ? 'accent' : 'neutral'} size={36}><Icon /></IconTile>
         <div class="c-grow">
-          <Toggle label={t.label} hint={t.blocked === 'apps' ? `Needs the apps module, for its containers. ${mode.server} doesn't have it.` : t.hint}
+          <Toggle label={t.label} hint={t.blocked === 'apps' ? `Needs the apps module on ${mode.server}.` : t.hint}
             bind:checked={() => t.on, (on) => (wizard.a.pages = withFeature(wizard.a.pages, t.id, on))} />
         </div>
       </div>

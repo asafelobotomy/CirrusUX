@@ -170,8 +170,8 @@ export function startsWords(p: Pipeline): string[] {
   const wake = p.settings.wake ? ', waking the server' : ', once the server is awake';
   if (p.settings.onPush && !(p.tags?.length && !p.branches?.length)) out.push(`On every push${p.branches?.length ? ` to ${p.branches.join(', ')}` : ''}${wake}`);
   if (p.settings.onPush && p.tags?.length) out.push(`When a ${p.tags.join(' or ')} tag is pushed${wake}`);
-  if (p.schedule?.length) out.push(p.settings.onSchedule ? p.schedule.map(scheduleWords).join('; ') + wake : 'Has set times, but they are turned off');
-  return out.length ? out : ['Only when you run it'];
+  if (p.schedule?.length) out.push(p.settings.onSchedule ? p.schedule.map(scheduleWords).join('; ') + wake : 'Scheduled, but switched off');
+  return out.length ? out : ['By hand'];
 }
 
 /** The middle one of how long passed builds of a pipeline took, in ms; 0 with none. */

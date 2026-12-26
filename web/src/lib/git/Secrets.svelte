@@ -34,7 +34,7 @@
     const replacing = list.some((s) => s.name === k);
     ask({
       title: `${replacing ? 'Replace' : 'Set'} secret ${k}?`,
-      body: `Builds of ${repo.name} that name ${k} in a step's secrets get this value, for steps you start by hand. It's kept on the gateway and never shown again.`,
+      body: `Only builds you start by hand get it, in steps that ask for ${k}. Never shown again.`,
       command: `set_build_secret repo=${repo.name} name=${k} value=(hidden)`,
       confirmLabel: replacing ? 'Replace' : 'Save',
       changelog: `${replacing ? 'Replaced' : 'Set'} secret ${k} for builds of ${repo.name}`,
@@ -49,7 +49,7 @@
   function remove(k: string) {
     ask({
       title: `Delete secret ${k}?`,
-      body: `Builds of ${repo.name} that name ${k} will stop until it's set again.`,
+      body: `Builds that use it will fail until it's set again.`,
       command: `delete_build_secret repo=${repo.name} name=${k}`,
       confirmLabel: 'Delete',
       danger: true,
@@ -62,12 +62,12 @@
   }
 </script>
 
-<Card title="Build secrets" subtitle="Values a step can ask for by name, such as a deploy token. A value can't be read back, only replaced, and builds from pushes never get one.">
-  {#snippet actions()}{#if !adding}<Button size="sm" onclick={() => open()}>{#snippet icon()}<Plus />{/snippet}Add a secret</Button>{/if}{/snippet}
+<Card title="Build secrets" subtitle="For deploy tokens and the like. Push builds never get them." info="A step asks for a secret by name. You can replace a value, but never read it back.">
+  {#snippet actions()}{#if !adding}<Button size="sm" onclick={() => open()}>{#snippet icon()}<Plus />{/snippet}Add secret</Button>{/if}{/snippet}
   {#if list.length}
     <ul class="c-list">
       {#each list as s (s.name)}
-        <li><IconTile tone="neutral"><KeyRound /></IconTile><div class="c-item"><code>{s.name}</code><span>Set {fmtDay(new Date(s.updated))} · handed to a step as a file, never through the environment</span></div>
+        <li><IconTile tone="neutral"><KeyRound /></IconTile><div class="c-item"><code>{s.name}</code><span>Set {fmtDay(new Date(s.updated))}</span></div>
           <div class="c-end"><Button size="sm" onclick={() => open(s.name)}>Replace…</Button><Button size="sm" variant="danger" onclick={() => remove(s.name)}>Delete…</Button></div></li>
       {/each}
     </ul>

@@ -5,12 +5,12 @@ import { settings } from '../state/settings.svelte';
 export interface Section { id: string; label: string; hint: string; half?: boolean }
 
 export const SECTIONS: Section[] = [
-  { id: 'power', label: 'Power', hint: 'Awake or asleep, and what comes next' },
-  { id: 'needs', label: 'Needs you', hint: 'What is waiting for a decision' },
-  { id: 'apps', label: 'Your apps', hint: 'Open each one in a new tab' },
+  { id: 'power', label: 'Power', hint: 'Awake or asleep' },
+  { id: 'needs', label: 'Needs you', hint: 'Decisions waiting for you' },
+  { id: 'apps', label: 'Your apps', hint: 'Links to your apps' },
   { id: 'stats', label: 'At a glance', hint: 'Backups, security, storage and temperature' },
-  { id: 'changes', label: 'Latest changes', hint: 'The last three, with Undo', half: true },
-  { id: 'ask', label: 'Ask in plain words', hint: 'Questions for the assistant', half: true },
+  { id: 'changes', label: 'Latest changes', hint: 'The last three', half: true },
+  { id: 'ask', label: 'Ask', hint: 'Questions for the assistant', half: true },
 ];
 
 /** Every section in the owner's order, ones they haven't placed last. */

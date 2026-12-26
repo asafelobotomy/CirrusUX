@@ -13,8 +13,8 @@
   <p class="banner" role="status">
     <TriangleAlert size={15} />
     <span>
-      CirrusUX on <strong>{where}</strong> is older than the other half, so changes are turned off for now.
-      Upgrade it on the <a href="#/updates">Updates</a> page, or there with <code>sudo cirrusux-setup upgrade</code>, then reload.
+      CirrusUX on <strong>{where}</strong> is out of date, so changes are off.
+      Upgrade it on the <a href="#/updates">Updates</a> page, or run <code>sudo cirrusux-setup upgrade</code> there, then reload.
     </span>
   </p>
 {/if}

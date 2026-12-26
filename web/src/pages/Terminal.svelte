@@ -61,12 +61,12 @@
 </script>
 
 <div class="c-page">
-  <PageHead title="Terminal" lede={status === 'open' ? `${kind === 'sftp' ? 'File commands' : 'A shell'} on ${mode.server} as ${user}, over SSH. Leaving this page ends the session.` : `A shell on ${mode.server}, over SSH, as one of its own accounts.`}>
+  <PageHead title="Terminal" lede={status === 'open' ? `${kind === 'sftp' ? 'File commands' : 'A shell'} on ${mode.server} as ${user}, over SSH. Leaving this page ends it.` : `A shell on ${mode.server}, over SSH.`}>
     {#snippet actions()}{#if status === 'open'}<Button onclick={disconnect}>{#snippet icon()}<X />{/snippet}End session</Button>{/if}{/snippet}
   </PageHead>
 
   {#if !mode.live}
-    <Card><p class="muted">The terminal needs a gateway: in the demo there's no server to connect to.</p></Card>
+    <Card><p class="muted">The demo has no server to connect to.</p></Card>
   {:else if asleep && status !== 'open'}
     <NeedsServer what="A shell is" />
   {/if}
@@ -100,9 +100,9 @@
     </Card>
   {/if}
   <div class="c-grid" style="--min: 240px">
-    <p class="c-note"><span class="c-ok"><ShieldCheck size={15} /></span>This is OpenSSH, run by {mode.gateway}. {mode.server} signs you in as for any SSH client: with the panel's key if the account allows it, else its password and one-time code.</p>
-    <p class="c-note"><span class="c-warn"><TriangleAlert size={15} /></span>Everything you type goes to the server as it is. Commands here aren't confirmed or undone. Opening and closing a session is written down in Activity.</p>
-    <p class="c-note"><Clock />The first connection asks you to check the server's host key. A session closes after 30 quiet minutes, and after 12 hours whatever it is doing.</p>
+    <p class="c-note"><span class="c-ok"><ShieldCheck size={15} /></span>Log in with the panel's key if the account allows it, or else its password and code.</p>
+    <p class="c-note"><span class="c-warn"><TriangleAlert size={15} /></span>Commands run at once: nothing here is confirmed or can be undone.</p>
+    <p class="c-note"><Clock />Check the server's host key on the first connection. A session closes after 30 idle minutes, or 12 hours at most.</p>
   </div>
 </div>
 

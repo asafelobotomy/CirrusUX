@@ -89,7 +89,7 @@ export async function removeConn(c: Conn): Promise<void> {
     if (mode.live) await api(`/api/models/${c.id}`, { method: 'DELETE' });
     else models.connections = models.connections.filter((x) => x.id !== c.id);
     await changed();
-    toast(`${c.name} is removed. Conversations that used it are kept.`, 'ok');
+    toast(`${c.name} removed. Your chats are kept.`, 'ok');
   } catch (e) {
     toast((e as Error).message, 'warn');
   }

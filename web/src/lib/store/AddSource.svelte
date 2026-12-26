@@ -33,7 +33,7 @@
     error = '';
     preview = null;
     if (!mode.live) {
-      error = 'Checking a source needs the gateway; this is the demo.';
+      error = "The demo can't check a source.";
       return;
     }
     busy = true;
@@ -51,17 +51,17 @@
       await navigator.clipboard.writeText(text);
       toast('Copied');
     } catch {
-      toast("Couldn't copy: select it instead", 'warn');
+      toast("Couldn't copy. Select the text instead", 'warn');
     }
   }
 </script>
 
 <form class="add" onsubmit={check}>
   <p class="small">
-    Get the catalogue's URL and its public key (<code>NAME.pub</code>) from its publisher. The panel fetches the catalogue once and checks every file
-    against that key; nothing is kept, and nothing changes on {mode.server}.
+    Get the catalogue's URL and its public key (<code>NAME.pub</code>) from its publisher.
+    This only checks them. Nothing changes on {mode.server}.
   </p>
-  <label>Public key <input bind:value={key} spellcheck="false" autocomplete="off" placeholder="cirrusstore-key v1 friends AAAA… (or just its last field)" required /></label>
+  <label>Public key <input bind:value={key} spellcheck="false" autocomplete="off" placeholder="cirrusstore-key v1 friends AAAA…" required /></label>
   <div class="row">
     <label>Name <input bind:value={name} spellcheck="false" autocomplete="off" placeholder="friends" required /></label>
     <label class="grow">URL <input bind:value={url} spellcheck="false" autocomplete="off" type="url" placeholder="https://apps.example.org/catalogue/" required /></label>
@@ -74,10 +74,10 @@
   <div class="result" aria-live="polite">
     <p class="small">
       <Badge tone="ok">verified</Badge>
-      <strong>{preview.name}</strong> signs {preview.apps.length} app{preview.apps.length === 1 ? '' : 's'} with this key, {usable} usable here. Signed
+      <strong>{preview.name}</strong> signs {preview.apps.length} app{preview.apps.length === 1 ? '' : 's'} with this key, {usable} usable here. Valid
       until {new Date(preview.expires).toLocaleDateString()}.
     </p>
-    <p class="small">Compare this fingerprint with the one the publisher gives you, over a different channel than the key came by:</p>
+    <p class="small">Check this fingerprint with the publisher, by another route than the key came by:</p>
     <code class="small fp">{preview.fingerprint}</code>
     <ul class="apps">
       {#each preview.apps as a (a.id)}
@@ -89,12 +89,11 @@
       {/each}
     </ul>
     <p class="small">
-      If you trust its publisher, add it on {mode.server}: put this at the end of <code>STORE_SOURCES</code>, after a space if other sources are already
-      there, then apply the store module. Apps from it stay limited like any other (pinned images, no privileged mode or host networking), and
-      {mode.server} checks each one against this key again before installing it.
+      If you trust its publisher, put this at the end of <code>STORE_SOURCES</code> on {mode.server} (after a space, if it has others), then apply the
+      store module. Each app is checked against this key before it installs.
     </p>
     <pre>{command}</pre>
-    <div><Button size="sm" onclick={() => copy(preview!.entry)}>Copy the STORE_SOURCES entry</Button></div>
+    <div><Button size="sm" onclick={() => copy(preview!.entry)}>Copy entry</Button></div>
   </div>
 {/if}
 

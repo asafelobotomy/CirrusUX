@@ -22,11 +22,11 @@ export function confirmAddKey(name: string, key: string, o: Opts & { terminal?: 
   const forTerminal = terminal ? terminalKeyAsk(mode.server, { name, admin: user(name)?.admin ?? false }) : null;
   ask({
     ...rest,
-    title: forTerminal?.title ?? `Add this key for ${name}?`,
-    body: forTerminal?.body ?? `Whoever holds the matching private key${sk ? ' (a security key, which also needs a touch)' : ''} can log in to ${mode.server} as ${name} over SSH and SFTP.`,
+    title: forTerminal?.title ?? `Add key for ${name}?`,
+    body: forTerminal?.body ?? `Anyone with the matching ${sk ? 'security key' : 'private key'} can log in to ${mode.server} as ${name} over SSH and SFTP.`,
     command: `append to ~${name}/.ssh/authorized_keys: ${f[0]} …${comment ? ' ' + comment : ''}`,
     undo: 'remove the same key',
-    confirmLabel: terminal ? 'Allow the terminal' : 'Add key',
+    confirmLabel: terminal ? 'Allow Terminal' : 'Add key',
     changelog: `Added an SSH key for ${name}`,
     run: () => {
       if (mode.live) {
@@ -44,7 +44,7 @@ export function confirmRemoveKey(name: string, k: SSHKey, o: Opts = {}): void {
   ask({
     ...o,
     title: `Remove ${keyName(k)} from ${name}?`,
-    body: `That key stops working for new SSH and SFTP logins as ${name}. Sessions already open stay open.`,
+    body: `It can't be used to log in as ${name} any more. Open sessions stay open.`,
     command: `remove ${k.fingerprint} from ~${name}/.ssh/authorized_keys`,
     undo: 'add the same key back',
     danger: true,
@@ -67,8 +67,8 @@ export function confirmLock(name: string, lock: boolean, o: Opts = {}): void {
     ...o,
     title: `${lock ? 'Lock' : 'Unlock'} ${name}?`,
     body: lock
-      ? `No new login works as ${name}: password, keys, SFTP, FTPS. Sessions already open stay open, and the account's files are kept.`
-      : `${name} can log in again the ways it could before.`,
+      ? `Nobody can log in as ${name}, by password or key. Open sessions stay open. Files are kept.`
+      : `${name} can log in again as before.`,
     command: lock ? `usermod --expiredate 1970-01-02 ${name}` : `usermod --expiredate '' ${name}`,
     undo: lock ? `usermod --expiredate '' ${name}` : `usermod --expiredate 1970-01-02 ${name}`,
     danger: lock,
@@ -91,7 +91,7 @@ export function confirmCreateAccount(name: string, role: 'user' | 'admin', o: Op
   ask({
     ...o,
     title: `Create ${name}?`,
-    body: `Makes ${what} on ${mode.server} with a home folder. It has no password and no key, so nobody can log in as ${name} until you add a key on this page. The exception: if a removed account had this name, its kept home folder is used again, and any SSH keys in it can log in at once.${role === 'admin' ? ' Administrators can run commands as root.' : ''}`,
+    body: `Creates ${what} on ${mode.server}. Nobody can log in until you add a key. But if a removed account had this name, its old home folder is used again, and any SSH keys in it work at once.${role === 'admin' ? ' Administrators can run commands as root.' : ''}`,
     command: `useradd --create-home --shell /bin/bash${role === 'admin' ? ' --groups sudo' : ''} ${name}`,
     undo: `userdel ${name} (its home folder is kept)`,
     confirmLabel: 'Create account',
@@ -113,7 +113,7 @@ export function confirmRemoveAccount(name: string, o: Opts = {}): void {
   ask({
     ...o,
     title: `Remove ${name}?`,
-    body: `${name} can no longer log in. Its home folder and files stay where they are, so nothing is deleted. Only accounts made from this page can be removed here, and never the last admin who can log in.`,
+    body: `${name} can no longer log in. Its home folder and files are kept.`,
     command: `userdel ${name}`,
     undo: mode.onePerson ? `sudo useradd --create-home ${name}, on the server (the panel makes no accounts; the kept home folder is reused)` : `useradd --create-home ${name} (the kept home folder is reused)`,
     danger: true,

@@ -21,14 +21,14 @@
     <div class="c-row"><strong class="mono c-wrap">{blob.path.split('/').pop()}</strong>
       <span class="muted c-small">{fmtBytes(blob.size, false, true)}{blob.binary || blob.tooLarge ? '' : ` · ${plural(lines.length, 'line')}`}</span></div>
     <div class="c-row">
-      {#if md}<Segmented label="Show it as" bind:value={as} options={[{ value: 'page', label: 'Page' }, { value: 'text', label: 'Text' }]} />{/if}
+      {#if md}<Segmented label="Show as" bind:value={as} options={[{ value: 'page', label: 'Page' }, { value: 'text', label: 'Text' }]} />{/if}
       {#if mode.live}<Button size="sm" onclick={() => (location.href = rawUrl(repo, ref, blob.path))}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}
     </div>
   </div>
   {#if blob.binary}
-    <p class="muted">This file isn't text, so it isn't shown. Download it to open it.</p>
+    <p class="muted">Not a text file. Download it to open it.</p>
   {:else if blob.tooLarge}
-    <p class="muted">This file is over 1 MB, too large to show here. Download it to open it.</p>
+    <p class="muted">Too large to show (over 1 MB). Download it to open it.</p>
   {:else if md && as === 'page'}
     <Markdown text={blob.text} folder={blob.path.split('/').slice(0, -1).join('/')} {href} />
   {:else}

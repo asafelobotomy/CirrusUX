@@ -87,7 +87,7 @@ function apply(st: StateResp): void {
   const taken = new Date(s.takenAt);
   power.lastSnapshot = taken;
   if (mode.offline) {
-    power.notice = `You're offline, so this is ${mode.server} as of ${fmtTime(taken)}, saved on this device. It may have changed since.`;
+    power.notice = `You're offline. Showing ${mode.server} as of ${fmtTime(taken)}.`;
   }
   power.lastActivity = d(s.power.lastActivity) ?? new Date(s.power.since);
   power.reasons = s.power.reasons ?? [];
@@ -139,7 +139,7 @@ export async function refresh(): Promise<void> {
     if (e instanceof ApiError && e.status === 403) toast('The gateway refused this login', 'warn');
     // Say so, rather than keep showing the last answer as if it were current.
     else {
-      const asOf = power.lastSnapshot.getTime() > 0 ? `, so this is ${mode.server} as of ${fmtTime(power.lastSnapshot)}` : '';
+      const asOf = power.lastSnapshot.getTime() > 0 ? `. Showing ${mode.server} as of ${fmtTime(power.lastSnapshot)}` : '';
       power.notice = `The gateway isn't answering${asOf}. Retrying…`;
     }
   }
@@ -155,7 +155,7 @@ export async function loadChangelog(): Promise<void> {
   try {
     live.changelog = await fetchChanges();
   } catch (e) {
-    console.warn('Could not load the changelog; keeping the last one', e);
+    console.warn("Couldn't load Activity. Showing the last copy", e);
   }
 }
 
@@ -212,7 +212,7 @@ async function sendUI(json: string): Promise<SaveOutcome> {
       body: JSON.stringify({ baseVersion: uiVersion, data: JSON.parse(json) }),
     });
   } catch (e) {
-    console.warn('Settings save did not reach the gateway', e);
+    console.warn("Couldn't save settings: no answer from the gateway", e);
   }
   // No answer, or tailscale serve answering for a gateway that's down. A 500
   // is the gateway itself refusing the save: that's handled below.
@@ -226,16 +226,16 @@ async function sendUI(json: string): Promise<SaveOutcome> {
   unsaved = null;
   if (res.status === 409) {
     applyUI(await res.json());
-    toast('Settings were changed on another device, so this one reloaded them', 'warn');
+    toast('Loaded newer settings from another device', 'warn');
     return 'drop';
   }
   if (!res.ok) {
-    toast('Could not save settings to the gateway', 'warn');
+    toast("Couldn't save settings", 'warn');
     return 'next';
   }
   uiVersion = (await res.json()).version;
   lastSaved = json;
-  if (retried) toast('Settings saved to the gateway', 'ok');
+  if (retried) toast('Settings saved', 'ok');
   return 'next';
 }
 

@@ -12,17 +12,17 @@ off until switched on there.
 
 ## Setting up an app
 
-1. Open **Settings → Connected apps** and press **Switch it on**.
+1. Open **Settings → Connected apps** and press **Switch on**.
 2. Pick your app. The page shows what to paste into it, with your address.
 3. The app opens a page of the panel's. Sign in if it asks, choose what the
-   app may do, and press **Connect it**.
+   app may do, and press **Connect**.
 
 | App | How it connects |
 |---|---|
 | LM Studio | By the address, in its `mcp.json`. It signs in by itself |
 | Claude Desktop | Through `npx mcp-remote`, which needs Node.js. Claude's own connectors are reached from Anthropic's servers, not your computer, so they can't open an address on your tailnet. The app shows up as "MCP CLI Proxy" |
 | Others that take an address | By the address (Streamable HTTP) |
-| Apps that take a key | **Make a key**, given to the app as `Authorization: Bearer …`. It is shown once, and can end by itself |
+| Apps that take a key | **New key**, given to the app as `Authorization: Bearer …`. It is shown once, and can end by itself |
 
 The app opens the address itself, so its computer has to be on your
 network or tailnet, and the certificate has to be one it trusts. The
@@ -31,10 +31,10 @@ made for itself is refused by most apps.
 
 ## What an app may do
 
-**Only look**: how the server, its apps, backups, disk and security checks
+**View only**: how the server, its apps, backups, disk and security checks
 are doing, and what was changed lately. Addresses and paths are masked.
 
-**Do anything**: all of that, and
+**Full access**: all of that, and
 
 - start, stop and restart apps (containers)
 - keep the server awake, put it to sleep, and in a split setup wake it

@@ -34,7 +34,7 @@
     </fieldset>
   </div>
 {:else if !readings.length}
-  <p class="muted">Nothing chosen yet. Switch on Edit layout to pick what this widget shows.</p>
+  <p class="muted">Nothing chosen. Pick values in Edit layout.</p>
 {:else if config?.style === 'list'}
   <ul class="list">
     {#each readings as { m, r }}<li><span class="muted">{m.label}</span><strong class="num" class:warn={r!.warn}>{r!.text}</strong></li>{/each}

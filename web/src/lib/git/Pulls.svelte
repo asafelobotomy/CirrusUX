@@ -18,7 +18,7 @@
   // A repository with one branch has nothing to bring anywhere yet.
   const canOpen = $derived(mayChange && repo.branches.length > 1);
   const when = (p: Pull) => (p.state === 'open' ? `opened ${fmtAgo(new Date(p.opened))}` : `${p.state} ${fmtAgo(new Date(p.closed ?? p.updated))}`);
-  const EMPTY: Record<PullState, string> = { open: 'No open pull requests.', merged: 'Nothing has been merged through a pull request yet.', closed: 'No pull requests were closed without merging.' };
+  const EMPTY: Record<PullState, string> = { open: 'No open pull requests.', merged: 'None merged yet.', closed: 'None closed without merging.' };
 </script>
 
 <div class="c-between">
@@ -33,8 +33,8 @@
 {:else if !pulls}
   <p class="muted">Loading…</p>
 {:else if pulls.length === 0}
-  <Card title="No pull requests yet" subtitle="A pull request shows everything a branch would change before it goes into {repo.defaultBranch}.">
-    <p class="muted">{#if repo.branches.length > 1}Pick a branch, look over its commits and changes, and give it a title.{:else}Push a second branch first: this repository has only <code>{repo.defaultBranch}</code>.{/if}</p>
+  <Card title="No pull requests yet" subtitle="Review a branch's changes before they go into {repo.defaultBranch}.">
+    <p class="muted">{#if repo.branches.length > 1}Pick a branch to start.{:else}Push a second branch first. This repository only has <code>{repo.defaultBranch}</code>.{/if}</p>
   </Card>
 {:else}
   <Card>

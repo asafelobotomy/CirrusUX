@@ -23,7 +23,7 @@ Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agen
 - No secrets and no personal details (real addresses, MACs, host names) in the repo; use `homeserver`, `192.0.2.x`, `aa:bb:cc:dd:ee:ff`.
 - Anything that changes the server is confirmed by a person, logged, and undoable where possible. Nothing runs by itself that phones out, with two exceptions: the gateway asks GitHub once a day which CirrusUX release is the latest (`CIRRUS_UPDATE_CHECK=off` stops it; installing a release is still a confirmed action), and it copies a repository to GitHub, and publishes the releases its pipelines ask for there, once a person has set that copying up for it, which is itself confirmed and logged (docs/GIT.md, docs/BUILDS.md).
 - The one exception to being confirmed by a person each time is a connected app (MCP, docs/MCP.md) the owner gave full access: its tools act at once, logged with its name. Don't offer it accounts, SSH keys, network settings, CirrusUX's own upgrades or deleting backups as tools.
-- Plain English in UI and docs. Add tests for new behaviour, especially root-run code. AGPL-3.0-or-later.
+- Plain English in UI and docs, short: `docs/WORDING.md` has the limits, the word list and when to use a tip (`Info`). Add tests for new behaviour, especially root-run code. AGPL-3.0-or-later.
 - Versions: `VERSION` is the source. Bump with `make bump V=x.y.z` (writes `VERSION`, `web/package.json`, and a dated CHANGELOG section from `[Unreleased]`); it does not commit or tag. Then commit, tag and push as in CONTRIBUTING.md. Record changes under `## [Unreleased]` in `CHANGELOG.md`.
 
 - A new `/api/` route or action needs a line in `internal/gateway/may.go` saying who may use it (a test checks); without one it is for owners only.

@@ -1,13 +1,14 @@
 <script lang="ts">
-  let { checked = $bindable(false), label, hint, disabled = false }: { checked?: boolean; label: string; hint?: string; disabled?: boolean } = $props();
+  import Info from './Info.svelte';
+  let { checked = $bindable(false), label, hint, info, disabled = false }: { checked?: boolean; label: string; hint?: string; /** A tip after the label (docs/WORDING.md). */ info?: string; disabled?: boolean } = $props();
 </script>
 
 <label class="row" class:off={disabled}>
   <span class="txt">
-    <span>{label}</span>
+    <span>{label}{#if info}{' '}<Info text={info} about={label} />{/if}</span>
     {#if hint}<span class="hint">{hint}</span>{/if}
   </span>
-  <input type="checkbox" role="switch" bind:checked {disabled} />
+  <input type="checkbox" role="switch" aria-label={label} bind:checked {disabled} />
   <span class="track" aria-hidden="true"><span class="thumb"></span></span>
 </label>
 

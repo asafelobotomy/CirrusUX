@@ -19,49 +19,49 @@
     list.some((o) => o.value === now) ? list : [{ value: now, label }, ...list];
   const sleeps = $derived(choices([{ value: 15, label: '15 min' }, { value: 30, label: '30 min' }, { value: 60, label: '1 hour' }, { value: 0, label: 'Never' }], h?.sleep ?? 30, `${h?.sleep} min`));
   const keeps = $derived(choices([{ value: 7, label: '7' }, { value: 14, label: '14' }, { value: 30, label: '30' }, { value: 0, label: 'All' }], h?.keep ?? 7, `${h?.keep}`));
-  const scans = $derived(choices([{ value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }, { value: 'off', label: 'Only when I ask' }], h?.scan || 'weekly', 'As set in the terminal'));
+  const scans = $derived(choices([{ value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }, { value: 'off', label: 'When I ask' }], h?.scan || 'weekly', 'As set in the terminal'));
 </script>
 
-<Head title="How should {mode.server} behave?" lede="The defaults suit most homes, and you can come back to change any of these." />
+<Head title="Sleep, backups and checks" lede="The defaults suit most homes. You can change them later." />
 
 {#if !h}
-  <Note title="Waiting for {mode.server}'s first report" tone="warn"><span>Its schedules appear here when it arrives. You can go on to the other steps meanwhile.</span></Note>
+  <Note title="Waiting for {mode.server}'s first report" tone="warn"><span>Its schedules appear here then. You can do the other steps now.</span></Note>
 {:else if !h.managed}
-  <Note title="{mode.server}'s schedules are changed in the terminal" tone="warn"><span>It wasn't set up with cirrusux-setup init, so the panel leaves them alone.</span></Note>
+  <Note title="Change schedules in the terminal" tone="warn"><span>{mode.server} wasn't set up with cirrusux-setup init.</span></Note>
 {/if}
 
 <Card>
   <div>
     {#if h?.sleeps}
-      <Row title="Go to sleep after" hint="With nothing using it. Asleep, it wakes when someone opens an app or the panel asks.">
-        <Segmented label="Go to sleep after" bind:value={wizard.a.sleep} options={sleeps} />
+      <Row title="Sleep after" hint="When nothing is using it.">
+        <Segmented label="Sleep after" bind:value={wizard.a.sleep} options={sleeps} />
       </Row>
     {/if}
     {#if h?.backups}
       <BackupPlan />
-      <Row title="Keep this many backups" hint="Older ones are removed after a new one is made.">
-        <Segmented label="Keep this many backups" bind:value={wizard.a.keep} options={keeps} />
+      <Row title="Backups to keep" hint="Older ones are deleted.">
+        <Segmented label="Backups to keep" bind:value={wizard.a.keep} options={keeps} />
       </Row>
     {:else if h?.managed}
-      <Row title="Back up" hint="Not set up yet. Backups are encrypted, and the key for that is made in the terminal: run sudo cirrusux-setup init again there."><span class="faint">Not set up</span></Row>
+      <Row title="Back up" hint="Needs an encryption key. Run sudo cirrusux-setup init again in the terminal."><span class="faint">Not set up</span></Row>
     {/if}
     {#if h?.scans}
-      <Row title="Scan for viruses" hint="ClamAV reads the folders you chose. It only reports; it never deletes.">
+      <Row title="Scan for viruses" hint="With ClamAV. It never deletes files.">
         <Segmented label="Scan for viruses" bind:value={wizard.a.scan} options={scans} />
       </Row>
     {/if}
     <div class="last">
-      <Toggle bind:checked={wizard.a.updateCheck} label="Check once a day for a new CirrusUX" hint="The gateway asks GitHub which release is the latest. Installing one is always your decision." />
+      <Toggle bind:checked={wizard.a.updateCheck} label="Check daily for a new CirrusUX" hint="Asks GitHub. Never installs by itself." />
     </div>
   </div>
 </Card>
 
-<Card title="The server's name" subtitle="Shown across the panel.">
+<Card title="Server name">
   <label class="c-field name">Name
     <input class="c-input mono" bind:value={wizard.a.name} maxlength="40" spellcheck="false" autocomplete="off" aria-invalid={!!bad} aria-describedby={bad ? 'name-bad' : undefined} />
     {#if bad}<small id="name-bad" class="c-bad">{bad}</small>{/if}
   </label>
-  <p class="c-note"><Lock /><span>Only a label. Its network name, address and Wake-on-LAN stay as set in the terminal, because a wrong address can't undo itself from here.</span></p>
+  <p class="c-note"><Lock /><span>Only a label in the panel. Its network name doesn't change.</span></p>
 </Card>
 
 <style>

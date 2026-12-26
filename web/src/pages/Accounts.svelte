@@ -45,12 +45,12 @@
 
 <div class="c-page">
   <PageHead title={!acc ? 'No accounts reported' : canIn ? countWords(canIn, 'account can log in', 'accounts can log in') : 'Nobody can log in over SSH'}
-    lede="Who can log in to {mode.server} over SSH, and with what. Locking an account takes effect straight away." />
+    lede="Who can log in to {mode.server} over SSH, and how." />
 
   <Card>
     <div class="c-row">
       <IconTile><KeyRound /></IconTile>
-      <div class="c-item"><span>Signing in to this panel is separate</span><span>{mode.user ? `You're signed in to CirrusUX as ${mode.user}. ` : ''}The accounts below belong to {mode.server} itself. {mode.onePerson ? 'How you sign in to the panel' : 'Who may open this panel, and what they may do in it,'} is on {isOwner() ? 'the People page' : 'your sign-in page, or ask an owner'}.</span></div>
+      <div class="c-item"><span>Panel sign-in is separate</span><span>{mode.user ? `You're signed in to CirrusUX as ${mode.user}. ` : ''}The accounts below belong to {mode.server} itself.</span></div>
       <div class="c-end">
         {#if isOwner()}<Button size="sm" onclick={() => go('people')}>People</Button>{/if}
         <Button size="sm" variant={isOwner() ? 'ghost' : 'secondary'} onclick={() => go('my-sign-in')}>Your sign-in</Button>
@@ -62,9 +62,9 @@
   {#if !acc || !ssh}
     <Card><p class="muted">{mode.server} hasn't reported its accounts. Set <code>ACCESS=yes</code> in <code>/etc/cirrusux/helper.env</code> on it.</p></Card>
   {:else}
-    <Card title="How SSH lets people in" subtitle="Read from sshd's own settings.">
+    <Card title="SSH settings">
       {#if !ssh.installed}
-        <p class="muted">OpenSSH's server isn't installed.</p>
+        <p class="muted">The SSH server isn't installed.</p>
       {:else}
         <dl class="ways">
           <div><dt>SSH server</dt><dd class:c-bad={!ssh.running}>{ssh.running ? 'Running' : 'Stopped'}{ssh.ports.length ? `, port ${ssh.ports.join(', ')}` : ''}</dd></div>
@@ -72,12 +72,12 @@
           <div><dt>Passwords</dt><dd class:c-warn={ssh.passwordAuth}>{ssh.passwordAuth ? 'On' : 'Off'}</dd></div>
           <div><dt>One-time codes</dt><dd>{ssh.totp ? 'Asked for' : 'Not set up'}</dd></div>
           <div><dt>Root</dt><dd class:c-warn={ssh.rootLogin === 'yes'}>{ssh.rootLogin === 'yes' ? 'Can log in' : ssh.rootLogin === 'no' ? 'No logins' : 'Keys only'}</dd></div>
-          {#if ssh.authMethods}<div><dt>Every login needs</dt><dd><code>{ssh.authMethods}</code></dd></div>{/if}
+          {#if ssh.authMethods}<div><dt>Required</dt><dd><code>{ssh.authMethods}</code></dd></div>{/if}
           {#if ssh.allowUsers?.length}<div><dt>Allowed</dt><dd><code class="c-wrap">{ssh.allowUsers.join(' ')}</code></dd></div>{/if}
         </dl>
         <details>
-          <summary>Changing these, and logging in with a passkey</summary>
-          <p>Security keys (<code>ed25519-sk</code>) are the SSH form of passkeys: the private key never leaves the device, and each login needs a touch. Make one with <code>ssh-keygen -t ed25519-sk</code>.</p>
+          <summary>Change these, or use a security key</summary>
+          <p>Security keys (<code>ed25519-sk</code>) work like passkeys: the key stays on the device, and each login needs a touch. Make one with <code>ssh-keygen -t ed25519-sk</code>.</p>
           {#if !ssh.totp}<p>One-time codes need <code>libpam-google-authenticator</code> in sshd's PAM settings. Each person then runs <code>google-authenticator</code> themselves, so the secret never passes through the panel.</p>{/if}
           <p>Who may log in, and from where, is <code>SSH_ALLOW</code> in host.env, applied with <code>sudo cirrusux-setup apply ssh</code>.</p>
         </details>
@@ -90,9 +90,9 @@
     {/if}
 
     {#if mode.onePerson}
-      <p class="c-note"><Info /><span>CirrusUX is for one person, so the panel makes no new accounts. If you need one, run <code>sudo adduser NAME</code> on {mode.server}. Those the panel made can still be removed here, and their files are kept.</span></p>
+      <p class="c-note"><Info /><span>To add an account, run <code>sudo adduser NAME</code> on {mode.server}. Removing one here keeps its files.</span></p>
     {:else}
-    <Card title="Add an account" subtitle="A new person who can log in over SSH and SFTP. It starts with no password and no key, so nobody can log in until you add a key. A removed account's name gets its old home folder and keys back.">
+    <Card title="Add an account" subtitle="For SSH and SFTP. Nobody can log in until you add a key. A removed account's name gets its old files and keys back.">
       <form class="c-stack" onsubmit={(e) => { e.preventDefault(); create(); }}>
         <div class="new">
           <label class="c-field">Login name

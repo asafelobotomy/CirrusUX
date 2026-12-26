@@ -14,7 +14,7 @@
   let error = $state('');
   const id = $derived(typed ?? idFrom(name));
   const pw = $derived(strength(password));
-  const missing = $derived(idProblem(id, []) || (pw.score < 2 ? 'Choose a longer password' : again !== password ? 'Type the password again' : ''));
+  const missing = $derived(idProblem(id, []) || (pw.score < 2 ? 'Use a longer password' : again !== password ? 'Type the password again' : ''));
 
   async function make(e: SubmitEvent): Promise<void> {
     e.preventDefault();
@@ -30,16 +30,16 @@
   }
 </script>
 
-<Card title="Make a sign-in of your own" subtitle="You're using the home network password, which has no codes. It is switched off once you have signed in with your own account.">
+<Card title="Create your account" subtitle="It replaces the home network password, which is switched off once you sign in.">
   <form class="c-stack" onsubmit={make}>
     <div class="c-grid" style:--min="220px">
       <label class="c-field">Your name<input class="c-input" bind:value={name} maxlength="80" autocomplete="name" /></label>
-      <label class="c-field">Sign-in name<input class="c-input mono" bind:value={() => id, (v) => (typed = v)} autocomplete="username" autocapitalize="none" spellcheck="false" required /><small>Lower-case letters and digits. Can't be changed later.</small></label>
+      <label class="c-field">Sign-in name<input class="c-input mono" bind:value={() => id, (v) => (typed = v)} autocomplete="username" autocapitalize="none" spellcheck="false" required /><small>Lower-case letters and digits. Can't be changed.</small></label>
       <label class="c-field">Password<input class="c-input" type="password" bind:value={password} autocomplete="new-password" minlength="12" required /><small>At least 12 characters.{password ? ` ${pw.word}` : ''}</small></label>
-      <label class="c-field">Again<input class="c-input" type="password" bind:value={again} autocomplete="new-password" required /></label>
-      <label class="c-field">Tailscale login, if you have one<input class="c-input mono" bind:value={tailscale} autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="you@example.com" /><small>Then Tailscale opens the panel for you too. You can add it later.</small></label>
+      <label class="c-field">Repeat password<input class="c-input" type="password" bind:value={again} autocomplete="new-password" required /></label>
+      <label class="c-field">Tailscale login (optional)<input class="c-input mono" bind:value={tailscale} autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="you@example.com" /><small>Lets you sign in with Tailscale too.</small></label>
     </div>
     {#if error}<p class="c-bad" role="alert">{error}</p>{/if}
-    <div class="c-end">{#if missing && (name || typed)}<span class="c-small muted">{missing}</span>{/if}<Button variant="primary" type="submit" disabled={!!missing || busy}>Make it and sign in</Button></div>
+    <div class="c-end">{#if missing && (name || typed)}<span class="c-small muted">{missing}</span>{/if}<Button variant="primary" type="submit" disabled={!!missing || busy}>Create and sign in</Button></div>
   </form>
 </Card>

@@ -4,7 +4,7 @@
   import { askAssistant, suggestions } from '../state/assistant.svelte';
 </script>
 
-<Card title="Ask in plain words" subtitle="The assistant reads summaries only. Addresses and paths are masked.">
+<Card title="Ask" info="The assistant reads summaries only, with addresses and paths masked.">
   <div class="c-tight">
     {#each suggestions().slice(0, 4) as q (q)}
       <button onclick={() => askAssistant(q)}><MessageCircle size={16} />{q}</button>

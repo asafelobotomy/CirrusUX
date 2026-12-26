@@ -27,26 +27,26 @@
   }
 </script>
 
-<Card title="Commands" subtitle="An app that may do anything can also run commands on {mode.server}, as the account you pick here. It can do whatever that account can.">
+<Card title="Commands" subtitle="Apps with full access can do whatever this account can on {mode.server}.">
   {#if !connect.terminal}
-    <p class="c-note"><TriangleAlert /><span>Commands go the way the panel's Terminal does, and that is off. Set <code>CIRRUS_TERMINAL=on</code> on the gateway to use them. Everything else works without it.</span></p>
+    <p class="c-note"><TriangleAlert /><span>Commands need the panel's Terminal, which is off. Set <code>CIRRUS_TERMINAL=on</code> on the gateway to use them.</span></p>
   {:else}
     <div class="c-row">
-      <label class="c-field">They run as<select class="c-input" value={connect.account} onchange={(e) => void pick(e.currentTarget.value)}>
-        <option value="">Nobody: no commands</option>
+      <label class="c-field">Run as<select class="c-input" value={connect.account} onchange={(e) => void pick(e.currentTarget.value)}>
+        <option value="">No commands</option>
         {#each names as n (n)}<option value={n}>{n}</option>{/each}
       </select></label>
       {#if connect.account}<Button onclick={check} disabled={checking}>{checking ? 'Trying…' : 'Try it'}</Button>{/if}
     </div>
     <div aria-live="polite">
       {#if result?.ok}
-        <p class="c-note"><CircleCheck /><span>Works: a command ran as {connect.account}.</span></p>
+        <p class="c-note"><CircleCheck /><span>Commands run as {connect.account}.</span></p>
       {:else if result}
         <p class="c-note"><TriangleAlert /><span>It didn't work: {result.error}.</span></p>
         <div class="c-row"><Button size="sm" onclick={() => go('accounts')}>Accounts</Button><Button size="sm" onclick={() => go('terminal')}>Terminal</Button></div>
       {/if}
     </div>
-    {#if admin}<p class="c-note"><TriangleAlert /><span>{connect.account} is an administrator. If it can use sudo without a password, so can a connected app. A separate account with only what it needs is safer.</span></p>{/if}
-    <p class="c-small muted">The account has to accept the panel's key (on the Accounts page), and you need to have opened the Terminal as it once, so the server's own key is checked.</p>
+    {#if admin}<p class="c-note"><TriangleAlert /><span>{connect.account} is an administrator, so apps may be able to use sudo. A separate, limited account is safer.</span></p>{/if}
+    <p class="c-small muted">First allow the Terminal for this account on the Accounts page, then open the Terminal as it once.</p>
   {/if}
 </Card>

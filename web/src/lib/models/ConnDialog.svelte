@@ -83,20 +83,20 @@
 
 <Dialog bind:open label={conn ? `Change ${conn.name}` : 'Add a model'} wide>
   <form class="c-stack" onsubmit={save}>
-    <h2>{conn ? `Change ${conn.name}` : where === 'local' ? 'A model on your own hardware' : 'A model from a hosted service'}</h2>
+    <h2>{conn ? `Change ${conn.name}` : where === 'local' ? 'Add your own model' : 'Add a hosted model'}</h2>
 
     {#if !conn && where === 'local'}
       <div class="found">
         {#if found === null}
-          <p class="c-note"><Loader /><span>Looking on {mode.server}{mode.setup === 'split' ? ` and ${mode.gateway}` : ''} for Ollama, LM Studio and llama.cpp…</span></p>
+          <p class="c-note"><Loader /><span>Looking for models on {mode.server}{mode.setup === 'split' ? ` and ${mode.gateway}` : ''}…</span></p>
         {:else if found.length}
           {#each found as f (f.base)}
             <button type="button" class="hit" class:on={d.base === f.base} onclick={() => use(f)}>
-              <Cpu size={16} /><span><strong>{models.kinds.find((k) => k.id === f.kind)?.label} on {f.where}</strong><small>{f.models} model{f.models === 1 ? '' : 's'} there already</small></span>
+              <Cpu size={16} /><span><strong>{models.kinds.find((k) => k.id === f.kind)?.label} on {f.where}</strong><small>{f.models} model{f.models === 1 ? '' : 's'} found</small></span>
             </button>
           {/each}
         {:else}
-          <p class="c-note"><CircleAlert /><span>Nothing answered on {mode.server}{mode.setup === 'split' ? ` or ${mode.gateway}` : ''}. If the model runs on another computer, such as a desktop with a graphics card, type its address below. To start from nothing, install Ollama (ollama.com) on the machine that will run it.</span></p>
+          <p class="c-note"><CircleAlert /><span>None found on {mode.server}{mode.setup === 'split' ? ` or ${mode.gateway}` : ''}. Enter another computer's address below, or install Ollama (ollama.com) first.</span></p>
         {/if}
       </div>
     {/if}
@@ -107,32 +107,32 @@
           {#each kinds as k (k.id)}<option value={k.id}>{k.label}</option>{/each}
         </select>
       </label>
-      <label class="c-field">Name in the panel
+      <label class="c-field">Name
         <input class="c-input" bind:value={d.name} maxlength="60" placeholder={kind?.label ?? ''} />
       </label>
     </div>
     <label class="c-field">Address
       <input class="c-input mono" bind:value={d.base} oninput={() => (result = null)} placeholder="http://192.0.2.10:11434/v1" autocomplete="off" spellcheck="false" />
-      <small>{kind?.local ? `As ${mode.gateway} reaches it. 127.0.0.1 is ${mode.gateway} itself; for another computer use its name or address on your network or tailnet.` : 'Most end in /v1.'}</small>
+      <small>{kind?.local ? `As seen from ${mode.gateway}. 127.0.0.1 is ${mode.gateway} itself.` : 'Most end in /v1.'}</small>
     </label>
     {#if !kind?.local}
       <label class="c-field">Key
-        <input class="c-input mono" type="password" bind:value={d.key} oninput={() => (result = null)} autocomplete="off" placeholder={conn?.hasKey ? `Kept as it is${conn.keyHint ? ` (ends in ${conn.keyHint})` : ''}` : kind?.key ? 'From the service’s console' : 'Only if it asks for one'} />
-        <small><Lock size={12} /> Kept on {mode.gateway} in a file only the gateway can read. It is never shown again, here or anywhere.</small>
+        <input class="c-input mono" type="password" bind:value={d.key} oninput={() => (result = null)} autocomplete="off" placeholder={conn?.hasKey ? `Unchanged${conn.keyHint ? ` (ends in ${conn.keyHint})` : ''}` : kind?.key ? 'From the service’s console' : 'Only if it asks for one'} />
+        <small><Lock size={12} /> Stored on {mode.gateway} for the gateway only. Never shown again.</small>
       </label>
     {/if}
     {#if d.kind === 'compatible'}
-      <Toggle bind:checked={d.ownNetwork} label="This server is on my own network" hint="Then what the chat reads from the server is sent to it unmasked, but for passwords and keys. It only counts when the address is a private one." />
+      <Toggle bind:checked={d.ownNetwork} label="On my own network" hint="Sends it server data unmasked, except passwords and keys." info="This only applies when the address is a private one." />
     {/if}
 
     <div class="c-row">
       <Button type="button" onclick={check} disabled={checking || !d.base.trim()}>{#snippet icon()}{#if checking}<Loader />{:else}<CircleCheck />{/if}{/snippet}{checking ? 'Checking…' : 'Check that it answers'}</Button>
-      {#if result?.listed}<span class="c-small c-ok">It answered, with {result.models.length} model{result.models.length === 1 ? '' : 's'}.</span>
-      {:else if result?.error}<span class="c-small c-bad">It didn't work: {result.error}.</span>{/if}
+      {#if result?.listed}<span class="c-small c-ok">Works: {result.models.length} model{result.models.length === 1 ? '' : 's'}.</span>
+      {:else if result?.error}<span class="c-small c-bad">Failed: {result.error}.</span>{/if}
     </div>
 
     <fieldset>
-      <legend>Models to offer in the chat</legend>
+      <legend>Models to use</legend>
       {#if listed.length}
         <ul class="picks">
           {#each listed as m (m)}
@@ -149,7 +149,7 @@
     </fieldset>
 
     {#if !kind?.local && d.kind !== 'compatible'}
-      <p class="c-note"><Cloud /><span>Conversations with these models are sent to {kind?.label}. What the chat reads from {mode.server} is masked first; what you type is sent as written, but for passwords and keys.</span></p>
+      <p class="c-note"><Cloud /><span>Chats with these models are sent to {kind?.label}. Data from {mode.server} is masked. What you type is sent as written, except passwords and keys.</span></p>
     {/if}
     {#if error}<p class="c-note c-bad"><CircleAlert /><span>{error}</span></p>{/if}
     <div class="c-row end">
