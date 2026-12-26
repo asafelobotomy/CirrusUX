@@ -13,6 +13,7 @@
   import Secrets from './Secrets.svelte';
   import { pushMode, scheduleMode, settingsArgs, validTagFrom, type PushMode } from './builds';
   import Mirror from './Mirror.svelte';
+  import Health from './Health.svelte';
   import { can, has, mode, sleeps } from '../api.svelte';
   import { gitData } from './state.svelte';
   import { Info } from '../icons';
@@ -139,6 +140,8 @@
   {/if}
 
   <Mirror {repo} all={can('code', 'all')} />
+
+  {#if mode.live}<Health {repo} {mayChange} />{/if}
 
   {#if mayChange}
     <Card title="Danger zone" tone="bad">

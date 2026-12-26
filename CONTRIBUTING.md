@@ -16,14 +16,14 @@ You need Go (the version in `go.mod`), Node.js 26, and for the host scripts
 ```bash
 make web        # build the UI (the gateway embeds web/dist)
 make test       # file lengths, gofmt, go vet, Go tests, svelte-check, UI tests
-make lint       # staticcheck and deadcode, fetched at pinned versions (CI runs it)
-make ci         # everything CI runs, in one go, for when GitHub Actions can't
+make lint       # staticcheck and deadcode, fetched at pinned versions
+make ci         # every check, in one go: run it before a merge
 make test-host  # the host setup scripts, in a user namespace
 make build      # all binaries into bin/ (they print their version with -version)
 ```
 
-All of these must pass; CI runs them, and `go test -race ./...`, on every
-push. Format with `gofmt -w .`. UI checks alone: `cd web && npm run check &&
+All of these must pass, and `go test -race ./...`, which `make ci` runs too.
+Nothing runs them on GitHub. Format with `gofmt -w .`. UI checks alone: `cd web && npm run check &&
 npm test`.
 
 ## Running it locally
@@ -52,35 +52,29 @@ make bump V=x.y.z                       # VERSION, web/package.json, a dated CHA
 git commit -am 'Release vX.Y.Z'
 git tag -a vX.Y.Z -m 'CirrusUX X.Y.Z'
 git push origin main vX.Y.Z
-scripts/sign-release.sh vX.Y.Z          # once the release workflow has finished
+make release-local V=x.y.z              # builds dist/ and stops: look it over, then clear dist/
+make release-local V=x.y.z PUBLISH=1 NOTES=notes.md  # the same, then creates the GitHub release
+scripts/sign-release.sh vX.Y.Z --no-attestation
 scripts/verify-release.sh vX.Y.Z        # what install.sh will check, from GitHub
 ```
 
-The tag starts `.github/workflows/release.yml`. It builds a bundle for each
-CPU with `scripts/bundle.sh` (bin/, deploy/, install.sh and the docs) and
-attests the bundles. It then publishes them, with `install.sh` and
-`SHA256SUMS`, as the GitHub release that `install.sh` and
-`cirrusux-setup upgrade` download.
+`make release-local` works from a clean checkout of the tag and an empty
+`dist/`. It builds a bundle for each CPU with `scripts/bundle.sh` (bin/,
+deploy/, install.sh and the docs) and, with `PUBLISH=1`, publishes them with
+`install.sh` and `SHA256SUMS` as the GitHub release that `install.sh` and
+`cirrusux-setup upgrade` download. `NOTES` is a file with the release's text;
+without it the text is a general one.
 
-If the release workflow can't run, build and publish the same files from
-your own machine, from a clean checkout of the tag:
-
-```bash
-make release-local V=x.y.z            # builds dist/ and stops: look it over
-make release-local V=x.y.z PUBLISH=1  # the same, then creates the GitHub release (dist/ must be empty)
-scripts/sign-release.sh vX.Y.Z --no-attestation
-scripts/verify-release.sh vX.Y.Z
-```
-
-`--no-attestation` because GitHub attests only what its own workflow
-built. The release key's signature is what `install.sh` checks, so sign
-only what you built yourself from a checkout you trust.
+`--no-attestation` because GitHub attests only what its own workflows
+build, and since 0.12.0 releases are built on the maintainer's machine. The
+release key's signature is what `install.sh` checks, so sign only what you
+built yourself from a checkout you trust.
 
 A release installs nowhere until it is signed: `install.sh` and the panel's
 Upgrade button accept it only with a `SHA256SUMS.sig` made by the release
 key, whose public half is `RELEASE_KEY` in `install.sh`.
 `scripts/sign-release.sh` downloads the release, checks every file against
-`SHA256SUMS` and GitHub's build attestation, signs `SHA256SUMS` and uploads
+`SHA256SUMS`, signs `SHA256SUMS` and uploads
 the signature. The private key stays in an SSH agent (a password manager's,
 a hardware key's): point `SSH_AUTH_SOCK` at it. It is never written to
 disk, and GitHub never has it, so a release changed on GitHub fails the
@@ -109,11 +103,9 @@ the private key never leaves Proton Pass.
    start the daemon if the app's agent is on. A set `SSH_AUTH_SOCK` is used
    as it is.
    Only public keys are read (`ssh-add -L`).
-2. **Tag and push**, then wait for the release workflow to finish
-   (`gh run watch`).
-3. **Sign:** `scripts/sign-release.sh vX.Y.Z`. It checks the agent again,
-   downloads the release, checks it against `SHA256SUMS` and the build
-   attestations, has the agent sign `SHA256SUMS`, verifies the signature
+2. **Tag and push**, then build and publish with `make release-local`.
+3. **Sign:** `scripts/sign-release.sh vX.Y.Z --no-attestation`. It checks the agent again,
+   downloads the release, checks it against `SHA256SUMS`, has the agent sign `SHA256SUMS`, verifies the signature
    locally, uploads `SHA256SUMS.sig` and then checks the copy GitHub serves.
 4. **Verify:** `scripts/verify-release.sh vX.Y.Z` downloads the release as
    a stranger would and checks the signature against `RELEASE_KEY` in your

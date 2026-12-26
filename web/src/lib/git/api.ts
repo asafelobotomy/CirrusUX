@@ -7,6 +7,8 @@ import * as demoActivity from '../demo/gitActivity';
 import type { BuildLog, BuildRun, BuildSettings, Pipeline, SecretInfo, Starter } from './builds';
 import type { GitActivity } from './people';
 import type { MirrorView } from './mirror';
+import * as demoPulls from '../demo/pulls';
+import type { Comparison, Pull, PullDetail } from './pulls';
 
 export interface RepoSummary {
   name: string;
@@ -15,12 +17,19 @@ export interface RepoSummary {
   size: number;
   lastCommit: string | null;
   empty: boolean;
+  /** What the last health check found; absent before the first one and from an older gateway. */
+  health?: Health;
+  /** git couldn't read it (it is damaged): only its name, size and health are known. */
+  unreadable?: boolean;
 }
+export interface Health { checked: string; ok: boolean; problems?: string[]; tidied: boolean; seconds: number }
+/** Something a push made that is neither a branch nor a tag. */
+export interface OtherRef { name: string; commit: string }
 export interface Branch { name: string; commit: string; subject: string; time: string }
 /** annotated: made with a message, which says who made it. signed isn't checked here. */
 export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
-export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off' }
+export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[] }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
 export interface Blob { path: string; size: number; binary: boolean; tooLarge: boolean; text: string }
@@ -75,6 +84,20 @@ export function revokeToken(id: string): Promise<void> {
   if (!mode.live) return demo.revokeToken(id);
   return api(`/api/git/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
+
+// Pull requests (docs/GIT.md). Demo mode shows samples and changes nothing.
+export const listPulls = (name: string): Promise<Pull[]> => (mode.live ? api(repoPath(name) + '/pulls') : demoPulls.listPulls(name));
+export const getPull = (name: string, n: number): Promise<PullDetail> => (mode.live ? api(`${repoPath(name)}/pulls/${n}`) : demoPulls.getPull(name, n));
+export const compare = (name: string, base: string, head: string): Promise<Comparison> =>
+  mode.live ? api(repoPath(name) + '/compare' + qs({ base, head })) : demoPulls.compare(name, base, head);
+export const openPull = (name: string, p: { title: string; body: string; base: string; head: string }): Promise<PullDetail> =>
+  api(repoPath(name) + '/pulls', { method: 'POST', body: JSON.stringify(p) });
+export const changePull = (name: string, n: number, change: { title?: string; body?: string; base?: string; state?: 'open' | 'closed' }): Promise<PullDetail> =>
+  api(`${repoPath(name)}/pulls/${n}`, { method: 'PUT', body: JSON.stringify(change) });
+
+export const addNote = (name: string, n: number, body: string): Promise<PullDetail> =>
+  api(`${repoPath(name)}/pulls/${n}/notes`, { method: 'POST', body: JSON.stringify({ body }) });
+export const deleteNote = (name: string, n: number, id: number): Promise<PullDetail> => api(`${repoPath(name)}/pulls/${n}/notes/${id}`, { method: 'DELETE' });
 
 // Builds (docs/BUILDS.md). Starting and cancelling are confirmed first;
 // demo mode shows sample builds and starts nothing.

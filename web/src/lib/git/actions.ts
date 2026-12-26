@@ -4,6 +4,7 @@ import { ask, toast, type Confirm } from '../state/ui.svelte';
 import { sendAction, type ActionReq } from '../state/actions';
 import { mode } from '../api.svelte';
 import { ruleWords } from './mirror';
+import { mergeHow } from './pulls';
 
 type Args = Record<string, string>;
 type Copy = Pick<Confirm, 'title' | 'body' | 'confirmLabel' | 'changelog'> & { undo?: string; danger?: boolean; typed?: string };
@@ -36,6 +37,14 @@ const COPY: Record<string, (a: Args) => Copy> = {
   git_purge: (a) => ({
     title: `Delete ${trashName(a.trash)} for good?`, body: 'Its files and history are removed from the gateway. This can\'t be undone.',
     confirmLabel: 'Delete for good', danger: true, typed: trashName(a.trash), changelog: `Deleted ${trashName(a.trash)} for good`,
+  }),
+  git_trash_empty: (a) => ({
+    title: `Delete for good what was deleted more than ${a.days} days ago?`, body: 'Every repository that has waited in Deleted repositories longer than that is removed from the gateway, with its history, releases and pull requests. This can\'t be undone.',
+    confirmLabel: 'Delete for good', danger: true, changelog: `Deleted for good the repositories that were deleted more than ${a.days} days ago`,
+  }),
+  git_check: (a) => ({
+    title: `Check the health of ${a.name} now?`, body: 'git reads every object of the repository and, if nothing is wrong, tidies it. Pushes and clones go on meanwhile. A large repository can take some minutes.',
+    confirmLabel: 'Check', changelog: `Checked the health of ${a.name}`,
   }),
   git_describe: (a) => ({
     title: `Change the description of ${a.name}?`, body: a.description ? `New description: ${a.description}` : 'The description is cleared.',
@@ -115,6 +124,34 @@ const COPY: Record<string, (a: Args) => Copy> = {
       undo: 'Put the old setting back',
     };
   },
+  git_pull_merge: (a) => {
+    const how = { merge: 'with a merge commit', squash: 'as one squashed commit', forward: 'by moving the branch forward' }[a.method] ?? '';
+    return {
+      title: `Merge pull request #${a.number} ${how}?`,
+      body: 'The branch it goes into moves now, and whatever a push to that branch starts is started: builds, a release tag, the copy to GitHub.',
+      confirmLabel: 'Merge', changelog: `Merged pull request ${a.number} of ${a.name} ${how}`,
+      undo: 'Put the branch back, while nothing has been pushed on top or copied to GitHub',
+    };
+  },
+  git_pull_wait: (a) => {
+    const how = mergeHow(a.method);
+    return {
+      title: `Merge pull request #${a.number} once its builds pass?`,
+      body: `What the merge would put on the branch is made now and built first. If every build passes, the branch moves to exactly that commit, ${how}, without asking again. If one fails, nothing moves. A push to either branch in the meantime starts the builds over.`,
+      confirmLabel: 'Merge when builds pass', changelog: `Set pull request ${a.number} of ${a.name} to merge ${how} once its builds pass`,
+      undo: 'Stop waiting. Once it has merged, undo the merge instead',
+    };
+  },
+  git_pull_unwait: (a) => ({
+    title: `Stop pull request #${a.number} waiting to merge?`,
+    body: 'It stays open and nothing is merged. Builds that are already running carry on.',
+    confirmLabel: 'Stop waiting', changelog: `Stopped pull request ${a.number} of ${a.name} waiting to merge`,
+  }),
+  git_pull_unmerge: (a) => ({
+    title: `Undo the merge of pull request #${a.number}?`,
+    body: 'The branch it went into goes back to where it was, and the pull request is open again. This works only while the merge is still the newest commit there and has not been copied to GitHub.',
+    confirmLabel: 'Undo the merge', changelog: `Undid the merge of pull request ${a.number} of ${a.name}`,
+  }),
   git_mirror: (a) => ({
     title: a.url ? `Copy ${a.name} to GitHub?` : `Stop copying ${a.name} to GitHub?`,
     body: a.url
@@ -149,7 +186,7 @@ export function confirmGit(req: ActionReq, onDone?: () => void, o: { source?: 'a
         return;
       }
       const full = c.typed ? { ...req, args: { ...args, confirm: c.typed } } : req;
-      const wait = req.action === 'git_import' ? 31 * 60_000 : 3 * 60_000;
+      const wait = req.action === 'git_import' || req.action === 'git_check' ? 31 * 60_000 : 3 * 60_000;
       void sendAction(full, c.changelog, false, { where: 'the gateway', waitMs: wait }).then((cmd) => {
         if (cmd?.state === 'done') onDone?.();
       });

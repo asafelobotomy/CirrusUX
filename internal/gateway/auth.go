@@ -28,16 +28,16 @@ func userOf(r *http.Request) string { return accessOf(r).ID }
 const devUser = "dev"
 
 // openPeople loads the accounts (internal/people). The logins the
-// gateway's settings name are owners from the start.
+// gateway's settings name are owners from the start; while the panel is for
+// one person, only the first is.
 func (s *Server) openPeople() {
 	cfg := s.cfg
-	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers)
-	s.people.One = !cfg.ManyPeople
+	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers, !cfg.ManyPeople)
 	if n := len(cfg.AllowedUsers); s.people.One && n > 1 {
-		slog.Warn("several logins in CIRRUS_ALLOWED_USERS open the panel, each as its owner. Remove the ones that aren't yours there or on the People page", "logins", n)
+		slog.Warn("the panel is for one person: of the logins in CIRRUS_ALLOWED_USERS only the owner's opens it. If that isn't yours, put yours first and restart", "owner", s.people.OwnerID(), "logins", n)
 	}
 	if err := s.people.Broken(); err != nil {
-		slog.Error("only the logins in CIRRUS_ALLOWED_USERS and the local address's own password can sign in", "err", err)
+		slog.Error("only the login in CIRRUS_ALLOWED_USERS and the local address's own password can sign in", "err", err)
 	}
 	s.people.WayIn = func(p people.Person, r people.Rules) bool {
 		return p.Tailscale != "" && r.Tailscale || p.Password != "" && !p.Locked && r.Password && cfg.Local.On()
@@ -71,31 +71,15 @@ func (s *Server) accessNow(id string) (people.Access, bool) {
 // can't fake. Reading the API from another site's page is refused too: a
 // link there could start a download, say.
 func (s *Server) auth(next http.Handler) http.Handler {
-	header := "Tailscale-User-Login"
-	if s.cfg.Auth == "header" {
-		header = s.cfg.AuthHeader
-	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var a people.Access
-		ok := false
-		if viaLocal(r) {
-			if a, ok = s.signedIn(r); !ok {
-				refuseLocal(w, r, next)
-				return
-			}
-		} else {
-			login := ""
-			if s.fromTrustedProxy(r) {
-				login = strings.ToLower(strings.TrimSpace(r.Header.Get(header)))
-			}
-			a, ok = s.people.ByLogin(login)
-			if !ok && s.cfg.Dev {
-				a, ok = people.Everything(devUser, devUser), true
-			}
-			if !ok {
-				s.turnAway(w, r, login)
-				return
-			}
+		a, login, ok := s.whoAsks(r)
+		if !ok && viaLocal(r) {
+			refuseLocal(w, r, next)
+			return
+		}
+		if !ok {
+			s.turnAway(w, r, login)
+			return
 		}
 		if site := r.Header.Get("Sec-Fetch-Site"); strings.HasPrefix(r.URL.Path, "/api/") && (site == "cross-site" || site == "same-site") {
 			http.Error(w, "cross-site request refused", http.StatusForbidden)
@@ -110,6 +94,28 @@ func (s *Server) auth(next http.Handler) http.Handler {
 		s.people.Seen(a.ID)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, a)))
 	})
+}
+
+// whoAsks is the signed-in person a request is from, by the cookie of the
+// local address or the front end's header. login is what that header says,
+// even of someone the panel doesn't know.
+func (s *Server) whoAsks(r *http.Request) (a people.Access, login string, ok bool) {
+	if viaLocal(r) {
+		a, ok = s.signedIn(r)
+		return a, "", ok
+	}
+	header := "Tailscale-User-Login"
+	if s.cfg.Auth == "header" {
+		header = s.cfg.AuthHeader
+	}
+	if s.fromTrustedProxy(r) {
+		login = strings.ToLower(strings.TrimSpace(r.Header.Get(header)))
+	}
+	a, ok = s.people.ByLogin(login)
+	if !ok && s.cfg.Dev {
+		a, ok = people.Everything(devUser, devUser), true
+	}
+	return a, login, ok
 }
 
 // turnAway answers someone the front end knows and the panel doesn't. When

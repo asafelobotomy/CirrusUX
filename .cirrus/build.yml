@@ -1,5 +1,5 @@
-# CirrusUX builds itself (docs/BUILDS.md): the checks .github/workflows/test.yml
-# runs, for a CirrusUX server that keeps this repository. Each step has only
+# CirrusUX builds itself (docs/BUILDS.md): the checks of `make ci`, for a
+# CirrusUX server that keeps this repository. Each step has only
 # its image's tools, so the UI's half and Go's half of `make test` run apart.
 #
 # Left to `make ci` on your own machine: the host script tests (make

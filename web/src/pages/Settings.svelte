@@ -17,7 +17,7 @@
   // What matters is the protocol the gateway and agent speak (the banner at the top
   // says so); a different version number alone is only worth a note.
   const mismatch = $derived(mode.live && !live.agentTooOld && !live.gatewayTooOld && ((mode.version && !mode.version.startsWith(uiVersion)) || (live.agentVersion && !live.agentVersion.startsWith(uiVersion))));
-  import { Check, Cpu, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, TriangleAlert, Upload, WandSparkles, X } from '../lib/icons';
+  import { Check, Cpu, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, Plug, TriangleAlert, Upload, WandSparkles, X } from '../lib/icons';
 
   const SWATCHES = ['#7c9cff', '#4fe0c4', '#3ecf8e', '#f0a868', '#ff7a90', '#c084fc', '#f5d04a', '#5ec8f2'];
   const summaries = $derived(!mode.live || mode.assistant.enabled);
@@ -162,7 +162,7 @@
       {/if}
     </Card>
     <div class="c-stack">
-      <Card title="Assistant" subtitle={`What may be sent to the assistant's service when you ask it something. ${!mode.live || mode.assistant.enabled ? 'An owner can change it by running setup again.' : 'It is off.'}`}>
+      <Card title="Assistant" subtitle={`What may be sent to the assistant's service when you ask it something. ${!mode.live || mode.assistant.enabled ? 'Run setup again to change it.' : 'It is off.'}`}>
         <ul class="pol">
           {#each [{ on: summaries, text: 'Summaries, with addresses and paths masked' }, { on: summaries && (!mode.live || mode.assistant.logs), text: 'Log lines, but only the ones you select' }] as p (p.text)}
             <li class:off={!p.on}>{#if p.on}<Check size={15} />{:else}<X size={15} />{/if}{p.text}{p.on ? '' : ': not allowed'}</li>
@@ -171,6 +171,11 @@
         <p class="c-note"><Lock /><span>Never sent: secrets, <code>.env</code> files and the contents of your files. In the chat, what you type yourself is sent as written, but for passwords and keys.</span></p>
         {#if isOwner()}<div><Button onclick={() => go('models')}>{#snippet icon()}<Cpu />{/snippet}Set up models</Button></div>{/if}
       </Card>
+      {#if isOwner()}
+        <Card title="Connected apps" subtitle="Let the AI app on your own computer use {mode.server}, with a model that runs there or a hosted one.">
+          <div><Button onclick={() => go('connected-apps')}>{#snippet icon()}<Plug />{/snippet}Connect apps</Button></div>
+        </Card>
+      {/if}
       <Card title="Your sign-in" subtitle="Your password, two-step codes and the devices you're signed in on.">
         <div><Button onclick={() => go('my-sign-in')}>{#snippet icon()}<KeyRound />{/snippet}Open your sign-in</Button></div>
       </Card>

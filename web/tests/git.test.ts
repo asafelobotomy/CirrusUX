@@ -7,6 +7,7 @@ import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../sr
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
 import { ruleArgs, ruleWords, validGitHubURL, validHours } from '../src/lib/git/mirror.ts';
+import { MAX_NOTE, MAX_TITLE, noteProblem, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
   const patch = [
@@ -193,6 +194,68 @@ test('codes are grouped by their hundred, and a report names no repository', () 
   assert.equal(reportText(c('CG-101'), '0.13.0'), 'CG-101: T\nC.\nCirrusUX 0.13.0\n');
 });
 
+test('pull request addresses round-trip', () => {
+  for (const r of [
+    { repo: 'notes', tab: 'pulls' },
+    { repo: 'notes', tab: 'pull-new' },
+    { repo: 'notes', tab: 'pull-new', ref: 'fix/login page' },
+    { repo: 'notes', tab: 'pull', pull: 12 },
+    { repo: 'notes', tab: 'pull', pull: 12, view: 'commits' },
+    { repo: 'notes', tab: 'pull', pull: 12, view: 'changes' },
+  ] as const) {
+    assert.deepEqual(parseGitRoute(gitHref(r).slice('#/git/'.length)), r);
+  }
+  assert.equal(gitHref({ repo: 'notes', tab: 'pull-new', ref: 'fix/login' }), '#/git/notes/pulls/new/fix%2Flogin');
+  // Anything that isn't a number shows the list, never another page.
+  for (const bad of ['notes/pull', 'notes/pull/0', 'notes/pull/x', 'notes/pull/-1', 'notes/pull/1e3', 'notes/pull/12345678901'])
+    assert.deepEqual(parseGitRoute(bad), { repo: 'notes', tab: 'pulls' });
+  assert.deepEqual(parseGitRoute('notes/pull/3/else'), { repo: 'notes', tab: 'pull', pull: 3 });
+});
+
+test('pull request words', () => {
+  const pull = (number: number, state: Pull['state'], head: string): Pull =>
+    ({ number, state, head, base: 'main', title: 't', body: '', author: '', opened: '', updated: '', baseSha: '', headSha: '' });
+  const list = [pull(3, 'open', 'work'), pull(2, 'merged', 'work'), pull(1, 'closed', 'old')];
+  assert.deepEqual(pullCounts(list), { open: 1, merged: 1, closed: 1 });
+  assert.equal(openFor(list, 'work')?.number, 3);
+  assert.equal(openFor(list, 'old'), undefined);
+
+  assert.equal(titleFrom('fix/login-page', [{ subject: 'Fix the login page' }]), 'Fix the login page');
+  assert.equal(titleFrom('fix/login-page_v2', [{ subject: 'a' }, { subject: 'b' }]), 'Login page v2');
+  assert.equal(titleFrom('work', []), 'Work');
+
+  assert.equal(standing({ ahead: 2, behind: 0 }, 'main', 'work'), 'work has 2 commits that main lacks.');
+  assert.equal(standing({ ahead: 1, behind: 1 }, 'main', 'work'), 'work has 1 commit that main lacks. main has 1 commit that work lacks.');
+  assert.match(standing({ ahead: 0, behind: 4 }, 'main', 'work'), /nothing to merge/);
+
+  assert.equal(openProblem('Add two', '', 'main', 'work'), '');
+  assert.match(openProblem('Add two', '', 'main', 'main'), /different/);
+  assert.match(openProblem('  ', '', 'main', 'work'), /title/);
+  assert.match(openProblem('x'.repeat(MAX_TITLE + 1), '', 'main', 'work'), /200/);
+  assert.match(openProblem('x', 'é'.repeat(40_000), 'main', 'work'), /too long/);
+  assert.match(openProblem('x', '', 'main', ''), /Pick/);
+
+  assert.equal(mergeCommands({ base: 'main', head: 'work' }, 'homeserver'),
+    'git fetch homeserver\ngit checkout main\ngit merge homeserver/work\ngit push homeserver main');
+});
+
+test('the ways to merge on offer', () => {
+  assert.deepEqual(mergeWays({ clean: true, forward: true, clashes: [] }), ['merge', 'squash', 'forward']);
+  assert.deepEqual(mergeWays({ clean: true, forward: false, clashes: [] }), ['merge', 'squash']);
+  assert.deepEqual(mergeWays({ clean: false, forward: false, clashes: ['a.txt'] }), []);
+  // An old git on the gateway can only move a branch forward.
+  assert.deepEqual(mergeWays({ clean: true, forward: true, clashes: [], oldGit: true }), ['forward']);
+  assert.deepEqual(mergeWays({ clean: false, forward: false, clashes: [], oldGit: true }), []);
+
+  assert.equal(mergeBlock({ clean: true, forward: false, clashes: [] }, 'main', 'work'), '');
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: ['a.txt'] }, 'main', 'work'), /the same file,/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: ['a', 'b'] }, 'main', 'work'), /the same 2 files/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: [] }, 'main', 'work'), /share no history/);
+  assert.match(mergeBlock({ clean: false, forward: false, clashes: [], oldGit: true }, 'main', 'work'), /older than 2\.38/);
+  assert.equal(mergeBlock({ clean: true, forward: true, clashes: [], oldGit: true }, 'main', 'work'), '');
+  assert.equal(settleCommands({ base: 'main', head: 'work' }, 'homeserver').split('\n')[2], 'git merge homeserver/main');
+});
+
 test('tag names', () => {
   for (const ok of ['v1.0.0', 'app/v1', '1.0-rc.1', 'a@b']) assert.ok(validRefName(ok), ok);
   for (const no of ['', '-x', 'a b', 'a..b', '/a', 'a/', 'a.', 'a.lock', 'a//b', 'a@{b', 'a~1', 'a^', 'a:b', 'a?', 'a*', 'a[', 'a\\b', 'a\nb']) assert.ok(!validRefName(no), no);
@@ -200,4 +263,26 @@ test('tag names', () => {
   assert.equal(nextTag(['v1.9.0', 'v1.10.2', 'nightly', 'v2.0.0-rc.1']), 'v1.10.3');
   assert.equal(nextTag(['1.4', '1.3']), '1.5');
   assert.equal(nextTag(['nightly']), '');
+});
+
+test('a pull request reads the builds of a commit', () => {
+  const run = (commit: string, state: string, file?: string, tag?: boolean) => ({ commit, state, file, tag });
+  const runs = [run('a', 'running'), run('b', 'passed'), run('a', 'failed'), run('a', 'passed', 'nightly'), run('a', 'failed', 'nightly'), run('a', 'failed', undefined, true)];
+  // The newest under each pipeline; a tag's builds don't count.
+  assert.deepEqual(pipelineRuns(runs, 'a'), [runs[0], runs[3]]);
+  assert.equal(buildsStand(pipelineRuns(runs, 'a')), 'running');
+  assert.equal(buildsStand(pipelineRuns(runs, 'b')), 'passed');
+  assert.equal(buildsStand(pipelineRuns(runs, 'c')), 'none');
+  assert.equal(buildsStand([run('a', 'passed'), run('a', 'cancelled', 'x')]), 'failed');
+  assert.match(buildsWarning('failed', 'work'), /didn't pass/);
+  assert.match(buildsWarning('running', 'work'), /haven't finished/);
+  assert.equal(buildsWarning('passed', 'work') + buildsWarning('none', 'work'), '');
+  assert.equal(mergeHow('squash'), 'as one squashed commit');
+  assert.equal(mergeHow('else'), '');
+});
+
+test('a note has a size', () => {
+  assert.equal(noteProblem('Checked on the server.'), '');
+  assert.equal(noteProblem('x'.repeat(MAX_NOTE)), '');
+  assert.match(noteProblem('é'.repeat(MAX_NOTE / 2 + 1)), /8 KB/);
 });

@@ -14,7 +14,11 @@
   import RunBuild from './RunBuild.svelte';
   import Builds from './Builds.svelte';
   import BuildView from './BuildView.svelte';
-  import { getRepo, listBuilds, type Repo } from './api';
+  import Pulls from './Pulls.svelte';
+  import PullView from './PullView.svelte';
+  import NewPull from './NewPull.svelte';
+  import type { Pull } from './pulls';
+  import { getRepo, listBuilds, listPulls, type Repo } from './api';
   import type { BuildRun } from './builds';
   import { gitHref, type GitRoute, type GitTab } from './diff';
   import { gitData } from './state.svelte';
@@ -34,22 +38,28 @@
     void gitData.v;
     getRepo(route.repo!).then((v) => ((r = v), (error = '')), (e: Error) => (error = e.message));
     if (builds) listBuilds(route.repo!).then((l) => (runs = l), () => {});
+    listPulls(route.repo!).then((l) => ((pulls = l), (pullsError = '')), (e: Error) => (pullsError = e.message));
   });
+  let pulls = $state.raw<Pull[] | null>(null);
+  let pullsError = $state('');
+  const openPulls = $derived(pulls?.filter((p) => p.state === 'open').length ?? 0);
 
   const TABS = $derived<{ tab: GitTab; label: string }[]>([
     { tab: 'files', label: 'Files' },
     { tab: 'commits', label: 'Commits' },
+    { tab: 'pulls', label: openPulls ? `Pull requests ${openPulls}` : 'Pull requests' },
     ...(builds ? [{ tab: 'builds' as GitTab, label: 'Builds' }] : []),
     { tab: 'branches', label: 'Branches' },
     { tab: 'tags', label: 'Tags' },
     { tab: 'releases', label: 'Releases' },
     { tab: 'settings', label: 'Settings' },
   ]);
-  const active = $derived(route.tab === 'commit' ? 'commits' : route.tab === 'build' ? 'builds' : route.tab);
+  const active = $derived(route.tab === 'commit' ? 'commits' : route.tab === 'build' ? 'builds' : route.tab === 'pull' || route.tab === 'pull-new' ? 'pulls' : route.tab);
   useCrumbs(() => [
     { label: route.repo!, href: gitHref({ repo: route.repo, tab: 'files' }) },
-    ...(route.tab === 'files' ? [] : [{ label: TABS.find((t) => t.tab === active)?.label ?? '', href: gitHref({ repo: route.repo, tab: active }) }]),
-    ...(route.tab === 'commit' ? [{ label: route.sha!.slice(0, 8) }] : route.tab === 'build' ? [{ label: runs.find((b) => b.id === route.build)?.subject || 'Build' }] : []),
+    ...(route.tab === 'files' ? [] : [{ label: active === 'pulls' ? 'Pull requests' : (TABS.find((t) => t.tab === active)?.label ?? ''), href: gitHref({ repo: route.repo, tab: active }) }]),
+    ...(route.tab === 'commit' ? [{ label: route.sha!.slice(0, 8) }] : route.tab === 'build' ? [{ label: runs.find((b) => b.id === route.build)?.subject || 'Build' }]
+      : route.tab === 'pull' ? [{ label: `#${route.pull}` }] : route.tab === 'pull-new' ? [{ label: 'New' }] : []),
   ]);
 
   const ref = $derived(route.ref ?? r?.defaultBranch ?? '');
@@ -97,10 +107,16 @@
       {#key ref}<Commits repo={r} {ref} {runs} />{/key}
     {:else if route.tab === 'commit' && route.sha}
       <CommitView repo={r.name} sha={route.sha} {runs} />
+    {:else if route.tab === 'pulls'}
+      <Pulls repo={r} {pulls} error={pullsError} mayChange={change} />
+    {:else if route.tab === 'pull-new'}
+      <NewPull repo={r} from={route.ref ?? ''} pulls={pulls ?? []} {runs} />
+    {:else if route.tab === 'pull' && route.pull}
+      {#key route.pull}<PullView repo={r} number={route.pull} view={route.view} {runs} mayChange={change} />{/key}
     {:else if route.tab === 'builds'}
       <Builds repo={r} />
     {:else if route.tab === 'branches' || route.tab === 'tags'}
-      <Refs repo={r} kind={route.tab} mayChange={change} />
+      <Refs repo={r} kind={route.tab} mayChange={change} pulls={pulls ?? []} />
     {:else if route.tab === 'releases'}
       <Releases repo={r} mayChange={change} />
     {:else if route.tab === 'settings'}

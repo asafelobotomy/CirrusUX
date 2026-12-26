@@ -125,6 +125,14 @@ func (s *Server) pushPipelines(ctx context.Context, repo, sha string) []string {
 // It reports whether a build was made; with dry set it makes none and
 // reports whether it would have.
 func (s *Server) pushBuild(ctx context.Context, repo, ref, sha, pipeline, who string, dry bool) bool {
+	return s.autoBuild(ctx, repo, ref, sha, pipeline, who, dry, true)
+}
+
+// autoBuild is pushBuild; replace says whether it stands in for the
+// builds of the same branch that still wait. A build of what a pull
+// request would merge (pulls_wait.go) is of a commit the branch doesn't
+// have yet, and replaces none.
+func (s *Server) autoBuild(ctx context.Context, repo, ref, sha, pipeline, who string, dry, replace bool) bool {
 	name, isBranch := strings.CutPrefix(ref, headsPrefix)
 	if !isBranch {
 		name = strings.TrimPrefix(ref, tagsPrefix)
@@ -168,7 +176,9 @@ func (s *Server) pushBuild(ctx context.Context, repo, ref, sha, pipeline, who st
 		}
 	}
 	// A newer push to the branch replaces builds still waiting for the server.
-	s.builds.supersede(repo, name, pipeline)
+	if replace {
+		s.builds.supersede(repo, name, pipeline)
+	}
 	if err := s.builds.add(run); err != nil {
 		slog.Error("builds on push", "err", err)
 		return false

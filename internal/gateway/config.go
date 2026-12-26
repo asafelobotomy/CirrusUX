@@ -82,12 +82,15 @@ type Config struct {
 	GitDir     string // bare repositories
 	GitURL     string // base for clone URLs; "" uses the address the panel was opened on
 	GitMaxPush int64  // bytes
-	// ManyPeople lets an owner add other people. Off for now, and no
-	// setting turns it on: the panel is for one person (people/one.go).
+	// ManyPeople lets an owner add other people. Off, and no setting
+	// turns it on: the panel is for one person (people/one.go).
 	ManyPeople bool
 	// GitImportPrivate lets an import reach addresses inside this
 	// machine's network (CIRRUS_GIT_IMPORT_PRIVATE=1).
 	GitImportPrivate bool
+	// GitCheckDays is how often each repository gets a health check
+	// (git_health.go); 0 never by itself.
+	GitCheckDays int
 
 	// StorePreviewPrivate lets Add a source check a catalogue on this
 	// machine or its network (CIRRUS_STORE_PREVIEW_PRIVATE=1).

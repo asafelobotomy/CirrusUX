@@ -322,3 +322,14 @@ func refCount(refs []string) string {
 	}
 	return plural(branches, "branch") + " and " + plural(tags, "tag")
 }
+
+// pushed is the commit GitHub was last given for a branch or tag of a
+// repository, by its full name; "" if it was never copied.
+func (st *mirrorStore) pushed(repo, ref string) string {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if m := st.f.State[repo]; m != nil {
+		return m.Pushed[ref]
+	}
+	return ""
+}

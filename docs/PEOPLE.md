@@ -1,15 +1,17 @@
 # People: who may use the panel
 
-**CirrusUX is for one person for now: its owner, who can do everything.**
-Nobody else can be added or let in. The gateway holds to that itself: it
-refuses a second account, any role but owner, invite links and requests to
-be let in, whatever the page shows.
+**CirrusUX is for one person: its owner, who can do everything.** Nobody
+else can be added or let in. The gateway holds to that itself, whatever the
+page shows: one account opens the panel, and every other sign-in, password,
+access token and old invite link is refused. So is a second account, or any
+role but owner.
 
 Roles and permissions for more people are written and tested, and switched
 off (`internal/people/one.go`). No setting switches them on.
 
 The account is for the panel only. Logging in to the server itself (SSH,
-SFTP, FTPS) is separate, on the **Accounts** page.
+SFTP, FTPS) is separate, on the **Accounts** page. The panel makes no new
+accounts there either; `sudo adduser NAME` on the server does.
 
 ## Ways to sign in
 
@@ -28,9 +30,10 @@ follows five wrong tries, and how long a device you trust stays signed in.
 A device you don't trust is signed out after 12 hours at most. Changing the
 password signs out every other device that used it.
 
-A server set up with only the shared password has no account yet. Sign in
-with it, and the People page offers to make yours. Then switch the shared
-password off.
+A server set up with only the home network password has no account yet. Sign
+in with it, and the People page offers to make yours. The first time you
+have signed in with your own account, the home network password is switched
+off.
 
 Passkeys aren't there: browsers refuse them on an IP address and on a
 certificate they don't trust, which is what a home panel usually has.
@@ -40,27 +43,28 @@ certificate they don't trust, which is what a home panel usually has.
 You keep your way in:
 
 - The login in `CIRRUS_ALLOWED_USERS` becomes the owner's account. **If
-  there are several, each keeps working**, because the gateway can't tell
-  which is yours, and guessing wrong would lock you out. The gateway's log
-  and the People page say so. Remove the ones that aren't yours there: a
-  removed login doesn't come back.
-- The shared password of the local address keeps working, with an owner's
-  access, until you switch it off on the People page. It asks for no code,
-  so do that once you can sign in with your own account.
+  there are several, only the first opens the panel** (version 0.14.0 let
+  them all in). The gateway's log says which one that is, and the People page
+  lists accounts left over from before, to remove. If the wrong one is
+  first, put yours first and restart the gateway.
+- The home network password of the local address keeps working until you
+  switch it off on the People page. It asks for no code, so do that once you
+  can sign in with your own account.
 
 ## If you're locked out
 
 Someone with root on the gateway's machine can always get back in:
 
 - **Tailscale or a proxy:** put your login in `CIRRUS_ALLOWED_USERS` in
-  `gateway.env` and restart the gateway. A login that is newly there
-  becomes an owner. If it was already there and was removed or changed in
-  the panel, take it out, restart, put it back and restart again.
+  `gateway.env`, first or alone, and restart the gateway. A login that is
+  newly there becomes the owner. If it was already there and was removed or
+  changed in the panel, take it out, restart, put it back and restart again.
 - **The local address:** `sudo cirrusux-setup panel-passwd` sets the
-  shared password again and switches it back on.
+  home network password again and switches it back on.
 
-Taking a login out of `CIRRUS_ALLOWED_USERS` shuts that person out at the
-next start, as it always did.
+Taking a login out of `CIRRUS_ALLOWED_USERS` stops it at the next start. Your
+account's own password still works then, unless you put another login in its
+place, which makes that one the owner.
 
 ## Where it is kept
 

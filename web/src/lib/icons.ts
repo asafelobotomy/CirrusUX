@@ -114,3 +114,6 @@ export { default as UserPlus } from '@lucide/svelte/icons/user-plus';
 export { default as FileCode } from '@lucide/svelte/icons/file-code';
 export { default as ListFilter } from '@lucide/svelte/icons/list-filter';
 export { default as CornerDownLeft } from '@lucide/svelte/icons/corner-down-left';
+export { default as GitPullRequest } from '@lucide/svelte/icons/git-pull-request';
+export { default as GitPullRequestClosed } from '@lucide/svelte/icons/git-pull-request-closed';
+export { default as GitMerge } from '@lucide/svelte/icons/git-merge';

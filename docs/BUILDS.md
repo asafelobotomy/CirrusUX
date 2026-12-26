@@ -273,6 +273,10 @@ git push origin my-work:main
 - It is the exact commit that counts. If the default branch has moved on,
   bring that into your branch and let it build again: what passed is then
   what lands.
+- A [pull request](GIT.md#merge-when-builds-pass) does this for you:
+  **Merge when builds pass** builds what the merge would put on the
+  branch and lands exactly that. With this setting on, it is the only way
+  to merge one into the default branch from the panel.
 - The push that first makes the branch is let through. So is **Bring in
   from GitHub**, which you press yourself.
 - A commit's builds count while they are listed, the newest 30 of the
@@ -799,7 +803,8 @@ counterpart.
 | Test report actions, coverage uploads (Codecov) | [`reports:`](#results-and-coverage) |
 | Required status checks | [Only tested commits on the default branch](#only-tested-commits-on-the-default-branch) |
 | Re-run jobs | **Run again** on the build's page |
-| `on: pull_request` | There are no pull requests: push the branch, and it builds |
+| `on: pull_request` | Push the branch, and it builds: a [pull request](GIT.md#pull-requests) shows the builds of its newest commit |
+| Auto-merge, merge queues | [Merge when builds pass](GIT.md#merge-when-builds-pass) on a pull request: the merged result is built, then lands |
 | `jobs:` side by side, `needs:` | Steps, one after another, sharing `/workspace` |
 | `runs-on:` + `container:` | Each step's `image:` |
 | `actions/checkout` | Not needed: the source is already in `/workspace` |

@@ -14,8 +14,8 @@ import (
 	"cirrusux/internal/fsutil"
 )
 
-// List is every repository, by name.
-func (h *Host) List(ctx context.Context) ([]Summary, error) {
+// Names is the name of every repository, sorted.
+func (h *Host) Names() ([]string, error) {
 	entries, err := os.ReadDir(h.Dir)
 	if err != nil {
 		return nil, err
@@ -27,8 +27,19 @@ func (h *Host) List(ctx context.Context) ([]Summary, error) {
 			names = append(names, name)
 		}
 	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// List is every repository, by name. One that git can't read, because it
+// is damaged, is still listed, as Unreadable, with what is known of it:
+// the others must stay reachable, and so must what its health check said.
+func (h *Host) List(ctx context.Context) ([]Summary, error) {
+	names, err := h.Names()
+	if err != nil {
+		return nil, err
+	}
 	list := make([]Summary, len(names))
-	errs := make([]error, len(names))
 	sem := make(chan struct{}, 4)
 	var wg sync.WaitGroup
 	for i, name := range names {
@@ -36,22 +47,22 @@ func (h *Host) List(ctx context.Context) ([]Summary, error) {
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			list[i], errs[i] = h.summary(ctx, name)
+			var err error
+			if list[i], err = h.summary(ctx, name); err != nil {
+				list[i].Unreadable = true
+			}
 		}()
 	}
 	wg.Wait()
-	for _, err := range errs {
-		if err != nil {
-			return nil, err
-		}
+	if err := ctx.Err(); err != nil {
+		return nil, Errf(CodeTimeout, "git took too long and was stopped")
 	}
-	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
 	return list, nil
 }
 
 func (h *Host) summary(ctx context.Context, name string) (Summary, error) {
 	p := h.path(name)
-	s := Summary{Name: name, Size: h.size(p)}
+	s := Summary{Name: name, Size: h.size(p), Health: h.ReadHealth(name)}
 	if b, err := os.ReadFile(filepath.Join(p, "description")); err == nil {
 		d := strings.TrimSpace(string(b))
 		if !strings.HasPrefix(d, "Unnamed repository;") {
@@ -143,7 +154,10 @@ func (h *Host) Info(ctx context.Context, name string) (Repo, error) {
 		t, _ := unixTime(f[2])
 		r.Branches = append(r.Branches, Branch{Name: f[0], Commit: f[1], Time: t, Subject: f[3]})
 	}
-	r.Tags, err = h.tags(ctx, name)
+	if r.Tags, err = h.tags(ctx, name); err != nil {
+		return r, err
+	}
+	r.Others, err = h.otherRefs(ctx, name)
 	return r, err
 }
 

@@ -4,7 +4,9 @@ CirrusUX can keep your Git repositories, so your own server is the remote
 you push to instead of GitHub. You create, import, rename and delete
 repositories on the panel's **Git** page and browse their files, commits,
 branches, tags and diffs there. From any computer that can reach the panel,
-you clone, push and pull with ordinary `git` over HTTPS.
+you clone, push and pull with ordinary `git` over HTTPS. A
+[pull request](#pull-requests) shows everything a branch would change
+before it goes into another.
 
 It is off until you turn it on.
 
@@ -14,9 +16,8 @@ one means and what to do.
 
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
-Not there yet: SSH access, issues and pull requests, editing files in the
-browser. The panel has one user for now, its owner
-([PEOPLE.md](PEOPLE.md)), who can change every repository. An access token
+Not there yet: SSH access, issues, editing files in the browser. The panel
+has one user, its owner ([PEOPLE.md](PEOPLE.md)), who can change every repository. An access token
 can be limited to one repository, or to reading.
 
 ## Turning it on
@@ -201,6 +202,174 @@ that isn't there), `title`, `notes`, `draft`, `prerelease` and `github`.
 The JSON gives each file's size and SHA-256. A build step can't reach this
 address, since steps can't reach your network: it uses `release:` instead.
 
+## Pull requests
+
+A pull request says "this branch should go into that one", with a number,
+a title and a description. Its page shows the branch whole: every commit
+it has that the other lacks, and one set of changes for all of them,
+counted from where the two parted, so what the other branch did since
+isn't shown as undone. With one person on the panel it is a checkpoint
+rather than a review by others: the place to look a branch over before it
+lands.
+
+Open one on the repository's **Pull requests** tab, or with **Open a
+pull request** beside a branch on the Branches tab. Pick the branch to
+bring and the branch it goes into, which is the default branch unless you
+pick another. The page compares the two straight away, and a branch with
+nothing the other lacks can't be opened. The description takes Markdown.
+
+After that the pull request follows its branch:
+
+- **Push more commits** and it shows them. A rewritten branch
+  (`git push --force`) shows its new history, and History says so.
+- **Merge it** from its page, or on your computer: see below.
+- **Delete the branch**, or the one it was to go into, and it is closed.
+  Restore the branch (Activity, for 30 days) and it can be reopened.
+- **Close** it without merging, and **Reopen** it, with the buttons on its
+  page. Closing deletes nothing.
+
+Opening, editing, closing, reopening and merging are each written to
+Activity. Two branches have one open pull request between them at a time.
+
+### Merging
+
+An open pull request's page says whether its two branches join by
+themselves, and **Merge…** does it on the server, once you confirm. There
+are three ways, picked each time:
+
+| Way | What lands on the branch it goes into |
+|---|---|
+| **Merge commit** | The branch's commits, plus one commit that joins them |
+| **Squash** | One new commit that holds all the changes, with the pull request's title and description as its message |
+| **Move forward** | The branch's own commits and nothing new. Only offered while the other branch has no commits this one lacks |
+
+A merge commit and a squashed commit are made in the name and first
+e-mail address on your Git profile. The branch it goes into moves only if
+it is still where the merge started from, so a push that arrives at the
+same moment is never lost: the merge is refused (`CG-714`) and you try
+again.
+
+A merge counts as a push to that branch. It starts what a push starts:
+builds, if the repository builds on push, a release tag when the version
+changed, and the copy to GitHub by the repository's rule. It never
+rewrites history, so branch protection has nothing to refuse.
+
+When both branches changed the same lines, the page names the files and
+gives the commands to settle it on your computer: merge the other branch
+into yours, fix the files, push. The page then offers the merge. Nothing
+can be settled in the panel itself.
+
+**Undo** in Activity puts the branch back where it was and reopens the
+pull request. It works only while the merge is still that branch's newest
+commit and hasn't been copied to GitHub; after that, revert it with a new
+commit (`CG-717`). The pull request's own branch is kept after a merge,
+with a **Delete the branch** button on the page.
+
+You can still merge on your computer and push: a pull request is marked
+merged by itself once the branch it goes into holds its commits, however
+they got there. A squash or a rebase made on your computer leaves
+different commits, so it isn't seen as a merge; close the pull request
+yourself then.
+
+Merging on the server needs git 2.38 or newer on the gateway's machine.
+With an older git only **Move forward** is offered.
+
+### Merge when builds pass
+
+The page lists the builds of the branch's newest commit, one for each
+pipeline, with what their tests and coverage said. Those are builds of
+the branch as it is, not of the merge. **Merge when builds pass…** tests
+the merge itself:
+
+1. The commit the merge would put on the other branch is made straight
+   away, in the way you picked, and kept on no branch.
+2. It is built as a push to that branch would be, by the pipelines that
+   build that branch. Like any build a push starts, it gets no secrets.
+3. When every build passes, the branch moves to exactly that commit, and
+   Activity says so, with an **Undo** as for any merge. Nothing is built
+   a second time: what was tested is what landed.
+4. When a build fails or is cancelled, the wait ends and nothing moves.
+   Fix the branch and ask again.
+
+A push to either branch while it waits makes that commit out of date, so
+it is made and built again by itself; if the branches now clash, the wait
+ends. **Stop waiting…** ends it by hand, and so does closing the pull
+request or merging it another way. The page keeps itself up to date while
+it waits. Moving a branch forward to a commit whose builds already passed
+lands at once.
+
+It needs builds on this server and a pipeline that builds the branch the
+pull request goes into (`CG-719` otherwise).
+
+With [Tests before the default branch](BUILDS.md#only-tested-commits-on-the-default-branch)
+on, a pull request into the default branch can't be merged with plain
+**Merge…** (`CG-718`), since that would put an unbuilt commit there: the
+page offers only **Merge when builds pass…**. Without that setting, plain
+**Merge…** stays, with a warning when the newest commit's builds failed
+or haven't finished.
+
+A pull request outlives its branch: the server keeps its commits (under
+`refs/cirrus/pr/`, which clones never see), so a merged or closed one can
+still be read in full. The records are files in the repository's own
+folder (`cirrus-pulls/`), so they follow it through a rename, a delete, a
+restore and the backup. They are not copied to GitHub; the merged branch
+is, by the rule the repository has.
+
+### Notes
+
+**Notes** on a pull request's page are for what you tried, what is left
+and why it waits. They take Markdown, stay with the pull request after it
+is merged or closed, and can be deleted one at a time. A pull request has
+up to 100 notes of up to 8 KB each.
+
+### From a push
+
+A push tells you where things are, in the lines git prints:
+
+- A push that makes a branch gives the address that opens a pull request
+  for it.
+- A push to a branch that has an open pull request gives its address.
+- `git push -o pr` opens one for each branch it pushes, into the default
+  branch, titled with the newest commit's subject. `-o pr.title="..."`
+  sets the title and `-o pr.base=next` the branch it goes into.
+
+```sh
+git push -o pr origin fix/login
+# remote: Opened pull request #4 for fix/login (Fix the login page):
+# remote:   https://homeserver.example.ts.net/#/git/notes/pull/4
+```
+
+A pull request that can't be opened (nothing to merge, one is open
+already) says why, and the push itself still stands.
+
+### Pull requests from a script
+
+Pull requests are served beside the clone address, with the same sign-in:
+an access token that can read can list and read them, and one that can
+write can open, edit, close and reopen them and add notes. Merging isn't
+offered there: a merge is confirmed in the panel.
+
+```sh
+at=https://homeserver.example.ts.net/git/notes/pulls
+curl -f -u "x:$TOKEN" $at                    # all of them, as JSON; one with $at/4
+curl -f -u "x:$TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title": "Fix the login page", "head": "fix/login", "body": "Why."}' $at
+curl -f -u "x:$TOKEN" -H 'Content-Type: application/json' -X PUT -d '{"state": "closed"}' $at/4
+curl -f -u "x:$TOKEN" -H 'Content-Type: application/json' -d '{"body": "Checked on the server."}' $at/4/notes
+```
+
+Opening takes `title` and `head`, and if you like `base` and `body`.
+Changing takes `title`, `body` or `base`, or `state` as `closed` or
+`open`. One pull request's JSON has its commits and changes, and whether
+it can be merged.
+
+Reviews and approvals by other people wait until the panel has more than
+one person.
+
+Limits: a pull request shows its newest 250 commits and, like a commit,
+up to 300 files or 512 KB of changes. A title has up to 200 characters, a
+description up to 64 KB.
+
 ## Importing from GitHub or elsewhere
 
 **Import** on the Git page copies a repository from an `https://` address:
@@ -218,7 +387,9 @@ Addresses that point inside your own network (this machine, `10.x`,
 signed-in person can't use the gateway to reach other things on your LAN. To
 import from a server of your own, set `CIRRUS_GIT_IMPORT_PRIVATE=1`. A name
 that changes its answer between the gateway's check and git's lookup could
-still get through. Afterwards, point your clones at the new address:
+still get through. What comes in is checked as a push is:
+damaged objects, and the file names and `.gitmodules` tricks that attack
+whoever clones, are refused (`CG-429`). Afterwards, point your clones at the new address:
 
 ```sh
 git remote set-url origin https://homeserver.example.ts.net/git/project.git
@@ -285,6 +456,29 @@ This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),
 and it only happens for repositories you set it for.
 
+## Health check
+
+The gateway checks every repository once a week: git reads every object
+and follows every link between them (`git fsck`), so damage on the disk is
+found when it happens and not on the day a clone fails. A repository that
+passes is then tidied (`git gc`): what pushes left loose is packed, and
+what nothing has named for 30 days is dropped. The first check comes
+within an hour of the gateway starting, one repository at a time. Pushes
+and clones go on meanwhile; a rename or delete waits until it is done.
+
+Each repository's **Settings** tab says when it was last checked and what
+was found, and **Check now…** checks it at once. A damaged repository is
+marked **Damaged** in the list, Activity says so, and the check's own words
+are kept (`CG-315` says what to do). The list still shows the others when
+one can't be read. Nothing here leaves the machine.
+
+`CIRRUS_GIT_CHECK_DAYS` in `gateway.env` sets how often (7 by default); `0`
+stops the gateway checking by itself, and **Check now…** still works. One
+check may take up to two hours.
+
+A check finds damage; it can't mend it. Your clones and the backup are
+what a damaged repository is restored from, so keep both.
+
 ## Changes and undo
 
 Every change on the Git page is confirmed first and written to Activity, with an **Undo** where one is possible:
@@ -296,11 +490,15 @@ Every change on the Git page is confirmed first and written to Activity, with an
 | Delete | Restore it from Deleted repositories |
 | Description, default branch, protected branches | Set the old one again |
 | Copy to GitHub: a repository's address and rule, the server's rule | Set the old one again. What was already copied stays on GitHub |
+| Merge a pull request | Put the branch back and reopen the pull request, while the merge is its newest commit and hasn't been copied to GitHub |
+| Set a pull request to merge when builds pass | Stop waiting. Once it has merged, as for a merge |
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
 | Make a tag | Delete it |
 | Make a release, or add a file to one | Delete it. The tag stays |
 | Delete a release or one of its files | Put it back, for 30 days |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
+| Delete for good everything deleted more than 30 days ago | None |
+| Check a repository's health | Nothing to undo |
 
 Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history

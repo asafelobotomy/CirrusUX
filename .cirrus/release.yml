@@ -1,4 +1,4 @@
-# Builds a release's files, as .github/workflows/release.yml does, for a
+# Builds a release's files, as scripts/release-local.sh does, for a
 # CirrusUX server that keeps this repository: on the Builds tab, pick the
 # tag (vX.Y.Z) and this pipeline, then download the files it keeps.
 #

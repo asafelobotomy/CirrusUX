@@ -45,7 +45,7 @@ export function pathTrail(path: string): { name: string; path: string }[] {
   return parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join('/') }));
 }
 
-export type GitTab = 'files' | 'commits' | 'commit' | 'builds' | 'build' | 'branches' | 'tags' | 'releases' | 'settings';
+export type GitTab = 'files' | 'commits' | 'commit' | 'builds' | 'build' | 'pulls' | 'pull' | 'pull-new' | 'branches' | 'tags' | 'releases' | 'settings';
 
 export interface GitRoute {
   repo?: string;
@@ -54,6 +54,9 @@ export interface GitRoute {
   path?: string;
   sha?: string;
   build?: string;
+  /** A pull request's number, and which of its views: '' is the overview. */
+  pull?: number;
+  view?: 'commits' | 'changes';
 }
 
 const dec = (s: string) => {
@@ -88,6 +91,15 @@ export function parseGitRoute(sub: string): GitRoute {
     case 'build':
       if (!parts[2]) return { repo, tab: 'builds' };
       return { repo, tab: 'build', build: dec(parts[2]) };
+    case 'pulls':
+      // pulls/new/<branch> opens the form with that branch picked.
+      if (parts[2] !== 'new') return { repo, tab: 'pulls' };
+      return { repo, tab: 'pull-new', ...(parts[3] ? { ref: dec(parts[3]) } : {}) };
+    case 'pull': {
+      if (!/^[1-9]\d{0,8}$/.test(parts[2] ?? '')) return { repo, tab: 'pulls' };
+      const view = parts[3] === 'commits' || parts[3] === 'changes' ? parts[3] : undefined;
+      return { repo, tab: 'pull', pull: Number(parts[2]), ...(view ? { view } : {}) };
+    }
     case 'builds':
     case 'branches':
     case 'tags':
@@ -115,6 +127,12 @@ export function gitHref(r: GitRoute): string {
       break;
     case 'build':
       segs.push('build', enc(r.build ?? ''));
+      break;
+    case 'pull-new':
+      segs.push('pulls', 'new', ...(r.ref ? [enc(r.ref)] : []));
+      break;
+    case 'pull':
+      segs.push('pull', String(r.pull ?? ''), ...(r.view ? [r.view] : []));
       break;
     default:
       segs.push(r.tab);

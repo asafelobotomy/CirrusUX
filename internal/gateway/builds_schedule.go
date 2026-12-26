@@ -23,6 +23,7 @@ func (s *Server) RunTimers(ctx context.Context) {
 		return
 	}
 	go s.resumeReleases()
+	go s.pullWaitsDue(ctx, true)
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	prev := time.Now()
@@ -33,6 +34,7 @@ func (s *Server) RunTimers(ctx context.Context) {
 		case now := <-t.C:
 			s.scheduledBuilds(ctx, prev, now)
 			s.mirrorDue(ctx, now)
+			s.pullWaitsDue(ctx, false)
 			prev = now
 		}
 	}

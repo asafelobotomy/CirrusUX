@@ -77,6 +77,9 @@ var routeNeeds = map[string]need{
 	"PATCH /api/chat/{id}": anyone, "DELETE /api/chat/{id}": anyone, "POST /api/chat/{id}/messages": anyone,
 	"GET /api/models": owners, "POST /api/models": owners, "PUT /api/models/default": owners, "PUT /api/models/{id}": owners,
 	"DELETE /api/models/{id}": owners, "POST /api/models/probe": owners, "POST /api/models/test": owners, "POST /api/models/{id}/pull": owners,
+	// Connected apps (mcp.go). /mcp itself takes an app's token instead.
+	"GET /api/mcp": owners, "PUT /api/mcp": owners, "POST /api/mcp/check": owners, "POST /api/mcp/apps": owners,
+	"PUT /api/mcp/apps/{id}": owners, "DELETE /api/mcp/apps/{id}": owners,
 	"GET /api/changelog":      anyone, // cut down
 	"POST /api/actions":       anyone, // actionNeeds decides
 	"GET /api/actions/{id}":   anyone, // their own
@@ -103,6 +106,9 @@ var routeNeeds = map[string]need{
 	"GET /api/git/repos": seeCode, "GET /api/git/repos/{name}": seeCode, "GET /api/git/repos/{name}/tree": seeCode,
 	"GET /api/git/repos/{name}/blob": seeCode, "GET /api/git/repos/{name}/commits": seeCode, "GET /api/git/repos/{name}/commit/{sha}": seeCode,
 	"GET /api/git/repos/{name}/archive": seeCode, "GET /api/git/repos/{name}/last": seeCode, "GET /api/git/activity": seeCode,
+	"GET /api/git/repos/{name}/compare": seeCode, "GET /api/git/repos/{name}/pulls": seeCode, "GET /api/git/repos/{name}/pulls/{number}": seeCode,
+	"POST /api/git/repos/{name}/pulls": ownRepo, "PUT /api/git/repos/{name}/pulls/{number}": ownRepo,
+	"POST /api/git/repos/{name}/pulls/{number}/notes": ownRepo, "DELETE /api/git/repos/{name}/pulls/{number}/notes/{id}": ownRepo,
 	"GET /api/git/trash":                 seeCode,
 	"GET /api/git/repos/{name}/releases": seeCode, "GET /api/git/repos/{name}/releases/{id}/files/{file}": seeCode,
 	"GET /api/git/repos/{name}/release-notes": ownRepo, "POST /api/git/repos/{name}/releases": ownRepo, "PUT /api/git/repos/{name}/releases/{id}": ownRepo,
@@ -134,6 +140,20 @@ var routeNeeds = map[string]need{
 // manyOnly are the routes that are only for a panel with several people.
 var manyOnly = map[string]bool{
 	"POST /api/people": true, "POST /api/people/{id}/invite": true, "PUT /api/people/roles": true, "DELETE /api/people/requests/{login}": true,
+}
+
+// manyOnlyAction reports an action that would bring in someone new, on a
+// panel for one person: making a login account on the server.
+func (s *Server) manyOnlyAction(action string) bool {
+	return s.people.One && action == "account_create"
+}
+
+// refusal says why mayAct refused an action.
+func (s *Server) refusal(action string) string {
+	if s.manyOnlyAction(action) {
+		return "CirrusUX is for one person, so the panel makes no new accounts. On the server, sudo adduser NAME does"
+	}
+	return mayNot
 }
 
 const mayNot = "Your account can't do that. An owner can change it on the People page."
@@ -209,13 +229,15 @@ var actionNeeds = map[string]actionNeed{
 	"git_import": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
 	"git_rename": changesRepo, "git_delete": changesRepo, "git_describe": changesRepo, "git_default_branch": changesRepo,
 	"git_protect": changesRepo, "git_branch_delete": changesRepo, "git_tag_delete": changesRepo, "git_ref_restore": changesRepo,
+	"git_pull_merge": changesRepo, "git_pull_unmerge": changesRepo, "git_pull_wait": changesRepo, "git_pull_unwait": changesRepo,
 	"git_tag_create": changesRepo, "git_release_delete": changesRepo, "git_release_restore": changesRepo,
 	"git_release_file_delete": changesRepo, "git_release_file_restore": changesRepo,
 	"git_build_settings": changesRepo,
 	"git_restore": func(s *Server, a people.Access, args map[string]string) bool {
 		return a.At(people.Code, people.All) || a.At(people.Code, people.Own) && s.undoes(a.ID, "git_restore", args["trash"], "")
 	},
-	"git_purge": act(allCode),
+	"git_purge": act(allCode), "git_trash_empty": act(allCode),
+	"git_check": changesRepo,
 	// These choose what the one GitHub token writes to.
 	"git_mirror": act(allCode), "git_mirror_default": act(allCode),
 }
@@ -225,6 +247,9 @@ func allFiles(_ *Server, a people.Access, _ map[string]string) bool {
 }
 
 func (s *Server) mayAct(a people.Access, q ActionReq) bool {
+	if s.manyOnlyAction(q.Action) {
+		return false
+	}
 	if a.Owner() {
 		return true
 	}
@@ -275,7 +300,13 @@ const areaPeople = "people"
 func (s *Server) auditFor(a people.Access, n int) []AuditEntry {
 	list := s.store.RecentAudit(auditKeep)
 	if a.Owner() {
-		return list[:min(n, len(list))]
+		list = slices.Clone(list[:min(n, len(list))])
+		for i := range list {
+			if u := list[i].UndoAction; u != nil && s.manyOnlyAction(u.Action) {
+				list[i].Undo, list[i].UndoAction = "", nil
+			}
+		}
+		return list
 	}
 	out := []AuditEntry{}
 	for _, e := range list {

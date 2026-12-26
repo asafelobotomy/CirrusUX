@@ -7,8 +7,19 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-26
+
 ### Added
 
+- Git hosting: a **health check**. The gateway reads every repository whole
+  once a week (`git fsck`), tidies the ones that pass, and marks a damaged
+  one in the list, on its Settings tab and in Activity (`CG-315`). **Check
+  now…** does it at once. `CIRRUS_GIT_CHECK_DAYS` sets how often; `0` stops
+  it (docs/GIT.md).
+- Git hosting: Deleted repositories says how much room they take together,
+  and can delete for good everything deleted more than 30 days ago.
+- Git hosting: the Branches tab lists refs a push made that are neither
+  branches nor tags, such as `refs/notes/commits`.
 - Git hosting: **releases** kept on this server. A tag gets a title, notes
   and files to download, on the repository's new Releases tab, with drafts,
   pre-releases and notes written from the commits. A pipeline's `release:`
@@ -41,9 +52,54 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   Ollama, and has Anthropic, OpenAI, xAI, Google Gemini and OpenRouter
   ready for a key. A key is kept in a file only the gateway can read and is
   never shown again.
+- **Settings → Connected apps**: the AI app on your own computer, such as LM
+  Studio with a model that runs there or Claude Desktop with a hosted one,
+  can use the server over MCP. It is off until the owner switches it on.
+  Each app is let in by the owner on a page of the panel's, either only to
+  look or to do anything: start and stop apps, sleep and wake, read logs,
+  and run commands as one account the owner picks. Everything it does is in
+  Activity with the app's name, and it can be cut off at any time. Apps that
+  can't sign in take a key. See docs/MCP.md.
+- Pull requests in Git hosting: a **Pull requests** tab on every
+  repository, where a branch gets a number, a title and a description, and
+  a page with all its commits and changes against the branch it should go
+  into. A pull request follows its branch as you push, is marked merged by
+  itself once the other branch holds its commits, and can still be read
+  after its branch is deleted (docs/GIT.md).
+- Merging a pull request from the panel: with a merge commit, as one
+  squashed commit, or by moving the branch forward. The page says whether
+  the two branches join by themselves and names the files that clash. A
+  merge starts what a push starts, and Activity can undo it while it is
+  still the branch's newest commit and hasn't been copied to GitHub. It
+  needs git 2.38 or newer on the gateway's machine.
+- **Merge when builds pass** on a pull request: the commit the merge would
+  put on the branch is built first, and the branch moves to exactly that
+  commit once every build passes. A failed build ends the wait, and a push
+  to either branch starts it over. The page shows each pipeline's build
+  with its test results and coverage. With Tests before the default branch
+  on, it is the way to merge into the default branch from the panel.
+- Notes on a pull request, in Markdown, kept after it is merged or closed.
+- A push says where its pull request is, or where to open one for a new
+  branch, and `git push -o pr` opens one (`-o pr.title=`, `-o pr.base=`).
+- Scripts can list, read, open, edit and close pull requests and add notes
+  with an access token, beside the clone address. Merging stays in the
+  panel.
+- Error codes CG-701 to CG-720 for pull requests (docs/GIT-ERRORS.md).
 
 ### Changed
 
+- **One person only, everywhere.** Exactly one account opens the panel, the
+  owner's. If `CIRRUS_ALLOWED_USERS` holds several logins, only the first
+  counts: 0.14.0 let each in as an owner. **Before upgrading, check that
+  yours is first.** The others' passwords, access tokens and old invite
+  links open nothing, and the People page lists them for removal.
+- A Tailscale login added after you made your account with the home network
+  password now opens that same account instead of making a second one.
+- The home network password switches off once you have signed in with the
+  account you made with it. `sudo cirrusux-setup panel-passwd` sets a new one.
+- The Accounts page no longer makes login accounts on the server, or puts a
+  removed one back. Keys, locking and removing stay.
+- `cirrusux-setup init` asks for one login instead of a list.
 - A model on your own network is sent what the chat reads from the server
   as it is, but for passwords and keys, and doesn't count against the daily
   token budget. A hosted service still gets it masked.
@@ -51,9 +107,20 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   word, where it used to give up on a model that took over a minute.
 - The model settings in `gateway.env` keep working, and now show on the
   Models page.
+- The GitHub Actions workflows are gone: `make ci` runs every check, and
+  releases are built and signed on the maintainer's machine, as they have
+  been since 0.12.0.
 
 ### Fixed
 
+- `cirrusux-setup tailscale` added the machine's Tailscale login to the ones
+  that open the panel, beside the owner's. It now only fills in a login when
+  there is none, and says so when the two differ.
+- Git hosting: an import is checked as a push is. Damaged objects, and the
+  file names and `.gitmodules` tricks that attack whoever clones, are
+  refused (`CG-429`).
+- Git hosting: one repository git can't read no longer takes the whole list
+  of repositories away. It is listed as damaged, and the others open.
 - The assistant no longer sends a temperature with each question, which
   Anthropic's newer models refuse.
 

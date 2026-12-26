@@ -102,7 +102,7 @@ func (s *Server) peopleList(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]any{
 		"people": list, "requests": reqs, "rules": s.people.Rules(), "roles": s.people.StartsWith(), "starts": people.Starts,
-		"onePerson": s.people.One, "tailnet": s.tailnetPeople(r.Context()), "local": s.local != nil, "shared": shared, "broken": broken, "auth": s.cfg.Auth,
+		"onePerson": s.people.One, "owner": s.people.OwnerID(), "tailnet": s.tailnetPeople(r.Context()), "local": s.local != nil, "shared": shared, "broken": broken, "auth": s.cfg.Auth,
 	})
 }
 
@@ -286,6 +286,7 @@ func (s *Server) personDelete(w http.ResponseWriter, r *http.Request) {
 	if s.gitTokens != nil {
 		s.gitTokens.dropOwner(id)
 	}
+	s.dropApps(id)
 	s.endTerminals()
 	s.store.DropUI(id)
 	s.recordPeople(userOf(r), "Removed the account "+id)

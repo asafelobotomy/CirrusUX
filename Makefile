@@ -62,10 +62,9 @@ lint: web-stub
 	$(GO) run $(STATICCHECK) ./...
 	scripts/check-deadcode.sh $(GO) $(DEADCODE)
 
-# Everything .github/workflows/test.yml runs, in its order, for when CI
-# can't: the UI build, tests, lint, the race detector, known
-# vulnerabilities, the host scripts and a build. It needs the network (npm,
-# the pinned tools) and what test-host needs.
+# Every check, to run before a merge: the UI build, tests, lint, the race
+# detector, known vulnerabilities, the host scripts and a build. It needs the
+# network (npm, the pinned tools) and what test-host needs.
 GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@v1.9.0
 ci: web test lint
 	$(GO) test -race ./...
@@ -75,12 +74,12 @@ ci: web test lint
 	$(MAKE) build-go
 	@echo "ci: everything passed"
 
-# Builds a release here when the release workflow can't (see the script).
+# Builds a release here (see the script).
 # make release-local V=x.y.z            builds into dist/, publishes nothing
-# make release-local V=x.y.z PUBLISH=1  also creates the GitHub release
+# make release-local V=x.y.z PUBLISH=1 NOTES=file  also creates the GitHub release
 release-local:
-	@test -n "$(V)" || { echo "usage: make release-local V=x.y.z [PUBLISH=1]"; exit 1; }
-	scripts/release-local.sh v$(V) $(if $(PUBLISH),--publish)
+	@test -n "$(V)" || { echo "usage: make release-local V=x.y.z [PUBLISH=1 NOTES=file]"; exit 1; }
+	scripts/release-local.sh v$(V) $(if $(PUBLISH),--publish $(NOTES))
 
 # The host setup scripts: shellcheck, then each module in a private user
 # namespace (never as real root). The firewall test needs nft.

@@ -6,14 +6,14 @@ Self-hosting web panel (power state and wake, services, backups, security, assis
 Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agents:
 - Build the UI first (the gateway embeds `web/dist`): `make web`. A fresh clone gets a placeholder `web/dist` from `make web-stub`, which `make test` runs itself.
 - Test everything CI runs: `make test`. Also `go test -race ./...` (CI), `make lint` (CI: staticcheck and deadcode, needs the network once), and `make test-host` (needs `shellcheck`, `nft`, user namespaces). The test fails on unformatted files: `gofmt -w .`.
-- `make ci` runs everything the test workflow runs, for when GitHub Actions can't. `make release-local V=x.y.z` builds a release into `dist/` from the tag; `PUBLISH=1` also creates the GitHub release, which is the maintainer's step, not an agent's.
+- `make ci` runs every check: nothing runs on GitHub, so run it before a merge. `make release-local V=x.y.z` builds a release into `dist/` from the tag; `PUBLISH=1 NOTES=file` also creates the GitHub release, which is the maintainer's step, not an agent's.
 - Run locally with demo data, two terminals: `make dev-gateway` (http://127.0.0.1:8064) and `make dev-agent`.
 - `make store-site KEY=...` signs the CirrusStore catalogue and needs the offline key; don't run it.
 - `scripts/sign-release.sh vX.Y.Z` signs a published release with the release key, which an SSH agent holds (CONTRIBUTING.md, Releases). A release installs nowhere until it is signed.
 - `scripts/verify-release.sh vX.Y.Z` checks a release's signature and checksums as `install.sh` does; it needs no key. Never read, export or commit the release key's private half.
 
 ## Layout
-- `cmd/`: `gateway`, `agent`, `helper` (root via sudo), `dockerfilter`, `idle`, `cirrusstore`. `internal/`: the Go packages (`gateway`, `agent`, `helperapi`, `catalogue` with `apps/*.json`, `store`, `assistant`, `idle`, `githost` (Git hosting, docs/GIT.md; every failure has a code in `codes.go` and `codes.json`, and `UPDATE_DOCS=1 go test ./internal/githost -run TestCodesDoc` rewrites docs/GIT-ERRORS.md), `build` (builds, docs/BUILDS.md), ...).
+- `cmd/`: `gateway`, `agent`, `helper` (root via sudo), `dockerfilter`, `idle`, `cirrusstore`. `internal/`: the Go packages (`gateway`, `agent`, `helperapi`, `catalogue` with `apps/*.json`, `store`, `assistant`, `idle`, `githost` (Git hosting, docs/GIT.md; every failure has a code in `codes.go` and `codes.json`, and `UPDATE_DOCS=1 go test ./internal/githost -run TestCodesDoc` rewrites docs/GIT-ERRORS.md), `build` (builds, docs/BUILDS.md), `mcp` (the protocol for connected apps, docs/MCP.md), ...).
 - `web/`: Svelte UI (`src`, `tests`, `icons`; `web/embed.go` embeds `dist`). `deploy/`: `server`, `gateway`, `host` (`cirrusux-setup` and tests), `dev` (demo snapshot), `profiles` (git-ignored except `example`). `docs/`: INSTALL, CONFIG, PEOPLE, FILES, CHAT, APPS, GIT, GIT-ERRORS, ROADMAP (the status table), `history/` (superseded design).
 
 ## Conventions
@@ -22,6 +22,7 @@ Full build, test, local-run and release steps are in `CONTRIBUTING.md`. For agen
 - Catalogue images are pinned by tag and digest, never `:latest`.
 - No secrets and no personal details (real addresses, MACs, host names) in the repo; use `homeserver`, `192.0.2.x`, `aa:bb:cc:dd:ee:ff`.
 - Anything that changes the server is confirmed by a person, logged, and undoable where possible. Nothing runs by itself that phones out, with two exceptions: the gateway asks GitHub once a day which CirrusUX release is the latest (`CIRRUS_UPDATE_CHECK=off` stops it; installing a release is still a confirmed action), and it copies a repository to GitHub, and publishes the releases its pipelines ask for there, once a person has set that copying up for it, which is itself confirmed and logged (docs/GIT.md, docs/BUILDS.md).
+- The one exception to being confirmed by a person each time is a connected app (MCP, docs/MCP.md) the owner gave full access: its tools act at once, logged with its name. Don't offer it accounts, SSH keys, network settings, CirrusUX's own upgrades or deleting backups as tools.
 - Plain English in UI and docs. Add tests for new behaviour, especially root-run code. AGPL-3.0-or-later.
 - Versions: `VERSION` is the source. Bump with `make bump V=x.y.z` (writes `VERSION`, `web/package.json`, and a dated CHANGELOG section from `[Unreleased]`); it does not commit or tag. Then commit, tag and push as in CONTRIBUTING.md. Record changes under `## [Unreleased]` in `CHANGELOG.md`.
 
