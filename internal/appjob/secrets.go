@@ -91,6 +91,9 @@ func (e *Env) hostFor(app catalogue.App, create bool) (catalogue.Host, error) {
 // plan applies the owner's options to app on this server, with the
 // app's secrets.
 func (e *Env) plan(app catalogue.App, o catalogue.Options, create bool) (catalogue.Plan, error) {
+	if err := e.placesReady(o); err != nil {
+		return catalogue.Plan{}, err
+	}
 	h, err := e.hostFor(app, create)
 	if err != nil {
 		return catalogue.Plan{}, err

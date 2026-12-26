@@ -2,6 +2,7 @@
 import { BUILT_IN_THEMES, TOKEN_NAMES, type Theme } from '../theme/themes';
 import { ensureContrast, onColor } from '../theme/contrast';
 import { load, save } from '../demo/store';
+import { TERM_DEFAULTS, type TermPrefs } from '../terminal/prefs';
 
 export type Density = 'comfortable' | 'compact';
 
@@ -35,6 +36,9 @@ interface Settings {
   customThemes: Theme[];
   /** Home's sections: their order, and the ones switched off. */
   home: { order: string[]; hidden: string[] };
+  /** The file manager: tiles instead of a list, and the sidebar. */
+  files: { grid: boolean; side: boolean };
+  terminal: TermPrefs;
 }
 
 const DEFAULTS: Settings = {
@@ -50,6 +54,8 @@ const DEFAULTS: Settings = {
   customCss: '',
   customThemes: [],
   home: { order: [], hidden: [] },
+  files: { grid: false, side: true },
+  terminal: TERM_DEFAULTS,
 };
 
 export const settings: Settings = $state(load('settings', DEFAULTS));

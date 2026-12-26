@@ -265,11 +265,12 @@ The modules:
 - **security:** fail2ban for SSH, and a weekly virus scan.
 - **apps:** CirrusStore, the app store: Podman (or Docker), the apps' folders and user,
   and, with Podman, the Docker filter pointed at Podman's API socket.
-  `/srv/media` is made for you. Other media folders you give apps must
-  exist first, inside `APPS_MEDIA_ROOTS`;
-  one an app writes to (a sync or download folder) must belong to the
-  apps' user: `sudo install -d -o cirrusux-apps -g cirrusux-apps
-  /srv/media/sync`.
+  `/srv/media` is made for you; name others in `APPS_MEDIA_ROOTS`. A
+  folder an app asks for inside them is made when it's missing. One that is
+  there must be open to the apps' user: `sudo chown cirrusux-apps:
+  /srv/media/sync`, or set `APPS_MEDIA_UID` and `APPS_MEDIA_GID` to the
+  media's owner before the first apply. For another disk for apps' data,
+  see `APPS_PLACES`.
 - **sleep** (split setup, server only): CirrusUX's own sleep manager, with
   optional fixes after each resume and devices kept from waking it.
 - **firewall:** below.

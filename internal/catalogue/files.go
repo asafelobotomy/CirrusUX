@@ -41,6 +41,14 @@ func (p Plan) Compose() string {
 				w("      - %s", q(c))
 			}
 		}
+		if p.shares(x) {
+			w("    hostname: %s", q(p.Name))
+			w("    networks:")
+			if len(p.Services) > 0 {
+				w("      - default")
+			}
+			w("      - shared")
+		}
 		if x.User != "" {
 			w("    user: %s", q(x.User))
 		}
@@ -82,6 +90,12 @@ func (p Plan) Compose() string {
 			w("      %s: %s", l[0], q(l[1]))
 		}
 	}
+	if p.Network != "" {
+		w("networks:")
+		w("  shared:")
+		w("    name: %s", q(p.Network))
+		w("    external: true")
+	}
 	return b.String()
 }
 
@@ -105,6 +119,10 @@ func (p Plan) Units() []UnitFile {
 	}
 	if len(p.Services) > 0 {
 		out = append(out, UnitFile{p.NetworkName() + ".net.network", head() + "[Network]\nNetworkName=" + p.NetworkName() + "\n"})
+	}
+	if p.Network != "" {
+		// The same text whichever app writes it: it belongs to all of them.
+		out = append(out, UnitFile{p.Network + ".network", "# Written by CirrusUX (app store): the network some apps share.\n[Network]\nNetworkName=" + p.Network + "\n"})
 	}
 	for _, x := range p.Boxes() {
 		out = append(out, UnitFile{"cirrusux-" + x.Name + ".container", head() + p.unit(x)})
@@ -142,6 +160,14 @@ func (p Plan) unit(x Box) string {
 	}
 	w("Wants=network-online.target")
 	w("After=network-online.target")
+	if len(x.Mounts) > 0 {
+		// Started once the disks are there, not on the empty folders under them.
+		var on []string
+		for _, m := range x.Mounts {
+			on = append(on, unitValue(m.Host))
+		}
+		w("RequiresMountsFor=%s", strings.Join(on, " "))
+	}
 	if main {
 		for _, s := range p.Services {
 			w("Wants=cirrusux-%s.service", s.Name)
@@ -154,6 +180,12 @@ func (p Plan) unit(x Box) string {
 	w("Image=%s", x.Image)
 	if len(p.Services) > 0 {
 		w("Network=%s.net.network", p.NetworkName())
+	}
+	if p.shares(x) {
+		w("HostName=%s", p.Name)
+		w("Network=%s.network", p.Network)
+	}
+	if len(p.Services) > 0 || p.shares(x) {
 		w("PodmanArgs=--network-alias=%s", x.Alias)
 	}
 	if len(x.Command) > 0 {

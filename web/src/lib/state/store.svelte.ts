@@ -48,6 +48,9 @@ export interface AppsHost {
   runtime: string;
   appsDir: string;
   mediaRoots: string[];
+  /** The user and group apps use the media folders as. */
+  uid?: number;
+  gid?: number;
   bind?: string;
   tz: string;
   /** Root allows images of the owner's own (APPS_OWN=yes). */
@@ -173,7 +176,7 @@ export function startDemoStore(): void {
     ],
   };
   store.catalogue = demoStoreCatalogue();
-  store.host = { runtime: 'podman', appsDir: '/srv/cirrusux/apps', mediaRoots: ['/srv/media'], tz: 'Europe/London', ownApps: true };
+  store.host = { runtime: 'podman', appsDir: '/srv/cirrusux/apps', mediaRoots: ['/srv/media'], tz: 'Europe/London', ownApps: true, uid: 990, gid: 990 };
   store.installed = ['jellyfin', 'navidrome'].map((id) => {
     const a = store.catalogue.find((x) => x.id === id)!;
     const main = a.ports.find((p) => p.main) ?? a.ports[0];

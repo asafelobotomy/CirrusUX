@@ -100,10 +100,19 @@ codes, security keys. Nothing on the server changes to allow it.
   type `yes`. It is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
 - Every terminal call needs the panel's sign-in and the panel's own request
   header, reads included, so another site can't open or read a session.
-  A session belongs to whoever opened it, closes after 30 minutes with
-  nothing typed and no output reaching an open page (12 hours at most,
-  whatever it's doing), and at most 4 are open at once. Opening and
-  closing go in the audit log; what is typed doesn't.
+  A session belongs to whoever opened it. It goes on when the page is
+  reloaded, left or cut off, and the page shows it again with its newest
+  output (up to 512 KB, kept in the gateway's memory only). It closes after
+  30 minutes with nothing typed and no output reaching an open page (12
+  hours at most, whatever it's doing), and at most 4 are open at once.
+  Opening and closing go in the audit log; what is typed doesn't.
+- Colors, text size, copying and pasting, shortcuts and saved commands are
+  under **Terminal settings** and **Saved commands** on the page, saved with
+  your other panel settings. Every key that isn't a shortcut there goes to
+  the shell. Browsers keep Ctrl+W, Ctrl+T and Ctrl+N; in Chrome and Edge the
+  shell gets those too in full screen.
+- Programs are told the page shows every color (`COLORTERM=truecolor`) if
+  the server's sshd accepts it: `AcceptEnv COLORTERM` in sshd_config.
 - The panel's key gives whoever can sign in to the panel a shell as that
   account.
 
@@ -139,7 +148,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |
 | storage | any of the folders above, `STORAGE_ROOTS` | The Storage page: folder sizes on request, and archive review |
 | disks | none: on when `smartctl` is installed | Disk health on the Storage page, and a notice when a disk starts to fail |
-| apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_BIND`, `APPS_OWN`) | CirrusStore: installs and removals as background jobs |
+| apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_PLACES`, `APPS_BIND`, `APPS_OWN`) | CirrusStore: installs and removals as background jobs |
 | builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_MAX_PARALLEL`, `BUILD_SUBNET`, `BUILD_CACHE_MB`, `BUILD_ARTIFACTS_MB`, `BUILD_ROOT`, `BUILD_PRIVILEGED`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
 | store | `STORE_OFFICIAL` (`yes`), and the sources in `/etc/cirrusux/store.d/` | CirrusStore's online catalogues: the keys every app from one is checked against before it runs |
 | network-edit | `NETWORK_EDIT=yes` | The Network page's DNS and Tailscale settings. Needs the sudoers `CIRRUS_NETWORK` rules. Every change undoes itself after two minutes unless kept ([below](#network-changes)) |
@@ -232,8 +241,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `FTPS_USER` | `media` | ftps: the one login, a pure-ftpd virtual user. Its password is set with `sudo cirrusux-setup ftps-passwd`, which asks for it; it's never in a file of ours |
 | `FTPS_HOME` | `/mnt/media` | ftps: where the user lands, and all it can see |
 | `FTPS_PASSIVE_PORTS` | `39000 40000` | ftps: the passive data ports, first and last. The firewall module already allows every port from the LAN and the tailnet. If `SLEEP_WATCH_PORTS` is set, add `21` to it |
-| `FTPS_UID`, `FTPS_GID` | `APPS_OWN` | `no` | apps: `yes` lets the panel run images of your own, which no catalogue signed, within the same limits. See APPS.md, "Your own images" |
-| `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | ftps: the IDs files uploaded over FTPS get |
+| `FTPS_UID`, `FTPS_GID` | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | ftps: the IDs files uploaded over FTPS get |
 | `SEC_AV` | `yes` | security: weekly ClamAV scan; signatures update just before it |
 | `SEC_AV_PATHS` | `/home /srv /usr/local /tmp /var/tmp` | security: what the scan covers |
 | `SEC_AV_SCHEDULE` | `Sun *-*-* 04:00` | security: when it runs, as systemd `OnCalendar`; `off`: only when you ask |
@@ -241,7 +249,9 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `APPS_DIR` | `/srv/cirrusux/apps` | apps: each app's own folders |
 | `APPS_ARCHIVE` | `/srv/cirrusux/archive` | apps: removed apps' folders, kept |
 | `APPS_MEDIA_ROOTS` | `/srv/media` | apps: folders media may be chosen from |
+| `APPS_PLACES` | — | apps: more folders, on other disks, where an app's data and cache may go, e.g. `/mnt/big/cirrusux-apps`. Each is root's alone and outside the media folders; one that isn't there is made, if its disk is mounted. You pick one in the panel. See APPS.md, "Data and cache on another disk". An older CirrusUX doesn't know it: take it out before going back to one |
 | `APPS_BIND` | — (all) | apps: publish apps' ports on this address only |
+| `APPS_OWN` | `no` | apps: `yes` lets the panel run images of your own, which no catalogue signed, within the same limits. See APPS.md, "Your own images" |
 | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | — | apps: the media's owner. `cirrusux-apps` is created with these IDs, and a `media` group with the GID if no group has it, so files apps write match the rest of the media. Set both. An existing `cirrusux-apps` with other IDs is never changed, only warned about |
 | `STORE_OFFICIAL` | `yes` | store: trust the official CirrusStore catalogue, whose key is built into CirrusUX. `no` leaves only the built-in apps and `STORE_SOURCES` |
 | `STORE_SOURCES` | — | store: third-party catalogues, space-separated, each `name\|https://host/path/\|KEY`, where `KEY` is the last field of the publisher's `NAME.pub`. Each becomes `/etc/cirrusux/store.d/<name>.source` (root, 644); one dropped from the list is removed. See APPS.md, "Hosting your own source" |

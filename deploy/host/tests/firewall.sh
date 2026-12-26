@@ -24,6 +24,7 @@ $H/cirrusux-setup check firewall > $T/out; rc=$?
 [ $rc = 2 ] || fail "check exit $rc"; grep -q "policy drop" $T/out || fail "check shows no ruleset"
 grep -q 'tcp dport { 80, 443 } ct status dnat accept' $T/out || fail "public ports not accepted for containers (forward chain)"
 awk '/chain forward/{f=1} f&&/dnat accept/{a=NR} f&&/dnat drop/{d=NR} END{exit !(a&&d&&a<d)}' $T/out || fail "dnat accept must come before the dnat drop"
+grep -q 'iifname "podman\*" .* th dport 53 accept' $T/out || fail "apps on a network of their own can't look each other up"
 echo "1 check reports the change; public ports open to containers too"
 
 $H/cirrusux-setup apply firewall >/dev/null || fail apply

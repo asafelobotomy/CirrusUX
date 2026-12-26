@@ -54,5 +54,5 @@
     "path": "/"
   },
   "minMemoryMB": 512,
-  "notes": "It runs as a desktop in the browser, with no password of its own: keep it to your LAN and tailnet. Your music is in /storage, written as the apps' user (set APPS_MEDIA_UID and APPS_MEDIA_GID to your media's owner). Turn off Picard's own update check in its Options: CirrusStore updates it."
+  "notes": "It runs as a desktop in the browser, with no password of its own: keep it to your LAN and tailnet. Your music is in /storage, written as the apps' user. Turn off Picard's own update check in its Options: CirrusStore updates it."
 }

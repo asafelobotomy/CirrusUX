@@ -60,13 +60,24 @@ type Entry struct {
 
 // Places says where things are on this server.
 type Places struct {
-	Roots        []RootSpec
-	ArchiveDir   string // removed apps and pre-update backups
+	Roots      []RootSpec
+	ArchiveDir string // removed apps and pre-update backups
+	// MoreArchives are the archives on other disks. What one app left in
+	// several has one name in all of them, and is one entry.
+	MoreArchives []string
 	BackupDir    string // system backups
 	BackupPrefix string
 }
 
 type RootSpec struct{ Path, Label string }
+
+// archives are every folder that keeps removed apps and pre-update backups.
+func (p Places) archives() []string {
+	if p.ArchiveDir == "" {
+		return nil
+	}
+	return append([]string{p.ArchiveDir}, p.MoreArchives...)
+}
 
 // Du runs `du`; tests replace it.
 type Du func(ctx context.Context, args ...string) (string, error)
@@ -97,21 +108,26 @@ func Scan(ctx context.Context, p Places, du Du, now time.Time) (Result, error) {
 		res.Roots = append(res.Roots, r)
 	}
 
-	if p.ArchiveDir != "" {
-		entries, _ := os.ReadDir(p.ArchiveDir)
+	at := map[string]int{} // name → where it is in res.Archive
+	for _, dir := range p.archives() {
+		entries, _ := os.ReadDir(dir)
 		for _, e := range entries {
 			en, ok := classify(e.Name())
 			if !ok || !e.IsDir() {
 				continue
 			}
-			full := filepath.Join(p.ArchiveDir, e.Name())
-			out, _ := du(ctx, "-x", "-B1", "-s", full)
+			out, _ := du(ctx, "-x", "-B1", "-s", filepath.Join(dir, e.Name()))
 			if f := strings.Fields(out); len(f) > 0 {
 				en.Bytes, _ = strconv.ParseInt(f[0], 10, 64)
 			}
 			if fi, err := e.Info(); err == nil {
 				en.Modified = fi.ModTime()
 			}
+			if i, ok := at[en.Name]; ok {
+				res.Archive[i].Bytes += en.Bytes
+				continue
+			}
+			at[en.Name] = len(res.Archive)
 			res.Archive = append(res.Archive, en)
 		}
 	}
@@ -179,22 +195,38 @@ var ErrNotInArchive = errors.New("not in the archive")
 
 // Delete removes one archive entry by its exact name: a removed app's
 // folder or a pre-update backup in ArchiveDir, or a system backup file in
-// BackupDir. Nothing outside those two folders can be named, and a link
+// BackupDir. Nothing outside those folders can be named, and a link
 // is removed as a link, never followed.
 func Delete(p Places, name string) (string, error) {
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") {
 		return "", ErrNotInArchive
 	}
-	var path string
-	wantDir := false // Scan lists archive entries as folders and backups as files
 	switch {
 	case p.ArchiveDir != "" && (preUpdateRe.MatchString(name) || removedRe.MatchString(name)):
-		path, wantDir = filepath.Join(p.ArchiveDir, name), true
+		found := []string{}
+		for _, dir := range p.archives() {
+			path, err := deleteAt(filepath.Join(dir, name), true)
+			if err == ErrNotInArchive {
+				continue
+			}
+			if err != nil {
+				return path, err
+			}
+			found = append(found, path)
+		}
+		if len(found) == 0 {
+			return "", ErrNotInArchive
+		}
+		return strings.Join(found, ", "), nil
 	case p.BackupDir != "" && p.BackupPrefix != "" && strings.HasPrefix(name, p.BackupPrefix) && !strings.HasSuffix(name, ".partial"):
-		path = filepath.Join(p.BackupDir, name)
-	default:
-		return "", ErrNotInArchive
+		return deleteAt(filepath.Join(p.BackupDir, name), false)
 	}
+	return "", ErrNotInArchive
+}
+
+// deleteAt deletes one entry. Scan lists archive entries as folders
+// (wantDir) and backups as files; anything else isn't what it listed.
+func deleteAt(path string, wantDir bool) (string, error) {
 	fi, err := os.Lstat(path)
 	if err != nil {
 		return "", ErrNotInArchive
@@ -203,7 +235,7 @@ func Delete(p Places, name string) (string, error) {
 	case fi.Mode()&os.ModeSymlink != 0:
 		return path, os.Remove(path)
 	case wantDir != fi.IsDir():
-		return "", ErrNotInArchive // not what Scan listed
+		return "", ErrNotInArchive
 	}
 	return path, os.RemoveAll(path)
 }

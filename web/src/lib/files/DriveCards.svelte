@@ -4,11 +4,11 @@
   import { fmtBytes } from '../format';
   import { FolderOpen, HardDrive, House, Lock, RotateCcw } from '../icons';
   import { toSub, type Places } from './files';
-  let { places, open }: { places: Places; open: string } = $props();
+  let { places, open, rail = false }: { places: Places; open: string; /** One below the other, beside the files. */ rail?: boolean } = $props();
   const kept = $derived(places.deleted.reduce((n, d) => n + d.size, 0));
 </script>
 
-<nav class="cards" aria-label="Drives">
+<nav class="cards" class:rail aria-label="Drives">
   {#each places.drives as d (d.path)}
     {@const Icon = d.path.startsWith('/home/') ? House : d.diskSize ? HardDrive : FolderOpen}
     <a href="#/file-manager/{toSub(d.path)}" aria-current={open === d.path ? 'page' : undefined}>
@@ -25,6 +25,7 @@
 
 <style>
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .rail { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   a { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 13px 15px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); text-decoration: none; }
   a:hover { border-color: var(--border-strong); }
   a[aria-current] { background: var(--accent-soft); border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
@@ -32,5 +33,6 @@
   b :global(svg) { flex: none; color: var(--text-muted); }
   a[aria-current] b :global(svg) { color: var(--accent); }
   a > span { font-size: 0.834rem; color: var(--text-muted); }
+  .rail a { padding: 11px 13px; }
   @media (max-width: 639px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

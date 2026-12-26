@@ -95,6 +95,7 @@ var routeNeeds = map[string]need{
 	"GET /api/catalogue":      seeApps,
 	"GET /api/store":          seeApps,
 	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps, "POST /api/apps/pin": allApps,
+	"GET /api/apps/defaults": seeApps, "PUT /api/apps/defaults": allApps,
 	"GET /api/updates":        anyOf(seeApps, seeServer),
 	"POST /api/updates/check": anyOf(allApps, allServer),
 	"GET /api/notices":        owners, "POST /api/notices/read": owners, "POST /api/notices/test": owners,
@@ -107,6 +108,10 @@ var routeNeeds = map[string]need{
 	"GET /api/files/view":      readsFile, "GET /api/files/thumb": readsFile,
 	"GET /api/files/sizes": func(_ *Server, a people.Access, r *http.Request) bool {
 		return a.MayList(r.URL.Query().Get("path"))
+	},
+	"POST /api/files/copy": func(_ *Server, a people.Access, r *http.Request) bool {
+		q := r.URL.Query()
+		return a.MayChange(q.Get("to")) && (a.MayChange(q.Get("path")) || q.Get("move") == "" && a.MayRead(q.Get("path")))
 	},
 	"PUT /api/files/upload": func(_ *Server, a people.Access, r *http.Request) bool {
 		return a.MayChange(r.URL.Query().Get("path"))

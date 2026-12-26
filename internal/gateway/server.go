@@ -43,7 +43,8 @@ type Server struct {
 	// chats are the saved conversations (chat_store.go).
 	chats *chatStore
 	// reports are the bugs models reported (model_reports.go).
-	reports *reportStore
+	reports     *reportStore
+	appDefaults *appDefaults // the folders new apps start with (apps_defaults.go)
 	// modelUse is each question to a model (model_use.go), and OwnLog the
 	// gateway's log as the panel shows it (own_log.go); main sets it.
 	modelUse *modelUseStore
@@ -170,7 +171,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	}
 	s.models = openModels(filepath.Join(cfg.DataDir, "models.json"))
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
-	s.reports, s.modelUse = openReports(reportsPath(cfg.DataDir)), openModelUse(cfg.DataDir)
+	s.reports, s.modelUse, s.appDefaults = openReports(reportsPath(cfg.DataDir)), openModelUse(cfg.DataDir), openAppDefaults(cfg.DataDir)
 	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
 	s.usage = openUsage(filepath.Join(cfg.DataDir, "usage.jsonl"))
 	s.notices, s.started = openNotices(filepath.Join(cfg.DataDir, "notices.json")), time.Now()
@@ -217,6 +218,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/store/preview", s.previewSource)
 	api.HandleFunc("POST /api/apps/preview", s.previewApp)
 	api.HandleFunc("POST /api/apps/pin", s.pinImage)
+	s.appDefaultsRoutes(api)
 	api.HandleFunc("GET /api/updates", s.getUpdates)
 	api.HandleFunc("POST /api/updates/check", s.checkUpdates)
 	api.HandleFunc("GET /api/release", s.getRelease)

@@ -72,6 +72,14 @@ func (d Docker) Up(ctx context.Context, p catalogue.Plan, appDir string) error {
 	if err := writePlan(file, p.Compose(), planMode(p)); err != nil {
 		return err
 	}
+	if p.Network != "" {
+		// Shared with other apps, so no one app's compose project owns it.
+		if d.Exec(ctx, nil, "docker", "network", "inspect", p.Network) != nil {
+			if err := d.Exec(ctx, nil, "docker", "network", "create", p.Network); err != nil && d.Exec(ctx, nil, "docker", "network", "inspect", p.Network) != nil {
+				return err
+			}
+		}
+	}
 	return d.Exec(ctx, nil, "docker", "compose", "-p", p.Name, "-f", file, "up", "-d", "--remove-orphans")
 }
 

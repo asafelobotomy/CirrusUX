@@ -70,6 +70,29 @@ export function nameProblem(name: string, taken: string[]): string {
   return '';
 }
 
+/** A name like this one that isn't taken: "a (2).txt". */
+export function freeName(name: string, taken: string[], folder = false): string {
+  if (!taken.includes(name)) return name;
+  const [, base, end] = (!folder && /^(.+?)((?:\.tar)?\.[^.]+)$/.exec(name)) || ['', name, ''];
+  const plain = base.replace(/ \(\d+\)$/, '');
+  for (let n = 2; ; n++) {
+    // Room for the number in what may be 255 bytes long.
+    let cut = plain;
+    while (new TextEncoder().encode(`${cut} (${n})${end}`).length > 255) cut = cut.slice(0, -1);
+    const x = `${cut} (${n})${end}`;
+    if (!taken.includes(x)) return x;
+  }
+}
+
+/** What a click on a row picks: it alone, one more or less (Ctrl), or all
+ *  from the last one clicked (Shift). */
+export function pickBy(names: string[], had: string[], name: string, last: string, how: { more: boolean; range: boolean }): string[] {
+  const a = names.indexOf(last), b = names.indexOf(name);
+  if (how.range && a >= 0) return [...new Set([...(how.more ? had : []), ...names.slice(Math.min(a, b), Math.max(a, b) + 1)])];
+  if (how.more) return had.includes(name) ? had.filter((x) => x !== name) : [...had, name];
+  return [name];
+}
+
 export type Kind = 'folder' | 'video' | 'audio' | 'picture' | 'text' | 'code' | 'archive' | 'file';
 const KINDS: [Kind, string][] = [
   ['video', 'mkv mp4 avi mov webm m4v ts mpg'], ['audio', 'mp3 flac ogg opus m4a m4b wav aac'],
@@ -102,6 +125,21 @@ export function withMode(mode: string, folder: boolean, who: number, what: Reach
 /** Whether someone with chosen folders may change what is at a path. */
 export const mayChangeAt = (level: string, folders: PersonFolder[], path: string): boolean =>
   level === 'all' || (level === 'own' && folders.some((f) => f.change && within(path, f.path)));
+
+const TYPES: Record<string, string> = { video: 'video', audio: 'audio', picture: 'picture', archive: 'archive', text: 'document', code: 'code' };
+/** What something is, in words: "Folder", "MKV video", "File". */
+export function typeOf(e: Pick<Entry, 'name' | 'type'>): string {
+  if (e.type !== 'file') return { folder: 'Folder', link: 'Link', other: 'Special file' }[e.type];
+  const ext = e.name.lastIndexOf('.') > 0 ? e.name.slice(e.name.lastIndexOf('.') + 1).toUpperCase() : '';
+  const kind = TYPES[kindOf(e)] ?? 'file';
+  return ext && ext.length <= 6 ? `${ext} ${kind}` : kind[0].toUpperCase() + kind.slice(1);
+}
+
+/** Whether a line of Activity is about this path, and not one that starts the same. */
+export function names(what: string, path: string): boolean {
+  for (let i = what.indexOf(path); i >= 0; i = what.indexOf(path, i + 1)) if ([undefined, ' ', ',', ':'].includes(what[i + path.length])) return true;
+  return false;
+}
 
 export type Sort = 'name' | 'size' | 'modified';
 export function sorted(list: Entry[], by: Sort, down: boolean): Entry[] {

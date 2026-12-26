@@ -82,7 +82,7 @@
   <div class="col">
     <TopBar />
     <VersionBanner />
-    <main id="main" class:board={ui.route === 'home' && !!activeBoard()}>
+    <main id="main" class:board={ui.route === 'home' && !!activeBoard()} class:wide={ui.route === 'file-manager'}>
       {#key ui.route}
         <div class="page">
           {#if ui.route === 'home'}<Home onAddWidget={() => (pickerOpen = true)} />{:else}<Page />{/if}
@@ -109,6 +109,7 @@
   .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   main { flex: 1; padding: 32px 32px 48px; max-width: 1144px; width: 100%; margin: 0 auto; }
   main.board { max-width: 1680px; }
+  main.wide { max-width: none; padding: 20px 24px 24px; }
   @media (max-width: 1099px) { main { padding: 24px 24px 40px; } }
   .phone main { padding: 20px 16px calc(96px + env(safe-area-inset-bottom)); }
   .page { animation: enter var(--dur-3) var(--ease); }

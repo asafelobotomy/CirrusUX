@@ -76,3 +76,35 @@ func TestSendPartOfAFile(t *testing.T) {
 		t.Errorf("sizes: %q %v", out.String(), err)
 	}
 }
+
+type closedPipe struct{ lines int }
+
+func (c *closedPipe) Write(b []byte) (int, error) {
+	if c.lines--; c.lines < 0 {
+		return 0, os.ErrClosed
+	}
+	return len(b), nil
+}
+
+func TestCopyFilesSaysHowFar(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := files.Rules{Places: []files.Place{{Path: dir}}}
+	q := files.Request{Op: files.OpCopy, Path: dir + "/a", To: dir + "/b", Job: "0123456789abcdef"}
+	if err := sendFile(r, q, &closedPipe{}); err == nil {
+		t.Error("it went on with nobody reading")
+	}
+	if l, _ := os.ReadDir(dir); len(l) != 1 {
+		t.Errorf("left behind: %v", l)
+	}
+	var out bytes.Buffer
+	if err := sendFile(r, q, &out); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if last := lines[len(lines)-1]; last != `{"done":5,"size":5,"ended":true}` {
+		t.Errorf("the last line is %q", last)
+	}
+}

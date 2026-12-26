@@ -31,7 +31,7 @@ var cliNeeds = func() map[string]int {
 		// An access token would outlive the key that made it.
 		"POST /api/git/tokens")
 	add(cliLook,
-		"GET /api/me", "GET /api/state", "GET /api/ui", "GET /api/wallpaper", "GET /api/changelog", "GET /api/digest", "GET /api/catalogue", "GET /api/store",
+		"GET /api/me", "GET /api/state", "GET /api/ui", "GET /api/wallpaper", "GET /api/changelog", "GET /api/digest", "GET /api/catalogue", "GET /api/apps/defaults", "GET /api/store",
 		"GET /api/updates", "GET /api/release", "GET /api/models",
 		"GET /api/actions", "POST /api/actions/check", "POST /api/actions", "GET /api/actions/{id}", // cliMayAct decides
 		"GET /api/git/repos", "GET /api/git/repos/{name}", "GET /api/git/repos/{name}/commits", "GET /api/git/repos/{name}/last", "GET /api/git/activity",
@@ -47,8 +47,8 @@ var cliNeeds = func() map[string]int {
 		"PUT /api/ui", "PUT /api/wallpaper", "POST /api/wake", "POST /api/assistant", "GET /api/chat", "POST /api/chat", "DELETE /api/chat",
 		"GET /api/chat/{id}", "PATCH /api/chat/{id}", "DELETE /api/chat/{id}", "POST /api/chat/{id}/messages", "POST /api/models",
 		"PUT /api/models/default", "PUT /api/models/{id}", "DELETE /api/models/{id}", "POST /api/models/probe", "POST /api/models/test",
-		"POST /api/models/{id}/pull", "POST /api/store/refresh", "POST /api/store/preview", "POST /api/apps/preview", "POST /api/apps/pin", "POST /api/updates/check",
-		"POST /api/release/check", "GET /api/changelog/{id}", "GET /api/gateway-log", "GET /api/model-use", "GET /api/model-reports", "GET /api/files/transfers", "GET /api/files/download", "GET /api/files/view", "GET /api/files/thumb", "GET /api/files/sizes", "PUT /api/files/upload", "GET /api/terminal",
+		"POST /api/models/{id}/pull", "POST /api/store/refresh", "POST /api/store/preview", "POST /api/apps/preview", "POST /api/apps/pin", "PUT /api/apps/defaults", "POST /api/updates/check",
+		"POST /api/release/check", "GET /api/changelog/{id}", "GET /api/gateway-log", "GET /api/model-use", "GET /api/model-reports", "GET /api/files/transfers", "GET /api/files/download", "GET /api/files/view", "GET /api/files/thumb", "GET /api/files/sizes", "POST /api/files/copy", "PUT /api/files/upload", "GET /api/terminal",
 		"POST /api/terminal", "GET /api/terminal/{id}/output", "POST /api/terminal/{id}/input", "POST /api/terminal/{id}/resize",
 		"DELETE /api/terminal/{id}", "GET /api/git/repos/{name}/tree", "GET /api/git/repos/{name}/blob", "GET /api/git/repos/{name}/commit/{sha}",
 		"GET /api/git/repos/{name}/archive", "GET /api/git/repos/{name}/compare", "POST /api/git/repos/{name}/pulls",

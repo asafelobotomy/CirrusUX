@@ -16,6 +16,8 @@ type Request struct {
 	// Path is what it is about; To is where a move goes.
 	Path string `json:"path,omitempty"`
 	To   string `json:"to,omitempty"`
+	// Move takes the original away after a copy.
+	Move bool `json:"move,omitempty"`
 	// Match narrows a listing to names that hold it.
 	Match string `json:"match,omitempty"`
 	// Was and Mode are permissions, before and after.
@@ -50,6 +52,7 @@ const (
 	OpPut     = "put"
 	OpPart    = "part"
 	OpSizes   = "sizes"
+	OpCopy    = "copy"
 )
 
 // ParseRequest reads a request, refusing anything it doesn't know.

@@ -11,7 +11,7 @@ import (
 
 func fill(s *snapshot.Snapshot, with string) error { return json.Unmarshal([]byte(with), s) }
 
-const appsHost = `"appsHost":{"runtime":"docker","appsDir":"/srv/apps","mediaRoots":["/srv/media"],"tz":"UTC","uid":1000,"gid":1000,"groups":{"render":105},"sources":[]}`
+const appsHost = `"appsHost":{"runtime":"docker","appsDir":"/srv/apps","mediaRoots":["/srv/media"],"places":[{"path":"/srv/apps"},{"path":"/mnt/big/apps"}],"tz":"UTC","uid":1000,"gid":1000,"groups":{"render":105},"sources":[]}`
 
 func quick(t *testing.T) {
 	was := lookEvery
@@ -45,12 +45,16 @@ func TestStore(t *testing.T) {
 	r.want(r.run("", "store", "show", "kavita"), 0, "=/FOLDER", "")
 	r.want(r.run("", "store", "show", "nothing"), exitFailed, "", "no app")
 	r.want(r.run("", "store", "sources"), 0, "", "None.")
-	r.want(r.run("", "store", "install", "kavita", "-y"), exitFailed, "", "lists the choices")
+	r.want(r.run("", "store", "install", "kavita", "books=/etc", "-y"), exitFailed, "", "lists the choices")
 	r.want(r.run("", "store", "install", "kavita", "nope=1", "-y"), exitUsage, "", "no choice")
 	r.want(r.run("", "store", "install", "kavita", "web=x", "-y"), exitUsage, "", "needs a number")
 	r.want(r.run("", "store", "install", "kavita", "books=/srv/media/books", "web=5001"), exitUsage, "", "needs --yes")
 	r.want(r.run("", "store", "install", "kavita", "books=/srv/media/books", "web=5001", "-y", "--wait"), 0, "", "Finished.")
 	if a := <-asked; a["app"] != "kavita" || !strings.Contains(a["options"], `"web":5001`) || !strings.Contains(a["options"], `"books":"/srv/media/books"`) {
+		t.Errorf("asked: %v", a)
+	}
+	r.want(r.run("", "store", "install", "jellyfin", "cache=/mnt/big/apps", "-y", "--wait"), 0, "", "Finished.")
+	if a := <-asked; !strings.Contains(a["options"], `"places":{"cache":"/mnt/big/apps"}`) {
 		t.Errorf("asked: %v", a)
 	}
 	r.want(r.run("", "store"), 0, "installed, 0.8.0", "")

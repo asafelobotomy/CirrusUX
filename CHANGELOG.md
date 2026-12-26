@@ -9,11 +9,34 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Storage for new apps.** CirrusStore has one place to set where apps keep
+  things: a folder for each kind of media, and the disk for apps' data and
+  cache. Every install starts with them (docs/APPS.md "Storage for new
+  apps").
+- **Apps' data and cache on another disk.** Name a folder on it with
+  `APPS_PLACES` in host.env, then pick it in the panel (docs/APPS.md "Data
+  and cache on another disk").
+- **Apps that work together** can share a private network and reach each
+  other by name, such as `http://qbittorrent:8090`. A definition says so with
+  `network`; `same` and `{{port:name}}` keep an app's own port in step with
+  the one you picked. All need `minVersion` 0.16.0.
+- **A better terminal.** Up to four in tabs; nine color schemes, one of them
+  the panel's own theme; text size, cursor and scroll-back; find; copy and
+  paste with Ctrl+C and Ctrl+V; shortcuts you can change; saved commands;
+  links you can open; full screen; and a row with Esc, Tab, Ctrl and arrows
+  on phones. A paste that would run several lines at once asks first.
+- **Terminals that stay open.** Reloading, leaving the page or losing the
+  connection no longer ends a session or its output. It is there when you
+  come back, on another device too, until it has been idle for 30 minutes.
 - **A sandbox for Git.** Each git process reaches only the repository it is working on: no other repository, no key or token of the panel, no network unless it is importing or copying. A crafted file that took git over would stay in its own repository. Needs Linux 5.19 or newer; the Repositories page says when it is off (docs/GIT.md "What a hostile repository can reach").
 - **The file manager shows what is in files and folders.** Thumbnails for
   pictures and films, a viewer that shows pictures and plays video and music
   without a download, and sizes for folders, also in Deleted files
   (docs/FILES.md "Looking and listening", "Folder sizes").
+- **Copy, cut and paste in the file manager**, with **Copy to…** and
+  **Move to…**, also to another disk. Rename in place with F2, a right-click
+  menu, keyboard shortcuts, and an Undo in the message afterwards
+  (docs/FILES.md "Copy and move").
 - **Signed commits.** A commit's page says whether it is signed, and by one of the keys you list under **Signing keys**. SSH signatures with Ed25519 keys are checked on the server (docs/GIT.md "Signed commits").
 - **Links in messages.** `#12` in a commit message or a to-do links to pull request 12, and a repository can add rules such as `TICKET-` for a tracker elsewhere (docs/GIT.md "Links in messages").
 - **Dependency check.** A repository's Settings tab can look up its Go, npm, Python and Rust packages in osv.dev for known vulnerabilities. It runs only when you press Check, and sends only names and versions (docs/GIT.md "Dependency check").
@@ -126,6 +149,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Changed
 
+- A media folder that doesn't exist is made at the install. An install is
+  refused, with the reason, when a folder's disk isn't mounted or the apps'
+  user can't use the folder.
+- Audiobookshelf runs as the apps' own user. The next update or change of
+  settings gives it its files.
+- With Podman, apps wait for the disks of all their folders at boot.
+- The firewall lets containers look up names on Podman's own networks. Run
+  `sudo cirrusux-setup apply firewall`, then confirm it.
 - Familiar buttons such as edit, delete, download, refresh and undo are now
   icons. Hover, focus or hold one to see its name. Main actions, dialogs and
   risky or unusual actions keep their words.
@@ -156,6 +187,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 ### Fixed
 
 - A message sent the moment a chat answer ends is no longer refused with "still being answered".
+- Reloading the Terminal page left its session running out of sight for 30
+  minutes. After four reloads no terminal could be opened.
+- Text pasted into the terminal could hide codes that make the shell run it
+  at once. They are taken out.
 - A download stopped in the browser went on reading on the server, and kept
   it awake for up to six hours.
 - An action always gets an entry in Activity. One the server never picked up,

@@ -49,7 +49,7 @@ func oneLine(s string) string {
 func (a App) textFields() (string, bool) {
 	fields := [][2]string{
 		{"name", a.Name}, {"description", a.Description}, {"group", a.Group},
-		{"icon", a.Icon}, {"notes", a.Notes},
+		{"icon", a.Icon}, {"notes", a.Notes}, {"network", a.Network},
 	}
 	for _, v := range a.Volumes {
 		fields = append(fields, [2]string{"volume " + v.Name + ": label", v.Label})

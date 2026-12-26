@@ -93,8 +93,8 @@ type counter struct {
 	rules Rules
 	until time.Time
 	total *Size
-	seen  map[inode]bool
-	also  *counter // counts the same files, with its own list of those seen
+	seen  map[inode]bool // nil: every name counts
+	also  *counter       // counts the same files, with its own list of those seen
 }
 
 func (c *counter) late() bool {
@@ -115,7 +115,7 @@ func (c *counter) file(dir *os.Root, name string) {
 }
 
 func (c *counter) add(fi fs.FileInfo) {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Nlink > 1 {
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Nlink > 1 && c.seen != nil {
 		at := inode{uint64(st.Dev), st.Ino}
 		if c.seen[at] {
 			return
