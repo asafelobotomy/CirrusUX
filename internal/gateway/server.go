@@ -76,8 +76,12 @@ type Server struct {
 	// buildSettings are each repository's build choices (builds_auto.go).
 	buildSettings *buildSettingsStore
 	mirror        *mirrorStore // copies to GitHub (mirror.go)
-	notices       *noticeStore // what went wrong (notices.go)
-	gitHooks      string       // the folder of the push rules' hook; empty when it couldn't be written
+	// notices are what went wrong (notices.go), and downSince when the
+	// server was first seen not reporting (alerts.go, RunAlerts' own).
+	notices            *noticeStore
+	started, downSince time.Time
+	usage              *usageHistory // usage_history.go
+	gitHooks           string        // the folder of the push rules' hook; empty when it couldn't be written
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore
 	// ctx lives as long as the server; Close cancels it, and with it any
@@ -150,6 +154,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 		s.zone = cfg.TZ
 		store.zone = cfg.TZ
 	}
+	s.queue.open(filepath.Join(store.dir, "queue.json"), s.recordCommand)
 	s.openPeople()
 	if !cfg.Dev {
 		s.tailscaleStatus = tailscaleStatus
@@ -158,6 +163,8 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
 	s.reports = openReports(reportsPath(cfg.DataDir))
 	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
+	s.usage = openUsage(filepath.Join(cfg.DataDir, "usage.jsonl"))
+	s.notices, s.started = openNotices(filepath.Join(cfg.DataDir, "notices.json")), time.Now()
 	s.cli = openCLI(filepath.Join(cfg.DataDir, "cli.json"))
 	if cfg.Git {
 		h, err := githost.New(cfg.GitDir, filepath.Join(cfg.DataDir, "git-home"))
@@ -178,7 +185,6 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
-			s.notices = openNotices(filepath.Join(cfg.DataDir, "git-notices.json"))
 		}
 	}
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {
@@ -201,11 +207,13 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/ui", s.getUI)
 	api.HandleFunc("PUT /api/ui", s.putUI)
 	api.HandleFunc("GET /api/changelog", s.changelog)
+	api.HandleFunc("GET /api/changelog/{id}", s.getFullCommand)
 	api.HandleFunc("POST /api/actions", s.postAction)
 	api.HandleFunc("GET /api/actions/{id}", s.getAction)
 	api.HandleFunc("GET /api/actions", s.listActions)
 	api.HandleFunc("POST /api/actions/check", s.checkAction)
 	api.HandleFunc("GET /api/digest", s.getDigest)
+	api.HandleFunc("GET /api/usage", s.getUsage)
 	api.HandleFunc("GET /api/wallpaper", s.getWallpaper)
 	api.HandleFunc("PUT /api/wallpaper", s.putWallpaper)
 	api.HandleFunc("POST /api/assistant", s.askAssistant)
@@ -224,6 +232,7 @@ func (s *Server) Handler() http.Handler {
 	s.setupRoutes(api)
 	s.gitRoutes(api)
 	s.terminalRoutes(api)
+	s.noticeRoutes(api)
 	s.buildRoutes(mux, api)
 	s.fileRoutes(mux, api)
 	s.peopleRoutes(api)
@@ -272,8 +281,14 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	snap := viewFor(accessOf(r), s.store.Snapshot())
+	a := accessOf(r)
+	snap := viewFor(a, s.store.Snapshot())
+	unread := 0
+	if a.Owner() {
+		unread = s.notices.view().Unread
+	}
 	writeJSON(w, map[string]any{
+		"unread":   unread,
 		"now":      time.Now(),
 		"power":    s.power.View(time.Now(), snap),
 		"snapshot": snap,
@@ -316,10 +331,16 @@ func (s *Server) record(e AuditEntry) {
 	if err := s.store.Audit(e); err != nil {
 		slog.Error("audit", "err", err)
 	}
-	if s.cfg.Changelog != "" {
-		if err := appendChangelog(s.zone, s.cfg.Changelog, e); err != nil {
-			slog.Error("changelog", "err", err)
-		}
+	s.appendChangelog(e)
+}
+
+func (s *Server) appendChangelog(e AuditEntry) {
+	if s.cfg.Changelog == "" {
+		return
+	}
+	e.At = time.Now()
+	if err := appendChangelog(s.zone, s.cfg.Changelog, e); err != nil {
+		slog.Error("changelog", "err", err)
 	}
 }
 

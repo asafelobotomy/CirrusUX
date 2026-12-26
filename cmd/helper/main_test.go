@@ -64,6 +64,7 @@ func TestTimeoutFor(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	hasApt = func() bool { return false } // whatever this machine has
+	hasTool = func(string) bool { return false }
 	os.Exit(m.Run())
 }
 

@@ -6,6 +6,7 @@ import * as I from './icons';
 import { has, mode } from './api.svelte';
 import { fmtBytes, fmtGb } from './format';
 import { isNewer } from './release';
+import { diskName } from './storage/disks';
 import { live } from './state/live.svelte';
 import { release } from './state/release.svelte';
 import { pendingUpdates, store } from './state/store.svelte';
@@ -47,6 +48,9 @@ function backupNeeds(): Need[] {
   const run = live.lastBackupRun;
   if (run && !run.ok && !run.running)
     out.push({ id: 'backup-failed', tone: 'bad', icon: I.Archive, title: 'The last backup failed', detail: `It ended ${fmtAgo(run.end)}${run.summary ? `: ${run.summary}` : ''}.`, action: 'Open backups', short: 'a failed backup', route: 'backups' });
+  const copy = live.backupCopy;
+  if (copy?.last && !copy.last.ok && !copy.running)
+    out.push({ id: 'copy-failed', tone: 'warn', icon: I.Archive, title: "Backups aren't reaching their second place", detail: `${copy.where}: ${copy.last.error ?? 'the last copy failed'}`, action: 'Open backups', short: 'a failed copy', route: 'backups' });
   const plain = live.backups.filter((b) => !b.encrypted);
   if (plain.length && plain.length < live.backups.length)
     out.push({
@@ -92,7 +96,10 @@ function updateNeeds(): Need[] {
 }
 
 function storageNeeds(): Need[] {
-  const out: Need[] = [];
+  const out: Need[] = live.disks.filter((k) => k.health === 'warn' || k.health === 'failing').map((k): Need => ({
+    id: `smart-${k.device}`, tone: k.health === 'failing' ? 'bad' : 'warn', icon: I.HardDrive, title: k.health === 'failing' ? `${diskName(k)} is failing` : `${diskName(k)} needs watching`,
+    detail: `${k.health === 'failing' ? 'Back up what is on it and replace it. ' : ''}${(k.problems ?? []).map((p) => `${p.text}.`).join(' ')}`.trim(), action: 'Open storage', short: 'a worn disk', route: 'storage',
+  }));
   const seen = new Set<string>();
   for (const r of store.storage?.roots ?? []) {
     const key = `${r.diskSize}/${r.diskFree}`; // folders on one disk share it
@@ -129,6 +136,7 @@ export const openNeed = (n: Need): void => go(n.route, n.sub);
 export function countFor(route: Route): number {
   const all = needs();
   if (route === 'home') return all.length;
+  if (route === 'notices') return live.unread;
   return route === 'updates' ? all.filter((n) => n.route === 'updates').length : 0;
 }
 

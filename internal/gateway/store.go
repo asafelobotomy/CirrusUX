@@ -38,6 +38,10 @@ type UIDoc struct {
 }
 
 type AuditEntry struct {
+	// ID is there when something more belongs to the entry: how it ended
+	// (EndAudit), or the full command (Full, mcp_log.go).
+	ID   string    `json:"id,omitempty"`
+	Full bool      `json:"full,omitempty"`
 	At   time.Time `json:"at"`
 	Who  string    `json:"who"`
 	What string    `json:"what"`
@@ -70,7 +74,7 @@ func OpenStore(dir string) (*Store, error) {
 		s.snap = &snap
 	}
 	_ = readFileJSON(filepath.Join(dir, "ui.json"), &s.ui)
-	s.audit = loadAudit(filepath.Join(dir, "audit.jsonl"))
+	s.audit = loadAudit(dir)
 	return s, nil
 }
 
@@ -97,6 +101,11 @@ func (s *Store) Audit(e AuditEntry) error {
 	if len(s.audit) > auditKeep {
 		s.audit = s.audit[len(s.audit)-auditKeep:]
 	}
+	return s.appendAudit(e)
+}
+
+// appendAudit adds a line to the audit file. The caller holds s.mu.
+func (s *Store) appendAudit(v any) error {
 	path := filepath.Join(s.dir, "audit.jsonl")
 	if st, err := os.Stat(path); err == nil && st.Size() >= auditRotate {
 		archive := filepath.Join(s.dir, "audit-"+time.Now().In(s.zone).Format("20060102-150405")+".jsonl")
@@ -109,7 +118,7 @@ func (s *Store) Audit(e AuditEntry) error {
 		return err
 	}
 	defer f.Close()
-	return json.NewEncoder(f).Encode(e)
+	return json.NewEncoder(f).Encode(v)
 }
 
 // RecentAudit returns up to n entries, newest first.
@@ -123,17 +132,29 @@ func (s *Store) RecentAudit(n int) []AuditEntry {
 	return out
 }
 
-// loadAudit reads the last auditKeep entries of the current audit file.
-func loadAudit(path string) []AuditEntry {
+// loadAudit reads the last auditKeep entries, from the newest archive on:
+// the current file may have just been started.
+func loadAudit(dir string) []AuditEntry {
+	var all []AuditEntry
+	if old, _ := filepath.Glob(filepath.Join(dir, "audit-*.jsonl")); len(old) > 0 {
+		all = readAudit(old[len(old)-1], all) // their names sort by date
+	}
+	return readAudit(filepath.Join(dir, "audit.jsonl"), all)
+}
+
+func readAudit(path string, all []AuditEntry) []AuditEntry {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return all
 	}
 	defer f.Close()
-	var all []AuditEntry
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
+		if end, ok := auditEndOf(sc.Bytes()); ok {
+			setResult(all, end.Ends, end.Result)
+			continue
+		}
 		var e AuditEntry
 		if json.Unmarshal(sc.Bytes(), &e) == nil {
 			all = append(all, e)

@@ -5,7 +5,9 @@
   import Card from '../lib/components/Card.svelte';
   import CodeLine from '../lib/components/CodeLine.svelte';
   import IconTile from '../lib/components/IconTile.svelte';
-  import { mode, sleeps } from '../lib/api.svelte';
+  import { has, mode, sleeps } from '../lib/api.svelte';
+  import CopyCard from '../lib/backups/CopyCard.svelte';
+  import RestoreCard from '../lib/backups/RestoreCard.svelte';
   import { fmtGb } from '../lib/format';
   import { countWords } from '../lib/git/people';
   import { confirmBackup } from '../lib/state/actions';
@@ -69,10 +71,12 @@
     {:else}<p class="muted">No backups yet.</p>{/if}
   </Card>
 
+  {#if has('backup-copy')}<CopyCard />{/if}
+  {#if has('restore')}<RestoreCard />{:else}
   <Card title="Restore files" subtitle="Run this on the machine that has your key." info="The key that opens a backup (the age identity file) is never put on the server, so restoring happens on another machine.">
-    
     <CodeLine text="age -d -i identity.txt {newest?.encrypted ? newest.file : 'FILE.tar.zst.age'} | tar --zstd -xf - -C /restore/here" label="Copy command" wrap />
   </Card>
+  {/if}
 </div>
 
 <style>

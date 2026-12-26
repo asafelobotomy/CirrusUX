@@ -14,6 +14,8 @@
   import Installed from './pages/Installed.svelte';
   import Backups from './pages/Backups.svelte';
   import Activity from './pages/Activity.svelte';
+  import Notices from './pages/Notices.svelte';
+  import Resources from './pages/Resources.svelte';
   import Security from './pages/Security.svelte';
   import Settings from './pages/Settings.svelte';
   import ThemeEditor from './pages/ThemeEditor.svelte';
@@ -63,7 +65,7 @@
     if (ui.route !== 'home') ui.editLayout = false;
   });
 
-  const PAGES = { chat: Chat, models: Models, installed: Installed, apps: Store, updates: Updates, logs: Logs, storage: Storage, git: Git, 'git-profile': GitProfile, builds: Builds, backups: Backups, activity: Activity, security: Security, people: People, 'my-sign-in': MySignIn, accounts: Accounts, network: Network, files: FileTransfer, 'file-manager': FileManager, terminal: Terminal, settings: Settings, 'connected-apps': ConnectedApps, 'command-line': CommandLine, 'theme-editor': ThemeEditor, gallery: Gallery };
+  const PAGES = { chat: Chat, models: Models, installed: Installed, apps: Store, updates: Updates, logs: Logs, storage: Storage, git: Git, 'git-profile': GitProfile, builds: Builds, backups: Backups, activity: Activity, notices: Notices, resources: Resources, security: Security, people: People, 'my-sign-in': MySignIn, accounts: Accounts, network: Network, files: FileTransfer, 'file-manager': FileManager, terminal: Terminal, settings: Settings, 'connected-apps': ConnectedApps, 'command-line': CommandLine, 'theme-editor': ThemeEditor, gallery: Gallery };
   const Page = $derived(PAGES[ui.route as keyof typeof PAGES] ?? NotFound);
   const Full = $derived(fullScreen());
 </script>

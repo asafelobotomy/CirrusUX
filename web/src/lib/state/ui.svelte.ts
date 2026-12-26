@@ -6,8 +6,8 @@ import { splitCode } from '../git/codes';
 
 export type Route =
   | 'home' | 'chat' | 'models' | 'installed' | 'apps' | 'backups' | 'storage' | 'file-manager' | 'files'
-  | 'git' | 'git-profile' | 'builds' | 'security' | 'accounts' | 'network' | 'terminal'
-  | 'people' | 'my-sign-in' | 'updates' | 'logs' | 'activity' | 'settings' | 'connected-apps' | 'command-line' | 'theme-editor' | 'gallery' | 'setup';
+  | 'resources' | 'git' | 'git-profile' | 'builds' | 'security' | 'accounts' | 'network' | 'terminal'
+  | 'people' | 'my-sign-in' | 'updates' | 'logs' | 'activity' | 'notices' | 'settings' | 'connected-apps' | 'command-line' | 'theme-editor' | 'gallery' | 'setup';
 
 /** Pages that moved: old addresses, in bookmarks and saved links, still work. */
 const MOVED: Record<string, Route> = { services: 'installed', media: 'installed', changelog: 'activity' };

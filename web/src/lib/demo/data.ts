@@ -1,6 +1,7 @@
 // Sample data for demo mode (no gateway): a home media server on 1 Nov 2026.
 import { at } from '../time.svelte';
 
+import type { Disk } from '../storage/disks';
 import type { Health } from '../state/live.svelte';
 
 export interface Container {
@@ -14,17 +15,21 @@ export interface Container {
   upSince: Date | null;
   restart: string;
   memMb: number;
+  /** Percent of the machine, and bytes a second; null when not known. */
+  cpu: number | null;
+  netIn: number | null;
+  netOut: number | null;
   leftover?: boolean;
 }
 
 export const containers: Container[] = [
-  { id: 'jf', name: 'jellyfin', app: 'Jellyfin', image: 'jellyfin/jellyfin', tag: '10.11.11', port: 8096, health: 'healthy', upSince: at('20:20'), restart: 'always', memMb: 412 },
-  { id: 'nd', name: 'navidrome', app: 'Navidrome', image: 'deluan/navidrome', tag: '0.64.2', port: 40108, health: 'running', upSince: at('20:20'), restart: 'always', memMb: 58 },
-  { id: 'abs', name: 'audiobookshelf', app: 'Audiobookshelf', image: 'advplyr/audiobookshelf', tag: '2.37.2', port: 40096, health: 'running', upSince: at('20:20'), restart: 'always', memMb: 96 },
-  { id: 'kv', name: 'kavita', app: 'Kavita', image: 'lscr.io/linuxserver/kavita', tag: 'v0.9.1.4-ls130', port: 5000, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 131 },
-  { id: 'tmm', name: 'tinymediamanager', app: 'tinyMediaManager', image: 'tinymediamanager/tinymediamanager', tag: '5.3.5', port: 4000, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 388 },
-  { id: 'pic', name: 'musicbrainz-picard-1', app: 'Picard', image: 'mikenye/picard', tag: '2.13.3', port: 5800, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 174 },
-  { id: 'ng', name: 'nginx_server', app: 'nginx (leftover)', image: 'nginx', tag: 'latest', port: null, health: 'exited', upSince: null, restart: 'no', memMb: 0, leftover: true },
+  { id: 'jf', name: 'jellyfin', app: 'Jellyfin', image: 'jellyfin/jellyfin', tag: '10.11.11', port: 8096, health: 'healthy', upSince: at('20:20'), restart: 'always', memMb: 412, cpu: 14.2, netIn: 42000, netOut: 2100000 },
+  { id: 'nd', name: 'navidrome', app: 'Navidrome', image: 'deluan/navidrome', tag: '0.64.2', port: 40108, health: 'running', upSince: at('20:20'), restart: 'always', memMb: 58, cpu: 0.4, netIn: 3000, netOut: 21000 },
+  { id: 'abs', name: 'audiobookshelf', app: 'Audiobookshelf', image: 'advplyr/audiobookshelf', tag: '2.37.2', port: 40096, health: 'running', upSince: at('20:20'), restart: 'always', memMb: 96, cpu: 0.3, netIn: 2000, netOut: 5000 },
+  { id: 'kv', name: 'kavita', app: 'Kavita', image: 'lscr.io/linuxserver/kavita', tag: 'v0.9.1.4-ls130', port: 5000, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 131, cpu: 0.2, netIn: 1000, netOut: 2000 },
+  { id: 'tmm', name: 'tinymediamanager', app: 'tinyMediaManager', image: 'tinymediamanager/tinymediamanager', tag: '5.3.5', port: 4000, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 388, cpu: 1.1, netIn: 9000, netOut: 4000 },
+  { id: 'pic', name: 'musicbrainz-picard-1', app: 'Picard', image: 'mikenye/picard', tag: '2.13.3', port: 5800, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 174, cpu: 0.1, netIn: 200, netOut: 300 },
+  { id: 'ng', name: 'nginx_server', app: 'nginx (leftover)', image: 'nginx', tag: 'latest', port: null, health: 'exited', upSince: null, restart: 'no', memMb: 0, cpu: null, netIn: null, netOut: null, leftover: true },
 ];
 
 export interface Backup {
@@ -60,6 +65,13 @@ export const folders: Folder[] = [
 
 /** CPU temperature samples (°C), one per 5 min over the last 2 hours. */
 export const temps = [36, 35, 35, 34, 34, 35, 38, 41, 44, 43, 40, 39, 38, 39, 41, 46, 52, 49, 44, 42, 41, 41, 40, 41];
+
+export const usage = { cpu: 17.4, cpus: 4, memTotal: 16.6e9, memUsed: 6.1e9, netIn: 58e3, netOut: 2.2e6 };
+
+export const smart: Disk[] = [
+  { device: 'nvme0n1', model: 'Example NVMe 500', serial: '3F2A', kind: 'nvme', bytes: 500e9, health: 'ok', tempC: 41, hours: 14200, worn: 6, readAt: at('18:20').toISOString() },
+  { device: 'sda', model: 'Example Drive 2TB', serial: '7K1C', kind: 'hdd', bytes: 2000e9, health: 'warn', problems: [{ kind: 'reallocated', text: '8 damaged sectors replaced with spares' }], tempC: 36, hours: 41200, readAt: at('14:20').toISOString(), asleep: true },
+];
 
 export type Segment = { from: Date; to: Date | null; state: 'awake' | 'asleep'; reason?: string };
 
@@ -104,6 +116,11 @@ export interface ChangeEntry {
   at: Date;
   who: string;
   what: string;
+  /** How it ended, or why it failed. */
+  result?: string;
+  /** Live mode: all of it can be fetched under this id. */
+  id?: string;
+  full?: boolean;
   undo?: string;
   /** Live mode: the action that reverses this one. */
   undoAction?: { action: string; args?: Record<string, string> };

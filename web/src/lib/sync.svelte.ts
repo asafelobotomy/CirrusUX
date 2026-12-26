@@ -4,6 +4,7 @@ import { api, ApiError, mode } from './api.svelte';
 import type { AccessInfo, NetEdit, NetworkInfo } from './access';
 import type { AppOptions } from './catalogue';
 import type { BuildLimits } from './git/builds';
+import { readCopy, type WireCopy } from './backups/copy';
 import { live } from './state/live.svelte';
 import { power, type PowerState } from './state/power.svelte';
 import { settings } from './state/settings.svelte';
@@ -14,7 +15,8 @@ import { fmtTime, useRealClock } from './time.svelte';
 import { setPersistence } from './demo/store';
 import { appName } from './apps';
 import { createSaveQueue, type SaveOutcome } from './saveQueue';
-import type { Health } from './state/live.svelte';
+import type { Health, Usage } from './state/live.svelte';
+import type { Disk } from './storage/disks';
 
 // ---- wire types (dates arrive as strings) ----
 
@@ -30,8 +32,10 @@ interface Snap {
     stayAwakeUntil?: string; stayAwakeForever?: boolean; reasons: string[];
     nextWakes: { at: string; unit: string }[];
   };
-  containers: { name: string; image: string; tag: string; state: string; health: string; status: string; ports: number[]; upSince?: string }[];
-  backups: { files: { name: string; at: string; bytes: number; encrypted: boolean }[]; lastRun?: { start: string; end: string; ok: boolean; summary: string }; nextRun?: string };
+  containers: { name: string; image: string; tag: string; state: string; health: string; status: string; ports: number[]; upSince?: string; cpu?: number; memBytes?: number; netIn?: number; netOut?: number }[];
+  usage?: Usage;
+  disks?: Disk[];
+  backups: { files: { name: string; at: string; bytes: number; encrypted: boolean }[]; lastRun?: { start: string; end: string; ok: boolean; summary: string }; nextRun?: string; copy?: WireCopy };
   disk?: { totalBytes: number; freeBytes: number; linkMbps: number };
   temps: number[];
   security?: { banned?: number; firewall: { chain: string; ok: boolean }[]; clamav?: { at: string; files: number; infected: number } };
@@ -41,7 +45,7 @@ interface Snap {
   apps?: { id: string; name: string; tag: string; digest?: string; previousTag?: string; previousDigest?: string; runtime: string; mainPort: number; https?: boolean; installed: string; source?: string; serial?: number; image?: string; options?: AppOptions }[];
   storage?: { measured: string; roots: StorageResult['roots']; archive: (Omit<ArchiveEntry, 'modified'> & { modified: string })[] };
   osUpdates?: { checked: string; packages: { name: string; from: string; to: string; security?: boolean }[]; rebootRequired?: boolean; upgraded?: string; upgradedCount?: number };
-  jobs?: { id: string; action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback'; app: string; name: string; state: 'running' | 'done' | 'failed'; step: string; detail?: string; error?: string; started: string; finished?: string }[];
+  jobs?: { id: string; action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback' | 'restore' | 'backup-check'; app: string; name: string; state: 'running' | 'done' | 'failed'; step: string; detail?: string; error?: string; started: string; finished?: string }[];
   appsHost?: AppsHost;
   access?: AccessInfo;
   network?: NetworkInfo;
@@ -52,6 +56,7 @@ interface Snap {
 interface StateResp {
   power: { state: PowerState; since?: string; wakeStep?: number; wakeError?: string; notice?: string };
   snapshot: Snap | null;
+  unread?: number;
   compat?: { protocol: number; agentTooOld?: boolean; gatewayTooOld?: boolean };
 }
 
@@ -62,8 +67,8 @@ function clearSampleData(): void {
   power.since = new Date();
   power.lastSnapshot = new Date(0);
   Object.assign(live, {
-    containers: [], changelog: [], lastBackupRun: null, backups: [], nextWakes: [], disk: null,
-    folders: [], temps: [], timeline: [], security: null, updates: [], problems: [], access: null, network: null, netEdit: null, buildLimits: null,
+    containers: [], changelog: [], lastBackupRun: null, backups: [], backupCopy: null, nextWakes: [], disk: null,
+    folders: [], temps: [], usage: null, disks: [], timeline: [], security: null, updates: [], problems: [], access: null, network: null, netEdit: null, buildLimits: null,
   });
 }
 
@@ -78,6 +83,7 @@ function apply(st: StateResp): void {
   if (p.wakeError && p.wakeError !== lastWakeError) toast(p.wakeError, 'warn');
   lastWakeError = p.wakeError ?? '';
 
+  live.unread = st.unread ?? 0;
   live.agentTooOld = st.compat?.agentTooOld ?? false;
   live.gatewayTooOld = st.compat?.gatewayTooOld ?? false;
   const s = st.snapshot;
@@ -100,10 +106,11 @@ function apply(st: StateResp): void {
   live.containers = s.containers.map((c) => ({
     id: c.name, name: c.name, app: appName(c.name), image: c.image, tag: c.tag,
     port: c.ports[0] ?? null, health: c.health as Health, upSince: d(c.upSince),
-    restart: '', memMb: 0, leftover: c.tag === 'latest' && c.state !== 'running',
+    restart: '', memMb: (c.memBytes ?? 0) / 1e6, cpu: c.cpu ?? null, netIn: c.netIn ?? null, netOut: c.netOut ?? null, leftover: c.tag === 'latest' && c.state !== 'running',
   }));
   live.backups = s.backups.files.map((f) => ({ file: f.name, at: new Date(f.at), sizeGb: f.bytes / 1e9, encrypted: f.encrypted }));
   live.nextBackup = d(s.backups.nextRun);
+  live.backupCopy = readCopy(s.backups.copy);
   const r = s.backups.lastRun;
   live.lastBackupRun = r
     ? { start: new Date(r.start), end: new Date(r.end), ok: r.ok, running: false, summary: r.summary, sizeGb: live.backups[0]?.sizeGb ?? 0 }
@@ -112,6 +119,8 @@ function apply(st: StateResp): void {
     ? { totalGb: s.disk.totalBytes / 1e9, usedGb: (s.disk.totalBytes - s.disk.freeBytes) / 1e9, linkMbps: s.disk.linkMbps }
     : null;
   live.temps = s.temps ?? [];
+  live.usage = s.usage ?? null;
+  live.disks = s.disks ?? [];
   live.security = s.security
     ? { banned: s.security.banned ?? null, firewall: s.security.firewall ?? [],
         clamav: s.security.clamav ? { ...s.security.clamav, at: new Date(s.security.clamav.at) } : null }
@@ -148,7 +157,7 @@ export async function refresh(): Promise<void> {
 
 /** The newest changes, as the panel's log has them. */
 export async function fetchChanges(limit = 100): Promise<typeof live.changelog> {
-  const entries = await api<{ at: string; who: string; what: string; undo?: string; undoAction?: { action: string; args?: Record<string, string> } }[]>(`/api/changelog?limit=${limit}`);
+  const entries = await api<{ at: string; who: string; what: string; id?: string; full?: boolean; result?: string; undo?: string; undoAction?: { action: string; args?: Record<string, string> } }[]>(`/api/changelog?limit=${limit}`);
   return entries.map((e) => ({ ...e, at: new Date(e.at) }));
 }
 
