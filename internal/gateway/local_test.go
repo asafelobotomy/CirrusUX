@@ -176,7 +176,7 @@ func TestLocalSessionsLastAndEnd(t *testing.T) {
 	if strings.Contains(string(b), cookie) || len(b) == 0 {
 		t.Errorf("sessions file: %s", b)
 	}
-	again := newLocalAuth(s.cfg.Local, s.cfg.DataDir)
+	again := newLocalAuth(s.cfg.Local, s.cfg.DataDir, s.people)
 	if again.session(cookie) != "local" {
 		t.Error("session lost on restart")
 	}

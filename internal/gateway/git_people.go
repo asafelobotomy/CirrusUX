@@ -14,6 +14,7 @@ import (
 
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 )
 
 // Who's who on commits: the name and the e-mail addresses each person says
@@ -120,7 +121,7 @@ func (s *Server) gitMePut(w http.ResponseWriter, r *http.Request) {
 		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Changed the name and e-mail addresses on their Git profile"})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Changed the name and e-mail addresses on their Git profile"})
 	writeJSON(w, p)
 }
 

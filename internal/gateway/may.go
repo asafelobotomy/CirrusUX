@@ -1,0 +1,268 @@
+package gateway
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+
+	"cirrusux/internal/people"
+)
+
+// What each person may do is decided here, on every request: the panel
+// hides what a person can't use, but that protects nothing. Every /api/
+// route and every action has a line below, and one without a line is for
+// owners only.
+
+// need reports whether a person may make a request.
+type need func(s *Server, a people.Access, r *http.Request) bool
+
+func at(area, level string) need {
+	return func(_ *Server, a people.Access, _ *http.Request) bool { return a.At(area, level) }
+}
+
+func anyOf(list ...need) need {
+	return func(s *Server, a people.Access, r *http.Request) bool {
+		return slices.ContainsFunc(list, func(n need) bool { return n(s, a, r) })
+	}
+}
+
+func anyone(*Server, people.Access, *http.Request) bool { return true }
+
+func owners(_ *Server, a people.Access, _ *http.Request) bool { return a.Owner() }
+
+// mayWrite reports whether a person may change a repository.
+func (s *Server) mayWrite(a people.Access, repo string) bool {
+	return a.At(people.Code, people.All) || a.At(people.Code, people.Own) && repo != "" && s.people.RepoOf(repo) == a.ID
+}
+
+func ownRepo(s *Server, a people.Access, r *http.Request) bool {
+	return s.mayWrite(a, r.PathValue("name"))
+}
+
+func ownBuild(s *Server, a people.Access, r *http.Request) bool {
+	if a.At(people.Code, people.All) {
+		return true
+	}
+	if s.builds == nil {
+		return false
+	}
+	b, ok := s.builds.get(r.PathValue("id"))
+	return ok && s.mayWrite(a, b.Repo)
+}
+
+var (
+	seeApps   = at(people.Apps, people.Open)
+	runApps   = at(people.Apps, people.Use)
+	allApps   = at(people.Apps, people.All)
+	seeFiles  = at(people.Files, people.Look)
+	seeCode   = at(people.Code, people.Look)
+	allCode   = at(people.Code, people.All)
+	seeServer = at(people.Server, people.Look)
+	allServer = at(people.Server, people.All)
+	terminal  = at(people.Terminal, people.Allowed)
+)
+
+// routeNeeds is keyed by the pattern a route is registered with.
+var routeNeeds = map[string]need{
+	"GET /api/me":             anyone,
+	"GET /api/state":          anyone, // cut down to what they may see
+	"GET /api/ui":             anyone, // their own
+	"PUT /api/ui":             anyone,
+	"GET /api/wallpaper":      anyone,
+	"PUT /api/wallpaper":      anyone,
+	"POST /api/wake":          anyone,
+	"POST /api/assistant":     anyone, // told only what they may see
+	"GET /api/changelog":      anyone, // cut down
+	"POST /api/actions":       anyone, // actionNeeds decides
+	"GET /api/actions/{id}":   anyone, // their own
+	"GET /api/digest":         seeServer,
+	"GET /api/catalogue":      seeApps,
+	"GET /api/store":          seeApps,
+	"POST /api/store/refresh": allApps, "POST /api/store/preview": allApps, "POST /api/apps/preview": allApps,
+	"GET /api/updates":        anyOf(seeApps, seeServer),
+	"POST /api/updates/check": anyOf(allApps, allServer),
+	"GET /api/release":        seeServer,
+	"POST /api/release/check": allServer,
+
+	"GET /api/files/transfers": seeFiles, // cut down
+	"GET /api/files/download": func(_ *Server, a people.Access, r *http.Request) bool {
+		return a.MayRead(r.URL.Query().Get("path"))
+	},
+	"PUT /api/files/upload": func(_ *Server, a people.Access, r *http.Request) bool {
+		return a.MayChange(r.URL.Query().Get("path"))
+	},
+
+	"GET /api/terminal": terminal, "POST /api/terminal": terminal, "GET /api/terminal/{id}/output": terminal,
+	"POST /api/terminal/{id}/input": terminal, "POST /api/terminal/{id}/resize": terminal, "DELETE /api/terminal/{id}": terminal,
+
+	"GET /api/git/repos": seeCode, "GET /api/git/repos/{name}": seeCode, "GET /api/git/repos/{name}/tree": seeCode,
+	"GET /api/git/repos/{name}/blob": seeCode, "GET /api/git/repos/{name}/commits": seeCode, "GET /api/git/repos/{name}/commit/{sha}": seeCode,
+	"GET /api/git/repos/{name}/archive": seeCode, "GET /api/git/repos/{name}/last": seeCode, "GET /api/git/activity": seeCode,
+	"GET /api/git/trash": seeCode,
+	// Their own profile and tokens. A token never does more than its owner.
+	"PUT /api/git/me": seeCode, "GET /api/git/tokens": seeCode, "POST /api/git/tokens": seeCode, "DELETE /api/git/tokens/{id}": seeCode,
+	"GET /api/git/mirror": seeCode, "GET /api/git/repos/{name}/mirror": seeCode,
+	"PUT /api/git/mirror/token": allCode, "DELETE /api/git/mirror/token": allCode,
+	"POST /api/git/repos/{name}/mirror/copy": ownRepo, "POST /api/git/repos/{name}/mirror/pull": ownRepo,
+
+	"GET /api/git/repos/{name}/builds": seeCode, "GET /api/git/repos/{name}/build-settings": seeCode, "GET /api/git/builds": seeCode,
+	"GET /api/git/pipelines": seeCode, "GET /api/git/builds/{id}": seeCode, "GET /api/git/builds/{id}/log": seeCode,
+	"GET /api/git/builds/{id}/artifacts": seeCode, "GET /api/git/builds/{id}/record": seeCode, "GET /api/git/builds/{id}/record/{part}": seeCode,
+	"GET /api/git/build-key":            seeCode,
+	"POST /api/git/repos/{name}/builds": ownRepo, "POST /api/git/builds/{id}/cancel": ownBuild,
+	"GET /api/git/repos/{name}/secrets": ownRepo, "PUT /api/git/repos/{name}/secrets/{key}": ownRepo, "DELETE /api/git/repos/{name}/secrets/{key}": ownRepo,
+
+	"GET /api/people": owners, "POST /api/people": owners, "PUT /api/people/{id}": owners, "DELETE /api/people/{id}": owners,
+	"POST /api/people/{id}/invite": owners, "POST /api/people/{id}/reset": owners, "PUT /api/people/rules": owners, "PUT /api/people/roles": owners,
+	"PUT /api/people/shared": owners, "DELETE /api/people/requests/{login}": owners,
+	// Their own sign-in.
+	"GET /api/me/signin": anyone, "PUT /api/me/password": anyone, "POST /api/me/totp": anyone, "PUT /api/me/totp": anyone,
+	"DELETE /api/me/totp": anyone, "POST /api/me/recovery": anyone, "POST /api/me/signout": anyone,
+}
+
+const mayNot = "Your account can't do that. An owner can change it on the People page."
+
+// routes registers /api/ handlers, each behind what its line above asks for.
+type routes struct {
+	mux *http.ServeMux
+	s   *Server
+}
+
+func (g routes) HandleFunc(pattern string, h http.HandlerFunc) {
+	n, ok := routeNeeds[pattern]
+	if !ok {
+		n = owners
+	}
+	g.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		if !n(g.s, accessOf(r), r) {
+			http.Error(w, mayNot, http.StatusForbidden)
+			return
+		}
+		h(w, r)
+	})
+}
+
+// actionNeed reports whether a person may take an action. The arguments
+// have been checked.
+type actionNeed func(s *Server, a people.Access, args map[string]string) bool
+
+func act(n need) actionNeed {
+	return func(s *Server, a people.Access, _ map[string]string) bool { return n(s, a, nil) }
+}
+
+func changesRepo(s *Server, a people.Access, args map[string]string) bool {
+	return s.mayWrite(a, args["name"])
+}
+
+func changesFile(_ *Server, a people.Access, args map[string]string) bool {
+	return a.MayChange(args["file"])
+}
+
+var actionNeeds = map[string]actionNeed{
+	"stay_awake": act(anyOf(runApps, allServer)), "allow_sleep": act(anyOf(runApps, allServer)), "sleep_now": act(allServer),
+	"container_start": act(runApps), "container_stop": act(runApps), "container_restart": act(runApps),
+	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps),
+	"backup_run": allFiles, "storage_scan": allFiles, "archive_delete": allFiles,
+	"os_check": act(allServer), "os_upgrade": act(allServer),
+	// Logs can hold a password an app printed, so looking isn't enough.
+	"logs": act(allServer), "egress_report": act(allServer),
+	"ssh_key_add": act(allServer), "ssh_key_remove": act(allServer), "account_lock": act(allServer), "account_unlock": act(allServer),
+	"account_create": act(allServer), "account_remove": act(allServer),
+	"net_dns_set": act(allServer), "net_tailscale_set": act(allServer), "net_confirm": act(allServer), "net_revert": act(allServer),
+	"self_upgrade": act(allServer), "self_rollback": act(allServer), "gateway_upgrade": act(allServer), "gateway_rollback": act(allServer),
+
+	"transfers":    func(s *Server, a people.Access, _ map[string]string) bool { return a.At(people.Files, people.All) },
+	"files_places": act(seeFiles), // cut down in the answer
+	"files_list":   func(_ *Server, a people.Access, args map[string]string) bool { return a.MayList(args["file"]) },
+	"files_folder": changesFile, "files_permit": changesFile, "files_delete": changesFile,
+	"files_move": func(_ *Server, a people.Access, args map[string]string) bool {
+		return a.MayChange(args["file"]) && a.MayChange(args["to"])
+	},
+	// The helper puts back by number, wherever the file came from, so only
+	// what this panel itself saw deleted from their folders.
+	"files_restore": func(s *Server, a people.Access, args map[string]string) bool {
+		return a.At(people.Files, people.All) || a.MayChange(args["file"]) && s.undoes("", "files_restore", args["trash"], args["file"])
+	},
+	"files_purge": allFiles,
+
+	"git_create": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
+	"git_import": func(_ *Server, a people.Access, _ map[string]string) bool { return a.At(people.Code, people.Own) },
+	"git_rename": changesRepo, "git_delete": changesRepo, "git_describe": changesRepo, "git_default_branch": changesRepo,
+	"git_protect": changesRepo, "git_branch_delete": changesRepo, "git_tag_delete": changesRepo, "git_ref_restore": changesRepo,
+	"git_build_settings": changesRepo,
+	"git_restore": func(s *Server, a people.Access, args map[string]string) bool {
+		return a.At(people.Code, people.All) || a.At(people.Code, people.Own) && s.undoes(a.ID, "git_restore", args["trash"], "")
+	},
+	"git_purge": act(allCode),
+	// These choose what the one GitHub token writes to.
+	"git_mirror": act(allCode), "git_mirror_default": act(allCode),
+}
+
+func allFiles(_ *Server, a people.Access, _ map[string]string) bool {
+	return a.At(people.Files, people.All)
+}
+
+func (s *Server) mayAct(a people.Access, q ActionReq) bool {
+	if a.Owner() {
+		return true
+	}
+	n, ok := actionNeeds[q.Action]
+	return ok && n(s, a, q.Args)
+}
+
+// undoes reports whether the log offers this very undo: what was deleted,
+// under which number, and by whom when who is given.
+func (s *Server) undoes(who, action, trash, file string) bool {
+	return slices.ContainsFunc(s.store.RecentAudit(auditKeep), func(e AuditEntry) bool {
+		u := e.UndoAction
+		return u != nil && u.Action == action && (who == "" || e.Who == who) && u.Args["trash"] == trash && u.Args["file"] == file
+	})
+}
+
+// areaOf is which part of the panel an action belongs to, for the log.
+func areaOf(action string) string {
+	switch {
+	case strings.HasPrefix(action, "files_"), action == "archive_delete", action == "backup_run":
+		return people.Files
+	case strings.HasPrefix(action, "git_"), strings.HasPrefix(action, "build_"):
+		return people.Code
+	case strings.HasPrefix(action, "container_"), strings.HasPrefix(action, "app_"):
+		return people.Apps
+	}
+	return ""
+}
+
+const areaPeople = "people"
+
+// auditFor is the log as one person may read it: what they did themselves,
+// and what others did in the areas they can see.
+func (s *Server) auditFor(a people.Access, n int) []AuditEntry {
+	list := s.store.RecentAudit(auditKeep)
+	if a.Owner() {
+		return list[:min(n, len(list))]
+	}
+	out := []AuditEntry{}
+	for _, e := range list {
+		sees := false
+		switch e.Area {
+		case people.Files:
+			sees = a.At(people.Files, people.All)
+		case people.Code:
+			sees = a.At(people.Code, people.Look)
+		case people.Apps:
+			sees = a.At(people.Apps, people.Open)
+		case "":
+			sees = a.At(people.Server, people.Look)
+		}
+		if !sees && e.Who != a.ID {
+			continue
+		}
+		if e.UndoAction != nil && !s.mayAct(a, *e.UndoAction) {
+			e.Undo, e.UndoAction = "", nil
+		}
+		if out = append(out, e); len(out) == n {
+			break
+		}
+	}
+	return out
+}

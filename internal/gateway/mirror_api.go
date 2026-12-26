@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"cirrusux/internal/githost"
+	"cirrusux/internal/people"
 	"cirrusux/internal/snapshot"
 )
 
@@ -38,7 +39,7 @@ func (st *mirrorStore) view(repo string) MirrorView {
 	return v
 }
 
-func (s *Server) mirrorRoutes(api *http.ServeMux) {
+func (s *Server) mirrorRoutes(api routes) {
 	on := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if s.git == nil || s.mirror == nil {
@@ -92,7 +93,7 @@ func (s *Server) mirrorTokenPut(w http.ResponseWriter, r *http.Request) {
 	if replaced {
 		what = "Replaced the GitHub token for copies"
 	}
-	s.record(AuditEntry{Who: userOf(r), What: what})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: what})
 	writeJSON(w, s.mirror.view(""))
 }
 
@@ -107,7 +108,7 @@ func (s *Server) mirrorTokenDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if had {
-		s.record(AuditEntry{Who: userOf(r), What: "Deleted the GitHub token for copies"})
+		s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Deleted the GitHub token for copies"})
 	}
 	writeJSON(w, s.mirror.view(""))
 }
@@ -120,7 +121,7 @@ func (s *Server) mirrorCopyNow(w http.ResponseWriter, r *http.Request) {
 		gitError(w, errNoRepo(name))
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Asked for a copy of " + name + " to GitHub now"})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Asked for a copy of " + name + " to GitHub now"})
 	done, err := s.mirrorRepo(context.WithoutCancel(r.Context()), name, time.Now(), true)
 	if err != nil {
 		gitError(w, err)

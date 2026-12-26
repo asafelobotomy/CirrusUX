@@ -177,14 +177,23 @@ func (t *gitTokenStore) renameRepo(from, to string) {
 	}
 }
 
+// dropOwner deletes a removed person's tokens.
+func (t *gitTokenStore) dropOwner(who string) {
+	t.drop(func(tok GitToken) bool { return tok.Owner == who })
+}
+
 // dropRepo deletes the tokens limited to a repository of this name. A
 // new repository that takes the name must not inherit them.
 func (t *gitTokenStore) dropRepo(name string) {
+	t.drop(func(tok GitToken) bool { return tok.Repo == name })
+}
+
+func (t *gitTokenStore) drop(gone func(GitToken) bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	kept := t.list[:0:0]
 	for _, tok := range t.list {
-		if tok.Repo != name {
+		if !gone(tok) {
 			kept = append(kept, tok)
 		}
 	}

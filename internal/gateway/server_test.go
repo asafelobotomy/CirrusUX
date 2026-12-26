@@ -22,7 +22,10 @@ func newTestServer(t *testing.T) (*Server, http.Handler) {
 
 func newTestServerWith(t *testing.T, cfg Config) (*Server, http.Handler) {
 	t.Helper()
-	store, err := OpenStore(t.TempDir())
+	if cfg.DataDir == "" {
+		cfg.DataDir = t.TempDir() // never this folder
+	}
+	store, err := OpenStore(cfg.DataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

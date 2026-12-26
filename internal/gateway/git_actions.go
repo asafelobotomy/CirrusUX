@@ -267,5 +267,23 @@ func (s *Server) runLocal(c Command, args gitArgs, spec actionSpec) {
 			done.State = "failed"
 		}
 	}
+	if err == nil {
+		s.keepRepoOwner(c.Who, c.Action, args)
+	}
 	s.recordCommand(done)
+}
+
+// keepRepoOwner notes who made a repository, for people who may only
+// change their own.
+func (s *Server) keepRepoOwner(who, action string, args gitArgs) {
+	var err error
+	switch action {
+	case "git_create", "git_import":
+		err = s.people.MadeRepo(who, args["name"])
+	case "git_rename":
+		err = s.people.RenamedRepo(args["name"], args["to"])
+	}
+	if err != nil {
+		slog.Warn("who made a repository wasn't saved", "err", err)
+	}
 }

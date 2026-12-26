@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"sync"
 	"syscall"
 	"time"
@@ -23,7 +22,7 @@ type Store struct {
 	mu  sync.Mutex
 
 	snap  *snapshot.Snapshot
-	ui    UIDoc
+	ui    UIDoc        // from before there were accounts (ui.go)
 	audit []AuditEntry // the newest auditKeep entries, oldest first
 	// zone dates the audit archive and the daily token count; NewServer
 	// sets it (CIRRUS_TZ). UTC by default.
@@ -39,11 +38,14 @@ type UIDoc struct {
 }
 
 type AuditEntry struct {
-	At     time.Time `json:"at"`
-	Who    string    `json:"who"`
-	What   string    `json:"what"`
-	Undo   string    `json:"undo,omitempty"`
-	Result string    `json:"result,omitempty"`
+	At   time.Time `json:"at"`
+	Who  string    `json:"who"`
+	What string    `json:"what"`
+	// Area is the part of the panel it was in, which decides who can read
+	// it (may.go). Empty is the server itself.
+	Area   string `json:"area,omitempty"`
+	Undo   string `json:"undo,omitempty"`
+	Result string `json:"result,omitempty"`
 	// The action that reverses this one, for the UI's Undo button.
 	UndoAction *ActionReq `json:"undoAction,omitempty"`
 }
@@ -59,7 +61,7 @@ const (
 var ErrConflict = errors.New("version conflict")
 
 func OpenStore(dir string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Join(dir, "ui-history"), 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
 	s := &Store{dir: dir, zone: time.UTC}
@@ -86,41 +88,6 @@ func (s *Store) SaveSnapshot(snap snapshot.Snapshot) error {
 	}
 	s.snap = &snap
 	return nil
-}
-
-func (s *Store) UI() UIDoc {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.ui
-}
-
-// SaveUI stores data if base matches the current version, keeping the
-// previous versions in ui-history/ for rollback.
-func (s *Store) SaveUI(base int, data json.RawMessage) (UIDoc, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if base != s.ui.Version {
-		return s.ui, ErrConflict
-	}
-	if s.ui.Version > 0 {
-		_ = fsutil.WriteJSON(filepath.Join(s.dir, "ui-history", fmt.Sprintf("%06d.json", s.ui.Version)), s.ui, 0o600)
-		s.pruneHistory()
-	}
-	doc := UIDoc{Version: s.ui.Version + 1, SavedAt: time.Now(), Data: data}
-	if err := fsutil.WriteJSON(filepath.Join(s.dir, "ui.json"), doc, 0o600); err != nil {
-		return s.ui, err
-	}
-	s.ui = doc
-	return doc, nil
-}
-
-func (s *Store) pruneHistory() {
-	files, _ := filepath.Glob(filepath.Join(s.dir, "ui-history", "*.json"))
-	sort.Strings(files)
-	for len(files) > uiHistory {
-		_ = os.Remove(files[0])
-		files = files[1:]
-	}
 }
 
 func (s *Store) Audit(e AuditEntry) error {
