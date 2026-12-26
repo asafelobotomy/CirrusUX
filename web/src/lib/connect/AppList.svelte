@@ -4,7 +4,7 @@
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import KeyDialog from './KeyDialog.svelte';
-  import { connect, disconnect, setMay, type ConnectedApp, type May } from '../state/connect.svelte';
+  import { connect, disconnect, makeKey, setMay, type ConnectedApp, type May } from '../state/connect.svelte';
   import { ask } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
   import { fmtAgo, fmtDay } from '../time.svelte';
@@ -69,7 +69,7 @@
   {/if}
 </Card>
 
-<KeyDialog bind:open={making} />
+<KeyDialog bind:open={making} label="New app key" nameLabel="App name" use="Give it to the app as its bearer token." {makeKey} />
 
 <style>
   small { display: block; font-weight: 400; font-size: 0.834rem; color: var(--text-muted); }

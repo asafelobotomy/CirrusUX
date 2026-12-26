@@ -21,6 +21,7 @@ type appView struct {
 	Place   string
 	Full    bool // full access is picked to begin with
 	Account string
+	CLI     bool // the command line tool, not a connected app
 	Next    template.URL
 	Denied  bool
 
@@ -87,7 +88,7 @@ func (s *Server) mcpApprovePage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.approver(w, r); !ok {
 		return
 	}
-	v := appView{Page: "ask", Request: id, Name: a.name, Account: s.mcp.read().Account}
+	v := appView{Page: "ask", Request: id, Name: a.name, Account: s.mcp.read().Account, CLI: a.cli}
 	v.Here, v.Place = whereTo(a.redirect)
 	v.Full = v.Here
 	s.appPage(w, http.StatusOK, v)
@@ -126,7 +127,7 @@ func (s *Server) mcpApprove(w http.ResponseWriter, r *http.Request) {
 		s.appPage(w, http.StatusNotFound, appView{Page: "problem", Msg: askGone})
 		return
 	}
-	v := appView{Page: "done", Name: a.name}
+	v := appView{Page: "done", Name: a.name, CLI: a.cli}
 	v.Here, v.Place = whereTo(a.redirect)
 	may := r.PostForm.Get("may")
 	if r.PostForm.Get("answer") != "allow" || may != mcpLook && may != mcpFull {
@@ -152,7 +153,7 @@ var appTmpl = template.Must(template.New("app").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Connect an app · {{.Server}} · CirrusUX</title>
+<title>{{if .CLI}}Command line{{else}}Connect an app{{end}} · {{.Server}} · CirrusUX</title>
 <link rel="icon" href="/favicon.svg">
 {{if .Next}}<meta http-equiv="refresh" content="0;url={{.Next}}">{{end}}
 ` + pageStyle + `<style>
@@ -166,8 +167,22 @@ b{overflow-wrap:anywhere}
 <body><main>
 <header><img src="/favicon.svg" alt=""><div><b>CirrusUX</b><span class="soft">{{.Server}}</span></div></header>
 {{if eq .Page "problem"}}
-<h1>Couldn't connect the app</h1>
+<h1>{{if .CLI}}Couldn't sign in the command line{{else}}Couldn't connect the app{{end}}</h1>
 <p>{{.Msg}}</p>
+
+{{else if and .CLI (eq .Page "ask")}}
+<h1>Let {{.Name}} use {{.Server}}?</h1>
+<p>Go on only if you just ran <b>cirrusux login</b> on this computer.</p>
+<form method="post" action="/oauth/approve">
+<input type="hidden" name="request" value="{{.Request}}">
+<fieldset><legend>It may</legend>
+<label class="pick"><input type="radio" name="may" value="full" checked><span><b>Full access</b><span>Everything this panel does, except sign-in settings. It asks before each change, unless told not to.</span></span></label>
+<label class="pick"><input type="radio" name="may" value="look"><span><b>View only</b><span>See status, apps, backups, repositories and builds. No logs or files, and no changes.</span></span></label>
+</fieldset>
+<button type="submit" name="answer" value="allow">Let it in</button>
+<button class="no" type="submit" name="answer" value="deny">Don't let it in</button>
+</form>
+<p class="soft">Changes are saved in Activity. Remove it any time in Settings, Command line.</p>
 
 {{else if eq .Page "ask"}}
 <h1>Connect {{if .Name}}{{.Name}}{{else}}an app without a name{{end}} to {{.Server}}?</h1>
@@ -182,6 +197,11 @@ b{overflow-wrap:anywhere}
 <button class="no" type="submit" name="answer" value="deny">Don't connect</button>
 </form>
 <p class="soft">What it does is saved in Activity. Disconnect it any time in Settings, Connected apps.</p>
+
+{{else if .CLI}}
+<h1>{{if .Denied}}Not let in{{else}}{{.Name}} is let in{{end}}</h1>
+<p>Go back to the terminal. You can close this page.</p>
+<p class="soft">If nothing happened there, <a href="{{.Next}}">send the answer again</a>.</p>
 
 {{else}}
 <h1>{{if .Denied}}Not connected{{else}}{{if .Name}}{{.Name}}{{else}}The app{{end}} is connected{{end}}</h1>

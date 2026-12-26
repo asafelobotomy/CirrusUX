@@ -17,7 +17,7 @@
   // What matters is the protocol the gateway and agent speak (the banner at the top
   // says so); a different version number alone is only worth a note.
   const mismatch = $derived(mode.live && !live.agentTooOld && !live.gatewayTooOld && ((mode.version && !mode.version.startsWith(uiVersion)) || (live.agentVersion && !live.agentVersion.startsWith(uiVersion))));
-  import { Check, Cpu, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, Plug, TriangleAlert, Upload, WandSparkles, X } from '../lib/icons';
+  import { Check, Cpu, Download, Image, KeyRound, LayoutDashboard, Lock, Palette, Plug, SquareTerminal, TriangleAlert, Upload, WandSparkles, X } from '../lib/icons';
 
   const SWATCHES = ['#7c9cff', '#4fe0c4', '#3ecf8e', '#f0a868', '#ff7a90', '#c084fc', '#f5d04a', '#5ec8f2'];
   const summaries = $derived(!mode.live || mode.assistant.enabled);
@@ -174,6 +174,9 @@
       {#if isOwner()}
         <Card title="Connected apps" subtitle="Use {mode.server} from an AI app on your computer.">
           <div><Button onclick={() => go('connected-apps')}>{#snippet icon()}<Plug />{/snippet}Connect…</Button></div>
+        </Card>
+        <Card title="Command line" subtitle="Use {mode.server} from a terminal or a script.">
+          <div><Button onclick={() => go('command-line')}>{#snippet icon()}<SquareTerminal />{/snippet}Open</Button></div>
         </Card>
       {/if}
       <Card title="Your sign-in" subtitle="Password, codes and signed-in devices.">
