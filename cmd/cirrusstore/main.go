@@ -44,6 +44,8 @@ func main() {
 		err = index(os.Args[2:])
 	case "verify":
 		err = verify(os.Args[2:])
+	case "newest":
+		err = newest(os.Args[2:])
 	case "fromssh":
 		err = fromSSH(os.Args[2:])
 	case "version", "-version", "--version":
@@ -63,7 +65,8 @@ func usage() {
   cirrusstore sign (-key NAME.key | -agent -pub NAME.pub) [-source NAME] [-days 180] [-dir .] DEF.json...
   cirrusstore index (-key NAME.key | -agent -pub NAME.pub) [-source NAME] [-days 180] [-dir .]
   cirrusstore fromssh -name NAME KEY.pub
-  cirrusstore verify -pub NAME.pub [-source NAME] DIR`)
+  cirrusstore verify -pub NAME.pub [-source NAME] DIR
+  cirrusstore newest [-write] [-next] DEF.json...`)
 	os.Exit(2)
 }
 

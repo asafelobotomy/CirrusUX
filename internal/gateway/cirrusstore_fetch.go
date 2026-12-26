@@ -34,6 +34,9 @@ type sourceState struct {
 	Detail  string    `json:"detail,omitempty"`
 	// IndexSerial is the newest index seen: an older one is a replay.
 	IndexSerial int64 `json:"indexSerial"`
+	// Via is the address the catalogue came from when it wasn't the
+	// source's own (cirrusstore_mirrors.go).
+	Via string `json:"via,omitempty"`
 }
 
 func (s *Server) loadStoreState() storeState {
@@ -134,7 +137,8 @@ func (s *Server) refreshStore(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.storeView())
 }
 
-func (s *Server) fetchSource(ctx context.Context, src store.Source, prev sourceState) sourceState {
+// fetchFrom fetches the source from src.URL, one of its addresses.
+func (s *Server) fetchFrom(ctx context.Context, src store.Source, prev sourceState) sourceState {
 	now := time.Now()
 	res := sourceState{Checked: now, IndexSerial: prev.IndexSerial}
 	fail := func(status string, err error) sourceState {

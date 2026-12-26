@@ -230,6 +230,11 @@ type SourceStatus struct {
 	Detail  string     `json:"detail,omitempty"`
 	Checked *time.Time `json:"checked,omitempty"`
 	Apps    int        `json:"apps"`
+	// Expires is when the first of its cached files stops being valid;
+	// checking again before then gets a fresh copy.
+	Expires *time.Time `json:"expires,omitempty"`
+	// Via: the catalogue came from this address, not the source's own.
+	Via string `json:"via,omitempty"`
 }
 
 // StoreView is the state of CirrusStore's sources.
@@ -254,7 +259,7 @@ func (s *Server) storeView() StoreView {
 			continue
 		}
 		if rec, ok := st.Sources[in.Name]; ok {
-			ss.Status, ss.Detail = rec.Status, rec.Detail
+			ss.Status, ss.Detail, ss.Via = rec.Status, rec.Detail, rec.Via
 			t := rec.Checked
 			ss.Checked = &t
 		}
@@ -262,6 +267,9 @@ func (s *Server) storeView() StoreView {
 			ss.Apps = len(s.cachedApps(src, now))
 			if ss.Status == "ok" && ss.Apps == 0 && s.cachedIndexExpired(src, now) {
 				ss.Status, ss.Detail = "expired", "its catalogue has expired: check again"
+			}
+			if t := s.cacheExpires(src, now); !t.IsZero() {
+				ss.Expires = &t
 			}
 		}
 		v.Sources = append(v.Sources, ss)
