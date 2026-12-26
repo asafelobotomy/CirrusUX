@@ -257,7 +257,7 @@ only sometimes passes isn't hidden. The files earlier tries left in
 
 ### Only tested commits on the default branch
 
-On the repository's Settings tab, **Tests before the default branch** makes
+On the repository's Settings tab, **Require passing builds** makes
 the gateway refuse a push that moves the default branch to a commit whose
 builds haven't passed (`CG-220`). So the way in is:
 
@@ -277,8 +277,7 @@ git push origin my-work:main
   **Merge when builds pass** builds what the merge would put on the
   branch and lands exactly that. With this setting on, it is the only way
   to merge one into the default branch from the panel.
-- The push that first makes the branch is let through. So is **Bring in
-  from GitHub**, which you press yourself.
+- The push that first makes the branch is let through. So is **Bring in from GitHub**, which you press yourself.
 - A commit's builds count while they are listed, the newest 30 of the
   repository. Run it again if they are gone.
 - Whoever can push can also change the pipeline in the same commit, as on
@@ -482,7 +481,7 @@ steps: …
 
 `hourly` is on the hour; times are by the gateway's clock, up to five a
 pipeline. They count only once you turn them on for the repository:
-**Settings**, **Builds by themselves**, **At the times its pipelines
+**Settings**, **Automatic builds**, **At the times its pipelines
 list**, with or without waking the server. That is confirmed, logged and
 can be undone, like builds on push.
 
@@ -497,7 +496,7 @@ can be undone, like builds on push.
 ## Builds on push
 
 Off for every repository. To turn it on, open the repository's **Settings**
-tab, **Builds by themselves**, and choose:
+tab, **Automatic builds**, and choose:
 
 - **On every push, once the server is awake.** A push makes a build that
   waits on the gateway until the server is awake, then goes to it. It waits
@@ -564,7 +563,7 @@ restricted as any build (below).
 
 A tag made on the Tags tab, or by a release made by hand, builds like a
 pushed one. A repository can also tag its own releases. On its **Settings** tab, under
-**Builds by themselves**, name the file that holds the version:
+**Automatic builds**, name the file that holds the version:
 
 - `Cargo.toml` (anywhere in the repository): its first `version = "…"`
   line;
@@ -611,7 +610,7 @@ pipeline, which is what a build attestation on GitHub says. To check a
 file you were given:
 
 ```sh
-# allowed_signers holds the line the build's page shows under "Show the key"
+# allowed_signers holds the line the build's page shows under "Show key"
 ssh-keygen -Y verify -f allowed_signers -I cirrusux-builds -n cirrusux-build \
   -s cirrus-build.json.sig < cirrus-build.json
 sha256sum notes-1.4.0.tar.gz     # the sum must be the one in cirrus-build.json
@@ -619,7 +618,7 @@ sha256sum notes-1.4.0.tar.gz     # the sum must be the one in cirrus-build.json
 
 - The key is an Ed25519 key the gateway makes the first time it signs,
   kept in its data folder as `build-signing-key` (mode 0600). Publish the
-  **Show the key** line where people who check your releases will find
+  **Show key** line where people who check your releases will find
   it, such as the repository's README. Whoever has the gateway's data
   folder can sign as it, so treat a backup of it like the key.
 - A record is only as good as the pipeline: it says what ran and what
@@ -686,7 +685,7 @@ says how to make one by hand and how scripts download from one.
 ### Releases on GitHub
 
 For a repository whose [copying to GitHub](GIT.md#copying-to-github) is set
-up and not set to *Never by itself*, the gateway then publishes the release
+up and not set to *Never*, the gateway then publishes the release
 there too: it copies the tag if it isn't there, makes the release or takes
 the one that is there, and uploads the files it lacks. A draft goes when
 you publish it. Where the notes were written from the commits, GitHub

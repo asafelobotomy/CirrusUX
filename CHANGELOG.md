@@ -7,6 +7,17 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Changed
+
+- The panel's text is shorter and plainer: titles, buttons, descriptions,
+  confirmations, errors, and the sign-in pages. The same thing has the same
+  name everywhere. Some renames: **Full access** and **View only** for
+  connected apps, **Import** and **Require passing builds** for Git,
+  **Automatic builds**, and **Restore**.
+- Background moved into tips: an ⓘ after a title opens on hover, tap or
+  keyboard focus. A button that can't be pressed says why the same way.
+- docs/WORDING.md has the rules for text in the panel.
+
 ### Fixed
 
 - Git access tokens made while signed in with the home network password are

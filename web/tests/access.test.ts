@@ -10,7 +10,7 @@ test('a pasted key is checked before it is sent', () => {
   assert.equal(keyProblem('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGx alice@laptop'), null);
   assert.match(keyProblem('-----BEGIN OPENSSH PRIVATE KEY-----') ?? '', /private key/);
   assert.match(keyProblem('ssh-dss AAAA') ?? '', /starts with/);
-  assert.match(keyProblem('ssh-ed25519 AAAA x"; rm -rf /') ?? '', /comment/);
+  assert.match(keyProblem('ssh-ed25519 AAAA x"; rm -rf /') ?? '', /Comment/);
   assert.match(keyProblem('') ?? '', /Paste/);
 });
 
@@ -43,10 +43,10 @@ test('people are login accounts from UID 1000', () => {
 
 test("the Terminal's key gets its own question", () => {
   const plain = terminalKeyAsk('homeserver', { name: 'alice', admin: false });
-  assert.match(plain.title, /Terminal log in as alice/);
-  assert.match(plain.body, /anyone who can use this panel/);
+  assert.match(plain.title, /Allow Terminal for alice/);
+  assert.match(plain.body, /Anyone who can use this panel/);
   assert.doesNotMatch(plain.body, /root/);
   const admin = terminalKeyAsk('homeserver', { name: 'bob', admin: true });
-  assert.match(admin.body, /This account is an administrator/);
+  assert.match(admin.body, /bob is an administrator/);
   assert.match(admin.body, /root on homeserver/);
 });

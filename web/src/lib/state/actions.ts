@@ -25,7 +25,7 @@ export * from './actionsNetwork';
 async function liveWake(): Promise<void> {
   try {
     await api('/api/wake', { method: 'POST' });
-    toast('Wake sent. Written down in Activity.', 'ok');
+    toast('Wake sent. Saved in Activity.', 'ok');
     void loadChangelog();
   } catch (e) {
     toast((e as Error).message, 'warn');
@@ -36,7 +36,7 @@ async function liveWake(): Promise<void> {
 export function confirmWake(o: Opts = {}): void {
   if (offline()) return;
   if (!mode.wake) {
-    toast(`No wake method is set up for ${mode.server} (CIRRUS_WAKE on the gateway).`, 'warn');
+    toast(`Waking isn't set up for ${mode.server} (CIRRUS_WAKE on the gateway).`, 'warn');
     return;
   }
   ask({
@@ -44,8 +44,8 @@ export function confirmWake(o: Opts = {}): void {
     title: `Wake ${mode.server}?`,
     body:
       mode.wakeVia === 'command'
-        ? `Runs the gateway's wake command (CIRRUS_WAKE_CMD). ${mode.server} usually answers in 20–30 seconds.`
-        : `Sends a Wake-on-LAN magic packet from ${mode.gateway}. ${mode.server} usually answers in 20–30 seconds.`,
+        ? `It usually takes 20–30 seconds.`
+        : `Sent from ${mode.gateway}. It usually takes 20–30 seconds.`,
     command: mode.wakeVia === 'command' ? 'CIRRUS_WAKE_CMD' : 'Wake-on-LAN magic packet',
     confirmLabel: 'Wake',
     changelog: `Woke ${mode.server}`,
@@ -61,7 +61,7 @@ export function confirmStayAwake(minutes: number | 'forever', o: Opts = {}): voi
   ask({
     ...o,
     title: `Keep ${mode.server} awake ${label}?`,
-    body: 'The idle check will not suspend the server while this is set.',
+    body: 'It won\'t go to sleep by itself during this time.',
     command: `cirrusux-helper stay-awake ${minutes}`,
     undo: 'cirrusux-helper allow-sleep',
     confirmLabel: 'Keep awake',
@@ -76,7 +76,7 @@ export function confirmAllowSleep(o: Opts = {}): void {
   ask({
     ...o,
     title: `Allow ${mode.server} to sleep?`,
-    body: `Removes the stay-awake hold. ${live.idle.idleMin ? `The ${live.idle.idleMin}-minute idle timer applies again.` : 'It is set to never sleep by itself, so it stays on until you put it to sleep.'}`,
+    body: `${live.idle.idleMin ? `It sleeps after ${live.idle.idleMin} idle minutes again.` : 'It never sleeps by itself, so it stays on until you put it to sleep.'}`,
     command: 'cirrusux-helper allow-sleep',
     confirmLabel: 'Allow sleep',
     changelog: `Allowed ${mode.server} to sleep`,
@@ -89,9 +89,9 @@ export function confirmSleepNow(o: Opts = {}): void {
   ask({
     ...o,
     title: `Put ${mode.server} to sleep now?`,
-    body: `Its apps stop answering until it wakes. ${mode.server} refuses while an install, an update, a backup or a build is running.`,
+    body: `Its apps stop until it wakes. It won't sleep during an install, update, backup or build.`,
     command: 'cirrusux-helper sleep-now',
-    undoNote: mode.wake ? 'Wake it again from this panel, in 20 to 30 seconds.' : undefined,
+    undoNote: mode.wake ? 'You can wake it here, in 20 to 30 seconds.' : undefined,
     confirmLabel: 'Sleep now',
     changelog: `Put ${mode.server} to sleep`,
     run: () => (mode.live ? void sendAction({ action: 'sleep_now' }, `Putting ${mode.server} to sleep`) : sleep()),
@@ -110,10 +110,10 @@ export function confirmContainer(id: string, verb: 'restart' | 'stop' | 'start',
     title: `${Verb} ${c.app}?`,
     body:
       (verb === 'stop'
-        ? `${c.app} will be unavailable until it is started again.`
+        ? `${c.app} stops working until you start it again.`
         : verb === 'restart'
-          ? `${c.app} will be unavailable for a few seconds.`
-          : `Starts ${c.app} with its pinned image ${c.image}:${c.tag}.`) + d3(),
+          ? `${c.app} stops working for a few seconds.`
+          : `Uses ${c.image}:${c.tag}.`) + d3(),
     command: `docker ${verb} ${c.name}`,
     undo: undo[verb],
     danger: verb === 'stop',
@@ -136,10 +136,10 @@ export function confirmBackup(o: Opts = {}): void {
   if (offline('backup_run')) return;
   ask({
     ...o,
-    title: 'Run a backup now?',
-    body: `Runs the backup unit on ${mode.server} now.${d3()}`,
+    title: 'Back up now?',
+    body: `It runs in the background on ${mode.server}.${d3()}`,
     command: 'cirrusux-helper backup-run',
-    confirmLabel: 'Run backup',
+    confirmLabel: 'Back up',
     changelog: 'Started a system backup',
     run: () => {
       if (mode.live) {
@@ -159,7 +159,7 @@ export function confirmScan(o: Opts = {}): void {
   ask({
     ...o,
     title: 'Scan for viruses now?',
-    body: `ClamAV reads the folders you chose on ${mode.server}. It can take an hour or more, and only reports.${d3()}`,
+    body: `ClamAV checks the folders you chose. It can take over an hour, and never deletes files.${d3()}`,
     command: 'cirrusux-helper av-run',
     confirmLabel: 'Scan now',
     changelog: 'Started a virus scan',
@@ -193,14 +193,14 @@ export async function confirmAction(req: ActionReq, o: Opts = {}): Promise<void>
       const app = installedApp(a.app);
       const rec = store.installed.find((x) => x.id === a.app);
       if (app && rec) return confirmUpdate(app, rec.tag, a.tag, a.digest, true);
-      toast(`Can't undo: ${a.app} isn't in the app catalogue or isn't installed`, 'warn');
+      toast(`Can't undo: ${a.app} isn't available or installed`, 'warn');
       return;
     }
     case 'app_remove': {
       await loadCatalogue();
       const app = installedApp(a.app);
       if (app) return confirmRemove(app);
-      toast(`Can't undo: ${a.app} isn't in the app catalogue`, 'warn');
+      toast(`Can't undo: ${a.app} isn't available any more`, 'warn');
       return;
     }
     case 'files_move':

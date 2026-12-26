@@ -68,16 +68,16 @@
 </script>
 
 <form class="c-stack" onsubmit={submit}>
-  <Card title="New pull request" subtitle="Everything the first branch has that the second lacks would go across.">
+  <Card title="New pull request" >
     <div class="c-stack">
       <div class="c-row sides">
         <label class="c-field">Bring
-          <select class="c-input mono" bind:value={head} aria-label="The branch to bring">
+          <select class="c-input mono" bind:value={head} aria-label="Branch to merge">
             {#each repo.branches as b (b.name)}<option value={b.name}>{b.name}</option>{/each}
           </select>
         </label>
         <label class="c-field">into
-          <select class="c-input mono" bind:value={base} aria-label="The branch it goes into">
+          <select class="c-input mono" bind:value={base} aria-label="Branch to merge into">
             {#each repo.branches as b (b.name)}<option value={b.name}>{b.name}</option>{/each}
           </select>
         </label>
@@ -92,16 +92,16 @@
         <p class="c-small" class:c-warn={cmp.ahead === 0} class:muted={cmp.ahead > 0}>{standing(cmp, base, head)}</p>
       {/if}
       {#if twin}
-        <p class="c-warn c-small">These two branches already have an open pull request: <a class="c-link" href={gitHref({ repo: repo.name, tab: 'pull', pull: twin.number })}>#{twin.number} {twin.title}</a>.</p>
+        <p class="c-warn c-small">Already open for these branches: <a class="c-link" href={gitHref({ repo: repo.name, tab: 'pull', pull: twin.number })}>#{twin.number} {twin.title}</a>.</p>
       {:else if elsewhere}
-        <p class="muted c-small"><code>{head}</code> also has an open pull request into <code>{elsewhere.base}</code>: <a class="c-link" href={gitHref({ repo: repo.name, tab: 'pull', pull: elsewhere.number })}>#{elsewhere.number}</a>.</p>
+        <p class="muted c-small"><code>{head}</code> also has a pull request into <code>{elsewhere.base}</code>: <a class="c-link" href={gitHref({ repo: repo.name, tab: 'pull', pull: elsewhere.number })}>#{elsewhere.number}</a>.</p>
       {/if}
       <label class="c-field">Title
         <input class="c-input" type="text" bind:value={title} oninput={() => (touched = true)} maxlength={MAX_TITLE} autocomplete="off" />
       </label>
       <label class="c-field">Description (optional)
-        <textarea class="c-input" rows="6" bind:value={body} placeholder="What this changes and why. Markdown works."></textarea>
-        <small>Kept with the pull request on this server. It isn't sent anywhere.</small>
+        <textarea class="c-input" rows="6" bind:value={body} placeholder="What changes, and why (Markdown)"></textarea>
+        <small>Stays on this server.</small>
       </label>
       {#if failed}<p class="c-warn"><CodeText text={failed} /></p>{/if}
       <div class="c-row end">

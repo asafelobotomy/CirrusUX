@@ -37,9 +37,9 @@
   function remove(id: number) {
     ask({
       title: 'Delete this note?',
-      body: 'The note is removed from the pull request. It can\'t be brought back.',
+      body: 'This can\'t be undone.',
       command: `delete_note repo=${repo} number=${pull.number} note=${id}`,
-      confirmLabel: 'Delete the note', danger: true,
+      confirmLabel: 'Delete', danger: true,
       changelog: `Deleted a note from pull request ${pull.number} of ${repo}`,
       run: () => {
         if (!mode.live) return toast('Deleted (demo: nothing changed)', 'info');
@@ -60,15 +60,15 @@
         <Markdown text={n.body} {href} />
       </article>
     {:else}
-      <p class="muted">No notes yet.{mayChange ? ' Write down what you tried or what is left.' : ''}</p>
+      <p class="muted">No notes yet.{mayChange ? ' Note what you tried or what is left.' : ''}</p>
     {/each}
     {#if mayChange}
       <form onsubmit={add} class="c-tight">
         <label class="c-field">Add a note
-          <textarea class="c-input" rows="3" bind:value={body} placeholder="Markdown works here."></textarea>
+          <textarea class="c-input" rows="3" bind:value={body} placeholder="Markdown works"></textarea>
         </label>
         {#if failed}<p class="c-warn"><CodeText text={failed} /></p>{:else if problem}<p class="c-warn c-small">{problem}</p>{/if}
-        <div><Button type="submit" disabled={!body.trim() || !!problem || busy}>Add the note</Button></div>
+        <div><Button type="submit" disabled={!body.trim() || !!problem || busy}>Add</Button></div>
       </form>
     {/if}
   </div>

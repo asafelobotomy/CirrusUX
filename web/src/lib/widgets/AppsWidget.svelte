@@ -31,7 +31,7 @@
     if (power.state === 'asleep') {
       e.preventDefault();
       if (mode.wake) return confirmWake();
-      return toast(`${mode.server} is asleep, and no wake method is set up`, 'warn');
+      return toast(`${mode.server} is asleep, and waking isn't set up`, 'warn');
     }
     // Demo mode has no server to open.
     if (!mode.live) {

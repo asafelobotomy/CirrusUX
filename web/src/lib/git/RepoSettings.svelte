@@ -51,8 +51,8 @@
   const dflt = $derived(repo.defaultBranch || 'The default branch');
   const wakes = $derived(sleeps());
   const when = $derived<{ v: PushMode; push: string; sched: string }[]>([
-    { v: 'off', push: 'Only when I press Run a build', sched: 'Never' },
-    { v: 'wait', push: wakes ? 'On every push, once the server is awake' : 'On every push', sched: wakes ? 'At the times the pipelines list, once the server is awake' : 'At the times the pipelines list' },
+    { v: 'off', push: 'By hand only', sched: 'Never' },
+    { v: 'wait', push: wakes ? 'On every push, once the server is awake' : 'On every push', sched: wakes ? 'At their set times, once the server is awake' : 'At their set times' },
     ...(wakes ? [{ v: 'wake' as PushMode, push: 'On every push, waking the server if it sleeps', sched: 'At those times, waking the server if it sleeps' }] : []),
   ]);
   const saveBuilds = () => confirmGit({ action: 'git_build_settings', args: { name: repo.name, ...settingsArgs(push, sched, tagFrom) } }, reload);
@@ -64,9 +64,9 @@
 
 <fieldset class="c-stack all" disabled={!mayChange}>
   <legend class="sr-only">Settings of {repo.name}</legend>
-  {#if !mayChange}<p class="c-note"><Info />An owner can let you change repositories on the People page.</p>{/if}
+  {#if !mayChange}<p class="c-note"><Info />Your account can't change these.</p>{/if}
 
-  <Card title="Description and default branch" subtitle="The default branch is what new clones check out, and what the panel shows first.">
+  <Card title="Description and default branch" info="New clones check out the default branch, and the panel shows it first.">
     <div class="c-grid" style="--min: 300px">
       <form class="c-tight" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_describe', args: { name: repo.name, description } }, reload); }}>
         <label class="c-field">Description<input class="c-input" bind:value={description} maxlength="200" /></label>
@@ -74,13 +74,13 @@
       </form>
       <form class="c-tight" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_default_branch', args: { name: repo.name, branch } }, reload); }}>
         <label class="c-field">Default branch<select class="c-input mono" bind:value={branch} disabled={!repo.branches.length}>{#each repo.branches as b (b.name)}<option value={b.name}>{b.name}</option>{:else}<option value={branch}>Push a branch first</option>{/each}</select></label>
-        <div><Button type="submit" disabled={!repo.branches.length || branch === repo.defaultBranch}>Make it the default…</Button></div>
+        <div><Button type="submit" disabled={!repo.branches.length || branch === repo.defaultBranch}>Make default…</Button></div>
       </form>
     </div>
   </Card>
 
   {#if repo.protect || !mode.live}
-    <Card title="Protected branches" subtitle="A protected branch can't have its history replaced by a forced push. The default branch can never be deleted by a push.">
+    <Card title="Protected branches" subtitle="A forced push can't replace their history." info="A push can never delete the default branch, protected or not.">
       <form class="c-stack" onsubmit={(e) => { e.preventDefault(); saveProtect(protect, repo.protectTags ?? 'versions'); }}>
         <div class="opts">
           <label><input type="radio" bind:group={protect} value="default" /><span><code>{dflt}</code> can't be rewritten</span></label>
@@ -93,23 +93,23 @@
   {/if}
 
   {#if builds}
-    <Card title="Builds by themselves" subtitle="Off unless you turn it on. These builds never get secrets, and waking the server is one choice for both.">
+    <Card title="Automatic builds" subtitle="These builds never get secrets.">
       <form class="c-stack" onsubmit={(e) => { e.preventDefault(); saveBuilds(); }}>
         <div class="c-grid" style="--min: 300px">
-          <div class="opts" role="radiogroup" aria-label="When someone pushes"><h3 class="c-eyebrow">When someone pushes</h3>{#each when as w (w.v)}<label><input type="radio" bind:group={push} value={w.v} />{w.push}</label>{/each}</div>
-          <div class="opts" role="radiogroup" aria-label="At set times"><h3 class="c-eyebrow">At set times</h3>{#each when as w (w.v)}<label><input type="radio" bind:group={sched} value={w.v} />{w.sched}</label>{/each}</div>
+          <div class="opts" role="radiogroup" aria-label="On push"><h3 class="c-eyebrow">On push</h3>{#each when as w (w.v)}<label><input type="radio" bind:group={push} value={w.v} />{w.push}</label>{/each}</div>
+          <div class="opts" role="radiogroup" aria-label="On schedule"><h3 class="c-eyebrow">On schedule</h3>{#each when as w (w.v)}<label><input type="radio" bind:group={sched} value={w.v} />{w.sched}</label>{/each}</div>
         </div>
-        <p class="muted c-small">A push builds the branches its pipeline file names, or every branch if it names none.</p>
+        <p class="muted c-small">Builds the branches named in the pipeline file, or every branch.</p>
         <div><Button type="submit" variant="primary" disabled={push === pushNow && sched === schedNow}>Save…</Button></div>
       </form>
     </Card>
-    <Card title="Tests before the default branch" subtitle="Work goes to another branch first, builds there, and reaches {dflt} once every build of that commit has passed.">
+    <Card title="Require passing builds" subtitle="{dflt} only takes commits whose builds passed." info="Push to another branch first. Once its builds pass, the commit can go to {dflt}.">
       <form class="c-stack" onsubmit={(e) => { e.preventDefault(); saveRequire(); }}>
         <div class="opts">
           <label><input type="radio" bind:group={require} value={false} /><span><code>{dflt}</code> takes any commit</span></label>
-          <label><input type="radio" bind:group={require} value={true} /><span><code>{dflt}</code> only takes commits that passed their builds</span></label>
+          <label><input type="radio" bind:group={require} value={true} /><span><code>{dflt}</code> only takes commits that passed</span></label>
         </div>
-        {#if require && pushNow === 'off'}<p class="c-note"><Info />Builds on push are off, so each commit has to be built by hand before it can go to {dflt}.</p>{/if}
+        {#if require && pushNow === 'off'}<p class="c-note"><Info />Builds on push are off, so you have to build each commit by hand first.</p>{/if}
         <div><Button type="submit" variant="primary" disabled={require === requireNow}>Save…</Button></div>
       </form>
     </Card>
@@ -117,11 +117,11 @@
   {/if}
 
   {#if builds || repo.protectTags}
-    <Card title="Tags and releases" subtitle="A push that changes the version in a file on the default branch can tag a release. Protected tags can't be moved or deleted by a push; new ones can always be pushed.">
+    <Card title="Tags and releases" subtitle="Tag a release when the version in a file changes.">
       <div class="c-grid" style="--min: 300px">
         {#if builds}
           <form class="c-tight" onsubmit={(e) => { e.preventDefault(); saveBuilds(); }}>
-            <label class="c-field">Version file<input class="c-input mono" bind:value={tagFrom} maxlength="200" placeholder="VERSION, Cargo.toml or package.json" spellcheck="false" /><small>Leave it empty for no tags.</small></label>
+            <label class="c-field">Version file<input class="c-input mono" bind:value={tagFrom} maxlength="200" placeholder="VERSION, Cargo.toml or package.json" spellcheck="false" /><small>Empty: no automatic tags.</small></label>
             <div><Button type="submit" disabled={!validTagFrom(tagFrom) || tagFrom.trim() === tagNow}>Save…</Button></div>
           </form>
         {/if}
@@ -131,7 +131,7 @@
               <option value="versions">Version tags, such as v1.2 and 1.0.0</option>
               <option value="all">Every tag</option>
               <option value="off">None</option>
-            </select><small>What a push may not move or delete.</small></label>
+            </select><small>A push can't move or delete these.</small></label>
             <div><Button type="submit" disabled={protectTags === (repo.protectTags ?? 'versions')}>Save…</Button></div>
           </form>
         {/if}
@@ -152,13 +152,13 @@
             const to = newName;
             confirmGit({ action: 'git_rename', args: { name: repo.name, to } }, () => { go('git', encodeURIComponent(to) + '/settings'); reload(); });
           }}>
-            <div class="c-item"><label for="new-name">Rename this repository</label><span>The old address stops working. Git answers it with <a href={codeHref('CG-301')}>CG-301</a>.</span>
-              {#if newName && !validRepoName(newName)}<span class="c-warn">Lower-case letters, digits, dots, dashes and underscores; up to 64.</span>{/if}</div>
+            <div class="c-item"><label for="new-name">Rename</label><span>The old address stops working. Git answers it with <a href={codeHref('CG-301')}>CG-301</a>.</span>
+              {#if newName && !validRepoName(newName)}<span class="c-warn">Lower-case letters, digits and . - _ Up to 64.</span>{/if}</div>
             <input id="new-name" class="c-input mono" bind:value={newName} spellcheck="false" autocomplete="off" />
             <Button type="submit" disabled={newName === repo.name || !validRepoName(newName)}>Rename…</Button>
           </form>
         </li>
-        <li><div class="c-item"><span>Delete this repository</span><span>It moves to Deleted repositories and can be restored from there.</span></div>
+        <li><div class="c-item"><span>Delete</span><span>You can restore it from Deleted repositories.</span></div>
           <Button variant="danger" onclick={() => confirmGit({ action: 'git_delete', args: { name: repo.name } }, () => { go('git'); reload(); })}>Delete…</Button></li>
       </ul>
     </Card>

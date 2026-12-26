@@ -37,7 +37,7 @@
 <dialog bind:this={sheet} aria-label="All pages" onclose={() => (ui.menuOpen = false)} onclick={(e) => e.target === sheet && (ui.menuOpen = false)}>
   <div class="sheet">
     <span class="grip" aria-hidden="true"></span>
-    <button class="find" onclick={() => { ui.menuOpen = false; ui.paletteOpen = true; }}><Search size={16} />Search or do something</button>
+    <button class="find" onclick={() => { ui.menuOpen = false; ui.paletteOpen = true; }}><Search size={16} />Search</button>
     {#each visibleNav().filter((g) => g.title) as g (g.title)}
       <section>
         <span class="c-eyebrow">{g.title}</span>

@@ -28,12 +28,12 @@
   <form class="c-stack" onsubmit={submit}>
     <h2>New tag</h2>
     <label class="c-field">Name<input class="c-input mono" bind:value={tag} placeholder={nextTag(repo.tags.map((t) => t.name)) || 'v1.0.0'} autocomplete="off" spellcheck="false" />
-      {#if taken}<span class="c-warn">{tag} is already there. A tag isn't moved.</span>{:else if bad}<span class="c-warn">Git doesn't allow that name. Leave out spaces and characters such as ~ ^ : ? * [.</span>{/if}
+      {#if taken}<span class="c-warn">{tag} already exists.</span>{:else if bad}<span class="c-warn">Git doesn't allow spaces or ~ ^ : ? * [ in names.</span>{/if}
     </label>
-    <label class="c-field">At<input class="c-input mono" bind:value={ref} list="tag-at" autocomplete="off" spellcheck="false" /><small>A branch, a tag or a commit's ID.</small></label>
+    <label class="c-field">At<input class="c-input mono" bind:value={ref} list="tag-at" autocomplete="off" spellcheck="false" /><small>Branch, tag or commit ID.</small></label>
     <datalist id="tag-at">{#each repo.branches as b (b.name)}<option value={b.name}></option>{/each}</datalist>
-    <label class="c-field">Message (optional)<textarea class="c-input" rows="3" maxlength="2000" bind:value={message}></textarea><small>With one, the tag also says who made it and when.</small></label>
-    <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!tag || bad || taken || !ref.trim()}>Make it…</Button></div>
+    <label class="c-field">Message (optional)<textarea class="c-input" rows="3" maxlength="2000" bind:value={message}></textarea><small>Also records who made the tag, and when.</small></label>
+    <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!tag || bad || taken || !ref.trim()}>Create…</Button></div>
   </form>
 </Dialog>
 

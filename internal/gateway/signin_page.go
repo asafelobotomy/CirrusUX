@@ -82,25 +82,25 @@ code,.codes{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
 <input type="text" name="username" value="{{.ID}}" autocomplete="username" hidden>
 <label for="new">New password</label>
 <input type="password" id="new" name="new" autocomplete="new-password" minlength="12" required autofocus>
-<p class="soft">At least 12 characters. A few words in a row are easier to remember than symbols.</p>
-<label for="again">The same again</label>
+<p class="soft">At least 12 characters. Longer is stronger.</p>
+<label for="again">Repeat password</label>
 <input type="password" id="again" name="again" autocomplete="new-password" minlength="12" required>
 {{end}}
 
 {{if eq .Page "nopassword"}}
 <h1>No password yet</h1>
-<p>No password has been set for this address yet. On the server, run:</p>
+<p>On the server, run:</p>
 <p><code>sudo cirrusux-setup panel-passwd</code></p>
 <p class="soft">Then reload this page.</p>
 
 {{else if eq .Page "away"}}
 <h1>Passwords work at home only</h1>
-<p>This server takes passwords from its home network, not from the tailnet. Open the panel with Tailscale instead, or come back when you are home.</p>
+<p>Away from home, open the panel with Tailscale.</p>
 
 {{else if eq .Page "nolink"}}
 <h1>This link doesn't work any more</h1>
-<p>It was used already, or it ran out after 48 hours. Ask whoever sent it for a new one.</p>
-<p><a href="/signin">Go to the sign-in page</a></p>
+<p>It was used, or is older than 48 hours. Ask for a new one.</p>
+<p><a href="/signin">Sign in</a></p>
 
 {{else if eq .Page "asked"}}
 <h1>You've asked to be let in</h1>
@@ -124,45 +124,45 @@ code,.codes{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
 <button type="submit">Sign in</button>
 </form>
 {{if .People}}<p class="soft">Forgot it? {{if .One}}Use the home network password, which <code>sudo cirrusux-setup panel-passwd</code> sets on the server.{{else}}An owner can send you a new link from the People page.{{end}}</p>
-{{if .Shared}}<p class="soft"><a href="/signin?shared=1">Use the home network password instead</a></p>{{end}}{{end}}
+{{if .Shared}}<p class="soft"><a href="/signin?shared=1">Use the home network password</a></p>{{end}}{{end}}
 
 {{else if eq .Page "code"}}
 <h1>Enter your code</h1>
-<p class="soft">Open your authenticator app and type the 6 digits it shows for CirrusUX. A recovery code works here too.</p>
+<p class="soft">The 6 digits in your authenticator app, or a recovery code.</p>
 {{template "msg" .}}
 <form method="post" action="/signin/next">
 <label for="code">Code</label>
 <input class="code" type="text" id="code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="20" required autofocus>
 <button type="submit">Continue</button>
 </form>
-<p class="soft"><a href="/signin">Sign in as someone else</a></p>
+<p class="soft"><a href="/signin">Start again</a></p>
 
 {{else if eq .Page "setup"}}
-<h1>Set up codes for signing in</h1>
-<p>This server asks for a 6-digit code as well as your password. Scan this with an authenticator app.</p>
+<h1>Set up sign-in codes</h1>
+<p>This server asks for a code after your password. Scan this with an authenticator app.</p>
 {{template "msg" .}}
 <div class="qr" role="img" aria-label="QR code for your authenticator app">{{.Picture}}</div>
-<p class="soft">Can't scan it? Type this key into the app:<br><code>{{.Secret}}</code></p>
+<p class="soft">Can't scan? Type this key instead:<br><code>{{.Secret}}</code></p>
 <form method="post" action="/signin/next">
-<label for="code">The code the app shows now</label>
+<label for="code">6-digit code</label>
 <input class="code" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus>
 <button type="submit">Turn on codes</button>
 </form>
 
 {{else if eq .Page "recovery"}}
-<h1>Keep these recovery codes</h1>
-<p>If you lose your phone, each of these signs you in once in place of a code. They aren't shown again.</p>
+<h1>Save your recovery codes</h1>
+<p>For when you lose your phone. Each works once. They aren't shown again.</p>
 {{template "msg" .}}
 <ul class="codes">{{range .Codes}}<li>{{.}}</li>{{end}}</ul>
-<p class="noprint"><a download="cirrusux-recovery-codes.txt" href="{{.File}}">Download them</a>, or print this page.</p>
+<p class="noprint"><a download="cirrusux-recovery-codes.txt" href="{{.File}}">Download</a> or print them.</p>
 <form method="post" action="/signin/next">
-<label class="tick"><input type="checkbox" name="saved" value="1" required> <span>I have saved these codes</span></label>
+<label class="tick"><input type="checkbox" name="saved" value="1" required> <span>I saved these codes</span></label>
 <button type="submit">Continue</button>
 </form>
 
 {{else if eq .Page "password"}}
-<h1>Choose a password of your own</h1>
-<p>Hello {{.Name}}. The password you signed in with was only for getting started.</p>
+<h1>Choose your password</h1>
+<p>Hello {{.Name}}. Your first password was temporary.</p>
 {{template "msg" .}}
 <form method="post" action="/signin/next">
 {{template "new" .}}

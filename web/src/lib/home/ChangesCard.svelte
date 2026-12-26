@@ -6,11 +6,11 @@
   import { go } from '../state/ui.svelte';
 </script>
 
-<Card title="Latest changes" subtitle="Every change is written down, and most can be undone.">
+<Card title="Latest changes">
   {#snippet actions()}<Button size="sm" variant="ghost" onclick={() => go('activity')}>All activity</Button>{/snippet}
   {#if live.changelog.length}
     <ul class="c-list">{#each live.changelog.slice(0, 3) as e (e)}<ChangeRow entry={e} />{/each}</ul>
   {:else}
-    <p class="muted">Nothing has changed yet.</p>
+    <p class="muted">No changes yet.</p>
   {/if}
 </Card>

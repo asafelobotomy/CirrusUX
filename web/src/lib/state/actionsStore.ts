@@ -13,10 +13,10 @@ import { d3, offline, sendAction } from './send';
 /** Installs an app: the confirmation shows the exact file the server writes. */
 export function confirmInstall(app: CatalogueApp, options: AppOptions, preview: { file: string; content: string } | null): void {
   if (offline()) return;
-  const signed = app.source && app.source !== BUILT_IN ? ` Its definition is signed by ${sourceLabel(app.source)}, and ${mode.server} checks the signature before anything runs.` : '';
+  const signed = app.source && app.source !== BUILT_IN ? ` From ${sourceLabel(app.source)}, whose signature is checked first.` : '';
   ask({
     title: `Install ${app.name}?`,
-    body: `Downloads ${app.image}:${app.tag} (pinned to its digest), writes the file below, starts it and waits until it answers.${signed}${d3()}`,
+    body: `Downloads ${app.image}:${app.tag}, writes the file below and starts it.${signed}${d3()}`,
     command: `cirrusux-helper app-job (install ${app.id})`,
     undo: `Remove ${app.name}; its folder is archived`,
     confirmLabel: 'Install',
@@ -36,7 +36,7 @@ export function confirmRemove(app: CatalogueApp): void {
   if (offline()) return;
   ask({
     title: `Remove ${app.name}?`,
-    body: `Stops ${app.name} and moves its folder to the archive; its settings and data are kept there until you delete them in archive review. Its downloaded image goes, as a reinstall downloads it again.${d3()}`,
+    body: `Its settings and data move to the archive on the Storage page, until you delete them there.${d3()}`,
     command: `cirrusux-helper app-job (remove ${app.id})`,
     confirmLabel: 'Remove',
     danger: true,
@@ -58,10 +58,10 @@ export function confirmUpdate(app: CatalogueApp, from: string, tag: string, dige
     title: rollback ? `Put ${app.name} back to ${tag}?` : `Update ${app.name} to ${what}?`,
     body:
       (definition
-        ? `Uses the newer definition ${sourceLabel(definition.source)} signed (its ports, settings and version), checked again on ${mode.server}. `
+        ? `Uses the newer settings and ports signed by ${sourceLabel(definition.source)}. `
         : '') +
-      `Downloads ${app.image}:${tag} (pinned to its digest), backs up ${app.name}'s settings and data, then restarts it on the new version. ` +
-      `If it doesn't answer afterwards, ${from} and its settings come back by themselves.${d3()}`,
+      `Downloads ${app.image}:${tag}, backs up settings and data, then restarts ${app.name}. ` +
+      `If that fails, ${from} comes back with its settings.${d3()}`,
     command: `cirrusux-helper app-job (update ${app.id}: ${from} → ${tag})`,
     undo: tag === from ? undefined : `Update ${app.name} back to ${from}`,
     confirmLabel: rollback ? 'Go back' : 'Update',
@@ -81,7 +81,7 @@ export function confirmUpdate(app: CatalogueApp, from: string, tag: string, dige
 export async function measureStorage(): Promise<void> {
   if (offline()) return;
   if (!mode.live) {
-    const at = demoOSJob('storage-scan', ['Measuring folders (it takes a while on a big disk)'], 'Measured 2 folder(s); 3 item(s) in the archive');
+    const at = demoOSJob('storage-scan', ['Measuring folders'], 'Measured 2 folder(s); 3 item(s) in the archive');
     setTimeout(() => store.storage && (store.storage.measured = now()), at);
     return;
   }
@@ -95,7 +95,7 @@ export function confirmArchiveDelete(e: ArchiveEntry, what: string): void {
   if (offline()) return;
   ask({
     title: `Delete ${what}?`,
-    body: `${e.name} goes for good: it can't be undone, and nothing else in CirrusUX deletes anything.${d3()}`,
+    body: `Deletes ${e.name} for good.${d3()}`,
     command: `cirrusux-helper archive-delete ${e.name}`,
     confirmLabel: 'Delete for good',
     danger: true,
@@ -141,8 +141,8 @@ export function confirmOSUpgrade(count: number): void {
   ask({
     title: `Install ${count} OS package update${count === 1 ? '' : 's'}?`,
     body:
-      `Runs apt-get upgrade on ${mode.server}: it updates installed packages, adds a new one only when an update needs it (a new kernel, for one), never removes any, and keeps config files you changed. ` +
-      `Package upgrades can't be undone from the panel; the nightly system backup is the way back.${d3()}`,
+      `Updates packages on ${mode.server} and may add new ones they need. Nothing is removed, and config files you changed are kept. ` +
+      `To go back, you need a system backup.${d3()}`,
     command: 'cirrusux-helper os-upgrade (apt-get upgrade --with-new-pkgs)',
     confirmLabel: 'Install updates',
     changelog: 'Started installing OS package updates',

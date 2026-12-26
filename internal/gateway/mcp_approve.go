@@ -57,7 +57,7 @@ func (s *Server) approver(w http.ResponseWriter, r *http.Request) (string, bool)
 		}
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 	default:
-		s.appPage(w, http.StatusForbidden, appView{Page: "problem", Msg: "Only this server's owner can connect an app, and you aren't signed in as the owner."})
+		s.appPage(w, http.StatusForbidden, appView{Page: "problem", Msg: "Only this server's owner can connect an app. Sign in as the owner first."})
 	}
 	return "", false
 }
@@ -75,7 +75,7 @@ func (s *Server) afterSignin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
-const askGone = "This request ran out or was answered already. Start again from the app."
+const askGone = "This request expired or was already answered. Start again from the app."
 
 func (s *Server) mcpApprovePage(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("request")
@@ -166,27 +166,27 @@ b{overflow-wrap:anywhere}
 <body><main>
 <header><img src="/favicon.svg" alt=""><div><b>CirrusUX</b><span class="soft">{{.Server}}</span></div></header>
 {{if eq .Page "problem"}}
-<h1>The app can't be connected</h1>
+<h1>Couldn't connect the app</h1>
 <p>{{.Msg}}</p>
 
 {{else if eq .Page "ask"}}
 <h1>Connect {{if .Name}}{{.Name}}{{else}}an app without a name{{end}} to {{.Server}}?</h1>
-<p>{{if .Here}}It is a program on the computer you are using now{{else}}It is a website, <b>{{.Place}}</b>{{end}}, and the name is what it calls itself. Go on only if you just started this yourself.</p>
+<p>{{if .Here}}It's a program on this computer{{else}}It's a website, <b>{{.Place}}</b>{{end}}. The app chose its own name, so only continue if you just started this yourself.</p>
 <form method="post" action="/oauth/approve">
 <input type="hidden" name="request" value="{{.Request}}">
-<fieldset><legend>The model in it may</legend>
-<label class="pick"><input type="radio" name="may" value="full"{{if .Full}} checked{{end}}><span><b>Do anything</b><span>Look, start and stop apps, wake {{.Server}} and put it to sleep, read logs{{if .Account}}, and run any command as {{.Account}}{{else}}. It can also run any command once you pick an account for that in Settings, Connected apps{{end}}. This panel won't ask you before each one.</span></span></label>
-<label class="pick"><input type="radio" name="may" value="look"{{if not .Full}} checked{{end}}><span><b>Only look</b><span>See how {{.Server}}, its apps, backups and disk are doing. It can't change anything.</span></span></label>
+<fieldset><legend>Access</legend>
+<label class="pick"><input type="radio" name="may" value="full"{{if .Full}} checked{{end}}><span><b>Full access</b><span>Start and stop apps, wake {{.Server}} or put it to sleep, read logs{{if .Account}}, and run any command as {{.Account}}{{else}}. If you later pick an account for commands in Settings, Connected apps, it can run those too{{end}}. You aren't asked each time.</span></span></label>
+<label class="pick"><input type="radio" name="may" value="look"{{if not .Full}} checked{{end}}><span><b>View only</b><span>See the state of {{.Server}}, its apps, backups and disk.</span></span></label>
 </fieldset>
-<button type="submit" name="answer" value="allow">Connect it</button>
-<button class="no" type="submit" name="answer" value="deny">Don't connect it</button>
+<button type="submit" name="answer" value="allow">Connect</button>
+<button class="no" type="submit" name="answer" value="deny">Don't connect</button>
 </form>
-<p class="soft">What it does is written down in Activity, and you can cut it off at any time in Settings, Connected apps.</p>
+<p class="soft">What it does is saved in Activity. Disconnect it any time in Settings, Connected apps.</p>
 
 {{else}}
 <h1>{{if .Denied}}Not connected{{else}}{{if .Name}}{{.Name}}{{else}}The app{{end}} is connected{{end}}</h1>
-<p>{{if .Denied}}The app has been told no.{{else}}You can go back to the app and close this page.{{end}}</p>
-<p class="soft">If the app didn't notice, <a href="{{.Next}}">send it the answer again</a>.</p>
+<p>{{if .Denied}}The app was refused.{{else}}Go back to the app. You can close this page.{{end}}</p>
+<p class="soft">App still waiting? <a href="{{.Next}}">Send the answer again</a>.</p>
 {{end}}
 </main></body></html>
 `))

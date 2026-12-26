@@ -24,26 +24,26 @@
     asking = false;
   }
   const STEPS = $derived([
-    { title: 'Open the sign-in page', text: `${where} asks Tailscale for a sign-in link. Open it here, or scan the code with your phone.` },
-    { title: 'Sign in, or make an account', text: 'Tailscale is free for personal use. CirrusUX never sees your password there.' },
-    { title: 'Come back here', text: 'This page notices by itself.' },
+    { title: 'Open the link', text: 'Here, or scan the code with your phone.' },
+    { title: 'Sign in or sign up', text: 'Free for personal use. CirrusUX never sees your password.' },
+    { title: 'Come back here', text: 'This page updates by itself.' },
   ]);
   const AFTER = [
-    'The panel gets its own address on your tailnet, and you sign in with your own Tailscale account.',
-    'To open the panel away from home, each device also needs the Tailscale app, signed in to the same tailnet.',
-    'Your password keeps working until you turn passwords off.',
+    'The panel gets an address on your tailnet.',
+    'Each device you use away from home needs the Tailscale app too.',
+    'Your password still works.',
   ];
 </script>
 
 <Note title="{where} isn't signed in to Tailscale" tone="warn">
-  <span>So the panel works only at home. Signing in to Tailscale lets you in from anywhere.</span>
+  <span>For now, the panel only works at home.</span>
 </Note>
 
-<Card title="Sign in to Tailscale" subtitle="It takes about a minute. This is the one thing setup does straight away, as your way in depends on it.">
+<Card title="Sign in to Tailscale" subtitle="Takes about a minute. This happens right away.">
   {#if !t.can}
-    <Note title="This needs your go-ahead in the terminal" tone="warn">
-      <span>Joining a network is a big step, so someone who can sign in to {where} has to allow it first. Run this there, then come back:</span>
-      <div class="cmd"><CodeLine text={v.reopen} label="Copy the command" /></div>
+    <Note title="Allow this in the terminal first" tone="warn">
+      <span>Run this on {where}, then come back:</span>
+      <div class="cmd"><CodeLine text={v.reopen} label="Copy command" /></div>
     </Note>
   {:else}
     <div class="two">
@@ -56,7 +56,7 @@
               {#if i === 0}
                 {#if t.link}
                   <div class="c-row"><a class="go" href={t.link} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Sign in with Tailscale</a></div>
-                  <CodeLine text={t.link} label="Copy the link" />
+                  <CodeLine text={t.link} label="Copy link" />
                 {:else if t.state !== 'done'}
                   <div><Button variant="primary" disabled={asking || t.state === 'starting'} onclick={() => void ask()}>{t.state === 'starting' || asking ? 'Asking for a link…' : t.state === 'failed' ? 'Ask for a new link' : 'Get a sign-in link'}</Button></div>
                 {/if}
@@ -70,9 +70,9 @@
       {/if}
     </div>
     <p class="state" role="status">
-      {#if t.state === 'waiting'}<span class="spin" aria-hidden="true"><Loader size={16} /></span>Waiting for you to sign in.
+      {#if t.state === 'waiting'}<span class="spin" aria-hidden="true"><Loader size={16} /></span>Waiting for sign-in…
       {:else if t.state === 'starting'}<span class="spin" aria-hidden="true"><Loader size={16} /></span>{t.step || 'Asking Tailscale for a link'}…
-      {:else if t.state === 'failed'}<span class="c-bad">That didn't work: {t.error}</span>
+      {:else if t.state === 'failed'}<span class="c-bad">Sign-in failed: {t.error}</span>
       {:else if t.state === 'done'}<span class="c-ok">Signed in. {where} is on your tailnet.</span>{/if}
     </p>
   {/if}
@@ -82,7 +82,7 @@
   {#each AFTER as a (a)}<p class="c-note"><Check /><span>{a}</span></p>{/each}
 </Card>
 
-<button class="c-link skip" onclick={onskip}>Carry on without Tailscale. The panel stays home-only.</button>
+<button class="c-link skip" onclick={onskip}>Skip Tailscale. The panel then only works at home.</button>
 
 <style>
   .cmd { align-self: stretch; }

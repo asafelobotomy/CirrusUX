@@ -37,7 +37,7 @@ function releaseNeed(): Need[] {
   if (!machines.length) return [];
   return [{
     id: 'release', tone: 'accent', icon: I.RefreshCw, title: `CirrusUX ${release.latest} is ready`,
-    detail: `${machines.join(' and ')}. The version you have now is kept, so you can go back.`, action: 'Review', short: 'an update', route: 'updates',
+    detail: `${machines.join(' and ')}. You can go back afterwards.`, action: 'Review', short: 'an update', route: 'updates',
   }];
 }
 
@@ -51,7 +51,7 @@ function backupNeeds(): Need[] {
   if (plain.length && plain.length < live.backups.length)
     out.push({
       id: 'plain-backups', tone: 'warn', icon: I.Lock, title: plain.length === 1 ? 'One backup is not encrypted' : `${plain.length} backups are not encrypted`,
-      detail: `${plain[0].file}${plain.length > 1 ? ` and ${plain.length - 1} more were` : ' was'} written without encryption, while newer ones have it.`, action: 'Open backups', short: 'a backup', route: 'backups',
+      detail: `${plain[0].file}${plain.length > 1 ? ` and ${plain.length - 1} more were` : ' was'} written without encryption.`, action: 'Open backups', short: 'a backup', route: 'backups',
     });
   return out;
 }
@@ -60,10 +60,10 @@ function serviceNeeds(): Need[] {
   const out: Need[] = [];
   const bad = live.containers.filter((c) => c.health === 'unhealthy' || (c.health === 'exited' && !c.leftover));
   if (bad.length)
-    out.push({ id: 'apps-down', tone: 'bad', icon: I.Package, title: bad.length === 1 ? `${bad[0].app} ${bad[0].health === 'unhealthy' ? 'is not answering' : 'has stopped'}` : `${bad.length} apps need a look`, detail: `${bad.map((c) => c.name).join(', ')}: ${bad.length === 1 ? bad[0].health : 'stopped or unhealthy'}.`, action: 'Look at it', short: bad.length === 1 ? 'an app' : 'some apps', route: 'installed' });
+    out.push({ id: 'apps-down', tone: 'bad', icon: I.Package, title: bad.length === 1 ? `${bad[0].app} ${bad[0].health === 'unhealthy' ? 'is not answering' : 'has stopped'}` : `${bad.length} apps need attention`, detail: `${bad.map((c) => c.name).join(', ')}: ${bad.length === 1 ? bad[0].health : 'stopped or unhealthy'}.`, action: 'Review', short: bad.length === 1 ? 'an app' : 'some apps', route: 'installed' });
   const left = live.containers.filter((c) => c.leftover);
   if (left.length)
-    out.push({ id: 'leftover', tone: 'warn', icon: I.Package, title: left.length === 1 ? 'A leftover container is not in use' : `${left.length} leftover containers are not in use`, detail: `${left.map((c) => c.name).join(', ')} ${left.length === 1 ? 'has exited and its image is' : 'have exited and their images are'} on :latest.`, action: 'Look at it', short: 'a leftover container', route: 'installed' });
+    out.push({ id: 'leftover', tone: 'warn', icon: I.Package, title: left.length === 1 ? '1 unused container' : `${left.length} unused containers`, detail: `${left.map((c) => c.name).join(', ')} ${left.length === 1 ? 'has exited and its image is' : 'have exited and their images are'} on :latest.`, action: 'Review', short: 'a leftover container', route: 'installed' });
   return out;
 }
 
@@ -74,7 +74,7 @@ function securityNeeds(): Need[] {
     out.push({ id: 'infected', tone: 'bad', icon: I.ShieldAlert, title: `The virus scan found ${sec.clamav.infected} file${s(sec.clamav.infected)}`, detail: `Scanned ${fmtAgo(sec.clamav.at)}.`, action: 'Open security', short: 'a virus scan', route: 'security' });
   const broken = sec?.firewall.filter((f) => !f.ok) ?? [];
   if (broken.length)
-    out.push({ id: 'firewall', tone: 'bad', icon: I.ShieldAlert, title: 'A firewall rule is missing', detail: `${broken.map((f) => f.chain).join(', ')} no longer matches what was set up.`, action: 'Open security', short: 'the firewall', route: 'security' });
+    out.push({ id: 'firewall', tone: 'bad', icon: I.ShieldAlert, title: 'A firewall rule is missing', detail: `${broken.map((f) => f.chain).join(', ')} changed since setup.`, action: 'Open security', short: 'the firewall', route: 'security' });
   return out;
 }
 
@@ -87,7 +87,7 @@ function updateNeeds(): Need[] {
   if (sec)
     out.push({ id: 'os-security', tone: 'warn', icon: I.ShieldCheck, title: `${sec} security update${s(sec)} for the operating system`, detail: `Found ${fmtAgo(store.os!.checked)}, among ${store.os!.packages.length} package${s(store.os!.packages.length)}.`, action: 'Review', short: 'security updates', route: 'updates' });
   if (store.os?.rebootRequired)
-    out.push({ id: 'reboot', tone: 'warn', icon: I.RotateCcw, title: `${mode.server} needs a restart`, detail: 'The last package update takes effect after it.', action: 'Open updates', short: 'a restart', route: 'updates' });
+    out.push({ id: 'reboot', tone: 'warn', icon: I.RotateCcw, title: `${mode.server} needs a restart`, detail: 'To finish the last package update.', action: 'Open updates', short: 'a restart', route: 'updates' });
   return out;
 }
 
@@ -108,13 +108,13 @@ function storageNeeds(): Need[] {
 function networkNeeds(): Need[] {
   const p = live.netEdit?.pending;
   if (!p) return [];
-  return [{ id: 'net', tone: 'bad', icon: I.Network, title: 'A network change is waiting for you to keep it', detail: `${p.what}. It undoes itself unless you do.`, action: 'Open network', short: 'a network change', route: 'network' }];
+  return [{ id: 'net', tone: 'bad', icon: I.Network, title: 'Keep the network change?', detail: `${p.what}. Otherwise it undoes itself.`, action: 'Open network', short: 'a network change', route: 'network' }];
 }
 
 function setupNeed(): Need[] {
   if (wizard.view?.state !== 'left') return [];
   const until = wizard.view.server?.window;
-  return [{ id: 'setup', tone: 'accent', icon: I.WandSparkles, title: 'Setup isn\'t finished', detail: `Your answers so far are kept.${until ? ` Optional pages can be switched on until ${fmtDayTime(new Date(until))}, then it takes a command in the terminal.` : ' Nothing changes until its last step.'}`, action: 'Go on', short: 'the rest of setup', route: 'setup' }];
+  return [{ id: 'setup', tone: 'accent', icon: I.WandSparkles, title: 'Finish setup', detail: `Your answers are saved.${until ? ` Optional pages can be switched on here until ${fmtDayTime(new Date(until))}.` : ''}`, action: 'Continue', short: 'the rest of setup', route: 'setup' }];
 }
 
 const RANK = { bad: 0, accent: 1, warn: 2 };

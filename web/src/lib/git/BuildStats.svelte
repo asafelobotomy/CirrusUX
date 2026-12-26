@@ -35,10 +35,10 @@
     <div class="ends"><span>14 days ago</span><span>Today</span></div>
     <div class="key"><span><i class="ok"></i>Passed</span><span><i class="bad"></i>Failed</span></div>
   </section>
-  <section class="box"><span class="c-eyebrow">Typical build</span><p class="big">{usual ? fmtBuildTime(usual) : 'Not known yet'}</p><p class="muted c-small">{usual ? 'The middle one of those that passed' : 'It takes a build that passed'}</p></section>
-  <section class="box"><span class="c-eyebrow">Next scheduled</span><p class="big">{next ? fmtDayTime(new Date(next.next!)) : 'Nothing planned'}</p><p class="muted c-small">{#if next}<code>{next.repo}</code> · {scheduleWords(next.schedule?.[0] ?? '')}{:else}No pipeline builds at set times{/if}</p></section>
-  <section class="box"><span class="c-eyebrow">Most often fails</span><p class="big" class:mono={!!worst}>{worst?.step ?? 'Nothing'}</p><p class="muted c-small">{worst ? `${worst.n} of the last ${plural(Math.min(50, recent.length), 'build')}` : recent.length ? 'No step failed lately' : 'No builds to go by'}</p></section>
-  <section class="box"><span class="c-eyebrow">Secrets</span><p class="big">{secrets.length ? `${secrets.length} set` : 'None'}</p><p class="muted c-small c-wrap">{#if secrets.length}<code>{secrets.slice(0, 2).join(', ')}{secrets.length > 2 ? '…' : ''}</code> · never given to push builds{:else}Set them in a repository's settings{/if}</p></section>
+  <section class="box"><span class="c-eyebrow">Usual time</span><p class="big">{usual ? fmtBuildTime(usual) : 'Not known yet'}</p><p class="muted c-small">{usual ? 'The middle one of those that passed' : 'It takes a build that passed'}</p></section>
+  <section class="box"><span class="c-eyebrow">Next scheduled</span><p class="big">{next ? fmtDayTime(new Date(next.next!)) : 'Nothing planned'}</p><p class="muted c-small">{#if next}<code>{next.repo}</code> · {scheduleWords(next.schedule?.[0] ?? '')}{:else}No builds are scheduled{/if}</p></section>
+  <section class="box"><span class="c-eyebrow">Most often fails</span><p class="big" class:mono={!!worst}>{worst?.step ?? 'Nothing'}</p><p class="muted c-small">{worst ? `${worst.n} of the last ${plural(Math.min(50, recent.length), 'build')}` : recent.length ? 'No recent failures' : 'No builds yet'}</p></section>
+  <section class="box"><span class="c-eyebrow">Secrets</span><p class="big">{secrets.length ? `${secrets.length} set` : 'None'}</p><p class="muted c-small c-wrap">{#if secrets.length}<code>{secrets.slice(0, 2).join(', ')}{secrets.length > 2 ? '…' : ''}</code> · not used by push builds{:else}Add them in a repository's settings{/if}</p></section>
 </div>
 
 <style>

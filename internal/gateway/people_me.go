@@ -43,7 +43,7 @@ func (s *Server) prove(w http.ResponseWriter, r *http.Request, p people.Person, 
 	if p.Password == "" {
 		return true
 	}
-	return s.tried(w, r, p.ID, "That isn't your password.", func() (bool, error) { return s.local.check(p.Password, pw), nil })
+	return s.tried(w, r, p.ID, "Wrong password.", func() (bool, error) { return s.local.check(p.Password, pw), nil })
 }
 
 func (s *Server) tried(w http.ResponseWriter, r *http.Request, id, wrong string, check func() (bool, error)) bool {
@@ -134,7 +134,7 @@ func (s *Server) myTOTPOn(w http.ResponseWriter, r *http.Request) {
 		n = people.CheckCode(body.Secret, body.Code, 0, time.Now())
 	}
 	if n == 0 {
-		http.Error(w, "That code isn't right. Type the one the app shows now.", http.StatusForbidden)
+		http.Error(w, "Wrong code. Type the one the app shows now.", http.StatusForbidden)
 		return
 	}
 	codes, hashes := people.NewRecoveryCodes()
@@ -164,7 +164,7 @@ func (s *Server) proveCode(w http.ResponseWriter, r *http.Request, p people.Pers
 		http.Error(w, "Two-step sign-in is off.", http.StatusConflict)
 		return false
 	}
-	return s.tried(w, r, p.ID, "That code isn't right, or it ran out.", func() (bool, error) { return s.people.UseCode(p.ID, body.Code) })
+	return s.tried(w, r, p.ID, "Wrong or expired code.", func() (bool, error) { return s.people.UseCode(p.ID, body.Code) })
 }
 
 func (s *Server) myTOTPOff(w http.ResponseWriter, r *http.Request) {

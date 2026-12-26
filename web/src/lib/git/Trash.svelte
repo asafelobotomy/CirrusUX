@@ -12,7 +12,7 @@
   import { RotateCcw } from '../icons';
   import { can } from '../api.svelte';
 
-  // What Delete the older ones offers to remove.
+  // What "Delete older" offers to remove.
   const keepDays = 30;
 
   const trash = $derived.by(() => {
@@ -24,8 +24,8 @@
 {#await trash then list}
   {#if list.length}
     {@const old = list.filter((t) => Date.now() - new Date(t.deletedAt).getTime() > keepDays * 86_400_000)}
-    <Card title="Deleted repositories" subtitle="Kept until you delete them for good. Together they take {fmtBytes(list.reduce((n, t) => n + t.size, 0))}.">
-      {#snippet actions()}{#if old.length && can('code', 'all')}<Button size="sm" variant="danger" onclick={() => confirmGit({ action: 'git_trash_empty', args: { days: String(keepDays) } }, reload)}>Delete the {old.length} older than {keepDays} days…</Button>{/if}{/snippet}
+    <Card title="Deleted repositories" subtitle="Kept until you delete them for good. Total: {fmtBytes(list.reduce((n, t) => n + t.size, 0))}.">
+      {#snippet actions()}{#if old.length && can('code', 'all')}<Button size="sm" variant="danger" onclick={() => confirmGit({ action: 'git_trash_empty', args: { days: String(keepDays) } }, reload)}>Delete {old.length} older than {keepDays} days…</Button>{/if}{/snippet}
       <ul class="c-list">
         {#each list as t (t.id)}
           <li>

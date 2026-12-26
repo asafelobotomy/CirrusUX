@@ -41,24 +41,24 @@
         </ol>
       {:else if sleeps()}
         {#if power.reasons.length}
-          <p class="c-note"><Zap />In use, so it stays awake: {power.reasons.join(', ')}.</p>
+          <p class="c-note"><Zap />In use: {power.reasons.join(', ')}.</p>
         {:else if holding}
           <p class="c-note"><Coffee />Kept awake {stay === 'forever' ? 'until you let it sleep' : `until ${fmtTime(stay as Date)}`}.</p>
         {:else if inMs !== null}
           <div class="count">
-            <span class="c-between"><span class="muted lab"><Moon size={15} />Goes to sleep in</span><strong class="num">about {fmtDuration(inMs)}</strong></span>
+            <span class="c-between"><span class="muted lab"><Moon size={15} />Sleeps in</span><strong class="num">about {fmtDuration(inMs)}</strong></span>
             <Meter value={idle} tone="sleep" label="Idle time before sleep" />
-            <span class="faint c-small">Nothing is using it. It sleeps after {live.idle.idleMin} minutes idle.</span>
+            <span class="faint c-small">Not in use. Sleeps after {live.idle.idleMin} idle minutes.</span>
           </div>
         {:else if !live.idle.idleMin}
-          <p class="c-note"><Coffee />Set to never sleep by itself.</p>
+          <p class="c-note"><Coffee />Never sleeps by itself.</p>
         {/if}
         {#if can}
           <div class="c-row">
             {#if holding}
-              <Button disabled={!agentCan('allow_sleep')} title={needsAgent('allow_sleep')} onclick={() => confirmAllowSleep()}>{#snippet icon()}<Moon />{/snippet}Let it sleep…</Button>
+              <Button disabled={!agentCan('allow_sleep')} title={needsAgent('allow_sleep')} onclick={() => confirmAllowSleep()}>{#snippet icon()}<Moon />{/snippet}Allow sleep…</Button>
             {:else}
-              <span class="muted">Keep it awake for</span>
+              <span class="muted">Keep awake for</span>
               <div class="hold">
                 {#each [{ m: 30, l: '30 min' }, { m: 120, l: '2 hours' }, { m: 'forever', l: 'Until I say' }] as const as o}
                   <button disabled={!agentCan('stay_awake')} title={needsAgent('stay_awake')} onclick={() => confirmStayAwake(o.m)}>{o.l}</button>
@@ -74,7 +74,7 @@
     {#if sleeps()}
       <div class="today">
         <TimelineWidget />
-        {#if next}<p class="c-note next"><Clock />Next planned wake: {unitName(next.unit)}, {fmtDayTime(next.at)}</p>{/if}
+        {#if next}<p class="c-note next"><Clock />Next wake: {unitName(next.unit)}, {fmtDayTime(next.at)}</p>{/if}
       </div>
     {/if}
   </div>

@@ -42,7 +42,7 @@
     {#if thinking && !msg.text}<details class="think" open><summary>Thinking</summary><p>{thinking}</p></details>{/if}
     {#if msg.tools?.length}
       <div class="meta"><span class="c-eyebrow">Looked at</span>{#each [...new Set(msg.tools)] as t (t)}<Badge>{toolName(t)}</Badge>{/each}
-        {#if msg.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}Last report, server not woken</Badge>{/if}
+        {#if msg.cached}<Badge tone="sleep">{#snippet icon()}<Database />{/snippet}From the last report</Badge>{/if}
       </div>
     {/if}
     {#if msg.error}
@@ -53,19 +53,19 @@
       <div class="typing" aria-label="Writing an answer"><span></span><span></span><span></span></div>
     {/if}
     {#if msg.stopped}<p class="c-small note">Stopped here.</p>{/if}
-    {#if msg.noTools && !writing}<p class="c-small note">This model can't look things up on the server, so it answered from what it knows. Pick one that can use tools for questions about the server.</p>{/if}
+    {#if msg.noTools && !writing}<p class="c-small note">This model can't look things up on the server. For that, pick one that can use tools.</p>{/if}
     {#if msg.proposal && !dismissed}
       <div class="prop">
         <strong>{msg.proposal.label || msg.proposal.action}</strong>
         <div class="c-row">
-          <Button size="sm" variant="primary" onclick={() => void confirmAction({ action: msg.proposal!.action, args: msg.proposal!.args }, { source: 'assistant' })}>Review and confirm…</Button>
+          <Button size="sm" variant="primary" onclick={() => void confirmAction({ action: msg.proposal!.action, args: msg.proposal!.args }, { source: 'assistant' })}>Review…</Button>
           <Button size="sm" variant="ghost" onclick={() => (dismissed = true)}>Not now</Button>
         </div>
       </div>
     {/if}
     {#if !writing}
       <div class="foot">
-        {#if !msg.error && msg.text}<button class="act" onclick={copy} aria-label={copied ? 'Copied' : 'Copy this answer'} title={copied ? 'Copied' : 'Copy'}>{#if copied}<Check size={14} />{:else}<Copy size={14} />{/if}</button>{/if}
+        {#if !msg.error && msg.text}<button class="act" onclick={copy} aria-label={copied ? 'Copied' : 'Copy answer'} title={copied ? 'Copied' : 'Copy'}>{#if copied}<Check size={14} />{:else}<Copy size={14} />{/if}</button>{/if}
         {#if last && onretry}<button class="act" onclick={onretry} aria-label="Ask again" title="Ask again"><RotateCcw size={14} /></button>{/if}
         {#if msg.model}<span class="c-small cost">{msg.model}{cost ? ` · ${cost}` : ''}</span>{/if}
       </div>

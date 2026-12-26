@@ -28,26 +28,26 @@
   }
 </script>
 
-<Dialog bind:open label="Make a key for an app">
+<Dialog bind:open label="New app key">
   {#if secret}
     <div class="c-stack">
       <h2>The app's key</h2>
-      <p class="muted">Give it to the app as its bearer token. It won't be shown again, and whoever has it can do what the app may.</p>
-      <CodeLine text={secret} label="Copy the key" wrap />
+      <p class="muted">Copy it now: it won't be shown again. Give it to the app as its bearer token. Anyone who has it gets the app's access.</p>
+      <CodeLine text={secret} label="Copy key" wrap />
       <div class="end"><Button variant="primary" onclick={() => (open = false)}>Done</Button></div>
     </div>
   {:else}
     <form class="c-stack" onsubmit={make}>
-      <h2>Make a key for an app</h2>
-      <label class="c-field">Which app it's for<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" /></label>
+      <h2>New app key</h2>
+      <label class="c-field">App name<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" /></label>
       <div class="c-grid" style="--min: 150px">
-        <label class="c-field">It may<select class="c-input" bind:value={may}><option value="look">Only look</option><option value="full">Do anything</option></select></label>
-        <label class="c-field">It lasts<select class="c-input" bind:value={days}>
-          <option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>A year</option><option value={0}>Until you disconnect it</option>
+        <label class="c-field">Access<select class="c-input" bind:value={may}><option value="look">View only</option><option value="full">Full access</option></select></label>
+        <label class="c-field">Expires after<select class="c-input" bind:value={days}>
+          <option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>A year</option><option value={0}>Never</option>
         </select></label>
       </div>
       {#if problem}<p class="c-warn" role="alert">{problem}</p>{/if}
-      <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim()}>Make the key</Button></div>
+      <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim()}>Create key</Button></div>
     </form>
   {/if}
 </Dialog>

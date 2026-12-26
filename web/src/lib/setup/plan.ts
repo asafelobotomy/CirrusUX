@@ -6,11 +6,11 @@ export interface Line { text: string; change: boolean }
 
 /** The optional pages as the wizard offers them: some come as a pair. */
 export const FEATURES: { id: string; pages: string[]; label: string; hint: string; icon: string }[] = [
-  { id: 'git', pages: ['git'], label: 'Git hosting', hint: 'Keep repositories here and push to them like any remote.', icon: 'GitBranch' },
-  { id: 'builds', pages: ['builds'], label: 'Builds', hint: 'Build and test those repositories on the server.', icon: 'Hammer' },
-  { id: 'files', pages: ['accounts', 'files'], label: 'File transfer and File manager', hint: 'SFTP, FTPS and managing files from the panel.', icon: 'ArrowLeftRight' },
-  { id: 'terminal', pages: ['terminal'], label: 'Terminal', hint: 'A shell on the server, in the browser. Asks for your key each time.', icon: 'SquareTerminal' },
-  { id: 'network', pages: ['network'], label: 'Network changes', hint: 'Change DNS and Tailscale settings here. Each change undoes itself unless kept.', icon: 'Network' },
+  { id: 'git', pages: ['git'], label: 'Git hosting', hint: 'Keep your repositories here.', icon: 'GitBranch' },
+  { id: 'builds', pages: ['builds'], label: 'Builds', hint: 'Build and test your repositories.', icon: 'Hammer' },
+  { id: 'files', pages: ['accounts', 'files'], label: 'File transfer and File manager', hint: 'SFTP, FTPS and files in the panel.', icon: 'ArrowLeftRight' },
+  { id: 'terminal', pages: ['terminal'], label: 'Terminal', hint: 'A server shell in the browser.', icon: 'SquareTerminal' },
+  { id: 'network', pages: ['network'], label: 'Network changes', hint: 'Change DNS and Tailscale here.', icon: 'Network' },
 ];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -96,7 +96,7 @@ export function panelChanges(a: Answers, v: SetupView): Record<string, string> {
 
 /** What is wrong with the server's name, or nothing. */
 export const nameError = (name: string): string =>
-  /^[\p{L}\p{N}][\p{L}\p{N} ._'-]{0,39}$/u.test(name.trim()) ? '' : "Up to 40 letters, digits, spaces and . _ ' -, starting with a letter or digit.";
+  /^[\p{L}\p{N}][\p{L}\p{N} ._'-]{0,39}$/u.test(name.trim()) ? '' : "Start with a letter or digit. Up to 40 letters, digits, spaces and . _ ' -";
 
 export const assistantText = { off: 'stays off', summaries: 'sees summaries only', logs: 'sees summaries, and log lines you select' };
 
@@ -159,7 +159,7 @@ export function scheduleError(s: Schedule): string {
   if (s.every === 'week' && !s.days?.length) return 'Choose at least one day.';
   if (!s.times.length) return 'Add a time.';
   if (s.times.some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) return 'Fill in every time.';
-  if (new Set(s.times).size !== s.times.length) return 'Each time once.';
+  if (new Set(s.times).size !== s.times.length) return 'Each time only once.';
   return '';
 }
 

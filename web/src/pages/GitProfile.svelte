@@ -62,15 +62,15 @@
   }
   function forget(e: string): void {
     ask({
-      title: `Forget ${e}?`, body: 'Its commits stay where they are. They stop counting as yours.', command: `git profile: remove ${e}`,
-      undoNote: 'Add the address again.', confirmLabel: 'Forget it', changelog: `Removed ${e} from a Git profile`,
+      title: `Forget ${e}?`, body: 'Its commits no longer count as yours. Nothing is deleted.', command: `git profile: remove ${e}`,
+      undoNote: 'Add the address again.', confirmLabel: 'Forget', changelog: `Removed ${e} from a Git profile`,
       run: () => save(data?.me.name ?? '', (data?.me.emails ?? []).filter((x) => x !== e), `${e} no longer counts as yours`),
     });
   }
 </script>
 
 <div class="c-page">
-  <PageHead title="Your Cirrus Git profile" lede="Only people who can sign in to this panel can see it." />
+  <PageHead title="Your Git profile" lede="Only visible in this panel." />
   {#if activity.error}
     <p class="c-warn">{activity.error}</p>
   {:else if !data || !all || !shown}
@@ -88,20 +88,20 @@
       <div class="stats">
         <div class="c-stat"><strong>{all.year.toLocaleString('en-GB')}</strong><span>commits this year</span></div>
         <div class="c-stat"><strong>{plural(all.run, 'day')}</strong><span>current run</span></div>
-        <div class="c-stat"><strong>{plural(all.longest, 'day')}</strong><span>longest run in a year</span></div>
+        <div class="c-stat"><strong>{plural(all.longest, 'day')}</strong><span>longest run</span></div>
         <div class="c-stat"><strong>{all.weekday || 'None yet'}</strong><span>busiest day</span></div>
         <div class="c-stat"><strong>{data.repos.filter((r) => r.mine).length}</strong><span>repositories with your work</span></div>
       </div>
     </Card>
 
-    <Card title="Your commits" subtitle="Each square is a day. Counted from the email on each commit.">
+    <Card title="Your commits" subtitle="Counted by the email on each commit.">
       {#snippet actions()}<Segmented bind:value={period} options={[{ value: 0, label: 'Last year' }, ...years(data!.days, true).slice(0, 4).map((y) => ({ value: y, label: String(y) }))]} label="Which year" />{/snippet}
       <Heatmap weeks={calendar(data.days, s.from, s.to, true)} label="{plural(shown.total, 'commit')} by you{period ? ` in ${period}` : ' in the last year'}" />
-      <p class="c-note"><Info />{#if !shown.total}Nothing counts as yours here. Add the address you commit with below.{:else}{plural(shown.total, 'commit')}{period ? ` in ${period}` : ' in the last year'}{shown.month ? `, most of them in ${shown.month.name}` : ''}.{shown.quiet ? ` ${countWords(shown.quiet.weeks, 'quiet week')} around ${shown.quiet.month}.` : ''}{/if}</p>
+      <p class="c-note"><Info />{#if !shown.total}None yet. Add your commit email below.{:else}{plural(shown.total, 'commit')}{period ? ` in ${period}` : ' in the last year'}{shown.month ? `, most of them in ${shown.month.name}` : ''}.{shown.quiet ? ` ${countWords(shown.quiet.weeks, 'quiet week')} around ${shown.quiet.month}.` : ''}{/if}</p>
     </Card>
 
     <div class="c-side">
-      <Card title="Latest commits" subtitle="Yours, in every repository.">
+      <Card title="Latest commits" >
         <ul class="c-list">
           {#each data.recentMine as c (c.repo + c.sha)}
             <li>
@@ -112,7 +112,7 @@
           {:else}<li class="muted">None yet.</li>{/each}
         </ul>
       </Card>
-      <Card title="Where the work went">
+      <Card title="By repository">
         <div class="work">
           {#each work as r (r.name)}
             <a class="c-trim" href={gitHref({ repo: r.name, tab: 'commits' })}>{r.name}</a><Meter value={r.mine / top} label="{r.name}: {plural(r.mine, 'commit')}" /><span class="num muted">{r.mine.toLocaleString('en-GB')}</span>
@@ -122,20 +122,20 @@
     </div>
 
     <div class="c-grid" style="--min: 420px">
-      <Card title="How Git knows it's you" subtitle="Commits with any of these addresses are counted as yours. It only counts: it gives nobody access.">
-        {#snippet actions()}<Button size="sm" onclick={() => (adding = true)}>{#snippet icon()}<Plus />{/snippet}Add an email</Button>{/snippet}
+      <Card title="Your emails" subtitle="Commits with these count as yours." info="This is only for counting. It gives nobody access.">
+        {#snippet actions()}<Button size="sm" onclick={() => (adding = true)}>{#snippet icon()}<Plus />{/snippet}Add email</Button>{/snippet}
         <ul class="c-list">
-          <li><div class="c-item"><span>Name shown here</span><span>{data.me.name || 'Not set'}</span></div><Button size="sm" variant="ghost" onclick={() => ((name = data?.me.name ?? ''), (editing = true))}>Change…</Button></li>
+          <li><div class="c-item"><span>Name</span><span>{data.me.name || 'Not set'}</span></div><Button size="sm" variant="ghost" onclick={() => ((name = data?.me.name ?? ''), (editing = true))}>Change…</Button></li>
           {#each emails as e (e.email)}
             <li><div class="c-item"><code>{e.email}</code><span>{plural(e.n, 'commit')}</span></div><Button size="sm" variant="ghost" onclick={() => forget(e.email)}>Forget…</Button></li>
           {/each}
         </ul>
       </Card>
-      <Card title="Your ways in" subtitle="Tokens and keys that stand for you.">
+      <Card title="Tokens and keys">
         <ul class="c-list">
           <li><IconTile tone="neutral"><KeyRound size={16} /></IconTile><div class="c-item"><span>{plural(tokens.length, 'access token')}</span><span>{tokens.map((t) => t.name).join(', ') || 'Git signs in through the panel instead'}</span></div><Button size="sm" onclick={() => (location.hash = '#/git')}>Manage</Button></li>
           {#if key}
-            <li><IconTile tone="ok"><ShieldCheck size={16} /></IconTile><div class="c-item"><span>Signing key for build records</span><span>This server's, not yours alone: it signs what every build made.</span></div><Button size="sm" onclick={() => (showKey = true)}>Show the key</Button></li>
+            <li><IconTile tone="ok"><ShieldCheck size={16} /></IconTile><div class="c-item"><span>Signing key for build records</span><span>The server signs every build's record with it.</span></div><Button size="sm" onclick={() => (showKey = true)}>Show key</Button></li>
           {/if}
         </ul>
       </Card>
@@ -146,18 +146,18 @@
 <Dialog bind:open={editing} label="Edit profile">
   <form class="c-stack" onsubmit={rename}>
     <h2>Edit profile</h2>
-    <label class="c-field">Name<input class="c-input" bind:value={name} maxlength="80" /><small>Shown in this panel. The name on your commits is set on your own computer, with git config user.name.</small></label>
+    <label class="c-field">Name<input class="c-input" bind:value={name} maxlength="80" /><small>Only in this panel. The name on commits comes from git config user.name on your computer.</small></label>
     <div class="end"><Button type="button" onclick={() => (editing = false)}>Cancel</Button><Button variant="primary" type="submit">Save</Button></div>
   </form>
 </Dialog>
 
-<Dialog bind:open={adding} label="Add an email">
+<Dialog bind:open={adding} label="Add email">
   <form class="c-stack" onsubmit={(e) => { e.preventDefault(); if (validEmail) add(email); }}>
-    <h2>Add an email</h2>
-    <label class="c-field">Address on your commits<input class="c-input mono" type="email" bind:value={email} maxlength="200" autocomplete="off" /></label>
+    <h2>Add email</h2>
+    <label class="c-field">Commit email<input class="c-input mono" type="email" bind:value={email} maxlength="200" autocomplete="off" /></label>
     {#if others.length}
       <div class="c-tight"><span class="c-eyebrow">Seen on commits here</span>
-        <ul class="c-list">{#each others.slice(0, 6) as o (o.email)}<li><div class="c-item"><code>{o.email}</code><span>{o.name}, {plural(o.commits, 'commit')}</span></div><Button size="sm" type="button" onclick={() => add(o.email)}>That's me</Button></li>{/each}</ul>
+        <ul class="c-list">{#each others.slice(0, 6) as o (o.email)}<li><div class="c-item"><code>{o.email}</code><span>{o.name}, {plural(o.commits, 'commit')}</span></div><Button size="sm" type="button" onclick={() => add(o.email)}>Mine</Button></li>{/each}</ul>
       </div>
     {/if}
     <div class="end"><Button type="button" onclick={() => (adding = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!validEmail}>Add</Button></div>
@@ -168,8 +168,8 @@
   {#if key}
     <div class="c-stack">
       <h2>Signing key for build records</h2>
-      <p class="muted">The public half. Save it as <code>allowed_signers</code> to check a record a build made (docs/BUILDS.md).</p>
-      <CodeLine text={key.allowedSigners} label="Copy the key" wrap />
+      <p class="muted">This is the public key. Save it as <code>allowed_signers</code> to check a build's record (docs/BUILDS.md).</p>
+      <CodeLine text={key.allowedSigners} label="Copy key" wrap />
       <div class="c-row"><Badge>{key.signer}</Badge></div>
       <div class="end"><Button variant="primary" onclick={() => (showKey = false)}>Done</Button></div>
     </div>

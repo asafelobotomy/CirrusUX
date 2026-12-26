@@ -24,7 +24,7 @@
 {/snippet}
 {#snippet tick(e: Entry)}
   {#if e.locked}<span class="lock" title={e.locked}><Lock size={14} /><span class="sr-only">Locked. {e.locked}</span></span>
-  {:else}<input id="f-{e.name}" type="checkbox" value={e.name} bind:group={picked} aria-label="Pick {e.name}" />{/if}
+  {:else}<input id="f-{e.name}" type="checkbox" value={e.name} bind:group={picked} aria-label="Select {e.name}" />{/if}
 {/snippet}
 
 {#if grid}
@@ -37,7 +37,7 @@
   <div class="c-scroll">
     <table class="c-table" style:--min-table="600px">
       <thead><tr>
-        <th scope="col" class="t"><input type="checkbox" aria-label="Pick everything" disabled={!free.length} checked={!!free.length && picked.length === free.length} indeterminate={picked.length > 0 && picked.length < free.length} onchange={(e) => (picked = e.currentTarget.checked ? free : [])} /></th>
+        <th scope="col" class="t"><input type="checkbox" aria-label="Select all" disabled={!free.length} checked={!!free.length && picked.length === free.length} indeterminate={picked.length > 0 && picked.length < free.length} onchange={(e) => (picked = e.currentTarget.checked ? free : [])} /></th>
         {#each [['name', 'Name'], ['size', 'Size'], ['modified', 'Changed']] as [k, label]}
           <th scope="col" aria-sort={by === k ? (down ? 'descending' : 'ascending') : undefined}><button onclick={() => sort(k as Sort)}>{label}{#if by === k}{#if down}<ArrowDown size={12} />{:else}<ArrowUp size={12} />{/if}{/if}</button></th>
         {/each}

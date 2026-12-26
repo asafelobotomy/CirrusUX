@@ -15,7 +15,7 @@
   const reach = (d: Drive, n: string) => (user(n)?.locked ? undefined : d.reach?.[n]);
 </script>
 
-<Card title="Who can reach which folder" subtitle="{can('files', 'all') ? 'The server’s own accounts, over SFTP and FTPS. ' : ''}Worked out from the server's own file permissions.">
+<Card title="Folder access" subtitle={can('files', 'all') ? 'Server accounts, over SFTP and FTPS.' : undefined} info="Worked out from the server's own file permissions.">
   <div class="c-scroll"><table class="c-table">
     <thead><tr><th scope="col">Folder</th>{#each names as n}<th scope="col" class="mono">{n}</th>{/each}</tr></thead>
     <tbody>{#each drives as d (d.path)}
@@ -27,7 +27,7 @@
   </table></div>
   <div class="c-grid" style:--min="220px">
     {#each names as n}{@const u = user(n)}
-      {#if u?.locked}<p class="c-note"><Lock /><span><code>{n}</code> is locked, so nothing works for it.</span></p>
+      {#if u?.locked}<p class="c-note"><Lock /><span><code>{n}</code> is locked.</span></p>
       {:else if n === ftp}<p class="c-note"><Shield /><span><code>{n}</code> is for FTPS{#if access?.ftps?.home}{' '}and is shut inside <code>{access.ftps.home}</code>{/if}.</span></p>
       {:else if u && access && sshAllowed(access.ssh, u)}<p class="c-note"><KeyRound /><span><code>{n}</code> {u.keys.length ? `logs in over SFTP with ${u.keys.length === 1 ? 'a key' : `${u.keys.length} keys`}` : 'has no key yet'}.</span></p>{/if}
     {/each}

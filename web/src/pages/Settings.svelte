@@ -33,12 +33,12 @@
   function upload(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) return toast('Images up to 5 MB, please', 'warn');
+    if (f.size > 5 * 1024 * 1024) return toast('Images up to 5 MB only', 'warn');
     if (mode.live) return void uploadLive(f);
     const r = new FileReader();
     r.onload = () => (settings.wallpaper = { ...settings.wallpaper, kind: 'image', value: String(r.result) });
     r.readAsDataURL(f);
-    toast("Demo mode: the image isn't kept after a reload", 'info');
+    toast("Demo: the image is lost on reload", 'info');
   }
 
   // Live, the image goes to the gateway on its own; settings keep only its URL.
@@ -62,16 +62,16 @@
 
   function reset() {
     ask({
-      title: 'Put the Home page back as it came?',
-      body: 'Home shows its first layout again, and any boards you made go away. Export your setup first if you may want them back.',
+      title: 'Reset Home?',
+      body: 'Home goes back to its first layout, and your boards are deleted. Export your setup first to keep them.',
       command: 'reset the layouts of this account',
-      undoNote: 'An export made before this brings your boards back.',
-      confirmLabel: 'Put it back',
+      undoNote: 'Only an earlier export brings your boards back.',
+      confirmLabel: 'Reset',
       danger: true,
-      changelog: 'Put the Home page back as it came',
+      changelog: 'Reset the Home page',
       run: () => {
         resetBoards();
-        toast('Home is back as it came', 'ok');
+        toast('Home is reset', 'ok');
       },
     });
   }
@@ -93,10 +93,10 @@
 </script>
 
 <div class="c-page">
-  <PageHead title="Settings" lede="How the panel looks and what the assistant may see.{mode.live ? ' These follow you to every device.' : ''}" />
+  <PageHead title="Settings" lede={mode.live ? 'The same on all your devices.' : undefined} />
 
-  <Card title="Look" subtitle="Every colour in the panel comes from the theme.">
-    {#snippet actions()}<Button size="sm" onclick={() => go('theme-editor')}>{#snippet icon()}<Palette />{/snippet}Make your own theme</Button>{/snippet}
+  <Card title="Theme">
+    {#snippet actions()}<Button size="sm" onclick={() => go('theme-editor')}>{#snippet icon()}<Palette />{/snippet}New theme</Button>{/snippet}
     <div class="themes" role="radiogroup" aria-label="Theme">
       {#each allThemes() as t (t.id)}
         {@const on = !settings.followSystem && settings.themeId === t.id}
@@ -107,7 +107,7 @@
         </button>
       {/each}
     </div>
-    <Toggle bind:checked={settings.followSystem} label="Follow the system's light or dark setting" hint="Switches between two themes you pick." />
+    <Toggle bind:checked={settings.followSystem} label="Match system" hint="Switches between a light and a dark theme." />
     {#if settings.followSystem}
       <div class="pair">
         <label>Light <select bind:value={settings.lightThemeId}>{#each light as t}<option value={t.id}>{t.name}</option>{/each}</select></label>
@@ -122,13 +122,13 @@
   </Card>
 
   {#if wizard.view}
-    <Card title={wizard.view.state === 'left' ? 'Finish setting up' : 'Run setup again'} subtitle="{mode.server}'s schedules, your sign-in, optional pages and a first app, a step at a time. Every answer starts from how things are now, and the server changes only at the last step.">
+    <Card title={wizard.view.state === 'left' ? 'Finish setting up' : 'Run setup again'} subtitle="Schedules, sign-in, optional pages and first apps. Nothing changes until the last step.">
       {#snippet actions()}<Button size="sm" onclick={() => void openSetup()}>{#snippet icon()}<WandSparkles />{/snippet}{wizard.view?.state === 'left' ? 'Go on' : 'Run setup'}</Button>{/snippet}
     </Card>
   {/if}
 
   <div class="c-grid" style="--min: 380px">
-    <Card title="Accent colour" subtitle="Used for buttons, focus and highlights. Kept readable automatically.">
+    <Card title="Accent colour" subtitle="For buttons and highlights.">
       <div class="sw">
         <button class="swatch def" class:on={!settings.accent} onclick={() => (settings.accent = null)} aria-label="Theme default accent" style="--c: {activeTheme().tokens.accent}">{#if !settings.accent}<Check size={14} />{/if}</button>
         {#each SWATCHES as c}
@@ -139,10 +139,10 @@
         </label>
       </div>
       {#if acc.adjusted}
-        <p class="adj"><TriangleAlert size={15} /> {acc.wanted} is hard to read on this theme, so it's shown as <code>{acc.color}</code>.</p>
+        <p class="adj"><TriangleAlert size={15} /> {acc.wanted} is hard to read on this theme. Shown as <code>{acc.color}</code>.</p>
       {/if}
     </Card>
-    <Card title="Wallpaper" subtitle="Cards turn glassy so it shows through, dimmed for readability.">
+    <Card title="Wallpaper" >
       <div class="wps">
         <button class="wp none" class:on={settings.wallpaper.kind === 'none'} onclick={() => (settings.wallpaper.kind = 'none')}>None</button>
         {#each GRADIENTS as g}
@@ -162,32 +162,32 @@
       {/if}
     </Card>
     <div class="c-stack">
-      <Card title="Assistant" subtitle={`What may be sent to the assistant's service when you ask it something. ${!mode.live || mode.assistant.enabled ? 'Run setup again to change it.' : 'It is off.'}`}>
+      <Card title="Assistant" subtitle={`What it may be sent when you ask. ${!mode.live || mode.assistant.enabled ? 'To change it, run setup again.' : 'It is off.'}`}>
         <ul class="pol">
           {#each [{ on: summaries, text: 'Summaries, with addresses and paths masked' }, { on: summaries && (!mode.live || mode.assistant.logs), text: 'Log lines, but only the ones you select' }] as p (p.text)}
             <li class:off={!p.on}>{#if p.on}<Check size={15} />{:else}<X size={15} />{/if}{p.text}{p.on ? '' : ': not allowed'}</li>
           {/each}
         </ul>
-        <p class="c-note"><Lock /><span>Never sent: secrets, <code>.env</code> files and the contents of your files. In the chat, what you type yourself is sent as written, but for passwords and keys.</span></p>
-        {#if isOwner()}<div><Button onclick={() => go('models')}>{#snippet icon()}<Cpu />{/snippet}Set up models</Button></div>{/if}
+        <p class="c-note"><Lock /><span>Never sent: secrets, <code>.env</code> files and the contents of your files. What you type in the chat is sent as written, except passwords and keys.</span></p>
+        {#if isOwner()}<div><Button onclick={() => go('models')}>{#snippet icon()}<Cpu />{/snippet}Models</Button></div>{/if}
       </Card>
       {#if isOwner()}
-        <Card title="Connected apps" subtitle="Let the AI app on your own computer use {mode.server}, with a model that runs there or a hosted one.">
-          <div><Button onclick={() => go('connected-apps')}>{#snippet icon()}<Plug />{/snippet}Connect apps</Button></div>
+        <Card title="Connected apps" subtitle="Use {mode.server} from an AI app on your computer.">
+          <div><Button onclick={() => go('connected-apps')}>{#snippet icon()}<Plug />{/snippet}Connect…</Button></div>
         </Card>
       {/if}
-      <Card title="Your sign-in" subtitle="Your password, two-step codes and the devices you're signed in on.">
-        <div><Button onclick={() => go('my-sign-in')}>{#snippet icon()}<KeyRound />{/snippet}Open your sign-in</Button></div>
+      <Card title="Your sign-in" subtitle="Password, codes and signed-in devices.">
+        <div><Button onclick={() => go('my-sign-in')}>{#snippet icon()}<KeyRound />{/snippet}Open</Button></div>
       </Card>
     </div>
     <div class="c-stack">
-      <Card title="Home page" subtitle="Choose what Home shows and in what order.">
+      <Card title="Home page" >
         <div class="c-row">
-          <Button onclick={() => { go('home'); ui.editLayout = true; }}>{#snippet icon()}<LayoutDashboard />{/snippet}Edit the Home page</Button>
-          <Button variant="ghost" onclick={reset}>Put it back as it came…</Button>
+          <Button onclick={() => { go('home'); ui.editLayout = true; }}>{#snippet icon()}<LayoutDashboard />{/snippet}Edit Home</Button>
+          <Button variant="ghost" onclick={reset}>Reset…</Button>
         </div>
       </Card>
-      <Card title="Your setup" subtitle={mode.live ? 'Layouts, themes and these settings are kept on the gateway with their history.' : 'In the demo, layouts and settings are kept in this browser.'}>
+      <Card title="Backup of your settings" subtitle={mode.live ? 'Layouts, themes and these settings, kept on the gateway.' : 'Layouts, themes and these settings, kept in this browser.'}>
         <div class="c-row">
           <Button onclick={exportUi}>{#snippet icon()}<Download />{/snippet}Export</Button>
           <label class="filebtn"><Upload size={16} />Import…<input type="file" accept="application/json" aria-label="Import settings from a file" onchange={importUi} /></label>
@@ -196,7 +196,7 @@
     </div>
   </div>
 
-  <Card title="Custom CSS" subtitle="For anything the themes don't cover. It can't load anything from other sites.">
+  <Card title="Custom CSS" subtitle="It can't load anything from other sites.">
     <textarea bind:value={settings.customCss} spellcheck="false" placeholder={'/* e.g. */\n.cell { border-radius: 4px; }'} aria-label="Custom CSS"></textarea>
   </Card>
 
@@ -209,10 +209,10 @@
       <div><dt>Licence</dt><dd>GNU AGPL 3.0 or later</dd></div>
     </dl>
     {#if mismatch}
-      <p class="c-note c-warn"><TriangleAlert />The parts run different versions. Install the same release everywhere.</p>
+      <p class="c-note c-warn"><TriangleAlert />These versions differ. Install the same release everywhere.</p>
     {/if}
     {#if live.agentTooOld || live.gatewayTooOld}
-      <p class="c-note c-warn"><TriangleAlert />{live.agentTooOld ? `${mode.server} runs an older CirrusUX than the gateway` : `${mode.gateway} runs an older CirrusUX than ${mode.server}`}, so changes are off. Upgrade it on the Updates page, or run <code>sudo cirrusux-setup upgrade</code> there.</p>
+      <p class="c-note c-warn"><TriangleAlert />{live.agentTooOld ? `${mode.server} runs an older CirrusUX than the gateway` : `${mode.gateway} runs an older CirrusUX than ${mode.server}`}, so changes are off. Upgrade it on the Updates page or run <code>sudo cirrusux-setup upgrade</code> there.</p>
     {/if}
   </Card>
 </div>

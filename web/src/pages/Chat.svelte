@@ -86,10 +86,10 @@
 <div class="chat" class:narrow class:phone={ui.device === 'phone'}>
   {#if !narrow}<aside class="side"><ChatList /></aside>{/if}
 
-  <section class="talk" aria-label="Conversation">
+  <section class="talk" aria-label="Chat">
     <header>
-      {#if narrow}<Button variant="ghost" size="sm" aria-label="Your conversations" onclick={() => (listOpen = true)}>{#snippet icon()}<List />{/snippet}</Button>{/if}
-      <h1 class="c-trim">{chats.current?.title || 'New conversation'}</h1>
+      {#if narrow}<Button variant="ghost" size="sm" aria-label="Your chats" onclick={() => (listOpen = true)}>{#snippet icon()}<List />{/snippet}</Button>{/if}
+      <h1 class="c-trim">{chats.current?.title || 'New chat'}</h1>
       {#if chats.models.length}
         <label class="pick">
           <span class="sr">Model</span>
@@ -110,18 +110,18 @@
           <IconTile size={48}><Sparkles /></IconTile>
           {#if chats.off}
             <h2>{mode.assistant.name} is switched off</h2>
-            <p class="muted">A model is set up, but the panel's setting says nothing may be sent to it. Run setup again from Settings to change that.</p>
+            <p class="muted">To switch it on, run setup again from Settings.</p>
           {:else}
-            <h2>No model is set up yet</h2>
-            <p class="muted">The chat needs a model to talk to: one running on your own hardware, such as Ollama, or a hosted service you have a key for.</p>
-            {#if isOwner()}<Button variant="primary" onclick={() => go('models')}>Set up a model</Button>{:else}<p class="muted">The owner of this panel can add one.</p>{/if}
+            <h2>No model yet</h2>
+            <p class="muted">Use one on your own hardware, such as Ollama, or a hosted service.</p>
+            {#if isOwner()}<Button variant="primary" onclick={() => go('models')}>Add a model</Button>{:else}<p class="muted">The panel's owner can add one.</p>{/if}
           {/if}
         </div>
       {:else if !msgs.length && !chats.busy}
         <div class="intro">
           <IconTile size={48}><Sparkles /></IconTile>
           <h2>Ask anything</h2>
-          <p class="muted">A general question, or one about {mode.server}: it can look at the panel's last report, and it can suggest something to do. Nothing changes on the server until you confirm it.</p>
+          <p class="muted">Anything at all, or about {mode.server}. Nothing on the server changes until you confirm it.</p>
           <div class="sugg">{#each starters as s (s)}<button onclick={() => submit(s)}>{s}</button>{/each}</div>
         </div>
       {:else}
@@ -136,7 +136,7 @@
 
     {#if chats.models.length}
       <form class="composer" class:editing={editing !== null} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
-        {#if editing !== null}<p class="c-small edit">Editing your message. Sending it replaces everything after it. <button type="button" class="c-link" onclick={() => { editing = null; draft = ''; }}>Cancel</button></p>{/if}
+        {#if editing !== null}<p class="c-small edit">Editing. Sending replaces everything after this message. <button type="button" class="c-link" onclick={() => { editing = null; draft = ''; }}>Cancel</button></p>{/if}
         <div class="field">
           <textarea bind:this={box} bind:value={draft} rows="1" maxlength="64000" placeholder="Ask anything" aria-label="Your message" oninput={grow} onkeydown={keys}></textarea>
           {#if chats.busy}
@@ -151,7 +151,7 @@
             <span>{model.from} runs this model. Only passwords and keys are masked.</span>
           {:else if model}
             <Badge tone="info">{#snippet icon()}<Cloud />{/snippet}Sent to {model.from}</Badge>
-            <span>What it reads from {mode.server} is masked (addresses, paths, secrets). What you type is sent as written, but for passwords and keys.{#if spent >= 0.8} {Math.round(spent * 100)}% of today's budget is used.{/if}</span>
+            <span>Data from {mode.server} is masked. What you type is sent as written, except passwords and keys.{#if spent >= 0.8} {Math.round(spent * 100)}% of today's budget used.{/if}</span>
           {/if}
         </p>
       </form>
@@ -160,7 +160,7 @@
 </div>
 
 {#if narrow}
-  <Drawer bind:open={listOpen} title="Your conversations">
+  <Drawer bind:open={listOpen} title="Your chats">
     {#snippet icon()}<Lock />{/snippet}
     <div class="drawer"><ChatList onpick={() => (listOpen = false)} /></div>
   </Drawer>

@@ -32,11 +32,11 @@
       <nav class="way mono" aria-label="Where to">{#each trail(at.label, at.place, at.path) as t, i}{#if i}<ChevronRight size={13} />{/if}<button onclick={() => show(t.path)} aria-current={t.path === at.path ? 'location' : undefined}>{t.label}</button>{/each}</nav>
       <ul class:loading>
         {#each folders as f (f.name)}<li><button onclick={() => show(join(at!.path, f.name))}><Folder size={16} /><span class="c-grow">{f.name}</span><ChevronRight size={14} /></button></li>
-        {:else}<li class="muted none">No folders in here.</li>{/each}
+        {:else}<li class="muted none">No folders here.</li>{/each}
       </ul>
-    {:else if !error}<p class="muted">Looking…</p>{/if}
+    {:else if !error}<p class="muted">Loading…</p>{/if}
     {#if error}<p class="c-warn c-small" role="alert">{error}</p>{/if}
-    <p class="c-small muted">Things can move within {from.label}. To another disk, they have to be copied, which the panel doesn't do.</p>
+    <p class="c-small muted">Only within {from.label}. The panel can't move things to another disk.</p>
     <div class="c-end end"><Button onclick={() => (open = false)}>Cancel</Button><Button variant="primary" disabled={!!no} onclick={() => { open = false; done(at!.path); }}>Move here…</Button></div>
   </div>
 </Dialog>

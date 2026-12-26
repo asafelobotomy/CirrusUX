@@ -16,11 +16,11 @@
   // Only apps left: the panel can be used meanwhile.
   const onlyApps = $derived(!over && run.steps.every((s) => s.kind === 'app' || s.state === 'done' || s.state === 'failed'));
   const ready = $derived(over || onlyApps);
-  const title = $derived(over && failed ? 'Setup finished, with something left' : ready ? `${mode.server} is ready` : `Setting up ${mode.server}`);
+  const title = $derived(over && failed ? 'Setup is almost done' : ready ? `${mode.server} is ready` : `Setting up ${mode.server}`);
   const lede = $derived(
     over
-      ? failed ? `${done} of ${run.steps.length} steps worked. The rest can be tried again.` : 'Everything is in place, and written down in Activity.'
-      : onlyApps ? 'Your apps are still installing. You can start using the panel.' : 'You can close this page: it carries on by itself.');
+      ? failed ? `${done} of ${run.steps.length} steps worked. Try the rest again.` : 'Everything is in place.'
+      : onlyApps ? 'Your apps are still installing. You can start now.' : 'You can close this page. Setup carries on.');
   const backup = $derived(v.server?.backups && v.server.backup ? nextBackup(v.server.backup) : '');
   const WORD = { waiting: 'Waiting', running: 'Working…', done: 'Done', failed: 'Failed' };
 </script>
@@ -28,7 +28,7 @@
 <Head {title} {lede} />
 
 {#if wizard.away}
-  <Note title="The panel is starting again"><span>Switching pages on or off restarts it. This page goes on by itself in a moment.</span></Note>
+  <Note title="The panel is restarting"><span>This page continues in a moment.</span></Note>
 {/if}
 
 {#if run.steps.length}
@@ -44,20 +44,20 @@
         </li>
       {/each}
     </ul>
-    {#if over && failed}<div><Button onclick={() => void retrySetup()}>Try the failed {failed === 1 ? 'step' : 'steps'} again</Button></div>{/if}
+    {#if over && failed}<div><Button onclick={() => void retrySetup()}>Try again</Button></div>{/if}
   </Card>
 {/if}
 
 {#if ready}
   <div class="c-tight">
-    <span class="c-eyebrow">Good next steps</span>
+    <span class="c-eyebrow">Next steps</span>
     <div class="c-grid" style="--min: 320px">
       <button class="next" onclick={() => openPanel('home')}><IconTile size={38}><House /></IconTile><span class="c-item"><span>Go to Home</span><span>See {mode.server} at a glance</span></span><ChevronRight size={16} /></button>
       {#if v.pages.on.includes('git')}
-        <button class="next" onclick={() => openPanel('git')}><IconTile size={38}><GitBranch /></IconTile><span class="c-item"><span>Bring in a repository from GitHub</span><span>Git hosting is on</span></span><ChevronRight size={16} /></button>
+        <button class="next" onclick={() => openPanel('git')}><IconTile size={38}><GitBranch /></IconTile><span class="c-item"><span>Import a repository from GitHub</span><span>Git hosting is on</span></span><ChevronRight size={16} /></button>
       {/if}
       {#if backup}
-        <button class="next" onclick={() => openPanel('backups')}><IconTile size={38}><Archive /></IconTile><span class="c-item"><span>Run a first backup</span><span>Rather than wait for {backup}</span></span><ChevronRight size={16} /></button>
+        <button class="next" onclick={() => openPanel('backups')}><IconTile size={38}><Archive /></IconTile><span class="c-item"><span>Run a first backup</span><span>Or wait for {backup}</span></span><ChevronRight size={16} /></button>
       {/if}
     </div>
   </div>

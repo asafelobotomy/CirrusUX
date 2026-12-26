@@ -14,15 +14,15 @@
   const label = $derived(`${plural(f.total, 'commit')} in the last year${f.month ? `, most in ${f.month.name}` : ''}`);
 </script>
 
-<Card title="Commits in the last year" subtitle="Across {data.repos.length === 1 ? 'your repository' : 'all your repositories'}. The stronger the colour, the more commits that day.">
-  {#snippet actions()}<Segmented bind:value={who} options={[{ value: 'all', label: 'Everyone' }, { value: 'me', label: 'Only me' }]} label="Whose commits" />{/snippet}
+<Card title="Commits in the last year" subtitle="In all repositories.">
+  {#snippet actions()}<Segmented bind:value={who} options={[{ value: 'all', label: 'All' }, { value: 'me', label: 'Mine' }]} label="Whose commits" />{/snippet}
   <div class="two">
     <Heatmap {weeks} {label} />
     <div class="facts">
-      <div class="c-stat"><strong>{plural(f.week, 'commit')}</strong><span>in the last seven days</span></div>
+      <div class="c-stat"><strong>{plural(f.week, 'commit')}</strong><span>in the last 7 days</span></div>
       {#if f.month}<div class="c-stat"><strong>{f.month.name}</strong><span>busiest month, {plural(f.month.n, 'commit')}</span></div>{/if}
-      {#if f.quiet}<div class="c-stat"><strong>{countWords(f.quiet.weeks, 'week')}</strong><span>with nothing, around {f.quiet.month}</span></div>{/if}
-      {#if mine && !f.total}<p class="muted c-small">Nothing counts as yours yet. <a href="#/git-profile">Say which addresses you commit with</a>.</p>{/if}
+      {#if f.quiet}<div class="c-stat"><strong>{countWords(f.quiet.weeks, 'week')}</strong><span>quiet, around {f.quiet.month}</span></div>{/if}
+      {#if mine && !f.total}<p class="muted c-small">No commits of yours yet. <a href="#/git-profile">Add your commit email</a>.</p>{/if}
     </div>
   </div>
 </Card>

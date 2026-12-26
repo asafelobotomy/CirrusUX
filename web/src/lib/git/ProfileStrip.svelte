@@ -13,7 +13,7 @@
   <div class="c-stat"><strong>{f.year.toLocaleString('en-GB')}</strong><span>commits this year</span></div>
   <div class="c-stat"><strong>{plural(f.run, 'day')}</strong><span>current run</span></div>
   <div class="c-stat"><strong>{f.weekday || 'None yet'}</strong><span>busiest day</span></div>
-  <a class="open" href="#/git-profile">Open your profile <ChevronRight size={16} /></a>
+  <a class="open" href="#/git-profile">Profile <ChevronRight size={16} /></a>
 </section>
 
 <style>

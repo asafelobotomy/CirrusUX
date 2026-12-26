@@ -100,7 +100,7 @@ export function runConfirmed(): void {
   // Live, the gateway writes the changelog and the action reports back.
   if (mode.live) return;
   live.changelog.unshift({ at: now(), who: c.source === 'assistant' ? 'you (proposed by the assistant)' : 'you', what: c.changelog, undo: c.undo });
-  toast(`${c.changelog}. Written down in Activity.`, 'ok');
+  toast(`${c.changelog}. Saved in Activity.`, 'ok');
 }
 
 // ---- toasts ----

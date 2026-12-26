@@ -46,12 +46,12 @@
   </button>
 {/snippet}
 
-<Card title="A first app or two" subtitle="From CirrusStore, with the settings each one suggests. Installs start on the last step, and you can add more any time.">
+<Card title="First apps" subtitle="Installed on the last step. You can add more any time.">
   {#snippet actions()}<span class="muted c-small" role="status">{chosenApps().length ? `${chosenApps().length} chosen` : 'None chosen'}</span>{/snippet}
   {#if h && !h.apps}
-    <p class="muted">CirrusStore isn't set up on {mode.server}: that needs the apps module (docs/INSTALL.md).</p>
+    <p class="muted">To use CirrusStore, add the apps module on {mode.server} (docs/INSTALL.md).</p>
   {:else if !apps.length}
-    <p class="muted">Loading the catalogue…</p>
+    <p class="muted">Loading…</p>
   {:else}
     <div class="c-row">
       <label class="search"><Icons.Search size={17} /><input type="search" bind:value={q} aria-label="Search all of CirrusStore" placeholder="Search all {apps.length} apps" /></label>
@@ -65,7 +65,7 @@
     {:else}
       {#if media.length}
         <div class="c-tight">
-          <div class="c-row"><span class="c-eyebrow">Recommended for {mode.server}</span><span class="faint c-small">Because they use what's in {h?.mediaRoots?.[0]}</span></div>
+          <div class="c-row"><span class="c-eyebrow">Recommended for {mode.server}</span><span class="faint c-small">They use {h?.mediaRoots?.[0]}</span></div>
           <div class="c-grid" style="--min: 230px">{#each media as a (appKey(a))}{@render pick(a)}{/each}</div>
         </div>
       {/if}

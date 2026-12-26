@@ -62,7 +62,7 @@
     <div class="who">
       <span class="srv"><StatusDot tone={power.state === 'awake' ? 'ok' : power.state === 'unreachable' ? 'warn' : 'sleep'} /><span class="mono">{mode.server}</span></span>
       {#if mode.user}<span>Setting up as {mode.user}, {mode.local ? 'with a password' : mode.dev ? 'on this computer' : 'through your sign-in provider'}.</span>{/if}
-      {#if step !== 'done'}<button class="c-link" onclick={() => void leaveSetup()}>Leave and finish later</button>{/if}
+      {#if step !== 'done'}<button class="c-link" onclick={() => void leaveSetup()}>Finish later</button>{/if}
     </div>
   </aside>
 
@@ -73,8 +73,8 @@
       {#if wizard.error}<p class="err" role="alert">{wizard.error}</p>{/if}
       <footer>
         {#if at > 0}<Button size="lg" onclick={() => goStep(stepAfter(step as StepId, -1))}>Back</Button>{/if}
-        <span class="say">Step {at + 1} of {STEPS.length}. Nothing on {mode.server} changes until you confirm on the last step.</span>
-        {#if middle}<Button size="lg" variant="ghost" onclick={forward}>Skip this step</Button>{/if}
+        <span class="say">Step {at + 1} of {STEPS.length}. Nothing changes until the last step.</span>
+        {#if middle}<Button size="lg" variant="ghost" onclick={forward}>Skip</Button>{/if}
         <Button size="lg" variant="primary" disabled={step === 'review' && (wizard.applying || !!problem() || !wizard.view?.server)} onclick={forward}>
           {wizard.applying ? 'Applying…' : next}<ChevronRight size={16} />
         </Button>

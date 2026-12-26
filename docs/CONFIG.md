@@ -92,7 +92,7 @@ codes, security keys. Nothing on the server changes to allow it.
 
 - The gateway makes its own key the first time (`CIRRUS_DATA_DIR/terminal/`,
   owned by the gateway's user). An account accepts it from the Accounts
-  page ("Allow the panel's terminal"), which is an undoable action like any
+  page ("Allow Terminal"), which is an undoable action like any
   other; without it, the session asks for the account's password.
 - The first connection shows the server's host key: check it before you
   type `yes`. It is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
@@ -130,7 +130,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 |---|---|---|
 | sleep | `IDLE_STATE_DIR`, `IDLE_LOG` | Sleep countdown, activity reasons, the sleep timeline |
 | stay-awake | `STAY_AWAKE_FILE`, `STAY_AWAKE_BIN`, `ALLOW_SLEEP_BIN` | Stay awake / Allow sleep; actions keep the server up 10 minutes (D3) |
-| backup | `BACKUP_UNIT`, `BACKUP_DIR`, `BACKUP_PREFIX` | Backups page and widget, Run backup now |
+| backup | `BACKUP_UNIT`, `BACKUP_DIR`, `BACKUP_PREFIX` | Backups page and widget, Back up now |
 | av | `AV_LOG` | Virus-scan result |
 | security | `FAIL2BAN_JAIL`, `FIREWALL_CHECKS` | fail2ban bans; firewall rule checks: `CHAIN:pattern` passes when `iptables -S CHAIN` contains the pattern, `family/table/chain:pattern` when `nft list chain …` does (e.g. `inet/cirrusux/input:drop` for the firewall module) |
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |

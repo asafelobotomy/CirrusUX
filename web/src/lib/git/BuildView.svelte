@@ -100,7 +100,7 @@
 </script>
 
 {#if error && !b}
-  <div class="c-page"><PageHead title="This build can't be shown"><CodeText text={error} /></PageHead><div><Button onclick={() => (location.hash = gitHref({ repo, tab: 'builds' }))}>All builds of {repo}</Button></div></div>
+  <div class="c-page"><PageHead title="Couldn't open this build"><CodeText text={error} /></PageHead><div><Button onclick={() => (location.hash = gitHref({ repo, tab: 'builds' }))}>All builds of {repo}</Button></div></div>
 {:else if !b}
   <p class="muted">Loading…</p>
 {:else}
@@ -110,7 +110,7 @@
       {#snippet actions()}
         {#if !isOver(b!.state)}{#if mayChange}<Button variant="danger" onclick={() => confirmCancel(b!, (n) => (b = n))}>{#snippet icon()}<Square />{/snippet}{b!.state === 'queued' ? 'Cancel…' : 'Stop it…'}</Button>{/if}
         {:else if mayChange}<Button variant="primary" onclick={() => confirmAgain(b!)}>{#snippet icon()}<RotateCcw />{/snippet}Run again…</Button>{/if}
-        <Button onclick={() => (location.hash = gitHref({ repo, tab: 'commit', sha: b!.commit }))}>{#snippet icon()}<GitCommit />{/snippet}See the commit</Button>
+        <Button onclick={() => (location.hash = gitHref({ repo, tab: 'commit', sha: b!.commit }))}>{#snippet icon()}<GitCommit />{/snippet}View commit</Button>
       {/snippet}
     </PageHead>
 
@@ -138,21 +138,21 @@
             </button></li>
           {/each}
         </ol>
-        {#if failed >= 0 && failed < b.steps.length - 1}<p class="c-note"><Info />After a failure only the rest of the same matrix, and steps marked always, still run.</p>{/if}
+        {#if failed >= 0 && failed < b.steps.length - 1}<p class="c-note"><Info />After a failure, only steps marked always and the same matrix still run.</p>{/if}
       </Card>
 
       <Card>
         <div class="c-between">
           <h2 class="what"><code>{step?.name ?? 'Log'}</code>{#if step && isOver(step.state) && step.state !== 'skipped'}<BuildBadge state={step.state as BuildRun['state']} />{:else if step}<span class="muted c-small">{stateText(step.state)}</span>{/if}</h2>
           <div class="c-row">
-            {#if step && lines.length && (mode.assistant.enabled || !mode.live)}<Button size="sm" onclick={explain}>{#snippet icon()}<Sparkles />{/snippet}Explain this</Button>{/if}
+            {#if step && lines.length && (mode.assistant.enabled || !mode.live)}<Button size="sm" onclick={explain}>{#snippet icon()}<Sparkles />{/snippet}Explain</Button>{/if}
             <Button size="sm" variant="ghost" disabled={!log} onclick={download}>{#snippet icon()}<Download />{/snippet}Download log</Button>
           </div>
         </div>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div class="log" bind:this={pre} onscroll={onScroll} tabindex="0" role="region" aria-label="Build log">
           {#each lines as l (l.n)}<div class={l.tone}><span class="n" aria-hidden="true">{l.n}</span><span class="t">{l.text || ' '}</span></div>
-          {:else}<p class="muted">{b.state === 'queued' ? `It starts once ${mode.server} is awake and free.` : step?.state === 'skipped' ? 'This step didn\'t run.' : 'Nothing printed yet.'}</p>{/each}
+          {:else}<p class="muted">{b.state === 'queued' ? `Starts when ${mode.server} is awake and free.` : step?.state === 'skipped' ? 'Skipped.' : 'No output yet.'}</p>{/each}
         </div>
       </Card>
     </div>
@@ -160,26 +160,26 @@
     {#if b.reports}<TestResults reports={b.reports} compared={b.compared} />{/if}
 
     {#if b.artifacts || b.record || b.release}
-      <Card title="What it made">
+      <Card title="Files">
         <ul class="c-list">
           {#if b.artifacts}
             <li><div class="c-item"><span>{plural(b.artifacts.files, 'file')} kept</span><span>{fmtBytes(b.artifacts.bytes)} packed{b.artifactsReady ? '' : ` · on the way from ${mode.server}`}</span></div>
               {#if b.artifactsReady && mode.live}<Button size="sm" onclick={() => (location.href = artifactsUrl(id))}>{#snippet icon()}<Download />{/snippet}Download</Button>{/if}</li>
           {/if}
           {#if b.record}
-            <li><div class="c-item"><span>A signed record</span><span>What was built, and from which commit. docs/BUILDS.md says how to check a file against it.</span></div>
+            <li><div class="c-item"><span>Signed record</span><span>Proves what was built, from which commit. To check a file, see docs/BUILDS.md.</span></div>
               <div class="c-end">
                 {#if mode.live}<Button size="sm" variant="ghost" onclick={() => (location.href = recordUrl(id))}>Record</Button><Button size="sm" variant="ghost" onclick={() => (location.href = recordUrl(id, true))}>Signature</Button>{/if}
                 <Button size="sm" onclick={() => getBuildKey().then((k) => (key = key ? null : k), () => {})}>{key ? 'Hide the key' : 'Show the key'}</Button>
               </div></li>
           {/if}
           {#if b.release}
-            {#if b.release.id}<li><div class="c-item"><a href={gitHref({ repo, tab: 'releases' })}>The release {b.ref}</a><span>{b.release.kept ? `${plural(b.release.kept, 'file')} added` : 'It had these files already'}{#if b.release.url} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">also on GitHub</a>{/if}</span></div></li>
+            {#if b.release.id}<li><div class="c-item"><a href={gitHref({ repo, tab: 'releases' })}>The release {b.ref}</a><span>{b.release.kept ? `${plural(b.release.kept, 'file')} added` : 'No new files'}{#if b.release.url} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">also on GitHub</a>{/if}</span></div></li>
             {:else if b.release.url}<li><div class="c-item"><span>Published on GitHub</span><span>{plural(b.release.files ?? 0, 'file')} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a></span></div></li>{/if}
             {#if b.release.error}<li><div class="c-item"><span class="c-warn">{b.release.id ? 'The release isn\'t complete' : 'No release was made'}</span><span><CodeText text={b.release.error} /></span></div></li>{/if}
           {/if}
         </ul>
-        {#if key}<CodeLine wrap label="Copy it all" text={`# allowed_signers: this server's build key\n${key.allowedSigners}\n\nssh-keygen -Y verify -f allowed_signers -I ${key.signer} -n ${key.namespace} -s cirrus-build.json.sig < cirrus-build.json\nsha256sum <a file>   # and find that sum in cirrus-build.json`} />{/if}
+        {#if key}<CodeLine wrap label="Copy all" text={`# allowed_signers: this server's build key\n${key.allowedSigners}\n\nssh-keygen -Y verify -f allowed_signers -I ${key.signer} -n ${key.namespace} -s cirrus-build.json.sig < cirrus-build.json\nsha256sum <a file>   # and find that sum in cirrus-build.json`} />{/if}
       </Card>
     {/if}
   </div>

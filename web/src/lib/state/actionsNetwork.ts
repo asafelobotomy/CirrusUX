@@ -14,15 +14,15 @@ function demoPending(what: string): void {
   if (live.netEdit) live.netEdit.pending = { kind: 'demo', what, deadline: new Date(Date.now() + SECONDS * 1000).toISOString() };
 }
 
-const WAIT = `It's undone by itself after ${SECONDS} seconds unless you press Keep, so if it cuts you off, wait two minutes and the panel comes back.`;
+const WAIT = `It undoes itself after ${SECONDS} seconds unless you press Keep. If you lose the panel, wait two minutes.`;
 
 export function confirmDNS(servers: string, search: string, o: Opts = {}): void {
   if (offline('net_dns_set')) return;
   const reset = servers === '-' && search === '-';
   ask({
     ...o,
-    title: reset ? 'Go back to the system\'s own DNS?' : `Use DNS server${servers.includes(',') ? 's' : ''} ${servers}?`,
-    body: `${reset ? `${mode.server} goes back to the DNS settings it gets from its network.` : `${mode.server} asks ${servers} to look up names${search !== '-' ? `, and tries the search domains ${search}` : ''}. Containers and Tailscale may use their own DNS.`} ${WAIT}`,
+    title: reset ? 'Use system DNS?' : `Use DNS server${servers.includes(',') ? 's' : ''} ${servers}?`,
+    body: `${reset ? `${mode.server} uses the DNS settings of its network.` : `${mode.server} looks up names there${search !== '-' ? `, with search domains ${search}` : ''}. Containers and Tailscale may use their own DNS.`} ${WAIT}`,
     command: reset ? 'rm /etc/systemd/resolved.conf.d/50-cirrusux.conf; systemctl restart systemd-resolved' : `write /etc/systemd/resolved.conf.d/50-cirrusux.conf (DNS=${servers.replaceAll(',', ' ')}); systemctl restart systemd-resolved`,
     undo: 'put the earlier DNS settings back',
     confirmLabel: reset ? 'Use system DNS' : 'Apply DNS',
@@ -43,8 +43,8 @@ export function confirmTailscale(dns: boolean, routes: boolean, o: Opts = {}): v
   if (offline('net_tailscale_set')) return;
   ask({
     ...o,
-    title: 'Change Tailscale\'s settings?',
-    body: `DNS from the tailnet: ${onOff(dns)}. Subnet routes from other devices: ${onOff(routes)}. ${WAIT}`,
+    title: 'Change Tailscale settings?',
+    body: `Tailscale DNS ${onOff(dns)}, subnet routes ${onOff(routes)}. ${WAIT}`,
     command: `tailscale set --accept-dns=${dns} --accept-routes=${routes}`,
     undo: 'put the earlier Tailscale settings back',
     confirmLabel: 'Apply',

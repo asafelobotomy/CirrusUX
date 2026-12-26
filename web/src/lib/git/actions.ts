@@ -14,20 +14,20 @@ const trashName = (id: string) => id.replace(/-\d{8}-\d{6}(-\d+)?$/, '');
 
 const COPY: Record<string, (a: Args) => Copy> = {
   git_create: (a) => ({
-    title: `Create repository ${a.name}?`, body: 'An empty repository you can push to.', confirmLabel: 'Create',
+    title: `Create repository ${a.name}?`, body: 'An empty repository to push to.', confirmLabel: 'Create',
     changelog: `Created repository ${a.name}`, undo: 'Delete it (it goes to Deleted repositories)',
   }),
   git_import: (a) => ({
     title: `Import ${a.name}?`,
-    body: `The gateway fetches ${a.url.replace(/\/\/[^/@]+@/, '//')} once, now, and keeps a copy here. Nothing syncs afterwards.`,
+    body: `Copies ${a.url.replace(/\/\/[^/@]+@/, '//')} once. It doesn't stay in sync.`,
     confirmLabel: 'Import', changelog: `Imported ${a.name}`, undo: 'Delete it (it goes to Deleted repositories)',
   }),
   git_rename: (a) => ({
-    title: `Rename ${a.name} to ${a.to}?`, body: `Clones that use the old address need \`git remote set-url\` to the new one.`,
+    title: `Rename ${a.name} to ${a.to}?`, body: `The old address stops working. Point your clones at the new one with git remote set-url.`,
     confirmLabel: 'Rename', changelog: `Renamed repository ${a.name} to ${a.to}`, undo: `Rename it back to ${a.name}`,
   }),
   git_delete: (a) => ({
-    title: `Delete repository ${a.name}?`, body: 'It moves to Deleted repositories, where you can restore it or delete it for good.',
+    title: `Delete repository ${a.name}?`, body: 'You can restore it from Deleted repositories.',
     confirmLabel: 'Delete', danger: true, changelog: `Deleted repository ${a.name}`, undo: 'Restore it',
   }),
   git_restore: (a) => ({
@@ -35,15 +35,15 @@ const COPY: Record<string, (a: Args) => Copy> = {
     changelog: `Restored repository ${trashName(a.trash)}`, undo: 'Delete it again',
   }),
   git_purge: (a) => ({
-    title: `Delete ${trashName(a.trash)} for good?`, body: 'Its files and history are removed from the gateway. This can\'t be undone.',
+    title: `Delete ${trashName(a.trash)} for good?`, body: 'Deletes its files and history. This can\'t be undone.',
     confirmLabel: 'Delete for good', danger: true, typed: trashName(a.trash), changelog: `Deleted ${trashName(a.trash)} for good`,
   }),
   git_trash_empty: (a) => ({
-    title: `Delete for good what was deleted more than ${a.days} days ago?`, body: 'Every repository that has waited in Deleted repositories longer than that is removed from the gateway, with its history, releases and pull requests. This can\'t be undone.',
+    title: `Delete old repositories for good?`, body: `Those deleted more than ${a.days} days ago go, with their history, releases and pull requests. This can't be undone.`,
     confirmLabel: 'Delete for good', danger: true, changelog: `Deleted for good the repositories that were deleted more than ${a.days} days ago`,
   }),
   git_check: (a) => ({
-    title: `Check the health of ${a.name} now?`, body: 'git reads every object of the repository and, if nothing is wrong, tidies it. Pushes and clones go on meanwhile. A large repository can take some minutes.',
+    title: `Check ${a.name} now?`, body: 'Looks for damage, and tidies the repository if there is none. Pushes and clones still work. Large ones take minutes.',
     confirmLabel: 'Check', changelog: `Checked the health of ${a.name}`,
   }),
   git_describe: (a) => ({
@@ -61,33 +61,33 @@ const COPY: Record<string, (a: Args) => Copy> = {
     const loosens = a.mode === 'off' || a.tags === 'off';
     return {
       title: `Change what pushes may do in ${a.name}?`,
-      body: `From now on, by a push: ${words}.` + (loosens ? ' If the repository is copied to GitHub, a branch or tag rewritten here stops being copied, since nothing there is overwritten.' : ''),
+      body: `From now on, by a push: ${words}.` + (loosens ? ' A branch or tag rewritten here is no longer copied to GitHub.' : ''),
       confirmLabel: 'Save', changelog: `Protection in ${a.name}: ${words}`, undo: 'Put the old protection back',
     };
   },
   git_branch_delete: (a) => ({
-    title: `Delete branch ${a.branch}?`, body: `Its commits stay in ${a.name} for at least 30 days, so this can be undone from Activity.`,
+    title: `Delete branch ${a.branch}?`, body: `You can undo this in Activity for 30 days.`,
     confirmLabel: 'Delete branch', danger: true, changelog: `Deleted branch ${a.branch} from ${a.name}`, undo: 'Put the branch back',
   }),
   git_tag_delete: (a) => ({
-    title: `Delete tag ${a.tag}?`, body: `Its commit stays in ${a.name} for at least 30 days, so this can be undone from Activity.`,
+    title: `Delete tag ${a.tag}?`, body: `You can undo this in Activity for 30 days.`,
     confirmLabel: 'Delete tag', danger: true, changelog: `Deleted tag ${a.tag} from ${a.name}`, undo: 'Put the tag back',
   }),
   git_tag_create: (a) => ({
-    title: `Make the tag ${a.tag}?`, body: `It names the commit ${a.ref || 'the default branch'} is at now, in ${a.name}. Pipelines that list it under tags: build it, if builds on push are on.`,
-    confirmLabel: 'Make the tag', changelog: `Made the tag ${a.tag} in ${a.name}`, undo: 'Delete the tag',
+    title: `Create tag ${a.tag}?`, body: `At the newest commit of ${a.ref || 'the default branch'}. Pipelines that list it start, if builds on push are on.`,
+    confirmLabel: 'Create tag', changelog: `Made the tag ${a.tag} in ${a.name}`, undo: 'Delete the tag',
   }),
   git_release_delete: (a) => ({
-    title: `Delete the release ${a.tag}?`, body: `Its notes and files go; the tag stays, and so does a copy on GitHub. This can be undone from Activity for 30 days.`,
-    confirmLabel: 'Delete the release', danger: true, changelog: `Deleted the release ${a.tag} of ${a.name}`, undo: 'Put the release back',
+    title: `Delete the release ${a.tag}?`, body: `Deletes its notes and files. The tag and any copy on GitHub stay. You can undo this in Activity for 30 days.`,
+    confirmLabel: 'Delete release', danger: true, changelog: `Deleted the release ${a.tag} of ${a.name}`, undo: 'Put the release back',
   }),
   git_release_restore: (a) => ({
     title: `Put back the release ${a.tag}?`, body: `It comes back to ${a.name} with its files.`, confirmLabel: 'Put back',
     changelog: `Put back the release ${a.tag} of ${a.name}`, undo: 'Delete it again',
   }),
   git_release_file_delete: (a) => ({
-    title: `Delete ${a.file}?`, body: `It goes from the release ${a.tag}. This can be undone from Activity for 30 days.`,
-    confirmLabel: 'Delete the file', danger: true, changelog: `Deleted ${a.file} from the release ${a.tag} of ${a.name}`, undo: 'Put the file back',
+    title: `Delete ${a.file}?`, body: `From the release ${a.tag}. You can undo this in Activity for 30 days.`,
+    confirmLabel: 'Delete file', danger: true, changelog: `Deleted ${a.file} from the release ${a.tag} of ${a.name}`, undo: 'Put the file back',
   }),
   git_release_file_restore: (a) => ({
     title: `Put back ${a.file}?`, body: `It comes back to the release ${a.tag}.`, confirmLabel: 'Put back',
@@ -101,8 +101,8 @@ const COPY: Record<string, (a: Args) => Copy> = {
     if (a.require) {
       const on = a.require === 'yes';
       return {
-        title: on ? `Only let passed commits onto the default branch of ${a.name}?` : `Let any commit onto the default branch of ${a.name}?`,
-        body: on ? 'A push that moves the default branch to a commit is refused until the builds of that commit have passed. Push it to another branch first. Bringing commits in from GitHub is not held back.' : 'Pushes to the default branch are no longer held back by builds.',
+        title: on ? `Require passing builds in ${a.name}?` : `Stop requiring passing builds in ${a.name}?`,
+        body: on ? "Pushes to the default branch are refused until the commit's builds pass. Push to another branch first. Commits brought in from GitHub are still allowed." : 'The default branch then takes any commit.',
         confirmLabel: 'Save',
         changelog: `For ${a.name}: the default branch ${on ? 'only takes commits that passed' : 'takes any commit'}`,
         undo: 'Put the old setting back',
@@ -110,15 +110,15 @@ const COPY: Record<string, (a: Args) => Copy> = {
     }
     const when = [a.on_push === 'yes' ? 'on push' : '', a.on_schedule === 'yes' ? 'at the times its pipelines list' : ''].filter(Boolean).join(' and ');
     const wake = a.wake === 'yes' ? ', waking the server if it sleeps' : '';
-    const tags = a.tag_from ? ` A push that changes the version in ${a.tag_from} on the default branch tags that commit v<version>.` : '';
+    const tags = a.tag_from ? ` A new version in ${a.tag_from} on the default branch tags that commit v<version>.` : '';
     if (!when && tags) {
       return { title: `Tag releases of ${a.name} from ${a.tag_from}?`, body: tags.trim() + ' No builds start by themselves.', confirmLabel: 'Save', changelog: `For ${a.name}: no builds by themselves; tag a release when a push changes the version in ${a.tag_from}`, undo: 'Put it back' };
     }
     return {
       title: when ? `Build ${a.name} ${when}?` : `Stop building ${a.name} by itself?`,
       body: when
-        ? `Builds start ${when}, without asking again. They wait until the server is awake${a.wake === 'yes' ? ', and wake it if it sleeps' : ''}. These builds never get secrets.${tags}`
-        : 'Builds start only when you press Run build.',
+        ? `Builds start ${when} without asking, ${a.wake === 'yes' ? 'waking the server if needed' : 'once the server is awake'}. They never get secrets.${tags}`
+        : 'You then start every build by hand.',
       confirmLabel: 'Save',
       changelog: when ? `Run builds of ${a.name} ${when}${wake || ', once the server is awake'}${a.tag_from ? `; tag a release when a push changes the version in ${a.tag_from}` : ''}` : `Stopped running builds of ${a.name} by themselves`,
       undo: 'Put the old setting back',
@@ -128,7 +128,7 @@ const COPY: Record<string, (a: Args) => Copy> = {
     const how = { merge: 'with a merge commit', squash: 'as one squashed commit', forward: 'by moving the branch forward' }[a.method] ?? '';
     return {
       title: `Merge pull request #${a.number} ${how}?`,
-      body: 'The branch it goes into moves now, and whatever a push to that branch starts is started: builds, a release tag, the copy to GitHub.',
+      body: 'This also starts what a push would: builds, a release tag and the copy to GitHub.',
       confirmLabel: 'Merge', changelog: `Merged pull request ${a.number} of ${a.name} ${how}`,
       undo: 'Put the branch back, while nothing has been pushed on top or copied to GitHub',
     };
@@ -137,33 +137,33 @@ const COPY: Record<string, (a: Args) => Copy> = {
     const how = mergeHow(a.method);
     return {
       title: `Merge pull request #${a.number} once its builds pass?`,
-      body: `What the merge would put on the branch is made now and built first. If every build passes, the branch moves to exactly that commit, ${how}, without asking again. If one fails, nothing moves. A push to either branch in the meantime starts the builds over.`,
+      body: `The merged result is built first. If every build passes, it merges ${how} without asking again. If one fails, nothing changes. A new push restarts the builds.`,
       confirmLabel: 'Merge when builds pass', changelog: `Set pull request ${a.number} of ${a.name} to merge ${how} once its builds pass`,
       undo: 'Stop waiting. Once it has merged, undo the merge instead',
     };
   },
   git_pull_unwait: (a) => ({
     title: `Stop pull request #${a.number} waiting to merge?`,
-    body: 'It stays open and nothing is merged. Builds that are already running carry on.',
+    body: 'It stays open. Running builds carry on.',
     confirmLabel: 'Stop waiting', changelog: `Stopped pull request ${a.number} of ${a.name} waiting to merge`,
   }),
   git_pull_unmerge: (a) => ({
     title: `Undo the merge of pull request #${a.number}?`,
-    body: 'The branch it went into goes back to where it was, and the pull request is open again. This works only while the merge is still the newest commit there and has not been copied to GitHub.',
-    confirmLabel: 'Undo the merge', changelog: `Undid the merge of pull request ${a.number} of ${a.name}`,
+    body: "The branch goes back and the pull request reopens. Only possible while the merge is the newest commit and isn't on GitHub yet.",
+    confirmLabel: 'Undo merge', changelog: `Undid the merge of pull request ${a.number} of ${a.name}`,
   }),
   git_mirror: (a) => ({
     title: a.url ? `Copy ${a.name} to GitHub?` : `Stop copying ${a.name} to GitHub?`,
     body: a.url
-      ? `The gateway pushes ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. It never overwrites or deletes anything on GitHub: a branch that has moved on there is reported instead.`
-      : 'Nothing more is sent. What GitHub has stays there.',
+      ? `Pushes to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. Nothing on GitHub is overwritten or deleted.`
+      : "What's on GitHub stays there.",
     confirmLabel: 'Save',
     changelog: a.url ? `Copy ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}` : `Stopped copying ${a.name} to GitHub`,
     undo: 'Put the old setting back',
   }),
   git_mirror_default: (a) => ({
     title: 'Change how repositories are copied to GitHub?',
-    body: `Every repository that has a GitHub address and no rule of its own is copied ${ruleWords(a.mode ?? 'off', Number(a.hours))}.`,
+    body: `Repositories with a GitHub address and no rule of their own are copied ${ruleWords(a.mode ?? 'off', Number(a.hours))}.`,
     confirmLabel: 'Save',
     changelog: `Copy repositories to GitHub ${ruleWords(a.mode ?? 'off', Number(a.hours))}, unless a repository says otherwise`,
     undo: 'Put the old setting back',

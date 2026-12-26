@@ -4,7 +4,7 @@
   import Badge from '../components/Badge.svelte';
   import IconTile from '../components/IconTile.svelte';
   import { ChevronRight, CircleCheck, Inbox } from '../icons';
-  import { inWords, needs, openNeed } from '../needs';
+  import { needs, openNeed } from '../needs';
   import { ui } from '../state/ui.svelte';
 
   const list = $derived(needs());
@@ -14,7 +14,7 @@
 </script>
 
 {#if !list.length}
-  <Card><p class="c-note"><span class="ok"><CircleCheck size={18} /></span><span>Nothing is waiting for you.</span></p></Card>
+  <Card><p class="c-note"><span class="ok"><CircleCheck size={18} /></span><span>Nothing needs you.</span></p></Card>
 {:else if brief}
   <button class="brief" onclick={() => (open = true)}>
     <IconTile tone="warn"><Inbox /></IconTile>
@@ -22,7 +22,7 @@
     <ChevronRight size={16} />
   </button>
 {:else}
-  <Card title="Needs you" subtitle="{list.length === 1 ? 'One thing is' : `${inWords(list.length)} things are`} waiting for a decision. Nothing changes until you choose.">
+  <Card title="Needs you" subtitle="Nothing changes until you choose.">
     {#snippet actions()}<Badge tone="warn">{list.length}</Badge>{/snippet}
     <ul class="c-list">
       {#each list as n (n.id)}

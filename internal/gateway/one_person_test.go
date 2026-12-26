@@ -100,7 +100,7 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := b.want(b.do("GET", "/signin/next", "", nil).Body.String(), "Set up codes")
+	page := b.want(b.do("GET", "/signin/next", "", nil).Body.String(), "Set up sign-in codes")
 	secret := strings.ReplaceAll(secretRe.FindStringSubmatch(page)[1], " ", "")
 	b.post("/signin/next", "code", codeNow(t, secret, 0))
 	if _, got := b.post("/signin/next", "saved", "1"); got != "signed in" {

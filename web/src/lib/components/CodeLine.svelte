@@ -11,7 +11,7 @@
       done = true;
       setTimeout(() => (done = false), 1500);
     } catch {
-      toast("Couldn't copy: select it instead", 'warn');
+      toast("Couldn't copy. Select the text instead", 'warn');
     }
   }
 </script>

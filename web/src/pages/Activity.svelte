@@ -44,13 +44,13 @@
 </script>
 
 <div class="c-page">
-  <PageHead title="Everything that changed" lede="Each change to {mode.server}, who made it and when. Where a change can be reversed, the undo is right beside it." />
+  <PageHead title="Activity" lede="Every change, who made it and when." />
 
   <div class="c-between">
-    <Segmented label="Which changes" bind:value={show} options={[{ value: 'all', label: 'Everything' }, { value: 'you', label: 'Changes you made' }, { value: 'self', label: 'Everyone and everything else' }, { value: 'undo', label: 'Can be undone' }]} />
+    <Segmented label="Which changes" bind:value={show} options={[{ value: 'all', label: 'All' }, { value: 'you', label: 'Yours' }, { value: 'self', label: 'Others' }, { value: 'undo', label: 'Can undo' }]} />
     <div class="c-row">
       <input class="c-input" type="search" bind:value={find} placeholder="Find a change" aria-label="Find a change" />
-      <Button variant="ghost" disabled={!hits.length} onclick={download}>{#snippet icon()}<Download />{/snippet}Download as a file</Button>
+      <Button variant="ghost" disabled={!hits.length} onclick={download}>{#snippet icon()}<Download />{/snippet}Download</Button>
     </div>
   </div>
 
@@ -62,9 +62,9 @@
   {:else}
     <Card><p class="muted">{all.length ? 'No change matches.' : 'Nothing has changed yet.'}</p></Card>
   {/each}
-  {#if groups.length > days}<div><Button onclick={() => (days += 30)}>Show earlier days</Button></div>{/if}
+  {#if groups.length > days}<div><Button onclick={() => (days += 30)}>Show earlier</Button></div>{/if}
 
-  <p class="c-note"><Lock />Kept in the panel's log on {mode.gateway}. An entry is never edited or removed here, and an undo is written as a new entry.{all.length >= MAX ? ` This page shows the newest ${MAX}.` : ''}</p>
+  <p class="c-note"><Lock />{all.length >= MAX ? `The newest ${MAX} are shown. ` : ''}Entries can't be edited or removed. An undo is a new entry.</p>
 </div>
 
 <style>

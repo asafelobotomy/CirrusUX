@@ -24,26 +24,26 @@
   const running = $derived(!!run?.running);
   const title = $derived(
     running ? 'Backing up now' : run && !run.ok ? 'The last backup failed' : !newest ? (run?.ok ? 'The last backup worked' : 'No backups yet')
-      : stale ? 'The newest backup is getting old' : 'Backups are up to date',
+      : stale ? 'The last backup is old' : 'Backups are up to date',
   );
   const bad = $derived(!running && ((run && !run.ok) || stale));
   let left = $state(false);
 </script>
 
 <div class="c-page">
-  <PageHead {title} lede="A full copy of {mode.server}'s system{next ? `, next ${fmtDayTime(next)}` : ''}{newest?.encrypted ? ', encrypted before it is written' : ''}. Your media isn't in it.">
-    {#snippet actions()}<Button variant="primary" disabled={power.state !== 'awake' || running || !agentCan('backup_run')} title={needsAgent('backup_run') ?? (power.state === 'awake' ? undefined : `${mode.server} has to be awake`)} onclick={() => confirmBackup()}>{#snippet icon()}<Play />{/snippet}Back up now…</Button>{/snippet}
+  <PageHead {title} lede="{mode.server}'s system, without your media." info="A full copy of the system{newest?.encrypted ? ', encrypted before it is written' : ''}. Films, music and other media are left out.">
+    {#snippet actions()}<Button variant="primary" disabled={power.state !== 'awake' || running || !agentCan('backup_run')} title={needsAgent('backup_run') ?? (power.state === 'awake' ? undefined : `Wake ${mode.server} first`)} onclick={() => confirmBackup()}>{#snippet icon()}<Play />{/snippet}Back up now…</Button>{/snippet}
   </PageHead>
 
   <Card tone={bad ? 'bad' : undefined}>
     <div class="last">
       <span class:spin={running}><IconTile tone={running ? 'info' : !run && !newest ? 'neutral' : bad ? 'bad' : 'ok'} size={52}>{#if running}<Loader />{:else if bad}<TriangleAlert />{:else if run?.ok || newest}<CircleCheck />{:else}<Archive />{/if}</IconTile></span>
       <div class="c-grow">
-        <p class="c-state">{running ? 'A backup is being written' : run ? (run.ok ? 'The last one worked' : 'The last one failed') : newest ? 'No run in the log' : 'Nothing has run yet'}</p>
-        <p class="muted">{run && !running ? `${fmtAgo(run.end)}${run.sizeGb ? ` · ${fmtGb(run.sizeGb, true)}` : ''}${newest?.encrypted ? ' · encrypted with age' : ''}` : running ? `Started ${fmtAgo(run!.start)}` : newest ? `The newest file is from ${fmtDayTime(newest.at)}.` : 'Press Back up now for the first one.'}</p>
+        <p class="c-state">{running ? 'Running' : run ? (run.ok ? 'Last backup worked' : 'Last backup failed') : newest ? 'No run in the log' : 'None yet'}</p>
+        <p class="muted">{run && !running ? `${fmtAgo(run.end)}${run.sizeGb ? ` · ${fmtGb(run.sizeGb, true)}` : ''}${newest?.encrypted ? ' · encrypted with age' : ''}` : running ? `Started ${fmtAgo(run!.start)}` : newest ? `Newest file: ${fmtDayTime(newest.at)}.` : 'Press Back up now to start.'}</p>
         {#if run && !run.ok && run.summary}<p class="c-bad c-small c-wrap">{run.summary}</p>{/if}
       </div>
-      <div class="next"><h2 class="c-eyebrow">Next</h2><strong>{next ? fmtDayTime(next) : 'Not known'}</strong><span class="c-small muted">{!next ? 'No backup timer was found.' : sleeps() ? `${mode.server} wakes for it, then sleeps again.` : 'It starts by itself.'}</span></div>
+      <div class="next"><h2 class="c-eyebrow">Next</h2><strong>{next ? fmtDayTime(next) : 'Not known'}</strong><span class="c-small muted">{!next ? 'No schedule found.' : sleeps() ? `${mode.server} wakes for it.` : 'Starts by itself.'}</span></div>
     </div>
   </Card>
 
@@ -51,27 +51,27 @@
     <Card tone="warn">
       <div class="c-row">
         <IconTile tone="warn" size={38}><Lock /></IconTile>
-        <div class="c-item"><span>{countWords(open.length, 'backup is', 'backups are')} not encrypted</span><span>{open.length === 1 ? `It was written ${fmtDayTime(open[0].at)}` : `The newest was written ${fmtDayTime(open[0].at)}`}. Anyone who can read the backup disk can read {open.length === 1 ? 'it' : 'them'}. {newest?.encrypted ? 'New ones are encrypted, and old ones go by themselves once enough newer ones are kept.' : 'To encrypt new ones, set BACKUP_AGE_RECIPIENT on the server.'}</span></div>
-        <Button variant="ghost" onclick={() => (left = true)}>Leave it</Button>
+        <div class="c-item"><span>{countWords(open.length, 'backup is', 'backups are')} not encrypted</span><span>Anyone with the backup disk can read {open.length === 1 ? 'it' : 'them'}. {newest?.encrypted ? 'New backups are encrypted. Old ones are removed in time.' : 'To encrypt new ones, set BACKUP_AGE_RECIPIENT on the server.'}</span></div>
+        <Button variant="ghost" onclick={() => (left = true)}>Hide</Button>
       </div>
     </Card>
   {/if}
 
-  <Card title="System backups" subtitle="Newest first. The oldest go by themselves once there are more than BACKUP_KEEP.">
+  <Card title="System backups" info="The oldest are deleted once there are more than BACKUP_KEEP (host.env).">
     {#if files.length}
       <div class="c-scroll"><table class="c-table">
-        <thead><tr><th scope="col">Archive</th><th scope="col">Written</th><th scope="col">Size</th><th scope="col">Protection</th></tr></thead>
+        <thead><tr><th scope="col">File</th><th scope="col">Date</th><th scope="col">Size</th><th scope="col">Protection</th></tr></thead>
         <tbody>{#each files as f (f.file)}
           <tr><th scope="row"><code class="c-wrap">{f.file}</code></th><td class="nw">{fmtDayTime(f.at)}</td><td class="mono nw">{fmtGb(f.sizeGb, true)}</td>
             <td>{#if f.encrypted}<Badge tone="ok">{#snippet icon()}<Lock size={12} />{/snippet}Encrypted</Badge>{:else}<Badge tone="warn">{#snippet icon()}<TriangleAlert size={12} />{/snippet}Not encrypted</Badge>{/if}</td></tr>
         {/each}</tbody>
       </table></div>
-    {:else}<p class="muted">No archives yet.</p>{/if}
+    {:else}<p class="muted">No backups yet.</p>{/if}
   </Card>
 
-  <Card title="Getting files back" subtitle="Restoring happens on another machine. The key that opens a backup is never put on the server.">
-    <p class="c-small muted">On a machine that holds the age identity file:</p>
-    <CodeLine text="age -d -i identity.txt {newest?.encrypted ? newest.file : 'FILE.tar.zst.age'} | tar --zstd -xf - -C /restore/here" label="Copy the command" wrap />
+  <Card title="Restore files" subtitle="Run this on the machine that has your key." info="The key that opens a backup (the age identity file) is never put on the server, so restoring happens on another machine.">
+    
+    <CodeLine text="age -d -i identity.txt {newest?.encrypted ? newest.file : 'FILE.tar.zst.age'} | tar --zstd -xf - -C /restore/here" label="Copy command" wrap />
   </Card>
 </div>
 

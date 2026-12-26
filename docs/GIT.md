@@ -169,7 +169,7 @@ repository's **Releases** tab. A build can make one
   release before.
 - **A draft** is seen only by those who may change the repository. It makes
   no tag until you publish it, and then at the commit it was made at.
-- **A pre-release** is for trying out: it is never the *latest* one. A
+- **Pre-release** is for trying out: it is never the *latest* one. A
   tag such as `v1.2.0-rc.1` starts as one. The latest is the highest
   version among the others, or the newest where the tags aren't versions.
 - **Add files** takes any file, up to 2 GB each and 200 a release. A file
@@ -214,8 +214,7 @@ isn't shown as undone. With one person on the panel it is a checkpoint
 rather than a review by others: the place to look a branch over before it
 lands.
 
-Open one on the repository's **Pull requests** tab, or with **Open a
-pull request** beside a branch on the Branches tab. Pick the branch to
+Open one on the repository's **Pull requests** tab, or with **Pull request** beside a branch on the Branches tab. Pick the branch to
 bring and the branch it goes into, which is the default branch unless you
 pick another. The page compares the two straight away, and a branch with
 nothing the other lacks can't be opened. The description takes Markdown.
@@ -225,7 +224,7 @@ After that the pull request follows its branch:
 - **Push more commits** and it shows them. A rewritten branch
   (`git push --force`) shows its new history, and History says so.
 - **Merge it** from its page, or on your computer: see below.
-- **Delete the branch**, or the one it was to go into, and it is closed.
+- **Delete branch**, or the one it was to go into, and it is closed.
   Restore the branch (Activity, for 30 days) and it can be reopened.
 - **Close** it without merging, and **Reopen** it, with the buttons on its
   page. Closing deletes nothing.
@@ -265,7 +264,7 @@ can be settled in the panel itself.
 pull request. It works only while the merge is still that branch's newest
 commit and hasn't been copied to GitHub; after that, revert it with a new
 commit (`CG-717`). The pull request's own branch is kept after a merge,
-with a **Delete the branch** button on the page.
+with a **Delete branch** button on the page.
 
 You can still merge on your computer and push: a pull request is marked
 merged by itself once the branch it goes into holds its commits, however
@@ -303,7 +302,7 @@ lands at once.
 It needs builds on this server and a pipeline that builds the branch the
 pull request goes into (`CG-719` otherwise).
 
-With [Tests before the default branch](BUILDS.md#only-tested-commits-on-the-default-branch)
+With [Require passing builds](BUILDS.md#only-tested-commits-on-the-default-branch)
 on, a pull request into the default branch can't be merged with plain
 **Merge…** (`CG-718`), since that would put an unbuilt commit there: the
 page offers only **Merge when builds pass…**. Without that setting, plain
@@ -404,7 +403,7 @@ what is kept here. It is off until you set three things, each confirmed
 and written to Activity:
 
 1. **A GitHub token**, on any repository's **Settings** tab under
-   **Copies to GitHub, for every repository**. A fine-grained token with
+   **Copies to GitHub**. A fine-grained token with
    read and write access to *Contents* of only the repositories you copy
    is enough. It is typed once, kept on the gateway in a file only its
    user can read, never shown again, and sent only to `github.com`.
@@ -414,16 +413,16 @@ and written to Activity:
 3. **When to copy**, for the repository or for every repository that has
    no rule of its own:
 
-   - **Never by itself.** Only when you press **Copy now**.
-   - **Every so many hours** (1 to 720): what has changed since the last
+   - **Never.** Only when you press **Copy now**.
+   - **Every few hours, if builds passed** (1 to 720): what has changed since the last
      copy and passed its builds.
-   - **When changes are detected, once all builds pass**: a branch goes
+   - **On every change, once builds pass**: a branch goes
      as soon as none of its builds is waiting or running and the newest
      build under each pipeline passed. A commit nothing built counts as
      passed. A tag goes by the builds of the commit it names on its
      branches, not by the builds the tag itself started: those are
      usually the release, which needs the tag on GitHub.
-   - **When changes are detected, whatever the builds say.**
+   - **On every change, even if builds fail.**
 
 The gateway looks once a minute. Each branch and tag is judged by itself,
 so a failing branch stays here while the others go.

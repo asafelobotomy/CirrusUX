@@ -51,16 +51,16 @@
     ask({
       title: closing ? `Close pull request #${p.number} without merging?` : `Reopen pull request #${p.number}?`,
       body: closing
-        ? `Nothing is merged and nothing is deleted: the branch ${p.head} stays as it is, and the pull request can be reopened.`
-        : `It goes back to open and follows ${p.head} again.`,
+        ? `Nothing is merged or deleted. You can reopen it.`
+        : `It follows ${p.head} again.`,
       command: `${closing ? 'close' : 'reopen'}_pull_request repo=${repo.name} number=${p.number}`,
-      confirmLabel: closing ? 'Close it' : 'Reopen',
+      confirmLabel: closing ? 'Close' : 'Reopen',
       changelog: `${closing ? 'Closed' : 'Reopened'} pull request ${p.number} of ${repo.name}`,
       undo: closing ? 'Reopen it' : 'Close it again',
       run: () => {
         if (!mode.live) return toast(`${closing ? 'Closed' : 'Reopened'} (demo: nothing changed)`, 'info');
         changePull(repo.name, number, { state }).then(
-          (v) => ((p = v), reload(), toast(`${closing ? 'Closed' : 'Reopened'} pull request #${v.number}. Written down in Activity.`, 'ok')),
+          (v) => ((p = v), reload(), toast(`${closing ? 'Closed' : 'Reopened'} pull request #${v.number}. Saved in Activity.`, 'ok')),
           (e: Error) => toast(e.message, 'warn'),
         );
       },
@@ -70,7 +70,7 @@
 
 {#if error}
   <p class="c-warn"><CodeText text={error} /></p>
-  <div><Button onclick={() => (location.hash = gitHref({ repo: repo.name, tab: 'pulls' }))}>Back to the pull requests</Button></div>
+  <div><Button onclick={() => (location.hash = gitHref({ repo: repo.name, tab: 'pulls' }))}>All pull requests</Button></div>
 {:else if !p}
   <p class="muted">Loading…</p>
 {:else}
@@ -109,19 +109,19 @@
   {:else if view === 'changes'}
     <FileDiffs files={p.changes.files} truncated={p.changes.truncated} what="This pull request" />
   {:else}
-    <Card title="What it is for">
+    <Card title="Description">
       {#if p.body}<Markdown text={p.body} href={(path) => gitHref({ repo: repo.name, tab: 'files', ref: hasBranch ? p!.head : p!.base, path })} />
       {:else}<p class="muted">No description.{#if mayChange}{' '}<button type="button" class="c-link" onclick={() => (editing = true)}>Add one</button>{/if}</p>{/if}
     </Card>
 
     {#if p.state === 'open'}
-      <Card title="Where it stands">
+      <Card title="Status">
         <div class="c-stack">
           <p>{standing(p.changes, p.base, p.head)}</p>
           {#if headRuns.length}
             <PullBuilds repo={repo.name} runs={headRuns} of="the newest commit" />
           {:else}
-            <p class="muted c-small">No build has run on its newest commit, <code>{p.headSha.slice(0, 8)}</code>.</p>
+            <p class="muted c-small">No build yet for its newest commit, <code>{p.headSha.slice(0, 8)}</code>.</p>
           {/if}
           <MergeBox repo={repo.name} pull={p} {runs} {mayChange} onmerged={reload} />
         </div>
@@ -129,10 +129,10 @@
     {/if}
 
     {#if p.state === 'merged' && mayChange && repo.branches.some((b) => b.name === p!.head && b.commit === p!.headSha) && p.head !== repo.defaultBranch}
-      <Card title="The branch is still here">
+      <Card title="Delete the branch?">
         <div class="c-between">
-          <p class="muted"><code>{p.head}</code> is merged. Deleting it can be undone from Activity for 30 days.</p>
-          <Button onclick={() => confirmGit({ action: 'git_branch_delete', args: { name: repo.name, branch: p!.head } }, reload)}>Delete the branch…</Button>
+          <p class="muted"><code>{p.head}</code> is merged. You can undo this in Activity for 30 days.</p>
+          <Button onclick={() => confirmGit({ action: 'git_branch_delete', args: { name: repo.name, branch: p!.head } }, reload)}>Delete branch…</Button>
         </div>
       </Card>
     {/if}

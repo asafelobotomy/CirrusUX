@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Edit this page: which sections Home shows and in what order, and boards
+  // Edit Home: which sections Home shows and in what order, and boards
   // of widgets for anyone who wants pages of their own.
   import Dialog from '../components/Dialog.svelte';
   import Button from '../components/Button.svelte';
@@ -25,9 +25,9 @@
   }
 </script>
 
-<Dialog bind:open label="Edit this page">
+<Dialog bind:open label="Edit Home">
   <div class="c-stack">
-    <div><h2>Edit this page</h2><p class="muted c-small">Choose what Home shows, and in what order.</p></div>
+    <div><h2>Edit Home</h2><p class="muted c-small">Choose what to show, and in what order.</p></div>
     <ul class="c-list">
       {#each list as s, i (s.id)}
         <li>
@@ -38,7 +38,7 @@
       {/each}
     </ul>
 
-    <div><h3>Boards</h3><p class="muted c-small">Pages of widgets you lay out yourself, next to Home.</p></div>
+    <div><h3>Boards</h3><p class="muted c-small">Extra pages of widgets that you arrange.</p></div>
     {#if boards.list.length}
       <ul class="c-list">
         {#each boards.list as b (b.id)}
@@ -47,13 +47,13 @@
       </ul>
     {/if}
     <form class="c-row" onsubmit={(e) => { e.preventDefault(); make(); }}>
-      <input class="c-input name" bind:value={name} placeholder="Name of a new board" aria-label="Name of a new board" />
+      <input class="c-input name" bind:value={name} placeholder="New board name" aria-label="New board name" />
       <Button type="submit">{#snippet icon()}<Plus />{/snippet}Empty board</Button>
       {#each TEMPLATES as t (t.id)}<Button variant="ghost" onclick={() => make(t.id)}>{t.name}</Button>{/each}
     </form>
 
     <div class="c-between">
-      <Button variant="ghost" onclick={() => (settings.home = { order: [], hidden: [] })}>Back to how it came</Button>
+      <Button variant="ghost" onclick={() => (settings.home = { order: [], hidden: [] })}>Reset</Button>
       <Button variant="primary" onclick={() => (open = false)}>Done</Button>
     </div>
   </div>

@@ -9,7 +9,7 @@
   import StatusDot from '../lib/components/StatusDot.svelte';
   import JobList from '../lib/store/JobList.svelte';
   import * as Icons from '../lib/icons';
-  import { can, has, mode } from '../lib/api.svelte';
+  import { can, has } from '../lib/api.svelte';
   import { tilesFor, type AppTile } from '../lib/apps';
   import { sourceLabel } from '../lib/catalogue';
   import { fmtGb } from '../lib/format';
@@ -58,7 +58,7 @@
     return [
       ...(c ? (c.health === 'exited' ? [verb('start', 'Start…', Icons.Play)] : [verb('restart', 'Restart…', Icons.RotateCcw), verb('stop', 'Stop…', Icons.Square)]) : []),
       ...(can('server', 'all') ? [{ label: 'Logs', icon: Icons.ScrollText, run: () => go('logs', t.id) }] : []),
-      ...(cat ? [{ label: 'About this app', icon: Icons.Info, run: () => go('apps', appSub(cat.id, rec.source)) }] : []),
+      ...(cat ? [{ label: 'Details', icon: Icons.Info, run: () => go('apps', appSub(cat.id, rec.source)) }] : []),
       ...(u && next ? [{ label: 'Update…', icon: Icons.RefreshCw, disabled: !awake || !agentCan('app_update'), title: needsAgent('app_update'), run: () => confirmUpdate(next, rec!.tag, u.latest!, u.digest!, false, u.definition ? { source: u.source! } : undefined) }] : []),
       ...(cat ? [{ label: 'Remove…', icon: Icons.Trash2, danger: true, disabled: !awake || !agentCan('app_remove'), title: needsAgent('app_remove'), run: () => confirmRemove(cat) }] : []),
     ];
@@ -66,19 +66,19 @@
 </script>
 
 <div class="c-page">
-  <PageHead {title} lede="Everything installed on {mode.server}, with the containers behind it.{awake || !power.lastSnapshot.getTime() ? '' : ` As it was at ${fmtTime(power.lastSnapshot)}.`}">
-    {#snippet actions()}{#if has('apps') && can('apps', 'all')}<Button variant="primary" onclick={() => go('apps')}>{#snippet icon()}<Icons.Plus />{/snippet}Add an app</Button>{/if}{/snippet}
+  <PageHead {title} lede={awake || !power.lastSnapshot.getTime() ? undefined : `As of ${fmtTime(power.lastSnapshot)}.`}>
+    {#snippet actions()}{#if has('apps') && can('apps', 'all')}<Button variant="primary" onclick={() => go('apps')}>{#snippet icon()}<Icons.Plus />{/snippet}Add app</Button>{/if}{/snippet}
   </PageHead>
 
   {#if jobs}<Card title="Working"><JobList /></Card>{/if}
 
   <div class="c-grid" style:--min="220px">
-    <Card><div class="c-stat"><h2 class="c-eyebrow">Running</h2><strong>{live.containers.filter((c) => c.health !== 'exited').length} of {live.containers.length}</strong><span>{live.containers.some((c) => c.health === 'exited') ? `${countWords(live.containers.filter((c) => c.health === 'exited').length, 'container has', 'containers have')} exited.` : 'Every container is up.'}</span></div></Card>
-    {#if memMb}<Card><div class="c-stat"><h2 class="c-eyebrow">Memory in use</h2><strong>{fmtGb(memMb / 1024, true)}</strong><span>By all containers together.</span></div></Card>{/if}
-    {#if has('apps')}<Card><div class="c-stat"><h2 class="c-eyebrow">Updates</h2><strong>{!store.updates.checked ? 'Not checked' : waiting.length ? `${waiting.length} waiting` : 'Up to date'}</strong><span>{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Nothing is checked unless you ask.'}</span></div></Card>{/if}
+    <Card><div class="c-stat"><h2 class="c-eyebrow">Running</h2><strong>{live.containers.filter((c) => c.health !== 'exited').length} of {live.containers.length}</strong><span>{live.containers.some((c) => c.health === 'exited') ? `${countWords(live.containers.filter((c) => c.health === 'exited').length, 'container has', 'containers have')} exited.` : 'All containers are up.'}</span></div></Card>
+    {#if memMb}<Card><div class="c-stat"><h2 class="c-eyebrow">Memory in use</h2><strong>{fmtGb(memMb / 1024, true)}</strong><span>All containers.</span></div></Card>{/if}
+    {#if has('apps')}<Card><div class="c-stat"><h2 class="c-eyebrow">Updates</h2><strong>{!store.updates.checked ? 'Not checked' : waiting.length ? `${waiting.length} waiting` : 'Up to date'}</strong><span>{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Checked only when you ask.'}</span></div></Card>{/if}
   </div>
 
-  <Card title="Apps" subtitle="Each runs in its own container{store.host ? ` under ${store.host.runtime === 'podman' ? 'Podman' : 'Docker'}` : ''}.">
+  <Card title="Apps" info="Each app runs in its own container{store.host ? ` under ${store.host.runtime === 'podman' ? 'Podman' : 'Docker'}` : ''}.">
     {#snippet actions()}{#if store.installed.length && (can('apps', 'all') || can('server', 'all'))}<Button size="sm" disabled={checking} onclick={check}>{#snippet icon()}<Icons.RefreshCw />{/snippet}{checking ? 'Checking…' : 'Check for updates'}</Button>{/if}{/snippet}
     {#if tiles.length}
       <div class="c-scroll"><table class="c-table" style:--min-table="680px">
@@ -102,11 +102,11 @@
           {/each}
         </tbody>
       </table></div>
-    {:else}<div class="c-empty"><p>Nothing is installed here yet.</p>{#if has('apps')}<a class="c-link" href="#/apps">Look in CirrusStore</a>{/if}</div>{/if}
+    {:else}<div class="c-empty"><p>No apps yet.</p>{#if has('apps')}<a class="c-link" href="#/apps">Open CirrusStore</a>{/if}</div>{/if}
   </Card>
 
   {#if others.length}
-    <Card title="Other containers" subtitle="They have no page of their own to open: helpers of another app, or leftovers CirrusUX did not start. They stay until you decide.">
+    <Card title="Other containers" info="Helpers of another app, or leftovers CirrusUX didn't start. It never removes them by itself.">
       <ul class="c-list">
         {#each others as c (c.id)}
           {@const off = c.health === 'exited'}

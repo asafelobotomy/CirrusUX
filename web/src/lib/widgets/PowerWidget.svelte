@@ -93,10 +93,10 @@
           <div class="bar" role="progressbar" aria-label="Idle time before sleep" aria-valuenow={Math.round(idleFrac * 100)} aria-valuemin={0} aria-valuemax={100}>
             <div style="width: {idleFrac * 100}%"></div>
           </div>
-          <span class="faint small">No activity · sleeps after {live.idle.idleMin} min idle</span>
+          <span class="faint small">Not in use · sleeps after {live.idle.idleMin} min idle</span>
         </div>
       {:else if sleeps() && !live.idle.idleMin}
-        <p class="line"><Coffee size={16} /> Set to never sleep by itself</p>
+        <p class="line"><Coffee size={16} /> Never sleeps by itself</p>
       {/if}
     </div>
     {#if sleeps() && has('stay-awake')}
@@ -108,7 +108,7 @@
         <div class="chips">
           <Button size="sm" disabled={!agentCan('stay_awake')} title={needsAgent('stay_awake')} onclick={() => confirmStayAwake(30)}>30 min</Button>
           <Button size="sm" disabled={!agentCan('stay_awake')} title={needsAgent('stay_awake')} onclick={() => confirmStayAwake(120)}>2 h</Button>
-          <Button size="sm" disabled={!agentCan('stay_awake')} title={needsAgent('stay_awake')} onclick={() => confirmStayAwake('forever')}>Until I say</Button>
+          <Button size="sm" disabled={!agentCan('stay_awake')} title={needsAgent('stay_awake')} onclick={() => confirmStayAwake('forever')}>Until I allow sleep</Button>
         </div>
       {/if}
     </div>
@@ -116,8 +116,8 @@
   {:else if power.state === 'asleep'}
     <div class="status">
       <p class="muted">
-        {#if reported}Showing data from {fmtTime(power.lastSnapshot)}. Opening an app or a live view needs the server awake.
-        {:else}No report from {mode.server} yet. Once its agent sends one, its apps, containers and backups show here.{/if}
+        {#if reported}Showing data from {fmtTime(power.lastSnapshot)}.
+        {:else}No report from {mode.server} yet.{/if}
       </p>
     </div>
     {#if mode.wake}
@@ -125,7 +125,7 @@
         <Button variant="primary" size="lg" class="wake" onclick={() => confirmWake()}>{#snippet icon()}<Power />{/snippet}Wake {mode.server}</Button>
       </div>
     {:else}
-      <p class="faint small">No wake method is set up on the gateway (CIRRUS_WAKE).</p>
+      <p class="faint small">Waking isn't set up on the gateway (CIRRUS_WAKE).</p>
     {/if}
   {:else if power.state === 'unreachable'}
     <div class="status">
@@ -145,7 +145,7 @@
     </ol>
   {/if}
 
-  {#if next && sleeps()}<p class="next faint small">Next scheduled wake: {next.unit.replace(/\.timer$/, '').replace(/-/g, ' ')}, {fmtDayTime(next.at)}</p>{/if}
+  {#if next && sleeps()}<p class="next faint small">Next wake: {next.unit.replace(/\.timer$/, '').replace(/-/g, ' ')}, {fmtDayTime(next.at)}</p>{/if}
 </div>
 
 <style>

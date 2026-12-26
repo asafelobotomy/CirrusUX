@@ -146,7 +146,7 @@
 </script>
 
 <div class="c-page">
-  <PageHead title="Logs" lede="The most recent lines, fetched when you ask. Select lines to have them explained." />
+  <PageHead title="Logs" lede="Select lines to have them explained." />
   {#if !awake}<NeedsServer what="Logs are" />{:else}
     <div class="two">
       <nav class="src" aria-label="Log source">
@@ -155,7 +155,7 @@
           <ul>{#each g.list as s (s.value)}<li><button class:on={s.value === source} aria-current={s.value === source ? 'true' : undefined} onclick={() => pickSource(s.value)}>{s.label}</button></li>{/each}</ul>
         {/each}
       </nav>
-      <label class="c-field small-src">Show the logs of
+      <label class="c-field small-src">Logs from
         <select class="c-input" value={source} onchange={(e) => pickSource(e.currentTarget.value)}>
           {#each groups as g (g.name)}<optgroup label={g.name}>{#each g.list as s (s.value)}<option value={s.value}>{s.label}</option>{/each}</optgroup>{/each}
         </select>
@@ -179,8 +179,8 @@
           <p class="faint c-small">{lines.length} lines{fetched ? `, fetched ${fmtTime(fetched)}` : ''}{followUntil ? `. Following until ${fmtTime(new Date(followUntil))}` : ''}.</p>
           <div class="ask">
             <Sparkles size={16} />
-            <p>{#if picked.size && mayExplain}<strong>{picked.size} line{picked.size === 1 ? '' : 's'} selected.</strong> Only {picked.size === 1 ? 'this line is' : 'these lines are'} sent, with addresses and paths masked.{:else if mode.live && !mode.assistant.enabled}The assistant isn't set up, so lines can't be explained here.{:else if !mayExplain}The assistant may not read log lines. An owner can allow it by running setup again from Settings.{:else}Select the lines you want explained. Nothing is sent until you ask.{/if}</p>
-            <Button variant="primary" disabled={!picked.size || !mayExplain} onclick={explain}>Ask what they mean</Button>
+            <p>{#if picked.size && mayExplain}<strong>{picked.size} line{picked.size === 1 ? '' : 's'} selected.</strong> Only {picked.size === 1 ? 'this line is' : 'these are'} sent, with addresses and paths masked.{:else if mode.live && !mode.assistant.enabled}To have lines explained, set up the assistant.{:else if !mayExplain}The assistant may not read logs. To allow it, run setup again from Settings.{:else}Select lines to have them explained. Nothing is sent until you ask.{/if}</p>
+            <Button variant="primary" disabled={!picked.size || !mayExplain} onclick={explain}>Explain</Button>
           </div>
         {/if}
       </Card>

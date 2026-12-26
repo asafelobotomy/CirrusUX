@@ -2,12 +2,13 @@
   // How every page opens: its state in one sentence, a line of detail, and
   // the page's main actions.
   import type { Snippet } from 'svelte';
-  let { title, lede, actions, children }: { title: string; lede?: string; actions?: Snippet; children?: Snippet } = $props();
+  import Info from './Info.svelte';
+  let { title, lede, info, actions, children }: { title: string; lede?: string; /** A tip after the title (docs/WORDING.md). */ info?: string; actions?: Snippet; children?: Snippet } = $props();
 </script>
 
 <header class="ph">
   <div class="txt">
-    <h1>{title}</h1>
+    <h1>{title}{#if info}{' '}<Info text={info} about={title} />{/if}</h1>
     {#if children}<p>{@render children()}</p>{:else if lede}<p>{lede}</p>{/if}
   </div>
   {#if actions}<div class="act">{@render actions()}</div>{/if}
