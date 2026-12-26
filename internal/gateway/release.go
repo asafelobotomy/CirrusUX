@@ -69,18 +69,6 @@ type GatewayInstall struct {
 	Job *appjob.Status `json:"job,omitempty"`
 }
 
-// newer reports whether release tag is a newer version than have (a tag
-// or a plain version). A development build is never offered anything.
-func newer(tag, have string) bool {
-	if _, ok := version.ParseNumber(have); !ok {
-		return false
-	}
-	if _, ok := version.ParseNumber(tag); !ok {
-		return false
-	}
-	return !version.AtLeast(have, tag)
-}
-
 // RunReleaseCheck checks once a day while the gateway runs. Off in
 // development, with CIRRUS_UPDATE_CHECK=off, and when setup switched it off.
 func (s *Server) RunReleaseCheck(ctx context.Context) {

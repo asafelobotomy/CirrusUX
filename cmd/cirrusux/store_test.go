@@ -106,3 +106,19 @@ func TestUpdates(t *testing.T) {
 	r.want(r.run("", "updates", "back", "gateway", "--wait"), exitUsage, "", "not for the gateway")
 	r.want(r.run("", "updates", "install"), exitUsage, "", "use it as")
 }
+
+// A server ahead of the last release the panel saw isn't offered that one.
+func TestNoOlderRelease(t *testing.T) {
+	var u allUpdates
+	u.Cirrusux.Latest, u.Cirrusux.Server, u.Cirrusux.Gateway = "v0.15.0", "v0.16.0", "v0.14.0"
+	if got := u.newFor(ofCirrusux); got != "" {
+		t.Errorf("the server is offered %q", got)
+	}
+	if got := u.newFor(ofGateway); got != "v0.15.0" {
+		t.Errorf("the gateway is offered %q", got)
+	}
+	err := (&tool{}).installUpdate(nil, state{}, u, ofCirrusux, false)
+	if err == nil || !strings.Contains(err.Error(), "it has v0.16.0") {
+		t.Errorf("install: %v", err)
+	}
+}

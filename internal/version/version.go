@@ -57,6 +57,18 @@ func ParseNumber(s string) ([3]int, bool) {
 	return out, true
 }
 
+// Newer reports whether release tag is a newer version than have (a tag or
+// a plain version). A development build is never offered anything.
+func Newer(tag, have string) bool {
+	if _, ok := ParseNumber(have); !ok {
+		return false
+	}
+	if _, ok := ParseNumber(tag); !ok {
+		return false
+	}
+	return !AtLeast(have, tag)
+}
+
 // AtLeast reports whether have is the same version as need or newer. A have
 // that isn't a version (a dev build) accepts everything; a need that isn't
 // a version is never met.

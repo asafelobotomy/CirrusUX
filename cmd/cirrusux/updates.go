@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"cirrusux/internal/version"
 )
 
 // Updates: of the apps, the operating system and CirrusUX itself.
@@ -128,6 +130,23 @@ func (c *client) updates(v state) (allUpdates, error) {
 	return u, nil
 }
 
+// has is the CirrusUX version on the server or the gateway's own machine.
+func (u allUpdates) has(machine string) string {
+	if machine == ofGateway {
+		return u.Cirrusux.Gateway
+	}
+	return u.Cirrusux.Server
+}
+
+// newFor is the release that is newer than what a machine has, or "": a
+// server can be ahead of the last release the panel saw.
+func (u allUpdates) newFor(machine string) string {
+	if version.Newer(u.Cirrusux.Latest, u.has(machine)) {
+		return u.Cirrusux.Latest
+	}
+	return ""
+}
+
 func (t *tool) updateList(u allUpdates) error {
 	if t.flags.on("json") {
 		return t.printJSON(u)
@@ -154,9 +173,9 @@ func (t *tool) updateList(u allUpdates) error {
 	default:
 		add(ofSystem, "", "", "")
 	}
-	add(ofCirrusux, u.Cirrusux.Server, u.Cirrusux.Latest, u.Cirrusux.Error)
+	add(ofCirrusux, u.Cirrusux.Server, u.newFor(ofCirrusux), u.Cirrusux.Error)
 	if u.Cirrusux.Gateway != "" {
-		add(ofGateway, u.Cirrusux.Gateway, u.Cirrusux.Latest, "")
+		add(ofGateway, u.Cirrusux.Gateway, u.newFor(ofGateway), "")
 	}
 	t.table([]string{"WHAT", "NOW", "NEW", ""}, rows)
 	return nil
@@ -200,6 +219,9 @@ func (t *tool) installUpdate(c *client, v state, u allUpdates, name string, wait
 	case ofCirrusux, ofGateway:
 		if u.Cirrusux.Latest == "" {
 			return errors.New("no release is known yet. Run cirrusux updates check first")
+		}
+		if have := u.has(name); have != "" && !version.Newer(u.Cirrusux.Latest, have) {
+			return fmt.Errorf("it has %s, and the newest release known is %s", have, u.Cirrusux.Latest)
 		}
 		args := map[string]string{"version": u.Cirrusux.Latest}
 		if name == ofGateway {

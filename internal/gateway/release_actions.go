@@ -13,6 +13,7 @@ import (
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/selfupgrade"
 	"cirrusux/internal/snapshot"
+	"cirrusux/internal/version"
 )
 
 // Upgrading CirrusUX from the panel. self_upgrade and self_rollback go to
@@ -120,7 +121,7 @@ func (s *Server) checkSelf(q ActionReq, snap *snapshot.Snapshot) error {
 	if latest := s.store.Release().Latest; latest == "" || want != latest {
 		return errors.New("that release wasn't offered: check for a new version first")
 	}
-	if !newer(want, inst.Current) {
+	if !version.Newer(want, inst.Current) {
 		return fmt.Errorf("%s already runs %s", where, inst.Current)
 	}
 	return nil

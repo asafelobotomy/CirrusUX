@@ -187,6 +187,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 ### Fixed
 
 - A message sent the moment a chat answer ends is no longer refused with "still being answered".
+- `cirrusux updates` no longer offers a release older than the one a machine
+  has.
+- The gateway's log no longer warns about every build record at each start.
 - Reloading the Terminal page left its session running out of sight for 30
   minutes. After four reloads no terminal could be opened.
 - Text pasted into the terminal could hide codes that make the shell run it
