@@ -47,7 +47,11 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_AUTH` | `tailscale` | `tailscale`: trust `Tailscale-User-Login` from `tailscale serve`. `header`: trust `CIRRUS_AUTH_HEADER` from a reverse proxy that signed the user in |
 | `CIRRUS_AUTH_HEADER` | `Remote-User` | The header a reverse proxy sets (header mode) |
 | `CIRRUS_TRUSTED_PROXIES` | `127.0.0.1,::1` | Addresses or prefixes the identity header is believed from |
-| `CIRRUS_ALLOWED_USERS` | — (required) | Comma-separated logins allowed in |
+| `CIRRUS_ALLOWED_USERS` | — (required unless `CIRRUS_LOCAL_LISTEN` is set) | Comma-separated logins allowed in through Tailscale or the proxy |
+| `CIRRUS_LOCAL_LISTEN` | — (off) | The panel's local address, e.g. `:8443`: HTTPS straight from the local network with a password of its own, no Tailscale or proxy needed (INSTALL.md, "Without Tailscale"). Set the password with `sudo cirrusux-setup panel-passwd`. With it set, `CIRRUS_ALLOWED_USERS` may be empty |
+| `CIRRUS_LOCAL_ALLOW` | private networks | Addresses or prefixes that may open the local address at all: by default loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fe80::/10, fc00::/7. Others get 403 |
+| `CIRRUS_LOCAL_TLS_CERT`, `CIRRUS_LOCAL_TLS_KEY` | — (self-signed) | A certificate and key of your own (PEM) for the local address, read again when they change. Without them the gateway makes a self-signed one in `CIRRUS_DATA_DIR/local-tls/` and logs its fingerprint |
+| `CIRRUS_LOCAL_USER` | `local` | The name people signed in on the local address get in the audit log |
 | `CIRRUS_HOSTS` | — | Names the panel answers on, besides addresses, short names (`homeserver`), `*.ts.net`, this machine's name and `CIRRUS_GIT_URL`'s host. A name starting with `.` takes every name under it. Other names get 421, which stops a web page that points its own name at 127.0.0.1 (DNS rebinding) from using the panel. Header mode: list your reverse proxy's name here; until you do, any name is answered and the gateway warns at start |
 | `CIRRUS_WAKE` | `none` (`command` if a command is set) | Split only: `wol`, `command` or `none` |
 | `CIRRUS_WAKE_MAC` | — (the agent reports it) | `wol`, optional: the server's MAC address. Without it the gateway uses the one the agent last reported; set it only to override that, or if the agent hasn't reported yet |
@@ -186,6 +190,8 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `CIRRUS_SERVER_NAME`, `CIRRUS_ALLOWED_USERS` | — | cirrusux: written into a new gateway.env |
 | `CIRRUS_RELEASE` | this copy | cirrusux: folder holding `bin/` and `deploy/`. Leave it out with a release from `install.sh`, so `upgrade` and `rollback` take effect |
 | `CIRRUS_TAILSCALE_SERVE` | `no` | cirrusux: `yes` publishes the panel on the tailnet with `tailscale serve --https=443` (single and gateway roles) |
+| `CIRRUS_LOCAL` | `no` | cirrusux: `yes` opens the panel straight from the local network with its own password: adds `CIRRUS_LOCAL_LISTEN` to gateway.env once. Then `sudo cirrusux-setup panel-passwd` sets the password |
+| `CIRRUS_LOCAL_PORT` | `8443` | cirrusux: the local address's port (1024 to 65535) |
 | `CIRRUS_PAIR_URL` | `https://<this machine's Tailscale name>/agent/snapshot` | `pair`: the address the server's agent reports to |
 | `CIRRUS_INIT` | `systemd` when it's running, else `runit` | `runit`: a gateway machine without systemd; only base, cirrusux (`CIRRUS_ROLE=gateway`) and network run (see INSTALL.md) |
 | `FIREWALL_ALLOW` | — | firewall: networks allowed in (IPv4 and IPv6) |

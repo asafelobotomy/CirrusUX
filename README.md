@@ -5,7 +5,7 @@ an app store, accounts and SSH keys, file transfer, network settings, a
 terminal in the browser, Git hosting with builds, and an assistant. It runs on the server itself, or beside a server that
 sleeps to save power, answering from the last report while it does.
 
-To install, on a Debian or Ubuntu server with Tailscale:
+To install, on a Debian or Ubuntu server (Tailscale is optional: the panel can also be opened straight from your local network with a password of its own):
 
 ```bash
 curl -fsSLO https://github.com/asafelobotomy/CirrusUX/releases/latest/download/install.sh

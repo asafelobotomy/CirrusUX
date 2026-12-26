@@ -7,6 +7,19 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- The panel can be opened straight from the local network, without
+  Tailscale or a reverse proxy: `CIRRUS_LOCAL=yes` in host.env (or the
+  new question in `cirrusux-setup init`) serves it over HTTPS on port 8443
+  with a password of its own, set with `sudo cirrusux-setup panel-passwd`.
+  Only private networks may connect by default (`CIRRUS_LOCAL_ALLOW`), the
+  password is kept as a PBKDF2 hash, wrong passwords make the device wait,
+  and a new password signs everyone out. The gateway makes a self-signed
+  certificate and logs its fingerprint unless you give it your own
+  (`CIRRUS_LOCAL_TLS_CERT`, `_KEY`). Accounts has a Sign out button there
+  (docs/INSTALL.md, "Sign-in").
+
 ## [0.12.0] - 2026-12-26
 
 ### Added

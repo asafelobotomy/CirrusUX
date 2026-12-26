@@ -24,9 +24,10 @@ fetches actions over its own outbound connection.
 - **Split setup:** an always-on Linux machine for the gateway, on the same
   LAN as the server if it should wake it with a magic packet, and
   Wake-on-LAN switched on in the server's BIOS.
-- **Sign-in:** [Tailscale](https://tailscale.com) on the gateway machine
-  (the easiest), or a reverse proxy that signs people in (Authelia,
-  Authentik, oauth2-proxy). The panel has no passwords of its own and is
+- **Sign-in:** any of [Tailscale](https://tailscale.com) on the gateway
+  machine, a reverse proxy that signs people in (Authelia, Authentik,
+  oauth2-proxy), or the panel's own local address: HTTPS on your local
+  network with a password of its own, no Tailscale needed. The panel is
   never opened to the internet.
 - **Only to build it from source:** Go (the version in `go.mod`), Node.js
   26 and make, on any machine. The binaries are static, so build once and copy them over;
@@ -55,6 +56,8 @@ you agree. Nothing changes before that.
 
 - **Single setup:** answer `1`. With Tailscale installed and logged in,
   setup publishes the panel on your tailnet (`CIRRUS_TAILSCALE_SERVE=yes`).
+  Say yes to opening the panel straight from your local network (the
+  default without Tailscale) and setup asks for its password at the end.
   Open the address it prints.
 - **Split setup:** answer `3` on the gateway machine and `2` on the server.
   Then connect the two:
@@ -302,7 +305,8 @@ On the server itself (single) or the always-on machine (split).
 
 ## Sign-in
 
-Put a front end before the gateway, which signs people in:
+Put a front end before the gateway, which signs people in, or use the
+gateway's own local address (below):
 
 - **Tailscale** (`CIRRUS_AUTH=tailscale`): with `CIRRUS_TAILSCALE_SERVE=yes`,
   setup does this for you. By hand, set
@@ -323,6 +327,48 @@ Put a front end before the gateway, which signs people in:
 
 Logins not in `CIRRUS_ALLOWED_USERS` get 403. Over HTTPS the browser offers
 to install CirrusUX as an app.
+
+### Without Tailscale: the local address
+
+The gateway can serve the panel itself on your local network, over HTTPS
+and behind a password of its own, so nothing has to be in front of it.
+It works beside Tailscale or a proxy, or on its own.
+
+1. In `/etc/cirrusux/host.env`, set `CIRRUS_LOCAL=yes` (and
+   `CIRRUS_LOCAL_PORT` for a port other than 8443), then
+   `sudo cirrusux-setup apply cirrusux`. That adds
+   `CIRRUS_LOCAL_LISTEN=:8443` to `gateway.env` and restarts the gateway.
+   By hand, add that line yourself. A new gateway.env needs no
+   `CIRRUS_ALLOWED_USERS` then.
+2. Run `sudo cirrusux-setup panel-passwd` and choose a password of at
+   least 12 characters. It prints the address, e.g.
+   `https://192.0.2.10:8443/`.
+3. Open it. The certificate is self-signed, so the browser warns once on
+   each device: accept it only if the SHA-256 fingerprint it shows is the
+   one `panel-passwd` printed (the gateway's log has it too, as
+   `certificate-sha256`).
+
+How it is kept safe:
+
+- Only private addresses may connect (10/8, 172.16/12, 192.168/16,
+  100.64/10, link-local, IPv6 ULA, loopback); others get 403. Set
+  `CIRRUS_LOCAL_ALLOW` to narrow it, e.g. to your own LAN. The firewall
+  module lets in what `FIREWALL_ALLOW` lists, so list your LAN there.
+- Nothing on this address believes an identity header, and the agent's
+  routes aren't on it.
+- The password is kept only as a PBKDF2-SHA256 hash, in
+  `/var/lib/cirrusux-gateway/local-password`. After 5 wrong passwords a
+  device waits, from 30 seconds up to 15 minutes. A new password signs
+  everyone out; a session otherwise lasts 30 days, or 7 unused.
+- To use a certificate of your own (say, from your own CA or an ACME
+  client), set `CIRRUS_LOCAL_TLS_CERT` and `CIRRUS_LOCAL_TLS_KEY`; the
+  gateway reads them again when they change.
+- Don't forward the port on your router: the local address is for your
+  own network. For the panel away from home, use Tailscale.
+
+Sign out from the Accounts page. To turn the local address off, remove
+`CIRRUS_LOCAL_LISTEN` from `gateway.env` (and `CIRRUS_LOCAL` from
+host.env) and restart the gateway.
 
 ## Waking (split setup)
 

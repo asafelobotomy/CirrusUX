@@ -31,6 +31,8 @@ export const mode = $state({
   version: '',
   /** Showing answers the service worker saved, because the gateway is out of reach. */
   offline: false,
+  /** Signed in with the password of the gateway's local address, which can sign out. */
+  local: false,
 });
 
 export class ApiError extends Error {
@@ -43,6 +45,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, headers: requestHeaders(init), credentials: 'same-origin', cache: 'no-store' });
   const off = offlineFromResponse(init.method, res);
   if (off !== null) mode.offline = off;
+  // The local address answers this when the session has ended: sign in again.
+  const signin = res.status === 401 ? res.headers.get('X-Cirrus-Signin') : null;
+  if (signin === '/signin') location.assign(signin);
   if (!res.ok) throw new ApiError(res.status, (await res.text()).trim() || res.statusText);
   return parseBody<T>(await res.text());
 }
@@ -58,6 +63,7 @@ interface Me {
   setup: 'single' | 'split'; tz: string; wake: boolean; wakeVia?: string; assistant: { enabled: boolean; name: string };
   git?: boolean;
   terminal?: boolean;
+  local?: boolean;
 }
 
 /**
@@ -71,11 +77,17 @@ export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: 
     Object.assign(mode, {
       live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost,
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
-      features: [], git: me.git ?? false, terminal: me.terminal ?? false,
+      features: [], git: me.git ?? false, terminal: me.terminal ?? false, local: me.local ?? false,
     });
     return 'live';
   } catch (err) {
     if (!import.meta.env.PROD || gatewayAfterFailure(err) === 'demo') return 'demo';
     return { unreachable: err instanceof ApiError ? `${err.status}: ${err.message}`.slice(0, 200) : 'no answer' };
   }
+}
+
+/** Ends this browser's session on the local address, then shows its sign-in page. */
+export async function signOut(): Promise<void> {
+  await fetch('/signout', { method: 'POST', headers: { 'X-Cirrus-Request': '1' }, credentials: 'same-origin' }).catch(() => undefined);
+  location.assign('/signin');
 }

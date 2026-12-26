@@ -61,7 +61,7 @@ What was tied to one server, and what replaced it:
 | Two machines only: an always-on gateway and a server that sleeps | Two setups. **Single host:** gateway and agent on one machine that doesn't sleep (the common case). **Split:** a sleeping server and an always-on gateway |
 | Scripts at fixed paths in the helper | Helper modules with a defined interface (sleep, backups, security), so the paths come from the module, not the code |
 | Wake through the router and a private script | Wake drivers: a magic packet sent by the gateway on the LAN (default), the router's TR-064, or a custom command |
-| Sign-in only through Tailscale's login header | Sign-in providers (D11): Tailscale, or a trusted header from a reverse proxy (Authelia, Authentik, oauth2-proxy). Built-in accounts are not built |
+| Sign-in only through Tailscale's login header | Sign-in providers (D11): Tailscale, a trusted header from a reverse proxy (Authelia, Authentik, oauth2-proxy), or the local address's own password (`CIRRUS_LOCAL`). Built-in accounts are not built |
 | UK time, LAN + Tailscale only | Defaults from the config: time zone, allowed networks |
 | One assistant provider | An "Assistant" with provider presets: xAI, OpenAI, Anthropic, or a local model through Ollama. The client is OpenAI-compatible |
 | Container names from one old panel and a fixed list of app names | The app store's own records (Phase 5) |
@@ -135,7 +135,7 @@ the config.
 | D8 | How a server moves off another panel | Full reinstall, Debian included; apps start clean; old app folders archived. **Decided** |
 | D9 | Default container runtime for the app store | Podman with Quadlet units (no always-running daemon, containers are systemd units); Docker supported. **Decided** |
 | D10 | Licence | AGPL-3.0-or-later: copyleft that also covers hosted use. **Decided** |
-| D11 | Sign-in providers for v1 of the public release | Tailscale and a reverse proxy's trusted header (`CIRRUS_AUTH=tailscale\|header`). **Decided.** Built-in accounts with passkeys or TOTP: **Not started** |
+| D11 | Sign-in providers for v1 of the public release | Tailscale and a reverse proxy's trusted header (`CIRRUS_AUTH=tailscale\|header`). **Decided.** A single password for the local address, over HTTPS from private networks (`CIRRUS_LOCAL`, December 2026). **Done.** Built-in accounts with passkeys or TOTP: **Not started** |
 | D12 | Config format | Plain `NAME=value` env files, one per part (gateway, agent, helper). **Decided:** Go's standard library has no TOML reader, and systemd reads env files natively |
 
 
