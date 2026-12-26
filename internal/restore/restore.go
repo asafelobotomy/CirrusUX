@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -176,6 +177,12 @@ func Look(ctx context.Context, file, key, appsDir string) (Contents, error) {
 	return c, err
 }
 
+// absent is a folder a backup doesn't hold.
+type absent string
+
+func (a absent) Error() string        { return string(a) + " isn't in that backup" }
+func (a absent) Is(target error) bool { return target == fs.ErrNotExist }
+
 // Folder unpacks one folder of an archive under into, which must exist, and
 // returns where it is now. Owners, modes and links come back as they were.
 func Folder(ctx context.Context, file, key, folder, into string) (string, error) {
@@ -187,7 +194,7 @@ func Folder(ctx context.Context, file, key, folder, into string) (string, error)
 		cmd.Stderr = &said
 		if err := cmd.Run(); err != nil {
 			if strings.Contains(said.String(), "Not found in archive") {
-				return fmt.Errorf("%s isn't in that backup", folder)
+				return absent(folder)
 			}
 			lines := strings.Split(strings.TrimSpace(said.String()), "\n")
 			return fmt.Errorf("unpacking: %v: %s", err, lines[0])

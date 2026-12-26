@@ -175,11 +175,12 @@ export async function applySetup(): Promise<void> {
     return;
   }
   try {
+    // The gateway picks each app's folders (apps_defaults.go).
     const run = await api<SetupRun>('/api/setup/apply', {
       method: 'POST',
       body: JSON.stringify({
         panel: panelChanges(a, v), host: hostChanges(a, v),
-        apps: apps.map((x) => ({ app: x.id, store: x.source || 'built-in', name: x.name, options: JSON.stringify(cleanOptions(x, defaultOptions(x, v.server?.mediaRoots?.[0]))) })),
+        apps: apps.map((x) => ({ app: x.id, store: x.source || 'built-in', name: x.name, options: JSON.stringify({ ...cleanOptions(x, defaultOptions(x)), media: undefined }) })),
       }),
     });
     wizard.view!.run = run;

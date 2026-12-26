@@ -4,6 +4,7 @@
 Description=Jellyfin (CirrusUX app store)
 Wants=network-online.target
 After=network-online.target
+RequiresMountsFor=/srv/cirrusux/apps/jellyfin/config /srv/cirrusux/apps/jellyfin/cache /srv/media/media
 
 [Container]
 ContainerName=jellyfin

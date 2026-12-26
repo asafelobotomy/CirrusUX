@@ -9,6 +9,7 @@
   import JobList from '../lib/store/JobList.svelte';
   import AppPage from '../lib/store/AppPage.svelte';
   import OwnApp from '../lib/store/OwnApp.svelte';
+  import Defaults from '../lib/store/Defaults.svelte';
   import Sources from '../lib/store/Sources.svelte';
   import * as Icons from '../lib/icons';
   import { can, mode } from '../lib/api.svelte';
@@ -72,6 +73,7 @@
         </li>
       {/each}
     </ul>
+    <Defaults />
     <Sources />
   </div>
 {/if}

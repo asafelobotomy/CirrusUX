@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"cirrusux/internal/catalogue"
@@ -114,7 +113,15 @@ type Env struct {
 	// Healthy checks the app's health URL once.
 	Healthy       func(ctx context.Context, url string) error
 	HealthTimeout time.Duration
-	// Chown gives the app's folders to the apps user; nil skips (tests).
+	// Mounted says when path is on a disk that isn't mounted now; nil skips.
+	Mounted func(path string) error
+	// RootOnly says when others than root could change path; nil skips.
+	RootOnly func(path string) error
+	// CanUse reports whether the apps user can read a folder, and write in
+	// it; nil skips.
+	CanUse func(path string, write bool) bool
+	// Chown gives one file or folder to the apps user, never through a
+	// link; nil skips (tests).
 	Chown func(path string, uid, gid int) error
 	// Copy copies a folder with owners and modes; nil uses CopyTree.
 	Copy func(src, dst string) error
@@ -126,11 +133,12 @@ type Env struct {
 // runs it before starting the background job, so a bad request fails at
 // once with a clear error.
 func (e *Env) Check(r Request) (catalogue.App, error) {
-	app, _, err := e.check(r)
+	app, _, err := e.check(r, false)
 	return app, err
 }
 
-func (e *Env) check(r Request) (catalogue.App, origin, error) {
+// check is Check, and again inside the job (inJob).
+func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 	app, o, err := e.resolve(r)
 	if err != nil {
 		return app, o, err
@@ -150,12 +158,8 @@ func (e *Env) check(r Request) (catalogue.App, origin, error) {
 				return app, o, fmt.Errorf("port %d/%s is already in use on the server", pm.Host, pm.Protocol)
 			}
 		}
-		for _, m := range p.Mounts {
-			if m.ReadOnly || !strings.HasPrefix(m.Host, e.Host.AppsDir+"/") {
-				if fi, err := os.Stat(m.Host); err != nil || !fi.IsDir() {
-					return app, o, fmt.Errorf("the folder %s doesn't exist on the server", m.Host)
-				}
-			}
+		if err := e.checkMedia(p, catalogue.Plan{}, inJob); err != nil {
+			return app, o, err
 		}
 	case "remove", "update", "configure":
 		if !installed {
@@ -172,7 +176,7 @@ func (e *Env) check(r Request) (catalogue.App, origin, error) {
 			return app, o, err
 		}
 		if r.Action == "configure" {
-			return app, o, e.checkConfigure(app, rec, r.Options)
+			return app, o, e.checkConfigure(app, rec, r.Options, inJob)
 		}
 		if r.Definition != nil {
 			// The definition's own pin, or the installed one when that is
@@ -196,7 +200,11 @@ func (e *Env) check(r Request) (catalogue.App, origin, error) {
 				return app, o, fmt.Errorf("%s is already at %s", app.Name, r.Tag)
 			}
 		}
-		if _, _, err := e.updatePlans(app, rec, r.Tag, r.Digest, r.Options, true); err != nil {
+		oldPlan, newPlan, err := e.updatePlans(app, rec, r.Tag, r.Digest, r.Options, false)
+		if err == nil {
+			err = e.newNeeds(oldPlan, newPlan, inJob)
+		}
+		if err != nil {
 			return app, o, err
 		}
 	}
@@ -212,7 +220,7 @@ func (e *Env) Run(ctx context.Context, r Request) error {
 			defer unlock()
 		}
 	}
-	app, o, err := e.check(r)
+	app, o, err := e.check(r, true)
 	st := Status{Job: r.Job, Action: r.Action, App: r.App, Name: app.Name, State: "running", Started: e.Now()}
 	if err != nil {
 		return e.finish(&st, err)
@@ -255,7 +263,10 @@ func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o cata
 	appDir := filepath.Join(e.Host.AppsDir, app.ID)
 
 	e.step(st, "Creating the app's folders", "")
-	if err := e.ownFolders(p, appDir); err != nil {
+	if err := e.ownFolders(p); err != nil {
+		return err
+	}
+	if err := e.makeMedia(st, p); err != nil {
 		return err
 	}
 
@@ -318,5 +329,5 @@ func (e *Env) installed(id string) bool {
 }
 
 func emptyOptions(o catalogue.Options) bool {
-	return len(o.Ports) == 0 && len(o.Media) == 0 && len(o.Env) == 0 && len(o.Devices) == 0
+	return len(o.Ports) == 0 && len(o.Media) == 0 && len(o.Env) == 0 && len(o.Devices) == 0 && len(o.Places) == 0
 }

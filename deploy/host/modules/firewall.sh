@@ -64,6 +64,9 @@ EOF
 		printf '\t\tiifname "tailscale0" accept\n'
 		printf '\t\tudp dport 41641 accept comment "Tailscale direct connections"\n'
 	fi
+	# Podman answers the names of apps on a network of their own from this
+	# machine; Docker does so inside the container.
+	printf '\t\tiifname "podman*" meta l4proto { tcp, udp } th dport 53 accept comment "names, for containers"\n'
 	[ ${#v4[@]} -eq 0 ] || printf '\t\tip saddr @allowed4 accept\n'
 	[ ${#v6[@]} -eq 0 ] || printf '\t\tip6 saddr @allowed6 accept\n'
 	[ -z "$ports" ] || printf '\t\ttcp dport { %s } accept comment "public"\n' "$ports"

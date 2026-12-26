@@ -22,7 +22,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	if err != nil {
 		return err
 	}
-	oldPlan, newPlan, err := e.updatePlans(app, rec, tag, digest, more, false)
+	oldPlan, newPlan, err := e.updatePlans(app, rec, tag, digest, more, true)
 	if err != nil {
 		return err
 	}
@@ -35,18 +35,10 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	}
 
 	// Settings and data are copied aside first; the cache isn't worth it.
-	backup := filepath.Join(e.ArchiveDir, fmt.Sprintf("%s-before-%s-%s", app.ID, rec.Tag, e.Now().Format("20060102-150405")))
-	var names, dirs []string
-	for _, v := range current.AllVolumes() {
-		src := filepath.Join(appDir, v.Name)
-		if v.Kind != catalogue.KindConfig && v.Kind != catalogue.KindData {
-			continue
-		}
-		if _, err := os.Stat(src); err == nil {
-			names, dirs = append(names, v.Name), append(dirs, src)
-		}
-	}
-	if err := e.roomFor(dirs, e.ArchiveDir); err != nil {
+	stamp := fmt.Sprintf("%s-before-%s-%s", app.ID, rec.Tag, e.Now().Format("20060102-150405"))
+	backup := filepath.Join(e.ArchiveDir, stamp)
+	kept := e.keeps(current, rec.Options, stamp)
+	if err := e.roomForAll(kept); err != nil {
 		return err
 	}
 
@@ -57,10 +49,10 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	if err := e.Runtime.Stop(ctx, app.ID, appDir); err != nil {
 		return fmt.Errorf("stop: %w", err)
 	}
-	for _, name := range names {
-		err := os.MkdirAll(backup, 0o750)
+	for _, k := range kept {
+		err := os.MkdirAll(filepath.Dir(k.dst), 0o750)
 		if err == nil {
-			err = e.copy(filepath.Join(appDir, name), filepath.Join(backup, name))
+			err = e.copy(k.src, k.dst)
 		}
 		if err != nil {
 			if rerr := e.Runtime.Up(back, oldPlan, appDir); rerr != nil {
@@ -71,7 +63,13 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	}
 
 	e.step(st, fmt.Sprintf("Starting %s %s", app.Name, tag), "")
-	if err = e.ownFolders(newPlan, appDir); err == nil {
+	if err = e.ownFolders(newPlan); err == nil {
+		err = e.makeMedia(st, newPlan)
+	}
+	if err == nil {
+		err = e.adopt(newPlan)
+	}
+	if err == nil {
 		err = e.Runtime.Up(ctx, newPlan, appDir)
 	}
 	if err == nil {
@@ -85,20 +83,19 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 		// The version that didn't work may still be running and writing.
 		_ = e.Runtime.Stop(back, app.ID, appDir)
 		var restoreErrs []string
-		for _, name := range names {
-			dst := filepath.Join(appDir, name)
-			rerr := os.RemoveAll(dst)
+		for _, k := range kept {
+			rerr := os.RemoveAll(k.src)
 			if rerr == nil {
-				rerr = e.copy(filepath.Join(backup, name), dst)
+				rerr = e.copy(k.dst, k.src)
 			}
 			if rerr != nil {
-				restoreErrs = append(restoreErrs, name+": "+rerr.Error())
+				restoreErrs = append(restoreErrs, k.name+": "+rerr.Error()+", whole in "+k.dst)
 			}
 		}
 		if len(restoreErrs) > 0 {
 			// Don't start the old version on half its data: say where it is.
-			return fmt.Errorf("update failed (%v), and putting %s's folders back failed too (%s); they're whole in %s",
-				err, app.Name, strings.Join(restoreErrs, "; "), backup)
+			return fmt.Errorf("update failed (%v), and putting %s's folders back failed too (%s)",
+				err, app.Name, strings.Join(restoreErrs, "; "))
 		}
 		if rerr := e.Runtime.Up(back, oldPlan, appDir); rerr != nil {
 			return fmt.Errorf("update failed (%v), and so did going back: %v; the backup is in %s", err, rerr, backup)
@@ -137,6 +134,9 @@ func optionsOf(p catalogue.Plan, recorded, more catalogue.Options) catalogue.Opt
 	}
 	if len(o.Devices) == 0 {
 		o.Devices = nil
+	}
+	if len(o.Places) == 0 {
+		o.Places = nil
 	}
 	return o
 }

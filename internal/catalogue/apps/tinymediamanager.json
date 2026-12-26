@@ -58,5 +58,5 @@
     "path": "/"
   },
   "minMemoryMB": 1024,
-  "notes": "It runs as a desktop in the browser, with no password of its own: keep it to your LAN and tailnet. It renames and writes files in /media as the apps' user (set APPS_MEDIA_UID and APPS_MEDIA_GID to your media's owner). Turn off its update check under Settings → General → Check for updates: CirrusStore updates it."
+  "notes": "It runs as a desktop in the browser, with no password of its own: keep it to your LAN and tailnet. It renames and writes files in /media as the apps' user. Turn off its update check under Settings → General → Check for updates: CirrusStore updates it."
 }

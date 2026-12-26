@@ -54,6 +54,7 @@ type appOptions struct {
 	Media   map[string]string `json:"media,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
 	Devices map[string]bool   `json:"devices,omitempty"`
+	Places  map[string]string `json:"places,omitempty"`
 }
 
 func storeCmd(t *tool, args []string) error {
@@ -157,7 +158,10 @@ func (a storeApp) choices(o appOptions) [][]string {
 	}
 	for _, m := range a.Volumes {
 		if m.Kind == "media" {
-			rows = append(rows, []string{m.Name + "=" + cmp.Or(o.Media[m.Name], "/FOLDER"), m.Label})
+			rows = append(rows, []string{m.Name + "=" + cmp.Or(o.Media[m.Name], "/FOLDER"), m.Label + " (left out: your default)"})
+		}
+		if p := o.Places[m.Name]; p != "" {
+			rows = append(rows, []string{m.Name + "=" + p, "Where its " + m.Kind + " is"})
 		}
 	}
 	for _, e := range a.Env {
@@ -202,7 +206,7 @@ func (t *tool) storeShow(a storeApp, v state) error {
 // options sorts NAME=VALUE into what each names.
 // They are added to o, the ones it has.
 func (a storeApp) options(o appOptions, args []string) (appOptions, error) {
-	o = appOptions{Ports: added(o.Ports), Media: added(o.Media), Env: added(o.Env), Devices: added(o.Devices)}
+	o = appOptions{Ports: added(o.Ports), Media: added(o.Media), Env: added(o.Env), Devices: added(o.Devices), Places: added(o.Places)}
 next:
 	for _, arg := range args {
 		k, v, ok := strings.Cut(arg, "=")
@@ -222,6 +226,10 @@ next:
 		for _, m := range a.Volumes {
 			if m.Name == k && m.Kind == "media" {
 				o.Media[k] = v
+				continue next
+			}
+			if m.Name == k && (m.Kind == "data" || m.Kind == "cache") {
+				o.Places[k] = v
 				continue next
 			}
 		}

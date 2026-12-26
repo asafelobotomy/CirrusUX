@@ -51,10 +51,11 @@ func appEnv(c conf) (*appjob.Env, error) {
 		Runtime: rt, Catalogue: cat, Sources: sources, OwnApps: c.OwnApps, Now: time.Now,
 		Host: catalogue.Host{
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
-			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, BindAddress: c.AppsBind,
+			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind,
 		},
 		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir,
-		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Chown, Free: appjob.DiskFree,
+		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Lchown, Free: appjob.DiskFree,
+		Mounted: diskMounted, RootOnly: rootAlone, CanUse: appsCanUse(uid, gid),
 	}, nil
 }
 
@@ -84,7 +85,7 @@ func appsInfo(c conf) (helperapi.AppsInfo, error) {
 		}
 	}
 	_, sources := storeSources(c)
-	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: groups, Sources: sources, OwnApps: c.OwnApps}, nil
+	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: groups, Sources: sources, OwnApps: c.OwnApps, Places: c.appPlaces()}, nil
 }
 
 // appJob takes the oldest request the agent left, checks it in full, and

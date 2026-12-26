@@ -12,6 +12,10 @@ import (
 func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
 	appDir := filepath.Join(e.Host.AppsDir, app.ID)
 	rec, _ := e.record(app.ID)
+	// A disk that isn't mounted would leave its half behind, unseen.
+	if err := e.placesReady(rec.Options); err != nil {
+		return err
+	}
 	e.step(st, "Stopping "+app.Name, "")
 	if err := e.Runtime.Down(ctx, app.ID, appDir); err != nil {
 		return fmt.Errorf("stop: %w", err)
@@ -21,7 +25,22 @@ func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
 	e.step(st, "Removing its images", "")
 	e.dropImages(ctx, append(images(e.running(rec, app)), e.previousImages(rec)...), nil)
 	e.step(st, "Archiving its folder", "")
-	dest := filepath.Join(e.ArchiveDir, app.ID+"-"+e.Now().Format("20060102-150405"))
+	stamp := app.ID + "-" + e.Now().Format("20060102-150405")
+	dest := filepath.Join(e.ArchiveDir, stamp)
+	also := ""
+	for _, h := range e.homes(app.ID, rec.Options)[1:] {
+		if _, err := os.Stat(h.dir); err != nil {
+			continue
+		}
+		err := os.MkdirAll(h.archive, 0o750)
+		if err == nil {
+			err = os.Rename(h.dir, filepath.Join(h.archive, stamp))
+		}
+		if err != nil {
+			return fmt.Errorf("archive: %w", err)
+		}
+		also += ", and " + filepath.Join(h.archive, stamp)
+	}
 	if err := os.MkdirAll(e.ArchiveDir, 0o750); err != nil {
 		return err
 	}
@@ -36,6 +55,6 @@ func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
 	if b, err := os.ReadFile(recFile); err == nil {
 		_ = os.WriteFile(filepath.Join(dest, "cirrusux-record.json"), b, 0o644)
 	}
-	st.Detail = "archived to " + dest
+	st.Detail = "archived to " + dest + also
 	return os.Remove(recFile)
 }

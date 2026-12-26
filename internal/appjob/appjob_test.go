@@ -149,9 +149,11 @@ func TestInstallFailures(t *testing.T) {
 
 	r := navidrome(media)
 	r.Options.Media["music"] = filepath.Join(media, "missing")
+	e.Host.MediaRoots = []string{filepath.Join(media, "gone"), filepath.Join(media, "missing")}
 	if err := e.Run(context.Background(), r); err == nil || !strings.Contains(err.Error(), "doesn't exist") {
 		t.Errorf("missing media folder: %v", err)
 	}
+	e.Host.MediaRoots = []string{media}
 
 	// Started but never healthy: stopped again, nothing recorded.
 	e.Healthy = func(context.Context, string) error { return errors.New("connection refused") }

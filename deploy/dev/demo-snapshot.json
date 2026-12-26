@@ -280,6 +280,10 @@
     "tz": "Europe/London",
     "uid": 990,
     "gid": 990,
+    "places": [
+      { "path": "/srv/cirrusux/apps", "free": 61203283968, "backedUp": true },
+      { "path": "/mnt/big/cirrusux-apps", "free": 2748779069440 }
+    ],
     "groups": {
       "render": 105,
       "video": 44,

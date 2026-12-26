@@ -4,6 +4,7 @@ import { now } from '../time.svelte';
 import { mode } from '../api.svelte';
 import { refreshSoon } from '../sync.svelte';
 import { BUILT_IN, cleanOptions, newFolders, sourceLabel, type AppOptions, type CatalogueApp } from '../catalogue';
+import { defaults } from './appDefaults.svelte';
 import { definitionOf } from '../store/own';
 import { demoConfigure, demoJob, demoOwn, store, type ArchiveEntry } from './store.svelte';
 import { d3, offline, sendAction } from './send';
@@ -100,8 +101,8 @@ export function confirmUpdate(app: CatalogueApp, from: string, tag: string, dige
   const what = definition && tag === from ? `${app.name}'s new definition` : tag;
   // A newer definition may use a folder the installed app has no choice for.
   const rec = store.installed.find((a) => a.id === app.id);
-  const folders = definition && rec?.options ? newFolders(app, rec.options, store.host?.mediaRoots[0]) : {};
-  const added = Object.values(folders).length ? `It newly uses ${Object.values(folders).join(' and ')}, which must exist. ` : '';
+  const folders = definition && rec?.options ? newFolders(app, rec.options, store.host?.mediaRoots[0], defaults.now) : {};
+  const added = Object.values(folders).length ? `It newly uses ${Object.values(folders).join(' and ')}, made if missing. ` : '';
   ask({
     title: rollback ? `Put ${app.name} back to ${tag}?` : `Update ${app.name} to ${what}?`,
     body:
