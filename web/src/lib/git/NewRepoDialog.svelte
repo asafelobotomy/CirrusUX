@@ -8,7 +8,7 @@
   import type { ActionReq } from '../state/actions';
   import { reload } from './state.svelte';
 
-  let { kind = $bindable() }: { kind: 'create' | 'import' | null } = $props();
+  let { kind = $bindable(), onmany }: { kind: 'create' | 'import' | null; /** Asked for the import of many from GitHub. */ onmany?: () => void } = $props();
 
   let open = $state(false);
   let name = $state('');
@@ -68,6 +68,7 @@
       </label>
     {/if}
     <div class="end">
+      {#if kind === 'import' && onmany}<Button type="button" variant="ghost" onclick={() => { open = false; onmany(); }}>Many from GitHub…</Button>{/if}
       <Button type="button" onclick={() => (open = false)}>Cancel</Button>
       <Button variant="primary" type="submit" disabled={!ready}>{kind === 'import' ? 'Bring it in…' : 'Create…'}</Button>
     </div>

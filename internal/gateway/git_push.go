@@ -45,6 +45,8 @@ func peekPush(r *http.Request, body io.ReadCloser) (githost.PushHead, io.ReadClo
 // every repository has it, whenever it was made.
 func (s *Server) gitServeConfig(denyRewrite bool) []string {
 	conf := [][2]string{
+		// The push rules' hook (githost/prereceive.go); empty runs none.
+		{"core.hooksPath", s.gitHooks},
 		// Partial clones: git clone --filter=blob:none
 		{"uploadpack.allowFilter", "true"},
 		// Check what a push brings before keeping it: damaged objects and

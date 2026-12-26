@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"os"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -75,6 +76,8 @@ type Server struct {
 	// buildSettings are each repository's build choices (builds_auto.go).
 	buildSettings *buildSettingsStore
 	mirror        *mirrorStore // copies to GitHub (mirror.go)
+	notices       *noticeStore // what went wrong (notices.go)
+	gitHooks      string       // the folder of the push rules' hook; empty when it couldn't be written
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore
 	// ctx lives as long as the server; Close cancels it, and with it any
@@ -163,11 +166,20 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 			slog.Error("git hosting is off", "code", githost.CodeOff, "err", err)
 		} else {
 			h.AllowPrivateImport = cfg.GitImportPrivate
+			s.gitHooks = os.DevNull
+			if exe, err := os.Executable(); err != nil {
+				slog.Warn("push rules are off: the gateway's own program wasn't found", "err", err)
+			} else if dir, err := h.InstallHooks(exe); err != nil {
+				slog.Warn("push rules are off: the hook couldn't be written", "err", err)
+			} else {
+				s.gitHooks = dir
+			}
 			s.git, s.gitTokens = h, openGitTokens(filepath.Join(cfg.DataDir, "git-tokens.json"))
 			s.gitPeople = openGitPeople(filepath.Join(cfg.DataDir, "git-people.json"))
 			s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 			s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 			s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
+			s.notices = openNotices(filepath.Join(cfg.DataDir, "git-notices.json"))
 		}
 	}
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {

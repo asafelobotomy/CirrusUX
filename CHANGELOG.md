@@ -9,6 +9,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Copies to any Git server.** A repository's copy address can be on GitLab, Codeberg, Forgejo, Gitea or any other Git server reached over HTTPS, not only GitHub. Each repository can have its own token, which is sent to that host alone (docs/GIT.md "Another Git server").
+- **Bring in by the clock.** A repository can bring in what its copy elsewhere has every so many hours, only ever forwards, in place of pressing **Bring in**.
+- **Changes in the panel.** Make a branch, edit a text file, revert a commit and rebase a branch without a clone. Each is confirmed, logged, and starts builds as a push does (docs/GIT.md "Changes in the panel").
+- **Move from GitHub.** **Import → Many from GitHub…** lists an account's repositories, private ones too when the GitHub token is set, and imports the ticked ones one after another. Each can keep GitHub as its copy (docs/GIT.md "Moving a whole account from GitHub").
+- **Push rules.** A push that adds a private key or an access token is refused, with the file and line named; `git push -o allow-secrets` lets one through. A repository can also set a largest file size and blocked file names (docs/GIT.md "Push rules", `CG-212` to `CG-214`).
+- **Notices.** The Repositories page lists builds that failed, copies and timed bring-ins that stopped, and damage a health check found. They can also be posted to an ntfy topic or any address that takes JSON; nothing is sent until an address is set (docs/GIT.md "Notices").
+- **Search across repositories.** The Repositories page has a search box that looks for words in the files of every repository's default branch, and in file names. Each match links to its file (docs/GIT.md "Search and blame").
+- **Blame.** A file's page has "Show blame", which puts beside each line who last changed it and when, linked to that commit.
 - **Settings** on an installed app's page: change its ports, folders and
   choices (such as "Allow new accounts"). The app restarts with them on the
   same version and data, and goes back by itself if it doesn't start.
@@ -83,6 +91,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   deleted when that password is switched off. They used to work again once a
   new password was set, without showing in the owner's list, which now has
   every token.
+- Git hosting: the page of a repository too damaged for git to read opens again, with a notice and its Settings, where the health check's findings are. It answered `CG-904` before.
 
 ## [0.15.0] - 2026-12-26
 
