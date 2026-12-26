@@ -20,7 +20,7 @@ func TestGitHeaderModeIgnoresIdentityHeader(t *testing.T) {
 	if w := do(h, "GET", "/git/notes.git/info/refs?service=git-receive-pack", "", forged); w.Code != http.StatusUnauthorized {
 		t.Errorf("forged header on /git/: %d", w.Code)
 	}
-	secret, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write")
+	secret, _, _ := s.gitTokens.Create("owner@example.com", "ci", "read-write", "", 0)
 	r := httptest.NewRequest("GET", "/git/notes.git/info/refs?service=git-receive-pack", nil)
 	r.SetBasicAuth("git", secret)
 	w := httptest.NewRecorder()

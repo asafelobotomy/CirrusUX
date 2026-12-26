@@ -7,6 +7,25 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- Git hosting: **Bring in from GitHub**, beside Copy now, fetches a
+  repository's GitHub copy once and moves this server forward to it: a
+  pull request merged there no longer needs a clone in between. Nothing
+  here is overwritten or deleted.
+- Git hosting: protected tags. A push can't move or delete version tags
+  (`v1.2`, `1.0.0`) unless the repository's Settings allow it; they can
+  also cover every tag or none.
+- Builds: a branch whose newest commit says `[skip ci]` starts no builds
+  when pushed.
+- Git hosting: an access token can be for one repository only, and can
+  have an end date.
+
+### Changed
+
+- Git hosting: version tags of every repository, old or new, can no
+  longer be moved or deleted by a push unless its Settings allow it.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

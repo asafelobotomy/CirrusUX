@@ -27,7 +27,9 @@ func (c PushCommand) Deletes() bool { return strings.Trim(c.New, "0") == "" }
 type PushHead struct {
 	Commands []PushCommand
 	Options  []string
-	OK       bool
+	// Caps is what the client said it can do, such as report-status.
+	Caps []string
+	OK   bool
 }
 
 // HasOption reports whether the push was sent with `-o name`.
@@ -83,7 +85,8 @@ func parsePushHead(r io.Reader) PushHead {
 		}
 		h.Commands = append(h.Commands, PushCommand{Old: f[0], New: f[1], Ref: f[2]})
 	}
-	if hasCapability(caps, "push-options") && len(h.Commands) > 0 {
+	h.Caps = strings.Fields(caps)
+	if h.Can("push-options") && len(h.Commands) > 0 {
 		for {
 			line, flush, ok := readPkt(r)
 			if !ok || len(h.Options) == maxPushOptions && !flush {
@@ -131,8 +134,9 @@ func isObjectID(s string) bool {
 	return err == nil
 }
 
-func hasCapability(caps, name string) bool {
-	for _, c := range strings.Fields(caps) {
+// Can reports whether the client named a capability.
+func (p PushHead) Can(name string) bool {
+	for _, c := range p.Caps {
 		if c == name {
 			return true
 		}

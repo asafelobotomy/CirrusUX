@@ -205,17 +205,31 @@ func (s *Server) gitTokenList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) gitTokenCreate(w http.ResponseWriter, r *http.Request) {
-	var req struct{ Name, Scope string }
+	var req struct {
+		Name, Scope, Repo string
+		Days              int
+	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
-	secret, tok, err := s.gitTokens.Create(userOf(r), req.Name, req.Scope)
+	if req.Repo != "" && !s.git.Exists(req.Repo) {
+		http.Error(w, "There's no repository called "+req.Repo, http.StatusBadRequest)
+		return
+	}
+	secret, tok, err := s.gitTokens.Create(userOf(r), req.Name, req.Scope, req.Repo, req.Days)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: `Made Git access token "` + tok.Name + `" (` + tok.Scope + `)`})
+	what := `Made Git access token "` + tok.Name + `" (` + tok.Scope
+	if tok.Repo != "" {
+		what += ", only " + tok.Repo
+	}
+	if tok.Expires != nil {
+		what += ", until " + tok.Expires.Format("2 January 2006")
+	}
+	s.record(AuditEntry{Who: userOf(r), What: what + ")"})
 	writeJSONStatus(w, http.StatusCreated, map[string]any{"token": tok, "secret": secret})
 }
 

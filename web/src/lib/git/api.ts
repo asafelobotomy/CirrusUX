@@ -17,7 +17,7 @@ export interface RepoSummary {
 export interface Branch { name: string; commit: string; subject: string; time: string }
 export interface Tag { name: string; commit: string; time: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
-export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; protect?: 'default' | 'all' | 'off' }
+export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off' }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
 export interface Blob { path: string; size: number; binary: boolean; tooLarge: boolean; text: string }
@@ -33,7 +33,7 @@ export interface FileDiff {
 }
 export interface CommitDetail extends Commit { message: string; files: FileDiff[]; truncated: boolean }
 export interface Trashed { id: string; name: string; deletedAt: string; size: number }
-export interface GitToken { id: string; name: string; owner: string; scope: 'read' | 'read-write'; created: string; lastUsed?: string }
+export interface GitToken { id: string; name: string; owner: string; scope: 'read' | 'read-write'; created: string; lastUsed?: string; repo?: string; expires?: string }
 
 const repoPath = (name: string) => `/api/git/repos/${encodeURIComponent(name)}`;
 const qs = (o: Record<string, string | number | undefined>) => {
@@ -56,9 +56,10 @@ export const getCommit = (name: string, sha: string): Promise<CommitDetail> =>
 export const listTrash = (): Promise<Trashed[]> => (mode.live ? api('/api/git/trash') : demo.listTrash());
 export const listTokens = (): Promise<GitToken[]> => (mode.live ? api('/api/git/tokens') : demo.listTokens());
 
-export function createToken(name: string, scope: GitToken['scope']): Promise<{ token: GitToken; secret: string }> {
-  if (!mode.live) return demo.createToken(name, scope);
-  return api('/api/git/tokens', { method: 'POST', body: JSON.stringify({ name, scope }) });
+/** repo: the one repository the token reaches ('' for all). days: how long it lasts (0 for no end). */
+export function createToken(name: string, scope: GitToken['scope'], repo = '', days = 0): Promise<{ token: GitToken; secret: string }> {
+  if (!mode.live) return demo.createToken(name, scope, repo, days);
+  return api('/api/git/tokens', { method: 'POST', body: JSON.stringify({ name, scope, repo, days }) });
 }
 
 export function revokeToken(id: string): Promise<void> {
@@ -88,6 +89,8 @@ export const getMirror = (name: string): Promise<MirrorView> =>
 export const putMirrorToken = (value: string): Promise<MirrorView> =>
   api('/api/git/mirror/token', { method: 'PUT', body: JSON.stringify({ value }) });
 export const deleteMirrorToken = (): Promise<MirrorView> => api('/api/git/mirror/token', { method: 'DELETE' });
+export const pullFromGitHub = (name: string): Promise<{ done: string }> =>
+  api(repoPath(name) + '/mirror/pull', { method: 'POST' });
 export const copyToGitHub = (name: string): Promise<{ done: string }> =>
   api(repoPath(name) + '/mirror/copy', { method: 'POST' });
 export const startBuild = (name: string, ref: string, pipeline = 'build'): Promise<BuildRun> =>

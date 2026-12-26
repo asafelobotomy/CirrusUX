@@ -61,6 +61,7 @@ func (s *Server) mirrorRoutes(api *http.ServeMux) {
 		writeJSON(w, s.mirror.view(r.PathValue("name")))
 	}))
 	api.HandleFunc("POST /api/git/repos/{name}/mirror/copy", on(s.mirrorCopyNow))
+	api.HandleFunc("POST /api/git/repos/{name}/mirror/pull", on(s.mirrorPullNow))
 }
 
 // mirrorTokenPut sets the GitHub token. Like a build secret, it comes in

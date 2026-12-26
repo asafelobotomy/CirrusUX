@@ -53,6 +53,7 @@ type gitCaller struct {
 	User    string // the person, for REMOTE_USER
 	Label   string // for the audit log
 	CanPush bool
+	Repo    string // the one repository a token is limited to, if any
 }
 
 // gitCaller signs a git client in: Tailscale's identity header first,
@@ -69,7 +70,7 @@ func (s *Server) gitCaller(r *http.Request) (gitCaller, bool) {
 	}
 	if _, secret, ok := r.BasicAuth(); ok {
 		if tok, ok := s.gitTokens.Check(secret); ok && allowed(tok.Owner) {
-			return gitCaller{User: tok.Owner, Label: `token "` + tok.Name + `" of ` + tok.Owner, CanPush: tok.Scope == "read-write"}, true
+			return gitCaller{User: tok.Owner, Label: `token "` + tok.Name + `" of ` + tok.Owner, CanPush: tok.Scope == "read-write", Repo: tok.Repo}, true
 		}
 		return gitCaller{}, false
 	}
@@ -91,7 +92,8 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/git/")
 	repo, push, ok := gitService(rest, r.URL.Query(), r.Method)
-	if !ok || !s.git.Exists(repo) {
+	// A token for one repository sees no other: the rest don't exist to it.
+	if !ok || !s.git.Exists(repo) || caller.Repo != "" && caller.Repo != repo {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
@@ -141,6 +143,10 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	receiving := push && r.Method == http.MethodPost
 	if receiving {
 		head, body = peekPush(r, body)
+		if tags, unreadable := s.git.RefusedTags(ctx, repo, head); unreadable || len(tags) > 0 {
+			s.record(AuditEntry{Who: caller.Label, What: refusePush(w, body, repo, head, tags, unreadable)})
+			return
+		}
 	}
 	env = append(env, s.gitServeConfig(receiving && s.git.DeniesRewrite(ctx, repo, head))...)
 	if p := r.Header.Get("Git-Protocol"); gitProtocolRe.MatchString(p) {

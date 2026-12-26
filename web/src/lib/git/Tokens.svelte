@@ -5,7 +5,8 @@
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
   import Dialog from '../components/Dialog.svelte';
-  import { createToken, listTokens, revokeToken, type GitToken } from './api';
+  import { createToken, listRepos, listTokens, revokeToken, type GitToken } from './api';
+  import { gitData } from './state.svelte';
   import { ask, toast } from '../state/ui.svelte';
   import { fmtAgo, fmtDay } from '../time.svelte';
   import { Copy, Lock, Trash2 } from '../icons';
@@ -17,6 +18,14 @@
   });
   let name = $state('');
   let scope = $state<GitToken['scope']>('read-write');
+  // One repository or all of them, and how long the token lasts.
+  let repo = $state('');
+  let days = $state(0);
+  const repos = $derived.by(() => {
+    void gitData.v;
+    return listRepos().then((l) => l.map((r) => r.name), () => [] as string[]);
+  });
+  const ended = (t: GitToken) => !!t.expires && new Date(t.expires).getTime() <= Date.now();
   let secret = $state('');
   let shown = $state(false);
 
@@ -24,7 +33,7 @@
     e.preventDefault();
     if (!name.trim()) return;
     try {
-      const made = await createToken(name.trim(), scope);
+      const made = await createToken(name.trim(), scope, repo, days);
       secret = made.secret;
       shown = true;
       name = '';
@@ -65,8 +74,9 @@
             <span class="gx-ic"><Lock size={16} /></span>
             <div class="gx-grow">
               <strong>{t.name}</strong>
-              <span class="faint gx-small">Made {fmtDay(new Date(t.created))} · {t.lastUsed ? `last used ${fmtAgo(new Date(t.lastUsed))}` : 'never used'}</span>
+              <span class="faint gx-small">Made {fmtDay(new Date(t.created))} · {t.lastUsed ? `last used ${fmtAgo(new Date(t.lastUsed))}` : 'never used'} · {t.repo ? `only ${t.repo}` : 'every repository'}{t.expires && !ended(t) ? ` · works until ${fmtDay(new Date(t.expires))}` : ''}</span>
             </div>
+            {#if ended(t)}<Badge tone="warn">ended {fmtDay(new Date(t.expires ?? ''))}</Badge>{/if}
             <Badge tone={t.scope === 'read' ? 'neutral' : 'accent'}>{t.scope === 'read' ? 'read only' : 'read and write'}</Badge>
             <Button size="sm" variant="ghost" aria-label="Revoke {t.name}" onclick={() => revoke(t)}>{#snippet icon()}<Trash2 />{/snippet}Revoke…</Button>
           </li>
@@ -83,6 +93,16 @@
     <select bind:value={scope} aria-label="What the token may do">
       <option value="read-write">Read and write</option>
       <option value="read">Read only</option>
+    </select>
+    <select bind:value={repo} aria-label="Which repositories the token reaches">
+      <option value="">Every repository</option>
+      {#await repos then names}{#each names as n (n)}<option value={n}>Only {n}</option>{/each}{/await}
+    </select>
+    <select bind:value={days} aria-label="How long the token lasts">
+      <option value={0}>No end date</option>
+      <option value={30}>For 30 days</option>
+      <option value={90}>For 90 days</option>
+      <option value={365}>For a year</option>
     </select>
     <Button size="sm" type="submit" disabled={!name.trim()}>Make a token</Button>
   </form>

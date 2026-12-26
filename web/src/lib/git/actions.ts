@@ -46,18 +46,15 @@ const COPY: Record<string, (a: Args) => Copy> = {
     confirmLabel: 'Make default', changelog: `Made ${a.branch} the default branch of ${a.name}`, undo: 'Make the old one the default again',
   }),
   git_protect: (a) => {
-    const what = a.mode === 'all' ? 'any branch' : 'the default branch';
-    return a.mode === 'off'
-      ? {
-          title: `Let pushes rewrite every branch of ${a.name}?`,
-          body: 'A forced push can then replace the history of any branch, the default one too. If the repository is copied to GitHub, a rewritten branch stops being copied, since nothing there is overwritten.',
-          confirmLabel: 'Allow', changelog: `Let pushes rewrite every branch in ${a.name}`, undo: 'Put the old protection back',
-        }
-      : {
-          title: `Stop pushes from rewriting ${what} of ${a.name}?`,
-          body: `A forced push that would replace the history of ${what} is refused. Ordinary pushes work as before.`,
-          confirmLabel: 'Protect', changelog: `Stopped pushes from rewriting ${what} in ${a.name}`, undo: 'Put the old protection back',
-        };
+    const branches = { default: "the default branch can't be rewritten", all: "no branch can be rewritten", off: 'any branch can be rewritten' }[a.mode] ?? '';
+    const tags = { versions: "version tags can't be moved or deleted", all: "no tag can be moved or deleted", off: 'any tag can be moved or deleted' }[a.tags ?? ''];
+    const words = branches + (tags ? `; ${tags}` : '');
+    const loosens = a.mode === 'off' || a.tags === 'off';
+    return {
+      title: `Change what pushes may do in ${a.name}?`,
+      body: `From now on, by a push: ${words}.` + (loosens ? ' If the repository is copied to GitHub, a branch or tag rewritten here stops being copied, since nothing there is overwritten.' : ''),
+      confirmLabel: 'Save', changelog: `Protection in ${a.name}: ${words}`, undo: 'Put the old protection back',
+    };
   },
   git_branch_delete: (a) => ({
     title: `Delete branch ${a.branch}?`, body: `Its commits stay in ${a.name} for at least 30 days, so this can be undone from the Changelog.`,
