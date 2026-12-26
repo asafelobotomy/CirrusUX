@@ -93,7 +93,7 @@ func (s *Server) postModel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Added the model connection " + c.Name + " (" + c.Base + ")"})
+	s.record(AuditEntry{Who: userOf(r), What: "Added the model connection " + c.Name + " (" + c.Base + ")" + via(r.Context())})
 	writeJSONStatus(w, http.StatusCreated, viewConn(c))
 }
 
@@ -128,7 +128,7 @@ func (s *Server) putModel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Changed the model connection " + saved.Name})
+	s.record(AuditEntry{Who: userOf(r), What: "Changed the model connection " + saved.Name + via(r.Context())})
 	writeJSON(w, viewConn(saved))
 }
 
@@ -152,7 +152,7 @@ func (s *Server) deleteModel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Removed the model connection " + name})
+	s.record(AuditEntry{Who: userOf(r), What: "Removed the model connection " + name + via(r.Context())})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -170,7 +170,7 @@ func (s *Server) putDefaultModel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), What: "Made " + ref.Model + " the model the panel uses first"})
+	s.record(AuditEntry{Who: userOf(r), What: "Made " + ref.Model + " the model the panel uses first" + via(r.Context())})
 	w.WriteHeader(http.StatusNoContent)
 }
 

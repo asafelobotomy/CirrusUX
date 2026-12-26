@@ -60,11 +60,12 @@ var cliNeeds = func() map[string]int {
 	return m
 }()
 
-// cliQuiet are changes that say in the log themselves that the tool made
-// them, or that would fill it.
+// cliQuiet are requests that change nothing worth a line in the log, or
+// that would fill it.
 var cliQuiet = map[string]bool{
 	"POST /api/cli/git": true, // git asks every time; what it does is logged
 	"POST /api/actions": true, "POST /api/actions/check": true, "POST /api/wake": true,
+	"POST /api/models/probe": true, "POST /api/models/test": true, "POST /api/store/preview": true, "POST /api/apps/preview": true,
 	"POST /api/chat": true, "PATCH /api/chat/{id}": true, "POST /api/chat/{id}/messages": true, "POST /api/assistant": true,
 	"POST /api/terminal/{id}/input": true, "POST /api/terminal/{id}/resize": true, "PUT /api/ui": true,
 }

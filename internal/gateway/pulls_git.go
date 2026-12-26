@@ -34,7 +34,7 @@ func (s *Server) noteAdd(w http.ResponseWriter, r *http.Request, name string, n 
 		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: who, Area: people.Code, What: "Added a note to " + pullLabel(name, p)})
+	s.record(AuditEntry{Who: who, Area: people.Code, What: "Added a note to " + pullLabel(name, p) + via(r.Context())})
 	s.pullReply(w, r, name, p, http.StatusCreated)
 }
 
@@ -46,7 +46,7 @@ func (s *Server) noteDelete(w http.ResponseWriter, r *http.Request) {
 		gitError(w, err)
 		return
 	}
-	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Deleted a note from " + pullLabel(name, p)})
+	s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Deleted a note from " + pullLabel(name, p) + via(r.Context())})
 	s.pullReply(w, r, name, p, http.StatusOK)
 }
 

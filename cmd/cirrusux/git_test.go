@@ -156,6 +156,27 @@ func TestGitSignsIn(t *testing.T) {
 	}
 }
 
+// saidOnce sees that Activity has each of these once, with the key's name,
+// and no second line for any.
+func (r *rig) saidOnce(what ...string) {
+	r.t.Helper()
+	log := r.run("", "activity", "--limit", "100").out
+	if strings.Contains(log, "Used the command line") {
+		r.t.Errorf("a change is in Activity twice:\n%s", log)
+	}
+	for _, w := range what {
+		n := 0
+		for line := range strings.Lines(log) {
+			if strings.Contains(line, w) && strings.Contains(line, "(from the command line, laptop)") {
+				n++
+			}
+		}
+		if n != 1 {
+			r.t.Errorf("%q is in Activity %d times:\n%s", w, n, log)
+		}
+	}
+}
+
 func TestPullRequests(t *testing.T) {
 	r := newRig(t)
 	r.login()
@@ -177,6 +198,7 @@ func TestPullRequests(t *testing.T) {
 	r.want(r.run("", "pr", "show", "1", "--json"), 0, `"state": "merged"`, "")
 	r.want(r.run("", "pr", "show", "9"), exitFailed, "", "CG-")
 	r.want(r.run("", "pr", "show"), exitUsage, "", "use it as")
+	r.saidOnce("Opened pull request 1", "Added a note to", "Closed pull request 1", "Reopened pull request 1", "Merged pull request 1")
 	t.Chdir(t.TempDir())
 	r.want(r.run("", "pr"), exitUsage, "", "--repo NAME")
 	r.want(r.run("", "pr", "--repo", "notes", "--all"), 0, "merged", "")
@@ -206,6 +228,7 @@ func TestReleases(t *testing.T) {
 	}
 	r.want(r.run("", "releases", "download", "v1.0.0", "../x", "--repo", "notes"), exitFailed, "", "isn't a file's name")
 	r.want(r.run("", "releases", "download", "v1.0.0", "notes.tar", "--output", "-", "--repo", "notes"), 0, "the file", "")
+	r.saidOnce("Made a draft release of notes v1.0.0", "Added notes.tar to the release v1.0.0", "Released notes v1.0.0")
 	r.want(r.run("", "releases", "delete", "v1.0.0", "--repo", "notes", "-y"), 0, "", "To undo it")
 	r.want(r.run("", "releases", "show", "v1.0.0", "--repo", "notes"), exitFailed, "", "no release v1.0.0")
 }
@@ -275,4 +298,5 @@ func TestBuilds(t *testing.T) {
 	r.want(r.run("", "secrets", "remove", "DEPLOY_TOKEN", "-y"), exitUsage, "", "--confirm DEPLOY_TOKEN")
 	r.want(r.run("", "secrets", "remove", "DEPLOY_TOKEN", "--confirm", "DEPLOY_TOKEN"), 0, "", "Deleted")
 	r.want(r.run("", "secrets"), 0, "", "None")
+	r.saidOnce("Set secret DEPLOY_TOKEN", "Deleted secret DEPLOY_TOKEN")
 }

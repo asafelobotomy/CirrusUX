@@ -26,14 +26,14 @@ func (s *Server) mirrorPullNow(w http.ResponseWriter, r *http.Request) {
 		gitError(w, githost.Errf(githost.CodeCopyAddress, "%s has no GitHub address set", name))
 		return
 	}
-	who := userOf(r)
+	who, note := userOf(r), via(r.Context())
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
 	defer cancel()
 	before := s.pushRefs(ctx, name)
 	got, err := s.git.PullIn(ctx, name, url, token)
 	if err != nil {
 		_, msg := gitStatus(err)
-		s.record(AuditEntry{Who: who, What: "Bringing in " + name + " from GitHub (failed)", Result: msg})
+		s.record(AuditEntry{Who: who, What: "Bringing in " + name + " from GitHub (failed)" + note, Result: msg})
 		http.Error(w, msg, http.StatusBadGateway)
 		return
 	}
@@ -44,7 +44,7 @@ func (s *Server) mirrorPullNow(w http.ResponseWriter, r *http.Request) {
 	if len(got.Held) > 0 {
 		done += ". Left alone, because they differ here: " + shortRefs(got.Held)
 	}
-	s.record(AuditEntry{Who: who, What: done})
+	s.record(AuditEntry{Who: who, What: done + note})
 	if len(got.Moved) > 0 {
 		if err := s.git.FixHead(ctx, name); err == nil {
 			// The copy that failed for want of these commits can go again.

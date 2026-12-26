@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -24,16 +25,29 @@ type cliCtxKey struct{}
 
 // cliKeyOf is the command line key a request came with, if any.
 func cliKeyOf(r *http.Request) (CLIKey, bool) {
-	k, ok := r.Context().Value(cliCtxKey{}).(CLIKey)
-	return k, ok
+	if c, ok := r.Context().Value(cliCtxKey{}).(*cliRequest); ok {
+		return c.key, true
+	}
+	return CLIKey{}, false
 }
 
-// via goes after what the log says about something the tool did.
-func via(r *http.Request) string {
-	if k, ok := cliKeyOf(r); ok {
-		return " (from the command line, " + k.Name + ")"
+// cliRequest is a request the tool made.
+type cliRequest struct {
+	key CLIKey
+	// said: what the log says about it names the key already.
+	said atomic.Bool
+}
+
+// via goes after what the log says about something, to name the command
+// line key it was done with, if one was. A change that is logged without
+// it gets a line of its own (logCLI).
+func via(ctx context.Context) string {
+	c, ok := ctx.Value(cliCtxKey{}).(*cliRequest)
+	if !ok {
+		return ""
 	}
-	return ""
+	c.said.Store(true)
+	return " (from the command line, " + c.key.Name + ")"
 }
 
 func (s *Server) cliRoutes(mux *http.ServeMux, apiMux *http.ServeMux, api routes) {
@@ -68,6 +82,7 @@ func (s *Server) cliAuth(api *http.ServeMux) http.Handler {
 			problem(w, http.StatusUnauthorized, "signin", "This key isn't accepted: it ended, or was removed in the panel. Sign in again")
 			return
 		}
+		ask := &cliRequest{key: k}
 		// A pattern is empty when nothing matches; the mux then says so.
 		if _, pattern := api.Handler(r); pattern != "" {
 			switch need := cliNeeds[pattern]; {
@@ -78,7 +93,7 @@ func (s *Server) cliAuth(api *http.ServeMux) http.Handler {
 				problem(w, http.StatusForbidden, "level", onlyLooks)
 				return
 			}
-			defer s.logCLI(r, k, pattern, &w)()
+			defer s.logCLI(r, ask, pattern, &w)()
 		}
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -89,7 +104,7 @@ func (s *Server) cliAuth(api *http.ServeMux) http.Handler {
 		}
 		defer done()
 		s.people.Seen(a.ID)
-		ctx = context.WithValue(context.WithValue(ctx, ctxKey{}, a), cliCtxKey{}, k)
+		ctx = context.WithValue(context.WithValue(ctx, ctxKey{}, a), cliCtxKey{}, ask)
 		api.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -119,18 +134,18 @@ func cliMayAct(r *http.Request, action string, spec actionSpec) bool {
 	return !ok || k.May == mcpFull || spec.readOnly && action != "logs"
 }
 
-// logCLI writes down a change that went well, with the key's name. The
-// routes that say it themselves are left out (cliQuiet). It puts a writer
+// logCLI writes down a change that went well, with the key's name, unless
+// its handler did. What changes nothing is left out (cliQuiet). It puts a writer
 // that notes the answer's status in place of w.
-func (s *Server) logCLI(r *http.Request, k CLIKey, pattern string, w *http.ResponseWriter) func() {
+func (s *Server) logCLI(r *http.Request, c *cliRequest, pattern string, w *http.ResponseWriter) func() {
 	if r.Method == http.MethodGet || r.Method == http.MethodHead || cliQuiet[pattern] {
 		return func() {}
 	}
 	sw := &statusWriter{ResponseWriter: *w}
 	*w = sw
 	return func() {
-		if sw.code < 400 {
-			s.record(AuditEntry{Who: k.Owner, What: "Used the command line, " + k.Name + ": " + r.Method + " " + cleanAppName(r.URL.Path)})
+		if sw.code < 400 && !c.said.Load() {
+			s.record(AuditEntry{Who: c.key.Owner, What: "Used the command line, " + c.key.Name + ": " + r.Method + " " + cleanAppName(r.URL.Path)})
 		}
 	}
 }

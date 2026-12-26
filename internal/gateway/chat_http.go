@@ -141,7 +141,7 @@ func (s *Server) deleteChats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if n > 0 {
-		s.record(AuditEntry{Who: userOf(r), What: "Deleted all of their saved conversations"})
+		s.record(AuditEntry{Who: userOf(r), What: "Deleted all of their saved conversations" + via(r.Context())})
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

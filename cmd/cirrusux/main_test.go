@@ -291,7 +291,9 @@ func TestDoAndAPI(t *testing.T) {
 	r.want(r.run("", "api", "POST", "/api/updates/check"), exitUsage, "", "needs --yes")
 	r.want(r.run("", "api", "POST", "/api/actions"), exitUsage, "", "cirrusux do")
 	r.want(r.run(`{"name":"Me","emails":["me@example.com"]}`, "api", "PUT", "/api/git/me", "--data", "-", "-y"), 0, "", "")
-	r.want(r.run("", "activity"), 0, "Used the command line, laptop: PUT /api/git/me", "")
+	r.want(r.run("", "activity"), 0, "on their Git profile (from the command line, laptop)", "")
+	r.want(r.run("", "api", "POST", "/api/updates/check", "-y"), 0, "", "")
+	r.want(r.run("", "activity"), 0, "Used the command line, laptop: POST /api/updates/check", "")
 	r.want(r.run("", "sleep", "-y"), exitAsleep, "", "isn't awake")
 }
 
