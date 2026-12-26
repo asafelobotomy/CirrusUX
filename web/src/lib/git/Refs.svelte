@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Branches or tags, newest first. The default branch can't be deleted.
+  // Branches or tags, newest first. The default branch can't be deleted;
+  // tags can also be made here.
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
@@ -9,14 +10,16 @@
   import { gitHref } from './diff';
   import { reload } from './state.svelte';
   import { fmtAgo } from '../time.svelte';
-  import { GitBranch, Tag } from '../icons';
+  import NewTagDialog from './NewTagDialog.svelte';
+  import { GitBranch, Plus, Tag } from '../icons';
 
   let { repo, kind, mayChange }: { repo: Repo; kind: 'branches' | 'tags'; mayChange: boolean } = $props();
+  let making = $state(false);
 
   const rows = $derived(
     kind === 'branches'
       ? repo.branches.map((b) => ({ name: b.name, commit: b.commit, time: b.time, note: b.subject }))
-      : repo.tags.map((t) => ({ name: t.name, commit: t.commit, time: t.time, note: '' })),
+      : repo.tags.map((t) => ({ name: t.name, commit: t.commit, time: t.time, note: t.annotated ? [t.subject, t.tagger && `by ${t.tagger}`, t.signed && 'signed'].filter(Boolean).join(' · ') : '' })),
   );
 
   function del(name: string) {
@@ -27,6 +30,10 @@
   }
 </script>
 
+{#if kind === 'tags' && mayChange && !repo.empty}
+  <div class="c-between"><p class="muted">A tag is a name for one commit, such as a version.</p><Button variant="primary" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}New tag</Button></div>
+  <NewTagDialog bind:open={making} {repo} />
+{/if}
 <Card>
   <ul class="c-list">
     {#each rows as r (r.name)}
@@ -37,7 +44,7 @@
         {:else if mayChange}<Button size="sm" variant="ghost" aria-label="Delete {r.name}" onclick={() => del(r.name)}>Delete…</Button>{/if}
       </li>
     {:else}
-      <li class="muted">{kind === 'branches' ? 'No branches yet.' : 'No tags yet. Make one with git tag, then push it.'}</li>
+      <li class="muted">{kind === 'branches' ? 'No branches yet.' : 'No tags yet. Make one here, or with git tag and a push.'}</li>
     {/each}
   </ul>
 </Card>

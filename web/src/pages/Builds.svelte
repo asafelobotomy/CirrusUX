@@ -82,7 +82,7 @@
               {@const t = typical(runs)}
               <tr>
                 <th scope="row"><a href={gitHref({ repo: p.repo, tab: 'files', ref: p.branch, path: pipelineFile(p.name) })}><code>{pipelineFile(p.name)}</code></a>
-                  <small>{#if p.error}<span class="c-warn">{p.error}</span>{:else}{plural(p.steps.length, 'step')}: {p.steps.join(', ')}{p.release ? ', then a release on GitHub' : ''}{p.next && p.settings.onSchedule ? `. Next: ${fmtDayTime(new Date(p.next))}` : ''}{/if}</small></th>
+                  <small>{#if p.error}<span class="c-warn">{p.error}</span>{:else}{plural(p.steps.length, 'step')}: {p.steps.join(', ')}{p.release ? ', then a release' : ''}{p.next && p.settings.onSchedule ? `. Next: ${fmtDayTime(new Date(p.next))}` : ''}{/if}</small></th>
                 <td><code>{p.repo}</code></td>
                 <td class="starts">{#each startsWords(p) as w (w)}<span>{w}</span>{/each}</td>
                 <td>{#if runs[0]}<a href={gitHref({ repo: p.repo, tab: 'build', build: runs[0].id })}><BuildBadge state={runs[0].state} /></a>{:else}Never{/if}</td>

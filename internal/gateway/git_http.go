@@ -104,6 +104,10 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/git/")
+	if repo, what, ok := releaseAddress(rest); ok {
+		s.gitReleases(w, r, caller, repo, what)
+		return
+	}
 	repo, push, ok := gitService(rest, r.URL.Query(), r.Method)
 	if !ok {
 		s.gitRefuse(w, r, "", githost.Errf(githost.CodeAddress, "This isn't an address git can clone from or push to"))

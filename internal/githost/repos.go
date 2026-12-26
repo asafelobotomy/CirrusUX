@@ -31,6 +31,13 @@ type Tag struct {
 	Name   string    `json:"name"`
 	Commit string    `json:"commit"`
 	Time   time.Time `json:"time"`
+	// Annotated: the tag is an object of its own, with who made it and the
+	// first line of its message. Signed: that object carries a signature,
+	// which the gateway doesn't check.
+	Annotated bool   `json:"annotated,omitempty"`
+	Signed    bool   `json:"signed,omitempty"`
+	Tagger    string `json:"tagger,omitempty"`
+	Subject   string `json:"subject,omitempty"`
 }
 
 // Repo is one repository with its branches and tags.

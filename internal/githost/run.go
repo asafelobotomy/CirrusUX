@@ -40,6 +40,8 @@ type Host struct {
 	sizes map[string]sizeEntry
 	// history is each repository's commits, as last counted (history.go).
 	history map[string]historyEntry
+	// releaseMu lets one change to any release be written at a time.
+	releaseMu sync.Mutex
 
 	backends chan struct{} // one slot per running http-backend
 }

@@ -17,7 +17,8 @@ export interface RepoSummary {
   empty: boolean;
 }
 export interface Branch { name: string; commit: string; subject: string; time: string }
-export interface Tag { name: string; commit: string; time: string }
+/** annotated: made with a message, which says who made it. signed isn't checked here. */
+export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
 export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off' }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }

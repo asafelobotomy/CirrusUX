@@ -38,8 +38,8 @@ export interface BuildRun {
   tag?: boolean;
   /** A signed record of what it built can be downloaded. */
   record?: boolean;
-  /** How publishing it on GitHub went, when its pipeline asks for a release. */
-  release?: { url?: string; files?: number; error?: string };
+  /** How making its release went, when its pipeline asks for one: the release here and the files it got, and its copy on GitHub. */
+  release?: { id?: string; kept?: number; url?: string; files?: number; error?: string };
 }
 
 export interface BuildSettings { onPush: boolean; wake: boolean; onSchedule?: boolean; tagFrom?: string }
