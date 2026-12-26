@@ -38,10 +38,11 @@ fail() { echo "FAIL: $*"; exit 1; }
 # use NAME: point setup at the scratch machine NAME.
 use() { export ROOT=$T/$1 CONFIG=$T/$1/etc/cirrusux/host.env; mkdir -p $ROOT/etc/cirrusux $ROOT/usr/share/zoneinfo/Europe; touch $ROOT/usr/share/zoneinfo/Europe/Paris; }
 
-# The gateway of a split setup: role 3, the detected login, serve on, a
-# server name; then no to applying (it's applied below, a module at a time).
+# The gateway of a split setup: role 3, the detected login, serve on, no
+# local address, a server name; then no to applying (it's applied below, a
+# module at a time).
 use gw
-printf '3\n\n\n\nhomeserver\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init gateway"; }
+printf '3\n\n\n\n\nhomeserver\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init gateway"; }
 for l in 'CIRRUS_ROLE=gateway' 'HOST_TZ=Europe/Paris' 'CIRRUS_ALLOWED_USERS="me@example.com"' 'CIRRUS_SERVER_NAME=homeserver' \
 	'CIRRUS_TAILSCALE_SERVE=yes' 'HOST_MODULES="base cirrusux network"'; do
 	grep -qxF "$l" $CONFIG || fail "gateway host.env lacks $l: $(cat $CONFIG)"
@@ -59,7 +60,8 @@ grep -q CIRRUS_ALLOWED_USERS $CONFIG && fail "a server has no sign-in"
 printf '2\nage1bad\n' | $H/cirrusux-setup init > $T/out 2>&1
 grep -q "Replace it" $T/out || fail "an existing host.env should be asked about"
 mv $CONFIG $T/srv.env
-printf '1\n\n\n\nn\nn\nage1bad\n' | $H/cirrusux-setup init > $T/out 2>&1 && fail "a bad age key accepted"
+printf '1\n\n\n\n\nn\nn\nage1bad\n' | $H/cirrusux-setup init > $T/out 2>&1 && fail "a bad age key accepted"
+grep -q "not an age public key" $T/out || fail "the age key wasn't what was refused: $(cat $T/out)"
 mv $T/srv.env $CONFIG
 echo "2 the server's host.env: wake card from the default route, apps with the official catalogue, sleep; bad answers refused"
 
@@ -95,3 +97,9 @@ grep -q "$tok" $ROOT/var/lib/cirrusux/setup.log && fail "the token was logged"
 grep -q "panel is at https://gw.example.ts.net/" $T/out || fail "join output: $(cat $T/out)"
 echo "$code" | $H/cirrusux-setup join > $T/out 2>&1 && grep -q "already reports" $T/out || fail "re-join not a no-op"
 echo "5 join fills agent.env from the code, once"
+
+# The local address: asked for after Tailscale, written as CIRRUS_LOCAL=yes.
+use loc
+printf '1\n\n\n\ny\nn\nn\n\nn\n' | $H/cirrusux-setup init > $T/out 2>&1 || { cat $T/out; fail "init with the local address"; }
+grep -qx "CIRRUS_LOCAL=yes" $CONFIG && grep -qx "CIRRUS_TAILSCALE_SERVE=yes" $CONFIG || fail "local host.env: $(cat $CONFIG)"
+echo "6 init can open the panel on the local network as well"

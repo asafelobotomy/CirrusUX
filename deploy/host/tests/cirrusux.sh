@@ -92,3 +92,20 @@ printf 'CIRRUS_ROLE=gateway\nCIRRUS_ALLOWED_USERS=me@example.com\nCIRRUS_ACTIONS
 ROOT=$G CONFIG=$G/etc/cirrusux/host.env $H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail "apply with CIRRUS_ACTIONS=no"; }
 [ ! -e $U ] || fail "CIRRUS_ACTIONS=no left the upgrade rule"
 echo "8 a gateway machine gets the helper and only the upgrade rule; CIRRUS_ACTIONS=no removes it"
+
+# CIRRUS_LOCAL=yes: the panel on the local network with its own password,
+# so a new gateway.env needs no Tailscale login and the gateway starts.
+L=$T/lroot; mkdir -p $L/etc/cirrusux; : > $T/enabled
+printf 'CIRRUS_ROLE=single\nCIRRUS_LOCAL=yes\nCIRRUS_LOCAL_PORT=9443\n' > $L/etc/cirrusux/host.env
+ROOT=$L CONFIG=$L/etc/cirrusux/host.env $H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail "apply with CIRRUS_LOCAL"; }
+grep -qx "CIRRUS_LOCAL_LISTEN=:9443" $L/etc/cirrusux/gateway.env || fail "no CIRRUS_LOCAL_LISTEN: $(cat $T/out)"
+grep -qx "CIRRUS_ALLOWED_USERS=" $L/etc/cirrusux/gateway.env || fail "a login placeholder left with CIRRUS_LOCAL"
+grep -qx cirrusux-gateway.service $T/enabled || fail "gateway held back with CIRRUS_LOCAL: $(cat $T/out)"
+grep -q "cirrusux-setup panel-passwd" $T/out || fail "no word about the missing password"
+ROOT=$L CONFIG=$L/etc/cirrusux/host.env $H/cirrusux-setup check cirrusux > $T/out 2>&1 || { cat $T/out; fail "re-check with CIRRUS_LOCAL"; }
+[ "$(grep -c '^CIRRUS_LOCAL_LISTEN=' $L/etc/cirrusux/gateway.env)" = 1 ] || fail "CIRRUS_LOCAL_LISTEN added twice"
+ROOT=$L CONFIG=$L/etc/cirrusux/host.env $H/cirrusux-setup panel-passwd < /dev/null > $T/out 2>&1 && fail "panel-passwd without a terminal"
+grep -q "run it in a terminal" $T/out || fail "panel-passwd's refusal: $(cat $T/out)"
+printf 'CIRRUS_ROLE=single\nCIRRUS_LOCAL=yes\nCIRRUS_LOCAL_PORT=80\n' > $L/etc/cirrusux/host.env
+ROOT=$L CONFIG=$L/etc/cirrusux/host.env $H/cirrusux-setup check cirrusux > $T/out 2>&1 && fail "port 80 accepted"
+echo "9 CIRRUS_LOCAL=yes opens the local address once, needs no login, asks for a password"

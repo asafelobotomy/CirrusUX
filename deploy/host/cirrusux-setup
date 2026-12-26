@@ -9,6 +9,7 @@
 #   cirrusux-setup firewall-confirm    keep a new firewall (see the firewall module)
 #   cirrusux-setup ssh-confirm         keep a new SSH restriction (the ssh module)
 #   cirrusux-setup ftps-passwd         set the FTPS user's password (the ftps module)
+#   cirrusux-setup panel-passwd        set the password for the panel's local address (CIRRUS_LOCAL)
 #   cirrusux-setup init                answer a few questions to write host.env, then apply
 #   cirrusux-setup pair                on a split setup's gateway: print a join code
 #   cirrusux-setup join                on its server: enter that code to connect the two
@@ -54,7 +55,7 @@ list)
 	exit 0
 	;;
 check | apply) MODE=$cmd ;;
-firewall-confirm | firewall-rollback | ssh-confirm | ssh-rollback | ftps-passwd) ;;
+firewall-confirm | firewall-rollback | ssh-confirm | ssh-rollback | ftps-passwd | panel-passwd) ;;
 init | pair | join | upgrade | rollback) ;;
 -h | --help | help | "")
 	usage
@@ -97,8 +98,9 @@ upgrade | rollback)
 esac
 
 case "$cmd" in
-firewall-confirm | firewall-rollback | ssh-confirm | ssh-rollback | ftps-passwd)
+firewall-confirm | firewall-rollback | ssh-confirm | ssh-rollback | ftps-passwd | panel-passwd)
 	MODULE=${cmd%%-*}
+	[ "$MODULE" != panel ] || MODULE=cirrusux
 	MODE=apply
 	# shellcheck source=/dev/null
 	. "$(module_file "$MODULE")"

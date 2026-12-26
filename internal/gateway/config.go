@@ -92,6 +92,10 @@ type Config struct {
 
 	// Terminal: SSH and SFTP in the browser (terminal.go), off by default.
 	Terminal TerminalConfig
+
+	// Local is the panel on the local network with its own password
+	// (local.go), off by default.
+	Local LocalConfig
 }
 
 // AssistantConfig picks an OpenAI-compatible chat API.
@@ -166,10 +170,13 @@ func ConfigFromEnv() (Config, error) {
 		return c, fmt.Errorf("CIRRUS_AUTH must be tailscale or header, not %q", c.Auth)
 	}
 	if c.TrustedProxies, err = parsePrefixes(env("CIRRUS_TRUSTED_PROXIES", "127.0.0.1/32,::1/128")); err != nil {
+		return c, fmt.Errorf("CIRRUS_TRUSTED_PROXIES: %w", err)
+	}
+	if err := c.localFromEnv(); err != nil {
 		return c, err
 	}
-	if !c.Dev && len(c.AllowedUsers) == 0 {
-		return c, fmt.Errorf("CIRRUS_ALLOWED_USERS must list at least one login")
+	if !c.Dev && !c.Local.On() && len(c.AllowedUsers) == 0 {
+		return c, fmt.Errorf("CIRRUS_ALLOWED_USERS must list at least one login (or set CIRRUS_LOCAL_LISTEN to sign in with a password instead)")
 	}
 
 	if c.Setup == "split" {
@@ -290,14 +297,14 @@ func parsePrefixes(s string) ([]netip.Prefix, error) {
 		if !strings.Contains(f, "/") {
 			a, err := netip.ParseAddr(f)
 			if err != nil {
-				return nil, fmt.Errorf("CIRRUS_TRUSTED_PROXIES: %v", err)
+				return nil, err
 			}
 			out = append(out, netip.PrefixFrom(a, a.BitLen()))
 			continue
 		}
 		p, err := netip.ParsePrefix(f)
 		if err != nil {
-			return nil, fmt.Errorf("CIRRUS_TRUSTED_PROXIES: %v", err)
+			return nil, err
 		}
 		out = append(out, p)
 	}

@@ -39,8 +39,8 @@ self.addEventListener('fetch', (event) => {
 
   if (SAVED_API.has(url.pathname)) {
     event.respondWith(networkFirst(req, DATA, true));
-  } else if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/agent/')) {
-    return; // network only
+  } else if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/agent/') || url.pathname === '/signin') {
+    return; // network only: the local address's sign-in page is never the app
   } else if (req.mode === 'navigate') {
     // Hash routing: every page is "/".
     event.respondWith(networkFirst(new Request('/'), SHELL, false));

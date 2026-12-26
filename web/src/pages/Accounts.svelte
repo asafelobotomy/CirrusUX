@@ -3,7 +3,7 @@
   import Badge from '../lib/components/Badge.svelte';
   import AccountCard from '../lib/access/AccountCard.svelte';
   import { live } from '../lib/state/live.svelte';
-  import { api, mode } from '../lib/api.svelte';
+  import { api, mode, signOut } from '../lib/api.svelte';
   import Button from '../lib/components/Button.svelte';
   import { people } from '../lib/access';
   import { confirmCreateAccount } from '../lib/state/actions';
@@ -42,7 +42,12 @@
 
 <div class="stack">
   <Card title="Signing in to the panel">
-    <p>You're signed in as <strong>{mode.user || 'you'}</strong>. The panel has no passwords of its own: whoever lets you in to it (Tailscale, or a sign-in service such as Authelia or Authentik in front of it) also handles two-step verification and passkeys. Turn those on there.</p>
+    {#if mode.local}
+      <p>You're signed in with the panel's own password, on its local address. To choose a new one, run <code>sudo cirrusux-setup panel-passwd</code> on {mode.gateway}; that signs everyone out here. Through Tailscale or a sign-in service instead, two-step verification and passkeys are theirs to handle.</p>
+      <div><Button onclick={signOut}>Sign out</Button></div>
+    {:else}
+      <p>You're signed in as <strong>{mode.user || 'you'}</strong>. Whoever lets you in to the panel (Tailscale, or a sign-in service such as Authelia or Authentik in front of it) also handles two-step verification and passkeys. Turn those on there. The panel can also be opened straight from your local network with a password of its own (<code>CIRRUS_LOCAL=yes</code>).</p>
+    {/if}
   </Card>
 
   {#if !acc || !ssh}

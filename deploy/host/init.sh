@@ -69,21 +69,25 @@ setup_init() {
 		die "without systemd only the gateway side runs (3)"
 	fi
 
-	local tz login="" server_name="" serve=no iface="" age="" apps=no security=no
+	local tz login="" server_name="" serve=no local_access=no iface="" age="" apps=no security=no
 	_ask tz "Time zone:" "$(_detect_tz)"
 	if ! [[ $tz =~ ^[A-Za-z0-9_+/-]+$ ]] || [ ! -e "$ROOT/usr/share/zoneinfo/$tz" ]; then
 		die "not a time zone: $tz"
 	fi
 
 	if [ "$role" != server ]; then
-		_ask login "Who may sign in to the panel (Tailscale logins, space-separated):" "$(ts_login)"
-		[ -n "$login" ] || die "someone has to be allowed in"
-		[[ $login =~ ^[A-Za-z0-9._@+\ -]+$ ]] || die "logins have letters, digits and . _ @ + - only"
-		if command -v tailscale >/dev/null; then
+		_ask login "Who may sign in to the panel through Tailscale (logins, space-separated; Enter for none):" "$(ts_login)"
+		[ -z "$login" ] || [[ $login =~ ^[A-Za-z0-9._@+\ -]+$ ]] || die "logins have letters, digits and . _ @ + - only"
+		if command -v tailscale >/dev/null && [ -n "$login" ]; then
 			_yes "Publish the panel on your tailnet with tailscale serve?" y && serve=yes
-		else
-			warn "Tailscale isn't installed, so the panel isn't published: see docs/INSTALL.md, \"Sign-in\""
+		elif [ -n "$login" ]; then
+			warn "Tailscale isn't installed, so the panel isn't published on a tailnet: see docs/INSTALL.md, \"Sign-in\""
 		fi
+		local def_local=n
+		[ "$serve" = yes ] || def_local=y
+		_yes "Open the panel straight from your local network too, with a password of its own (no Tailscale needed)?" "$def_local" && local_access=yes
+		[ -n "$login" ] || [ "$local_access" = yes ] ||
+			die "someone has to be able to sign in: give a Tailscale login, or open the panel on your local network"
 	fi
 	if [ "$role" = gateway ]; then
 		_ask server_name "The server's Tailscale name:" "homeserver"
@@ -120,6 +124,7 @@ setup_init() {
 		[ -z "$login" ] || echo "CIRRUS_ALLOWED_USERS=\"$login\""
 		[ -z "$server_name" ] || echo "CIRRUS_SERVER_NAME=$server_name"
 		[ "$serve" = no ] || echo "CIRRUS_TAILSCALE_SERVE=yes"
+		[ "$local_access" = no ] || echo "CIRRUS_LOCAL=yes"
 		[ -z "$iface" ] || echo "NET_WOL_IFACE=$iface"
 		[ -z "$age" ] || echo "BACKUP_AGE_RECIPIENT=$age"
 	} >"$tmp"
@@ -145,7 +150,7 @@ setup_init() {
 			return 0
 		fi
 	fi
-	_init_next "$role" "$serve"
+	_init_next "$role" "$serve" "$local_access"
 }
 
 _init_next() {
@@ -156,7 +161,7 @@ _init_next() {
 		dns=$(ts_self_dns)
 		if [ "$2" = yes ] && [ -n "$dns" ]; then
 			say "Done. Open https://$dns/ from a device on your tailnet."
-		else
+		elif [ "$3" != yes ]; then
 			say "Done. Put a front end that signs people in before http://127.0.0.1:8064 (docs/INSTALL.md, \"Sign-in\")."
 		fi
 		;;
@@ -169,4 +174,12 @@ _init_next() {
 		say "then  sudo cirrusux-setup join  here, and enter its code."
 		;;
 	esac
+	[ "$1" != server ] && [ "${3:-no}" = yes ] || return 0
+	say ""
+	say "The panel's local address needs a password."
+	if [ -t 0 ]; then
+		"$HERE/cirrusux-setup" panel-passwd || say "Not set. When ready: sudo cirrusux-setup panel-passwd"
+	else
+		say "Choose it with: sudo cirrusux-setup panel-passwd"
+	fi
 }

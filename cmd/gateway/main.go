@@ -7,11 +7,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -23,6 +25,7 @@ import (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	envFile := flag.String("env", "", "read settings from this NAME=value file, as systemd's EnvironmentFile= would (for runit and other init systems)")
+	setPassword := flag.Bool("set-password", false, "read a new password for the local address (CIRRUS_LOCAL_LISTEN) from standard input, one line, and store its hash in CIRRUS_DATA_DIR; run as the gateway's user")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("cirrusux-gateway", version.String())
@@ -33,6 +36,13 @@ func main() {
 			slog.Error("config", "err", err)
 			os.Exit(2)
 		}
+	}
+	if *setPassword {
+		if err := setLocalPassword(); err != nil {
+			fmt.Fprintln(os.Stderr, "cirrusux-gateway:", err)
+			os.Exit(1)
+		}
+		return
 	}
 	cfg, err := gateway.ConfigFromEnv()
 	if err != nil {
@@ -93,6 +103,23 @@ func main() {
 			}
 		}()
 	}
+	var local *http.Server
+	if cfg.Local.On() {
+		tlsCfg, fp, err := gateway.LocalTLS(cfg)
+		if err != nil {
+			slog.Error("local address", "err", err)
+			os.Exit(1)
+		}
+		local = newServer(gw.LocalHandler())
+		local.Addr, local.TLSConfig = cfg.Local.Listen, tlsCfg
+		go func() {
+			if err := local.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				slog.Error("serve local address", "err", err)
+				os.Exit(1)
+			}
+		}()
+		slog.Info("panel on the local network", "addr", cfg.Local.Listen, "certificate-sha256", fp)
+	}
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -104,6 +131,9 @@ func main() {
 		if panel != nil {
 			_ = panel.Shutdown(sctx) // also removes the socket file
 		}
+		if local != nil {
+			_ = local.Shutdown(sctx)
+		}
 	}()
 	slog.Info("gateway listening", "version", version.String(), "addr", cfg.Listen, "socket", cfg.Socket, "dev", cfg.Dev, "setup", cfg.Setup, "server", cfg.ServerName, "assistant", cfg.AssistantEnabled())
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -113,4 +143,24 @@ func main() {
 	// ListenAndServe returns as soon as Shutdown starts; let requests in
 	// flight (a snapshot or audit write) finish first.
 	<-stopped
+}
+
+// setLocalPassword stores the password on standard input (one line, as
+// `cirrusux-setup panel-passwd` sends it) for the local address.
+func setLocalPassword() error {
+	b, err := io.ReadAll(io.LimitReader(os.Stdin, 2048))
+	if err != nil {
+		return err
+	}
+	pw, _, _ := strings.Cut(string(b), "\n")
+	pw = strings.TrimSuffix(pw, "\r")
+	dir := os.Getenv("CIRRUS_DATA_DIR")
+	if dir == "" {
+		dir = "/var/lib/cirrusux-gateway"
+	}
+	if err := gateway.SetLocalPassword(dir, pw); err != nil {
+		return err
+	}
+	fmt.Println("Password set. Anyone signed in on the local address is signed out.")
+	return nil
 }
