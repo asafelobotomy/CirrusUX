@@ -95,13 +95,13 @@ func (t *gitTokenStore) Create(owner, name, scope, repo string, days int) (strin
 	return secret, tok, nil
 }
 
-// List is owner's tokens, without their hashes.
+// List is owner's tokens, or everyone's for "", without their hashes.
 func (t *gitTokenStore) List(owner string) []GitToken {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	out := []GitToken{}
 	for _, tok := range t.list {
-		if tok.Owner == owner {
+		if owner == "" || tok.Owner == owner {
 			tok.Hash = ""
 			out = append(out, tok)
 		}
@@ -109,12 +109,12 @@ func (t *gitTokenStore) List(owner string) []GitToken {
 	return out
 }
 
-// Revoke deletes one of owner's tokens.
+// Revoke deletes one of owner's tokens, or anyone's for "".
 func (t *gitTokenStore) Revoke(owner, id string) (GitToken, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for i, tok := range t.list {
-		if tok.ID == id && tok.Owner == owner {
+		if tok.ID == id && (owner == "" || tok.Owner == owner) {
 			t.list = append(t.list[:i:i], t.list[i+1:]...)
 			if err := t.save(); err != nil {
 				return GitToken{}, errSave("the change", err)

@@ -102,7 +102,9 @@ tokens for scripts and other machines this way.
 
 A token is shown once, when you make it; only a hash of it is kept. Revoke
 a token on the Git page when you no longer need it. A token stops working
-by itself if its owner has no account any more.
+by itself if its owner has no account any more, and one made while signed
+in with the home network password is deleted when that password is switched
+off.
 
 So you aren't asked every time, let git remember the token:
 

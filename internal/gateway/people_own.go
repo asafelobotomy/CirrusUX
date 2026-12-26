@@ -28,8 +28,17 @@ func (s *Server) retireShared(id string) {
 		return
 	}
 	s.endTerminals()
-	s.dropApps(s.cfg.Local.User)
+	s.dropShared()
 	s.recordPeople(id, "Turned the home network password off, now that the owner has a sign-in of their own")
+}
+
+// dropShared ends what was let in with the home network password: its Git
+// tokens and connected apps. They would work again with the next password.
+func (s *Server) dropShared() {
+	if s.gitTokens != nil {
+		s.gitTokens.dropOwner(s.cfg.Local.User)
+	}
+	s.dropApps(s.cfg.Local.User)
 }
 
 // myAccount makes that account, and leads on to signing in with it, which
