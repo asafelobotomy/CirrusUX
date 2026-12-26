@@ -7,6 +7,26 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- Git hosting: protected branches. A repository's Settings tab says
+  whether a forced push may replace the history of no branch, any branch,
+  or any but the default one (docs/GIT.md).
+- Git hosting: partial clones (`git clone --filter=blob:none`) work.
+- Git hosting: `git push -o ci.skip` starts no builds for that push.
+- Git hosting: the Changelog says what a push changed (branches, new
+  tags, deletes, rewritten history, refused changes), not only that one
+  happened.
+
+### Changed
+
+- Git hosting: the default branch of every repository, old or new, can no
+  longer be rewritten by a forced push unless its Settings allow it.
+  Before, any branch could.
+- Git hosting: a push is checked before it is kept, and one that brings
+  damaged objects, or file names and `.gitmodules` that attack a clone,
+  is refused.
+
 ## [0.12.0] - 2026-12-26
 
 ### Added

@@ -67,6 +67,9 @@ git remote add homeserver https://homeserver.example.ts.net/git/notes.git
 git push homeserver main
 ```
 
+Shallow clones (`--depth 1`) and partial clones (`--filter=blob:none`,
+which leaves file contents on the server until you need them) both work.
+
 ### Signing in
 
 - **Through `tailscale serve`** (the default sign-in), git needs no
@@ -93,6 +96,28 @@ git config --global credential.helper store      # in a file in your home folder
 # or your system's keychain: osxkeychain on macOS, manager on Windows,
 # libsecret on Linux desktops
 ```
+
+## Protected branches
+
+A forced push (`git push --force`) replaces a branch's history with
+another. On each repository's **Settings** tab, **Protected branches**
+says where that is allowed:
+
+- **The default branch can't be rewritten** (what every repository starts
+  with). Other branches can, so you can still rebase your own work.
+- **No branch can be rewritten.**
+- **Any branch can be rewritten.**
+
+A refused push says `non-fast-forward`, and the Changelog lists it as
+refused. git's switch for this covers a whole push, so one push that
+rewrites the default branch together with another branch is refused for
+both: push the other one by itself. Deleting the default branch by a push
+is always refused; pick another default first. Moving a tag is not
+covered.
+
+Rewriting is worth refusing on a repository that is copied to GitHub:
+nothing there is ever overwritten, so a branch rewritten here stops being
+copied.
 
 ## Importing from GitHub or elsewhere
 
@@ -176,12 +201,14 @@ Changelog, with an **Undo** where one is possible:
 | Create or import | Delete it (to Deleted repositories) |
 | Rename | Rename it back |
 | Delete | Restore it from Deleted repositories |
-| Description, default branch | Set the old one again |
+| Description, default branch, protected branches | Set the old one again |
 | Copy to GitHub: a repository's address and rule, the server's rule | Set the old one again. What was already copied stays on GitHub |
 | Delete a branch or tag | Put it back at the same commit, for 30 days: a hidden ref keeps its commits that long, then goes on a later delete |
 | Delete for good (from Deleted repositories) | None. You type the repository's name to confirm |
 
-Pushes are written to the Changelog too, with who pushed (or which token).
+Pushes are written to the Changelog too, with who pushed (or which token)
+and what changed: `Pushed to notes: main, new tag v1.2, side (history
+rewritten)`.
 
 These changes run on the gateway, so they work while the server sleeps.
 
@@ -197,6 +224,14 @@ These changes run on the gateway, so they work while the server sleeps.
   requests are served at once; others wait up to 10 seconds, then get 503.
 - A push larger than the limit is refused straight away when the client
   states its size, and git also stops reading at the limit after unzipping.
+- A push is checked before it is kept: damaged objects, and the file
+  names and `.gitmodules` tricks that attack whoever clones, are refused.
+  A few old faults that harm nothing (a mode written with a leading zero,
+  an odd time zone) are let through with a warning.
+- Of the options sent with `git push -o`, only `ci.skip` means something
+  here: the push starts no builds ([BUILDS.md](BUILDS.md#builds-on-push)).
+  Others are accepted and ignored. Signed pushes (`--signed`) and Git LFS
+  are not supported.
 - Browsing a folder, file, log or commit stops after 30 seconds, and a raw
   file or download after 10 minutes. Repository sizes in the list are up to
   a minute old.

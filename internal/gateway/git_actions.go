@@ -142,6 +142,19 @@ var gitActionSpecs = map[string]actionSpec{
 			return gitUndo("git_default_branch", gitArgs{"name": a["name"], "branch": old}), nil, err
 		},
 	},
+	"git_protect": {
+		label: func(a gitArgs) string { return protectLabel(a["mode"]) + " in " + a["name"] },
+		check: func(a gitArgs, _ *snapshot.Snapshot) error {
+			if err := githost.ValidName(a["name"]); err != nil {
+				return err
+			}
+			return githost.ValidProtect(a["mode"])
+		},
+		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
+			old, err := s.git.SetProtect(ctx, a["name"], a["mode"])
+			return gitUndo("git_protect", gitArgs{"name": a["name"], "mode": old}), nil, err
+		},
+	},
 	"git_branch_delete": {
 		label: func(a gitArgs) string { return "Deleted branch " + a["branch"] + " from " + a["name"] },
 		check: checkGitRef("branch"),

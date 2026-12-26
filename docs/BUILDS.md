@@ -357,6 +357,9 @@ tab, **Builds by themselves**, and choose:
 
 Both are confirmed once, logged, and can be undone from the Changelog.
 
+To push without starting builds, say so with the push:
+`git push -o ci.skip`. The Changelog notes that it asked.
+
 What a push builds:
 
 - A branch it moved, and only if the commit has a `.cirrus/build.yml`.

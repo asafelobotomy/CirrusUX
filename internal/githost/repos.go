@@ -38,6 +38,8 @@ type Repo struct {
 	Summary
 	Branches []Branch `json:"branches"`
 	Tags     []Tag    `json:"tags"`
+	// Protect says which branches a push can't rewrite (protect.go).
+	Protect string `json:"protect"`
 }
 
 const refsLimit = 4 << 20
