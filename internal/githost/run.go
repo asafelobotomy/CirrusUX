@@ -51,6 +51,11 @@ type Host struct {
 	mergesTrees bool
 
 	backends chan struct{} // one slot per running http-backend
+
+	// noSandbox says why git runs without the sandbox, "" when it has it,
+	// and programs are git's own places beside the system's (sandbox.go).
+	noSandbox string
+	programs  []string
 }
 
 // maxBackends bounds the http-backend processes running at once.
@@ -67,7 +72,15 @@ func New(dir, home string) (*Host, error) {
 			return nil, err
 		}
 	}
+	// The sandbox's rules need full paths (sandbox.go).
+	if dir, err = filepath.Abs(dir); err != nil {
+		return nil, err
+	}
+	if home, err = filepath.Abs(home); err != nil {
+		return nil, err
+	}
 	h := &Host{Dir: dir, git: git, home: home, now: time.Now, backends: make(chan struct{}, maxBackends)}
+	h.noSandbox = "it hasn't been tried yet"
 	h.sweepTmp()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -83,6 +96,7 @@ func New(dir, home string) (*Host, error) {
 		return nil, Errf(CodeGitMissing, "git %d.%d is too old: 2.30 or newer is needed", major, minor)
 	}
 	h.mergesTrees = major > 2 || minor >= 38
+	h.trySandbox(ctx)
 	return h, nil
 }
 
@@ -138,6 +152,11 @@ func (h *Host) exec(ctx context.Context, dir string, stdout io.Writer, extraEnv 
 }
 
 func (h *Host) execIn(ctx context.Context, dir string, stdin io.Reader, stdout io.Writer, extraEnv []string, args ...string) error {
+	return h.execBox(ctx, boxFor(dir, args), dir, stdin, stdout, extraEnv, args...)
+}
+
+// execBox is execIn for a command that needs another box than the usual.
+func (h *Host) execBox(ctx context.Context, b box, dir string, stdin io.Reader, stdout io.Writer, extraEnv []string, args ...string) error {
 	if err := ctx.Err(); err != nil {
 		return Errf(CodeTimeout, "git took too long and was stopped")
 	}
@@ -147,7 +166,7 @@ func (h *Host) execIn(ctx context.Context, dir string, stdin io.Reader, stdout i
 	stderr.n = 16 << 10
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = 5 * time.Second
-	err := cmd.Run()
+	err := h.runCmd(cmd, b)
 	if err == nil {
 		return nil
 	}

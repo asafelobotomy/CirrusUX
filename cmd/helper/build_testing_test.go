@@ -24,7 +24,7 @@ func testingBuild(t *testing.T, pipeline string, run func(line, workspace string
 		t.Fatal(err)
 	}
 	var dir string
-	dir, calls := fakeBuild(t, func(a []string) int { return run(strings.Join(a, " "), filepath.Join(dir, "workspace")) })
+	dir, calls := fakeBuild(t, func(a []string) int { return run(strings.Join(a, " "), filepath.Join(dir, "closed", "workspace")) })
 	req := build.Request{Job: testJob, Repo: "notes", Ref: "main", Commit: strings.Repeat("a", 40), Pipeline: p}
 	if err := fsutil.WriteJSON(filepath.Join(dir, "request.json"), req, 0o600); err != nil {
 		t.Fatal(err)
