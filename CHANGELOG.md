@@ -146,6 +146,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- A message sent the moment a chat answer ends is no longer refused with "still being answered".
 - An action always gets an entry in Activity. One the server never picked up,
   one it didn't answer for within four minutes and one cut off by a gateway
   restart used to leave nothing. An answer that comes up to an hour late is
