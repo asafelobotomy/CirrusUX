@@ -137,17 +137,18 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	if enc := r.Header.Get("Content-Encoding"); enc == "gzip" || enc == "x-gzip" {
 		env = append(env, "HTTP_CONTENT_ENCODING="+enc)
 	}
-	// receive-pack counts what it reads after gzip is undone, so this
-	// also caps a small compressed body that inflates hugely.
-	if s.cfg.GitMaxPush > 0 {
-		env = append(env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=receive.maxInputSize", "GIT_CONFIG_VALUE_0="+strconv.FormatInt(s.cfg.GitMaxPush, 10))
+	var head githost.PushHead
+	receiving := push && r.Method == http.MethodPost
+	if receiving {
+		head, body = peekPush(r, body)
 	}
+	env = append(env, s.gitServeConfig(receiving && s.git.DeniesRewrite(ctx, repo, head))...)
 	if p := r.Header.Get("Git-Protocol"); gitProtocolRe.MatchString(p) {
 		env = append(env, "GIT_PROTOCOL="+p)
 	}
 
 	var before map[string]string // branches and tags, for builds on push
-	if push && r.Method == http.MethodPost {
+	if receiving {
 		before = s.pushRefs(ctx, repo)
 	}
 	pr, pw := io.Pipe()
@@ -163,12 +164,17 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.Warn("git http-backend", "repo", repo, "err", err)
 	}
-	if push && r.Method == http.MethodPost && err == nil && code == http.StatusOK {
-		if err := s.git.FixHead(context.WithoutCancel(ctx), repo); err != nil {
+	if receiving && err == nil && code == http.StatusOK {
+		after := context.WithoutCancel(ctx)
+		if err := s.git.FixHead(after, repo); err != nil {
 			slog.Warn("git default branch", "repo", repo, "err", err)
 		}
-		s.record(AuditEntry{Who: caller.Label, What: "Pushed to " + repo})
-		go s.afterPush(repo, caller.Label, before)
+		what := "Pushed to " + repo
+		if sum := s.pushSummary(after, repo, head); sum != "" {
+			what += ": " + sum
+		}
+		s.record(AuditEntry{Who: caller.Label, What: what})
+		go s.afterPush(repo, caller.Label, before, head.HasOption(skipBuildsOption))
 	}
 }
 

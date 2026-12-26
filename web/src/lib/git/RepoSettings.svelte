@@ -22,7 +22,9 @@
   let description = $state('');
   let branch = $state('');
   let newName = $state('');
+  let protect = $state('default');
   $effect.pre(() => {
+    protect = repo.protect ?? 'default';
     description = repo.description;
     branch = repo.defaultBranch;
     newName = repo.name;
@@ -89,6 +91,19 @@
       <p class="muted">Push a branch first.</p>
     {/if}
   </Card>
+
+  {#if repo.protect || !mode.live}
+    <Card title="Protected branches" subtitle="Whether a forced push may replace a branch's history. Deleting the default branch by a push is always refused.">
+      <form class="gx-row" onsubmit={(e) => { e.preventDefault(); confirmGit({ action: 'git_protect', args: { name: repo.name, mode: protect } }, reload); }}>
+        <select bind:value={protect} aria-label="Protected branches">
+          <option value="default">The default branch can't be rewritten</option>
+          <option value="all">No branch can be rewritten</option>
+          <option value="off">Any branch can be rewritten</option>
+        </select>
+        <Button size="sm" type="submit" disabled={protect === (repo.protect ?? 'default')}>Save…</Button>
+      </form>
+    </Card>
+  {/if}
 
   <Card title="Rename" subtitle="The clone address changes with it.">
     <form class="gx-row" onsubmit={(e) => {

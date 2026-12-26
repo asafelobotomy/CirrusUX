@@ -32,11 +32,25 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   certificate and logs its fingerprint unless you give it your own
   (`CIRRUS_LOCAL_TLS_CERT`, `_KEY`). Accounts has a Sign out button there
   (docs/INSTALL.md, "Sign-in").
+- Git hosting: protected branches. A repository's Settings tab says
+  whether a forced push may replace the history of no branch, any branch,
+  or any but the default one (docs/GIT.md).
+- Git hosting: partial clones (`git clone --filter=blob:none`) work.
+- Git hosting: `git push -o ci.skip` starts no builds for that push.
+- Git hosting: the Changelog says what a push changed (branches, new
+  tags, deletes, rewritten history, refused changes), not only that one
+  happened.
 
 ### Changed
 
 - The apps module makes `/srv/media` when it's missing and you haven't
   named another folder.
+- Git hosting: the default branch of every repository, old or new, can no
+  longer be rewritten by a forced push unless its Settings allow it.
+  Before, any branch could.
+- Git hosting: a push is checked before it is kept, and one that brings
+  damaged objects, or file names and `.gitmodules` that attack a clone,
+  is refused.
 
 ### Fixed
 

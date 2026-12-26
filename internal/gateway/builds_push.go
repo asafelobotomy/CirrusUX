@@ -44,8 +44,9 @@ func (s *Server) pushRefs(ctx context.Context, repo string) map[string]string {
 	return refs
 }
 
-// afterPush starts builds for the branches and tags a push moved.
-func (s *Server) afterPush(repo, who string, before map[string]string) {
+// afterPush starts builds for the branches and tags a push moved, unless
+// the push asked for none (git push -o ci.skip).
+func (s *Server) afterPush(repo, who string, before map[string]string, skip bool) {
 	if before == nil {
 		return
 	}
@@ -58,6 +59,10 @@ func (s *Server) afterPush(repo, who string, before map[string]string) {
 	}
 	s.tagRelease(ctx, repo, who, before, after)
 	if !s.buildSettings.get(repo).OnPush {
+		return
+	}
+	if skip {
+		s.record(AuditEntry{Who: who, What: "Started no builds of " + repo + " for a push, as the push asked (ci.skip)"})
 		return
 	}
 	var moved []string

@@ -171,7 +171,7 @@ func TestGitCloneAndPush(t *testing.T) {
 	}
 	found := false
 	for _, e := range s.store.RecentAudit(5) {
-		found = found || e.What == "Pushed to notes" && e.Who == `token "ci" of owner@example.com`
+		found = found || e.What == "Pushed to notes: new branch main" && e.Who == `token "ci" of owner@example.com`
 	}
 	if !found {
 		t.Errorf("no push in the audit log: %+v", s.store.RecentAudit(5))
