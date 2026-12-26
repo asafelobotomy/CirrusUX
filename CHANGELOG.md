@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
 ### Added
 
 - Builds: `release:` in a pipeline turns a passed build of a tag into a
