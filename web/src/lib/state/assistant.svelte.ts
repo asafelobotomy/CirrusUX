@@ -39,6 +39,10 @@ const TOOLS: Record<string, string> = {
   power_status: 'Power', wake_history: 'Wakes today', containers: 'Apps and containers', backups: 'Backups',
   disk_usage: 'Disk space', security_status: 'Security checks', changelog_recent: 'Latest activity',
 };
+/** The tool a model logs a bug with: something it wrote, not something it read. */
+export const REPORT_TOOL = 'report_bug';
+/** What an answer read, each once. */
+export const lookedAt = (tools: string[] = []): string[] => [...new Set(tools)].filter((t) => t !== REPORT_TOOL);
 export const toolName = (t: string): string => TOOLS[t] ?? t.replaceAll('_', ' ');
 
 export const chat = $state<{ messages: Msg[]; thinking: boolean }>({ messages: [], thinking: false });

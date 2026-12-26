@@ -15,6 +15,23 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Notices.** The Repositories page lists builds that failed, copies and timed bring-ins that stopped, and damage a health check found. They can also be posted to an ntfy topic or any address that takes JSON; nothing is sent until an address is set (docs/GIT.md "Notices").
 - **Search across repositories.** The Repositories page has a search box that looks for words in the files of every repository's default branch, and in file names. Each match links to its file (docs/GIT.md "Search and blame").
 - **Blame.** A file's page has "Show blame", which puts beside each line who last changed it and when, linked to that commit.
+- `cirrusux`, a command line tool for the whole panel except sign-in
+  settings: status, apps, backups, power, logs and activity, `cirrusux do`
+  for every other action, and `cirrusux api` for the rest. It signs in
+  through the browser with a key of its own, asks before each change, and
+  has `--json` and `--yes` for scripts. Setup installs it as
+  `/usr/local/bin/cirrusux`. Guide: docs/CLI.md.
+- **Settings → Command line** lists its keys, sets each to **Full access**
+  or **View only**, and removes them.
+- **Language models can report bugs.** A model in Chat, in the Ask panel or
+  in a connected app that finds something broken can log it with a
+  `report_bug` tool. Reports go to the gateway's own log and to **Logs →
+  Model reports**, which opens while the server sleeps too. Secrets are
+  masked, repeats are counted instead of logged again, and there is a limit
+  an hour (docs/CHAT.md, docs/MCP.md).
+- More passwords are masked in what models and logs are given: options such
+  as `--password x`, logins in addresses (`https://name:password@host`),
+  `curl -u name:password` and `mysql -ppassword`.
 
 ### Changed
 

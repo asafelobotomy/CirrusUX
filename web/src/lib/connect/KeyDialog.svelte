@@ -1,11 +1,20 @@
 <script lang="ts">
-  // A key for an app that can't open the sign-in page itself.
+  // A key for an app, or for the command line tool, that can't open the
+  // sign-in page itself.
   import Dialog from '../components/Dialog.svelte';
   import Button from '../components/Button.svelte';
   import CodeLine from '../components/CodeLine.svelte';
-  import { makeKey, type May } from '../state/connect.svelte';
+  import type { May } from '../state/connect.svelte';
 
-  let { open = $bindable(false) }: { open?: boolean } = $props();
+  interface Props {
+    open?: boolean;
+    label: string;
+    nameLabel: string;
+    /** Where the key goes. */
+    use: string;
+    makeKey: (name: string, may: May, days: number) => Promise<string>;
+  }
+  let { open = $bindable(false), label, nameLabel, use, makeKey }: Props = $props();
   let name = $state('');
   let may = $state<May>('look');
   let days = $state(90);
@@ -28,18 +37,18 @@
   }
 </script>
 
-<Dialog bind:open label="New app key">
+<Dialog bind:open {label}>
   {#if secret}
     <div class="c-stack">
-      <h2>The app's key</h2>
-      <p class="muted">Copy it now: it won't be shown again. Give it to the app as its bearer token. Anyone who has it gets the app's access.</p>
+      <h2>Your key</h2>
+      <p class="muted">Copy it now: it won't be shown again. {use} Anyone who has it gets the same access.</p>
       <CodeLine text={secret} label="Copy key" wrap />
       <div class="end"><Button variant="primary" onclick={() => (open = false)}>Done</Button></div>
     </div>
   {:else}
     <form class="c-stack" onsubmit={make}>
-      <h2>New app key</h2>
-      <label class="c-field">App name<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" /></label>
+      <h2>{label}</h2>
+      <label class="c-field">{nameLabel}<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" /></label>
       <div class="c-grid" style="--min: 150px">
         <label class="c-field">Access<select class="c-input" bind:value={may}><option value="look">View only</option><option value="full">Full access</option></select></label>
         <label class="c-field">Expires after<select class="c-input" bind:value={days}>

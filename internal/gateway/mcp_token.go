@@ -30,7 +30,7 @@ func (s *Server) mcpToken(w http.ResponseWriter, r *http.Request) {
 	case "authorization_code":
 		a, ok := s.mcpAsks.redeem(f.Get("code"))
 		sum := sha256.Sum256([]byte(f.Get("code_verifier")))
-		if !ok || a.client != client || f.Has("redirect_uri") && f.Get("redirect_uri") != a.redirect ||
+		if !ok || a.cli || a.client != client || f.Has("redirect_uri") && f.Get("redirect_uri") != a.redirect ||
 			!hmac.Equal([]byte(base64.RawURLEncoding.EncodeToString(sum[:])), []byte(a.challenge)) {
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the code isn't accepted: it works once, for a minute, for the app that asked")
 			return
