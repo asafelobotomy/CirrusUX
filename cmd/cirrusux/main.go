@@ -43,6 +43,7 @@ type tool struct {
 	screen bool
 	dir    string // where the settings are kept
 	browse func(url string) error
+	keys   keyStore // nil without a password store
 
 	flags flags
 }
@@ -52,7 +53,7 @@ func main() {
 	if err != nil {
 		dir = ""
 	}
-	t := &tool{in: os.Stdin, out: os.Stdout, err: os.Stderr, getenv: os.Getenv, asks: isTerminal(os.Stdin) && isTerminal(os.Stderr), screen: isTerminal(os.Stdout), dir: dir, browse: openBrowser}
+	t := &tool{in: os.Stdin, out: os.Stdout, err: os.Stderr, getenv: os.Getenv, asks: isTerminal(os.Stdin) && isTerminal(os.Stderr), screen: isTerminal(os.Stdout), dir: dir, browse: openBrowser, keys: systemKeys()}
 	os.Exit(t.main(os.Args[1:]))
 }
 

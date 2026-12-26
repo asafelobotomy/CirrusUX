@@ -33,6 +33,7 @@ type rig struct {
 	dir string
 	// may is what the owner picks when the browser opens; "" is no.
 	may       string
+	keys      keyStore
 	answering sync.Once
 	// more adds to what the server reports, and does to what it answers.
 	more func(*snapshot.Snapshot)
@@ -177,7 +178,7 @@ type result struct {
 // run runs the tool. in is what is typed; "" is nobody there.
 func (r *rig) run(in string, args ...string) result {
 	var out, errs bytes.Buffer
-	t := &tool{in: strings.NewReader(in), out: &out, err: &errs, getenv: func(string) string { return "" }, asks: in != "", dir: r.dir, browse: r.browse}
+	t := &tool{in: strings.NewReader(in), out: &out, err: &errs, getenv: func(string) string { return "" }, asks: in != "", dir: r.dir, browse: r.browse, keys: r.keys}
 	code := t.main(args)
 	return result{code, out.String(), errs.String()}
 }

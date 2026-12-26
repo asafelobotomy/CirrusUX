@@ -34,6 +34,7 @@ steps:
         for arch in amd64 arm64; do
           scripts/bundle.sh "$(cat VERSION)" "$arch" dist
         done
+      - scripts/cli-bundles.sh "$(cat VERSION)" dist
       - cp install.sh dist/
       - |
         cd dist

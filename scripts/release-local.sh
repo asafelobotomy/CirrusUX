@@ -1,8 +1,8 @@
 #!/bin/bash
 # release-local.sh vX.Y.Z [--publish [NOTES]]: build a release on this
 # machine. It checks the tag against VERSION and that install.sh holds a
-# release key, builds the UI and a bundle for each CPU, and writes
-# SHA256SUMS.
+# release key, builds the UI, a bundle for each CPU and the command line
+# tool's downloads, and writes SHA256SUMS.
 #
 # Without --publish it stops there, with everything in dist/ to look at.
 # With --publish it also creates the GitHub release from those files (gh,
@@ -63,6 +63,7 @@ mkdir -p "$dist"
 for arch in amd64 arm64; do
 	scripts/bundle.sh "${version#v}" "$arch" "$dist"
 done
+scripts/cli-bundles.sh "${version#v}" "$dist"
 cp install.sh "$dist/"
 (cd "$dist" && sha256sum ./*.tar.gz install.sh | sed 's|\./||' >SHA256SUMS && cat SHA256SUMS)
 
