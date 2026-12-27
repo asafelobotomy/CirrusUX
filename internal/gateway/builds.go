@@ -59,6 +59,8 @@ type BuildRun struct {
 	Record bool `json:"record,omitempty"`
 	// Release is how making its release went (builds_release.go).
 	Release *ReleaseResult `json:"release,omitempty"`
+	// Pull is how opening its pull request went (builds_pull.go).
+	Pull *PullResult `json:"pull,omitempty"`
 	// Reports is what its test results and coverage say (builds_reports.go).
 	Reports *build.ReportResult `json:"reports,omitempty"`
 }

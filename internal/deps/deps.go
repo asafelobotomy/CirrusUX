@@ -94,13 +94,15 @@ func goMod(data []byte) []Package {
 // nested "dependencies" of lockfile 1.
 func npmLock(data []byte) []Package {
 	type dep struct {
-		Version      string         `json:"version"`
-		Link         bool           `json:"link"`
-		Dependencies map[string]dep `json:"dependencies"`
+		Version string `json:"version"`
+		Link    bool   `json:"link"`
+		// Dependencies are nested packages in lockfile 1, and only ranges
+		// as text in 2 and 3, where they aren't read.
+		Dependencies json.RawMessage `json:"dependencies"`
 	}
 	var f struct {
-		Packages     map[string]dep `json:"packages"`
-		Dependencies map[string]dep `json:"dependencies"`
+		Packages     map[string]dep  `json:"packages"`
+		Dependencies json.RawMessage `json:"dependencies"`
 	}
 	if json.Unmarshal(data, &f) != nil {
 		return nil
@@ -115,8 +117,12 @@ func npmLock(data []byte) []Package {
 		out = append(out, Package{"npm", path[i+len("node_modules/"):], d.Version})
 	}
 	if len(f.Packages) == 0 {
-		var walk func(m map[string]dep, depth int)
-		walk = func(m map[string]dep, depth int) {
+		var walk func(raw json.RawMessage, depth int)
+		walk = func(raw json.RawMessage, depth int) {
+			var m map[string]dep
+			if len(raw) == 0 || json.Unmarshal(raw, &m) != nil {
+				return
+			}
 			for name, d := range m {
 				out = append(out, Package{"npm", name, d.Version})
 				if depth < 20 {

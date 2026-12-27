@@ -9,6 +9,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Pull requests for newer dependencies.** A pipeline with `pull_request:`
+  proposes the files it kept as a pull request. With a schedule and
+  `npm update`, `cargo update` or `go get -u`, that keeps dependencies up to
+  date (docs/BUILDS.md "Pull requests a build opens").
 - **Build results on GitHub.** A repository can show how its builds ended as
   status checks on GitHub, so pull requests there say whether they passed.
   Off by default; the token needs write access to commit statuses.
@@ -49,6 +53,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **The dependency check reads npm's packages.** Any real `package-lock.json`
+  was taken as empty, so the check said nothing was known against it. Run it
+  again on repositories with npm packages.
 - **Merge when builds pass works with `git: full`.** Its build always
   failed with "source: flate: corrupt input before offset 1". A source that
   can't be made now also gives its real reason.

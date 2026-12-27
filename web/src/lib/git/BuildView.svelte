@@ -159,7 +159,7 @@
 
     {#if b.reports}<TestResults reports={b.reports} compared={b.compared} />{/if}
 
-    {#if b.artifacts || b.record || b.release}
+    {#if b.artifacts || b.record || b.release || b.pull}
       <Card title="Files">
         <ul class="c-list">
           {#if b.artifacts}
@@ -177,6 +177,13 @@
             {#if b.release.id}<li><div class="c-item"><a href={gitHref({ repo, tab: 'releases' })}>The release {b.ref}</a><span>{b.release.kept ? `${plural(b.release.kept, 'file')} added` : 'No new files'}{#if b.release.url} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">also on GitHub</a>{/if}</span></div></li>
             {:else if b.release.url}<li><div class="c-item"><span>Published on GitHub</span><span>{plural(b.release.files ?? 0, 'file')} · <a href={b.release.url} rel="noreferrer noopener" target="_blank">{b.release.url}</a></span></div></li>{/if}
             {#if b.release.error}<li><div class="c-item"><span class="c-warn">{b.release.id ? 'The release isn\'t complete' : 'No release was made'}</span><span><CodeText text={b.release.error} /></span></div></li>{/if}
+          {/if}
+          {#if b.pull}
+            <li><div class="c-item">
+              {#if b.pull.error}<span class="c-warn">No pull request was opened</span><span><CodeText text={b.pull.error} /></span>
+              {:else if b.pull.number}<a href={gitHref({ repo, tab: 'pull', pull: b.pull.number })}>Pull request {b.pull.number}</a><span>Brings in what this build changed</span>
+              {:else}<span>No pull request</span><span>Nothing new to change</span>{/if}
+            </div></li>
           {/if}
         </ul>
         {#if key}<CodeLine wrap label="Copy all" text={`# allowed_signers: this server's build key\n${key.allowedSigners}\n\nssh-keygen -Y verify -f allowed_signers -I ${key.signer} -n ${key.namespace} -s cirrus-build.json.sig < cirrus-build.json\nsha256sum <a file>   # and find that sum in cirrus-build.json`} />{/if}

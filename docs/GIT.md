@@ -226,6 +226,8 @@ With that, `TICKET-48` opens `https://tracker.example.com/browse/TICKET-48` in a
 
 It runs only when you press **Check…**, and says first what is sent: the names and versions of those packages, from the gateway's machine to `api.osv.dev`. No code and not the repository's name. The card then lists each package something is known against, with links to what; the result is kept until the next check. Files in folders further down aren't read, nor are files over 16 MiB, and at most 5,000 packages are asked about. A clean result means nothing is known today (`CG-551`, `CG-552`).
 
+To get newer versions as pull requests, add a pipeline that looks for them: [BUILDS.md](BUILDS.md#pull-requests-a-build-opens).
+
 ## Push rules
 
 Each repository's **Settings** has **Push rules**. A push that breaks one is refused whole, before anything is kept, and git prints which file and why:

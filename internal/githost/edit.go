@@ -3,7 +3,6 @@ package githost
 import (
 	"bytes"
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -57,7 +56,8 @@ func (h *Host) tip(ctx context.Context, p, branch string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// commitTree makes a commit of tree on parent (none for a first commit), by a (and written by
+// commitTree makes a commit of tree on parent (none for a first commit, or
+// several with spaces between), by a (and written by
 // writer, when the change was first someone else's).
 func (h *Host) commitTree(ctx context.Context, p, tree, parent, msg string, a Author, writer []string) (string, error) {
 	when := h.now().UTC().Format(time.RFC3339)
@@ -70,8 +70,8 @@ func (h *Host) commitTree(ctx context.Context, p, tree, parent, msg string, a Au
 	var out limitWriter
 	out.n = 4096
 	args := []string{"commit-tree", tree}
-	if parent != "" {
-		args = append(args, "-p", parent)
+	for _, sha := range strings.Fields(parent) {
+		args = append(args, "-p", sha)
 	}
 	if err := h.execIn(ctx, p, strings.NewReader(msg), &out, env, args...); err != nil {
 		return "", err
@@ -119,41 +119,14 @@ func (h *Host) EditFile(ctx context.Context, name, branch, file string, content 
 	if was != "" && was != old {
 		return "", "", Errf(CodeMergeMoved, "%s has new commits since you opened the file. Reload it, then make your change again", branch)
 	}
-	mode := editMode
-	if out, err := h.run(ctx, p, 4096, "ls-tree", "-z", old, "--", file); err == nil && len(out) > 0 {
-		f := strings.Fields(strings.SplitN(string(out), "\t", 2)[0])
-		if len(f) != 3 || f[1] != "blob" || f[0] == "120000" {
-			return "", "", Errf(CodePath, "%q is a folder or a link, not a file", file)
-		}
-		mode = f[0]
-	}
-	var blob limitWriter
-	blob.n = 4096
-	if err := h.execIn(ctx, p, bytes.NewReader(content), &blob, nil, "hash-object", "-w", "--stdin"); err != nil {
-		return "", "", err
-	}
-	// A throwaway index holds the branch's files with the one changed.
-	tmp, err := os.MkdirTemp(h.home, "index-*")
+	tree, err := h.treeWith(ctx, p, old, map[string][]byte{file: content})
 	if err != nil {
 		return "", "", err
 	}
-	defer os.RemoveAll(tmp)
-	b := box{write: []string{p, tmp}}
-	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
-	var tree limitWriter
-	tree.n = 4096
-	for _, args := range [][]string{{"read-tree", old}, {"update-index", "--add", "--cacheinfo", mode + "," + strings.TrimSpace(blob.buf.String()) + "," + file}} {
-		if err := h.execBox(ctx, b, p, nil, &limitWriter{n: 4096}, env, args...); err != nil {
-			return "", "", Errf(CodePath, "%q can't be written there: a file is in the way of one of its folders", file)
-		}
-	}
-	if err := h.execBox(ctx, b, p, nil, &tree, env, "write-tree"); err != nil {
-		return "", "", err
-	}
-	if cur, _ := h.run(ctx, p, 4096, "rev-parse", old+"^{tree}"); strings.TrimSpace(string(cur)) == strings.TrimSpace(tree.buf.String()) {
+	if cur, _ := h.run(ctx, p, 4096, "rev-parse", old+"^{tree}"); strings.TrimSpace(string(cur)) == tree {
 		return "", "", Errf(CodeSetting, "Nothing was changed, so there is nothing to commit")
 	}
-	if made, err = h.commitTree(ctx, p, strings.TrimSpace(tree.buf.String()), old, message+"\n", a, nil); err != nil {
+	if made, err = h.commitTree(ctx, p, tree, old, message+"\n", a, nil); err != nil {
 		return "", "", err
 	}
 	return old, made, h.move(ctx, p, branch, made, old)
