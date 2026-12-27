@@ -252,6 +252,23 @@ printf 'APPS_MEDIA_ROOTS="/srv/media /mnt/disk"\nAPPS_OWN=yes\n' > $CONFIG
 $H/cirrusux-setup apply apps > $T/out 2>&1 || { cat $T/out; fail "apps apply without places"; }
 echo "apps: Podman with its socket, the filter pointed at it, folders, user and panel hookup; re-check clean"
 
+# Apps from before the check of media folders at each start get it.
+Q=$ROOT/etc/containers/systemd; mkdir -p $Q $ROOT/srv/media/films $T/elsewhere
+sed '/^ExecStartPre=/d' $H/../../internal/catalogue/testdata/jellyfin.container > $Q/cirrusux-jellyfin.container
+grep -v "^Volume=/srv/media" $Q/cirrusux-jellyfin.container > $Q/cirrusux-plain.container
+sed 's|/srv/media/media|/srv/media/link|' $Q/cirrusux-jellyfin.container > $Q/cirrusux-linked.container
+chmod 600 $Q/cirrusux-jellyfin.container; ln -s $T/elsewhere $ROOT/srv/media/link; cp $Q/cirrusux-plain.container $T/plain; : > $T/calls
+$H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 2 ] && ! grep -q media-check $Q/cirrusux-jellyfin.container || { cat $T/out; fail "check of apps' units"; }
+$H/cirrusux-setup apply apps > $T/out 2>&1 || { cat $T/out; fail "apply on apps' units"; }
+cmp $Q/cirrusux-jellyfin.container $H/../../internal/catalogue/testdata/jellyfin.container || fail "the line differs from the app store's own"
+[ "$(stat -c %a $Q/cirrusux-jellyfin.container)" = 600 ] || fail "a unit with secrets became readable"
+cmp -s $Q/cirrusux-plain.container $T/plain || fail "an app without media changed"
+grep -q "systemctl daemon-reload" $T/calls && ! grep -q "restart cirrusux-jellyfin" $T/calls || fail "units not reloaded, or an app restarted"
+grep -q "cirrusux-linked: /srv/media/link leads out of the media folders" $T/out && ! grep -q "cirrusux-jellyfin: .*leads out" $T/out || { cat $T/out; fail "the warning about a link out"; }
+$H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 0 ] || { cat $T/out; fail "re-check of apps' units"; }
+rm -r $Q $ROOT/srv/media/link
+echo "apps: installed apps get the check of their media folders, without a restart"
+
 # APPS_MEDIA_UID/GID: a fresh user gets the media's IDs and a media group;
 # an existing one with other IDs is only warned about.
 rm -f $T/appsuser

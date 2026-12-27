@@ -289,8 +289,13 @@ in `CONFIG.md`.
 
 The **firewall** module (`init` offers it at the end; or add it to
 `HOST_MODULES` when ready, with your network in `FIREWALL_ALLOW`) writes an
-nftables table of its own: LAN and tailnet only, and containers' published
-ports closed to everything else. A new ruleset rolls back after two minutes
+nftables table of its own: LAN and tailnet only, with containers closed to
+everything else, both their published ports and their own addresses (such as
+10.88.0.5, which a device beside the server could otherwise reach by routing
+through it). Containers are known by the names Podman and Docker give their
+networks' interfaces (`podman*`, `docker*`, `br-*`), so don't give the
+server's own network interface such a name, or a container network another
+one. A new ruleset rolls back after two minutes
 unless you run `sudo cirrusux-setup firewall-confirm`, and setup refuses a
 ruleset that would cut off the SSH session running it.
 

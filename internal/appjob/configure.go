@@ -74,7 +74,7 @@ func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o ca
 		err = e.adopt(newPlan)
 	}
 	if err == nil {
-		err = e.Runtime.Up(ctx, newPlan, appDir)
+		err = e.up(ctx, newPlan, appDir)
 	}
 	if err == nil {
 		if url := e.healthURL(newPlan.App, newPlan); url != "" {
@@ -84,7 +84,7 @@ func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o ca
 	}
 	if err != nil {
 		e.step(st, app.Name+" didn't start with the new settings: going back", err.Error())
-		if rerr := e.Runtime.Up(context.WithoutCancel(ctx), oldPlan, appDir); rerr != nil {
+		if rerr := e.up(context.WithoutCancel(ctx), oldPlan, appDir); rerr != nil {
 			return fmt.Errorf("the new settings failed (%v), and so did going back: %v", err, rerr)
 		}
 		return fmt.Errorf("the new settings failed (%v); %s is back on its previous ones", err, app.Name)

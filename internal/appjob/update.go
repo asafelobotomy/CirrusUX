@@ -55,7 +55,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 			err = e.copy(k.src, k.dst)
 		}
 		if err != nil {
-			if rerr := e.Runtime.Up(back, oldPlan, appDir); rerr != nil {
+			if rerr := e.up(back, oldPlan, appDir); rerr != nil {
 				return fmt.Errorf("backup: %v; and starting %s again failed: %v", err, app.Name, rerr)
 			}
 			return fmt.Errorf("backup: %w; %s runs on %s as before", err, app.Name, rec.Tag)
@@ -70,7 +70,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 		err = e.adopt(newPlan)
 	}
 	if err == nil {
-		err = e.Runtime.Up(ctx, newPlan, appDir)
+		err = e.up(ctx, newPlan, appDir)
 	}
 	if err == nil {
 		if url := e.healthURL(next, newPlan); url != "" {
@@ -97,7 +97,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 			return fmt.Errorf("update failed (%v), and putting %s's folders back failed too (%s)",
 				err, app.Name, strings.Join(restoreErrs, "; "))
 		}
-		if rerr := e.Runtime.Up(back, oldPlan, appDir); rerr != nil {
+		if rerr := e.up(back, oldPlan, appDir); rerr != nil {
 			return fmt.Errorf("update failed (%v), and so did going back: %v; the backup is in %s", err, rerr, backup)
 		}
 		// The version that didn't work.

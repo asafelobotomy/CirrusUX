@@ -100,6 +100,8 @@ func (pm PortMap) publish() string {
 type Mount struct {
 	Host, Container string
 	ReadOnly        bool
+	// Media: one of the owner's folders, not the app's own.
+	Media bool
 }
 
 // Host folders: no spaces or shell-special characters, so they mean the
@@ -168,7 +170,7 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 		if err := mediaFolder(labelOr(v.Label, v.Name), folder, h); err != nil {
 			return bad("%v", err)
 		}
-		p.Mounts = append(p.Mounts, Mount{Host: folder, Container: v.Path, ReadOnly: !v.Writable})
+		p.Mounts = append(p.Mounts, Mount{Host: folder, Container: v.Path, ReadOnly: !v.Writable, Media: true})
 	}
 
 	for k := range o.Env {

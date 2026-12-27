@@ -278,6 +278,12 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 			return nil, fmt.Errorf("no container named %q", name)
 		}
 		a.nudgeAwake(ctx)
+		if verb != "stop" && col.has(helperapi.ModApps) {
+			// The runtime takes an app's folders as they are now.
+			if _, err := helper(helperapi.CmdAppMedia, name); err != nil {
+				return nil, err
+			}
+		}
 		return col.containerAction(ctx, name, verb)
 	}
 	return nil, fmt.Errorf("unknown action %q", c.Action)
