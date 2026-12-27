@@ -11,10 +11,6 @@ package helperapi
 import (
 	"regexp"
 	"time"
-
-	"cirrusux/internal/catalogue"
-	"cirrusux/internal/store"
-	"cirrusux/internal/tailnet"
 )
 
 // Read-only subcommands (Phase 1).
@@ -137,6 +133,26 @@ const (
 	// key and starts backup-open-run, which systemd runs, never sudo.
 	CmdBackupOpen    = "backup-open"
 	CmdBackupOpenRun = "backup-open-run"
+	// Copies of a password manager (internal/passwords). passwords-set takes
+	// a job whose request holds the access token. The last three are the
+	// parts of a run, which systemd starts, never sudo.
+	CmdPasswordsStatus = "passwords-status"
+	CmdPasswordsSet    = "passwords-set"
+	CmdPasswordsOff    = "passwords-off"
+	CmdPasswordsNow    = "passwords-now"
+	CmdPasswordsOpen   = "passwords-open"
+	CmdPasswordsFetch  = "passwords-fetch"
+	CmdPasswordsKeep   = "passwords-keep"
+	// Signing in to one from the panel, which makes that token:
+	// passwords-signin takes a job whose request may hold an extra password,
+	// passwords-choose the vaults. Again systemd starts the last three.
+	CmdPasswordsSignin    = "passwords-signin"
+	CmdPasswordsProgress  = "passwords-progress"
+	CmdPasswordsChoose    = "passwords-choose"
+	CmdPasswordsCancel    = "passwords-cancel"
+	CmdPasswordsPrepare   = "passwords-prepare"
+	CmdPasswordsConnect   = "passwords-connect"
+	CmdPasswordsConnected = "passwords-connected"
 	// CmdKeys is root's own tool for the keys that lock stored secrets
 	// (internal/seal, docs/SECRETS.md); setup and the backup run it, never
 	// sudo. CmdAppEnv <container> hands an app's secrets to its Podman unit.
@@ -160,6 +176,8 @@ var Commands = []string{
 	CmdSleepNow, CmdTransfers, CmdFilesDo, CmdFilesGet, CmdFilesPut,
 	CmdSetupStatus, CmdSetupApply, CmdTailscaleSignin, CmdAVRun,
 	CmdCopyStatus, CmdCopySet, CmdCopyOff, CmdCopyNow, CmdBackupOpen,
+	CmdPasswordsStatus, CmdPasswordsSet, CmdPasswordsOff, CmdPasswordsNow,
+	CmdPasswordsSignin, CmdPasswordsProgress, CmdPasswordsChoose, CmdPasswordsCancel,
 }
 
 // GatewayCommands are the only ones the gateway's machine allows in a split
@@ -220,6 +238,7 @@ const (
 	ModDisks     = "disks"        // disk health: smartctl is installed
 	ModCopy      = "backup-copy"  // backups can be copied to a second place: rclone is installed
 	ModRestore   = "restore"      // backups can be opened here: age is installed
+	ModPasswords = "passwords"    // password managers can be copied: the unit for it is installed
 	ModFiles     = "files"        // the file manager, over the folders the other modules name
 )
 
@@ -239,55 +258,6 @@ type BuildLimits struct {
 	CacheMB     int  `json:"cacheMB"`
 	ArtifactsMB int  `json:"artifactsMB"`
 	Root        bool `json:"root"`
-}
-
-// AppsInfo is what an install will use on this server: the same facts the
-// helper's jobs resolve apps with, so the panel's preview matches.
-type AppsInfo struct {
-	Runtime    string         `json:"runtime"`
-	AppsDir    string         `json:"appsDir"`
-	MediaRoots []string       `json:"mediaRoots"`
-	Bind       string         `json:"bind,omitempty"`
-	TZ         string         `json:"tz"`
-	UID        int            `json:"uid"`
-	GID        int            `json:"gid"`
-	Groups     map[string]int `json:"groups"`
-	// Sources are the CirrusStore catalogues the helper trusts, with their
-	// keys: the gateway checks what it fetches against them, and the
-	// helper checks every install again.
-	Sources []store.Info `json:"sources"`
-	// OwnApps: root allows apps the owner described themselves.
-	OwnApps bool `json:"ownApps,omitempty"`
-	// Places are where apps' data and cache may go, AppsDir first.
-	Places []Place `json:"places,omitempty"`
-	// Registries are root's sign-ins for private images, without tokens.
-	Registries []Registry `json:"registries,omitempty"`
-	// Tailnet is whether apps can have an HTTPS address there.
-	Tailnet *tailnet.Info `json:"tailnet,omitempty"`
-}
-
-// Place is a folder for apps' own files.
-type Place struct {
-	Path string `json:"path"`
-	Free uint64 `json:"free"` // bytes left on its disk
-	// BackedUp: the nightly backup takes it.
-	BackedUp bool `json:"backedUp,omitempty"`
-	// Problem is why it can't be used now.
-	Problem string `json:"problem,omitempty"`
-}
-
-// Host is what these facts say an install resolves an app with.
-func (i AppsInfo) Host() catalogue.Host {
-	h := catalogue.Host{AppsDir: i.AppsDir, TZ: i.TZ, UID: i.UID, GID: i.GID, Groups: i.Groups, MediaRoots: i.MediaRoots, BindAddress: i.Bind}
-	if i.Tailnet != nil {
-		h.TailnetName = i.Tailnet.Name
-	}
-	for _, p := range i.Places {
-		if p.Path != i.AppsDir {
-			h.Places = append(h.Places, p.Path)
-		}
-	}
-	return h
 }
 
 // BackupLast is the backup unit's recent journal.

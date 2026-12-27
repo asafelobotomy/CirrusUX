@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"cirrusux/internal/offsite"
+	"cirrusux/internal/passwords"
 	"cirrusux/internal/restore"
 )
 
@@ -35,6 +36,13 @@ func TestBackupSecretsStayOffTheCommandLine(t *testing.T) {
 	}
 	if q, err := offsite.ParseRequest([]byte(read(t, dir+"/request"))); err != nil || q.Bucket != "home-backups" || q.Keep != 7 || q.Secret != "hush-hush" {
 		t.Errorf("request: %+v %v", q.Settings, err)
+	}
+	res = a.run(context.Background(), command{ID: fileJob, Action: "passwords_set", Secret: "pst_hush-hush-0123456789"})
+	if !res.OK {
+		t.Fatal(res.Error)
+	}
+	if q, err := passwords.ParseRequest([]byte(read(t, dir+"/request"))); err != nil || q.Token != "pst_hush-hush-0123456789" {
+		t.Errorf("request: %v", err)
 	}
 	if got := read(t, dir+"/calls"); strings.Contains(got, "hush") || strings.Contains(got, "QQ") {
 		t.Errorf("a secret on the command line: %q", got)

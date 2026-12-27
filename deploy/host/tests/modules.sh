@@ -107,6 +107,13 @@ chmod +x $T/stub/docker
 grep -q "^OnSuccess=cirrusux-backup-copy.service" $ROOT/etc/systemd/system/cirrusux-backup.service || fail "no copy after a backup"
 grep -q "^ExecStopPost=.*cirrusux-backup resume" $ROOT/etc/systemd/system/cirrusux-backup.service || fail "nothing resumes the apps"
 grep -q "^ConditionPathExists=.*backup-copy/settings.json" $ROOT/etc/systemd/system/cirrusux-backup-copy.service || fail "copies aren't off until set up"
+pw=$ROOT/etc/systemd/system/cirrusux-passwords.service
+grep -q "^After=.*cirrusux-passwords.service" $ROOT/etc/systemd/system/cirrusux-backup.service && grep -qx "Wants=cirrusux-passwords.service" $ROOT/etc/systemd/system/cirrusux-backup.service || fail "the password copy isn't made before the backup"
+grep -q "^ConditionPathExists=.*passwords/state.json" $pw || fail "password copies aren't off until set up"
+for l in DynamicUser=yes RuntimeDirectoryMode=0700 MemorySwapMax=0 LimitCORE=0 ProtectSystem=strict NoNewPrivileges=yes; do
+	for u in $pw ${pw%.service}-setup.service; do grep -qx "$l" "$u" || fail "$u without $l"; done
+done
+grep -q "^ExecStart=/" $pw && grep -q 'PASSWORDS_AGE_RECIPIENT=age1' $pw || fail "password copy: root reads it, or no key to encrypt to"
 export PAUSED=$T/paused
 CONF=$ROOT/etc/cirrusux/backup.env $ROOT/usr/local/sbin/cirrusux-backup > $T/run.out 2>&1 || { cat $T/run.out; fail "backup with apps"; }
 grep -q "label=io.cirrusux.app" $T/docker.log && grep -qx "pause c1" $T/docker.log && grep -qx "pause c2" $T/docker.log || { cat $T/docker.log; fail "apps not paused"; }

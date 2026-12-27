@@ -109,6 +109,7 @@ func (s *Server) serverTroubles(snap *snapshot.Snapshot) []trouble {
 	if c := snap.Backups.Copy; c != nil && c.Last != nil && !c.Last.OK {
 		add("offsite:"+c.Last.End.UTC().Format(time.RFC3339), NoticeBackup, "Copying the backups to "+c.Where+" failed", "The backups on "+name+" itself are fine. "+c.Last.Error, "#/backups")
 	}
+	out = append(out, passwordTroubles(snap)...)
 	if sec := snap.Security; sec != nil {
 		if c := sec.ClamAV; c != nil && c.Infected > 0 {
 			add("infected:"+c.At.UTC().Format(time.RFC3339), NoticeSecurity, fmt.Sprintf("The virus scan of %s found %d infected file(s)", name, c.Infected), "Scanned "+stampIn(s.zone, c.At)+".", "#/security")
@@ -118,6 +119,43 @@ func (s *Server) serverTroubles(snap *snapshot.Snapshot) []trouble {
 		}
 	}
 	return append(append(out, fullDisks(snap)...), ailingDisks(snap)...)
+}
+
+// passwordsStale is how long without a good copy is worth telling.
+const passwordsStale = 3 * 24 * time.Hour
+
+// passwordTroubles is what went wrong with the password manager's copies.
+// Their texts hold counts, never the name of a vault or an item.
+func passwordTroubles(snap *snapshot.Snapshot) []trouble {
+	p := snap.Backups.Passwords
+	if p == nil || !p.On {
+		return nil
+	}
+	tell := func(key, title, text string) []trouble {
+		return []trouble{{Key: "passwords:" + key, Kind: NoticeBackup, Title: title, Text: text, Link: "#/backups"}}
+	}
+	if l := p.Last; l != nil {
+		at := l.End.UTC().Format(time.RFC3339)
+		switch {
+		case !l.OK:
+			return tell(at, "Copying Proton Pass failed", l.Error+". The copies made before are still there.")
+		case l.Before > 0:
+			return tell(at, "Proton Pass has far fewer items than before", fmt.Sprintf("It had %d and now has %d. The copy from before is kept.", l.Before, l.Items))
+		case l.Shrunk > 0:
+			return tell(at, "A vault in Proton Pass has far fewer items than before", fmt.Sprintf("Vaults affected: %d. Look in Proton Pass. The copy from before is kept.", l.Shrunk))
+		case l.Missing != "":
+			// The same every night, so told once.
+			return tell("missing", "The copy of Proton Pass is missing something", l.Missing)
+		}
+	}
+	since := p.Since
+	if p.Good != nil {
+		since = p.Good.End
+	}
+	if snap.TakenAt.Sub(since) > passwordsStale {
+		return tell("stale:"+since.UTC().Format(time.RFC3339), "Proton Pass hasn't been copied for 3 days", "It is copied before each system backup. Check that those still run.")
+	}
+	return nil
 }
 
 // ailingDisks is each disk whose own health check found something.

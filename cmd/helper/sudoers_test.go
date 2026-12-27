@@ -77,10 +77,15 @@ var sampleArgs = map[string][]string{
 	helperapi.CmdTailscaleSignin: {"0123456789abcdef"},
 	helperapi.CmdCopySet:         {"0123456789abcdef"},
 	helperapi.CmdBackupOpen:      {"0123456789abcdef"},
+	helperapi.CmdPasswordsSet:    {"0123456789abcdef"},
+	helperapi.CmdPasswordsSignin: {"0123456789abcdef"},
+	helperapi.CmdPasswordsChoose: {"0,2"},
 }
 
 // internalCommands are started by systemd, never through sudo.
-var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun, helperapi.CmdKeys, helperapi.CmdAppEnv, helperapi.CmdRegistry}
+var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun,
+	helperapi.CmdPasswordsOpen, helperapi.CmdPasswordsFetch, helperapi.CmdPasswordsKeep,
+	helperapi.CmdPasswordsPrepare, helperapi.CmdPasswordsConnect, helperapi.CmdPasswordsConnected, helperapi.CmdKeys, helperapi.CmdAppEnv, helperapi.CmdRegistry}
 
 // agentLines is every command line the agent builds for the helper.
 func agentLines() [][]string {

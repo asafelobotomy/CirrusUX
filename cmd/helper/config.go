@@ -14,6 +14,7 @@ import (
 
 	"cirrusux/internal/envfile"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/passwords"
 )
 
 // configPath holds the helper's settings: which modules this machine has
@@ -301,6 +302,12 @@ var hasTool = func(name string) bool {
 	return err == nil
 }
 
+// hasUnit: cirrusux-setup installed the unit; tests replace it.
+var hasUnit = func(name string) bool {
+	_, err := os.Stat(filepath.Join("/etc/systemd/system", name))
+	return err == nil
+}
+
 // features lists the modules this machine has, for the agent and the UI.
 func (c conf) features() helperapi.Features {
 	f := helperapi.Features{Modules: []string{}}
@@ -314,6 +321,7 @@ func (c conf) features() helperapi.Features {
 	add(c.BackupUnit != "", helperapi.ModBackup)
 	add(c.BackupUnit != "" && hasTool("rclone"), helperapi.ModCopy)
 	add(c.BackupUnit != "" && hasTool("age"), helperapi.ModRestore)
+	add(c.BackupUnit != "" && hasTool("age") && hasUnit(passwords.Unit), helperapi.ModPasswords)
 	add(c.AVLog != "", helperapi.ModAV)
 	add(c.Fail2banJail != "" || len(c.FirewallChecks) > 0, helperapi.ModSecurity)
 	add(c.EgressReport != "", helperapi.ModEgress)

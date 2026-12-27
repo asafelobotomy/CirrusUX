@@ -20,6 +20,7 @@ connected apps and the command line tool.
 | `/var/lib/cirrusux/app-secrets` | The passwords made for apps |
 | `/var/lib/cirrusux/registries.json` | The tokens for private images |
 | `/var/lib/cirrusux/backup-copy` | The SSH key or bucket key for backup copies |
+| `/var/lib/cirrusux/passwords` | The token that reads Proton Pass. The copies there are encrypted with [age](https://age-encryption.org) to your backup key instead ([BACKUPS.md](BACKUPS.md#a-copy-of-your-password-manager)) |
 
 A locked value looks like `sealed:1:<name>:<letters>`. The compose files and
 units of apps have a placeholder where the password was. Build secrets on

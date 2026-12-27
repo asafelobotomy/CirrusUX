@@ -51,6 +51,9 @@ function backupNeeds(): Need[] {
   const copy = live.backupCopy;
   if (copy?.last && !copy.last.ok && !copy.running)
     out.push({ id: 'copy-failed', tone: 'warn', icon: I.Archive, title: "Backups aren't reaching their second place", detail: `${copy.where}: ${copy.last.error ?? 'the last copy failed'}`, action: 'Open backups', short: 'a failed copy', route: 'backups' });
+  const pw = live.passwords;
+  if (pw?.on && pw.last && !pw.last.ok && !pw.running)
+    out.push({ id: 'passwords-failed', tone: 'warn', icon: I.Lock, title: "Proton Pass isn't being copied", detail: `${pw.last.error ?? 'The last copy failed'}.`, action: 'Open backups', short: 'a failed copy', route: 'backups' });
   const plain = live.backups.filter((b) => !b.encrypted);
   if (plain.length && plain.length < live.backups.length)
     out.push({
