@@ -53,7 +53,7 @@ func main() {
 	if err != nil {
 		dir = ""
 	}
-	t := &tool{in: os.Stdin, out: os.Stdout, err: os.Stderr, getenv: os.Getenv, asks: isTerminal(os.Stdin) && isTerminal(os.Stderr), screen: isTerminal(os.Stdout), dir: dir, browse: openBrowser, keys: systemKeys()}
+	t := &tool{in: os.Stdin, out: os.Stdout, err: os.Stderr, getenv: os.Getenv, asks: isTerminal(os.Stdin) && isTerminal(os.Stderr), screen: isTerminal(os.Stdout), dir: dir, browse: openBrowser, keys: ownKeys()}
 	os.Exit(t.main(os.Args[1:]))
 }
 

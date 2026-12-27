@@ -60,6 +60,7 @@ func newRig(t *testing.T) *rig {
 	s := gateway.NewServer(cfg, store, gateway.NewPower(gateway.PowerOptions{Server: "atlas", Gateway: "gw", Split: true, Dev: true}), fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}})
 	t.Cleanup(s.Close)
 	r := &rig{Server: httptest.NewTLSServer(s.Handler()), t: t, dir: t.TempDir(), may: "full"}
+	r.keys = fileKeys(r.dir)
 	r.Config.ErrorLog = nil
 	t.Cleanup(r.Close)
 	return r
@@ -213,11 +214,11 @@ func TestLogin(t *testing.T) {
 	r.may = "full"
 	r.login()
 	b, err := os.ReadFile(filepath.Join(r.dir, "cirrusux", "config.json"))
-	if err != nil || !strings.Contains(string(b), "cxl_") {
+	if err != nil || !strings.Contains(string(b), `"keep": "system"`) || strings.Contains(string(b), "cxl_") {
 		t.Fatalf("settings: %v %s", err, b)
 	}
 	if fi, _ := os.Stat(filepath.Join(r.dir, "cirrusux", "config.json")); fi.Mode().Perm() != 0o600 {
-		t.Errorf("others can read the key: %v", fi.Mode())
+		t.Errorf("others can read the settings: %v", fi.Mode())
 	}
 	// Signing in again takes the place of the key before.
 	r.login()
