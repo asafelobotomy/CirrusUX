@@ -5,6 +5,7 @@ import type { AccessInfo, NetEdit, NetworkInfo } from './access';
 import { OWN, type AppOptions } from './catalogue';
 import type { BuildLimits } from './git/builds';
 import { readCopy, type WireCopy } from './backups/copy';
+import { readPasswords, type WirePasswords } from './backups/passwordsWire';
 import { live } from './state/live.svelte';
 import { power, type PowerState } from './state/power.svelte';
 import { settings } from './state/settings.svelte';
@@ -35,7 +36,7 @@ interface Snap {
   containers: { name: string; image: string; tag: string; state: string; health: string; status: string; ports: number[]; upSince?: string; cpu?: number; memBytes?: number; netIn?: number; netOut?: number }[];
   usage?: Usage;
   disks?: Disk[];
-  backups: { files: { name: string; at: string; bytes: number; encrypted: boolean }[]; lastRun?: { start: string; end: string; ok: boolean; summary: string }; nextRun?: string; copy?: WireCopy };
+  backups: { files: { name: string; at: string; bytes: number; encrypted: boolean }[]; lastRun?: { start: string; end: string; ok: boolean; summary: string }; nextRun?: string; copy?: WireCopy; passwords?: WirePasswords };
   disk?: { totalBytes: number; freeBytes: number; linkMbps: number };
   temps: number[];
   security?: { banned?: number; firewall: { chain: string; ok: boolean }[]; clamav?: { at: string; files: number; infected: number } };
@@ -67,7 +68,7 @@ function clearSampleData(): void {
   power.since = new Date();
   power.lastSnapshot = new Date(0);
   Object.assign(live, {
-    containers: [], changelog: [], lastBackupRun: null, backups: [], backupCopy: null, nextWakes: [], disk: null,
+    containers: [], changelog: [], lastBackupRun: null, backups: [], backupCopy: null, passwords: null, nextWakes: [], disk: null,
     folders: [], temps: [], usage: null, disks: [], timeline: [], security: null, updates: [], problems: [], access: null, network: null, netEdit: null, buildLimits: null,
   });
 }
@@ -111,6 +112,7 @@ function apply(st: StateResp): void {
   live.backups = s.backups.files.map((f) => ({ file: f.name, at: new Date(f.at), sizeGb: f.bytes / 1e9, encrypted: f.encrypted }));
   live.nextBackup = d(s.backups.nextRun);
   live.backupCopy = readCopy(s.backups.copy);
+  live.passwords = readPasswords(s.backups.passwords);
   const r = s.backups.lastRun;
   live.lastBackupRun = r
     ? { start: new Date(r.start), end: new Date(r.end), ok: r.ok, running: false, summary: r.summary, sizeGb: live.backups[0]?.sizeGb ?? 0 }

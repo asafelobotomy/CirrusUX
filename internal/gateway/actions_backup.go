@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"cirrusux/internal/offsite"
+	"cirrusux/internal/passwords"
 	"cirrusux/internal/restore"
 	"cirrusux/internal/snapshot"
 )
@@ -59,6 +60,34 @@ func init() {
 		},
 		secret: ageKey,
 	}
+}
+
+func init() {
+	actionSpecs["passwords_set"] = actionSpec{
+		label: func(map[string]string) string { return "Set Proton Pass to be copied to the server" },
+		check: func(_ map[string]string, snap *snapshot.Snapshot) error {
+			if snap == nil || snap.Backups.Passwords == nil {
+				return errors.New("the server can't copy a password manager yet: run cirrusux-setup apply backup on it")
+			}
+			return nil
+		},
+		secret: func(_ map[string]string, token string) (string, error) { return passwords.Token(token) },
+	}
+	actionSpecs["passwords_off"] = actionSpec{
+		label: func(map[string]string) string { return "Stopped copying Proton Pass" },
+		check: checkPasswords,
+	}
+	actionSpecs["passwords_now"] = actionSpec{
+		label: func(map[string]string) string { return "Started copying Proton Pass" },
+		check: checkPasswords,
+	}
+}
+
+func checkPasswords(_ map[string]string, snap *snapshot.Snapshot) error {
+	if snap == nil || snap.Backups.Passwords == nil || !snap.Backups.Passwords.On {
+		return errors.New("no password manager is copied yet")
+	}
+	return nil
 }
 
 func copySettings(a map[string]string) (offsite.Settings, error) {

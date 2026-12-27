@@ -100,6 +100,13 @@ func main() {
 		os.Stdout.Write(out)
 		return
 	}
+	if os.Args[1] == helperapi.CmdPasswordsFetch {
+		// Runs as an account that exists only for it, which can't either.
+		if err := passwordsFetch(); err != nil {
+			fail("%v", err)
+		}
+		return
+	}
 	c, err := loadAll(configPath, confDir)
 	if err != nil {
 		fail("%v", err)
@@ -168,6 +175,10 @@ func main() {
 	case helperapi.CmdBackupOpen, helperapi.CmdBackupOpenRun:
 		need(helperapi.ModRestore)
 		out, err = openCommand(ctx, c, sub, os.Args[2])
+	case helperapi.CmdPasswordsStatus, helperapi.CmdPasswordsSet, helperapi.CmdPasswordsOff, helperapi.CmdPasswordsNow,
+		helperapi.CmdPasswordsOpen, helperapi.CmdPasswordsKeep:
+		need(helperapi.ModPasswords)
+		out, err = passwordsCommand(ctx, sub, os.Args[2:])
 	case helperapi.CmdAppsInfo:
 		need(helperapi.ModApps)
 		out, err = appsInfo(c)

@@ -7,6 +7,16 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- **An encrypted copy of Proton Pass on the server.** Enter an access token
+  that can only read, and each night before the system backup the server
+  copies the vaults it reaches. Nothing readable is written to a disk, and
+  the copies open only with your backup key. A copy that fails, or has far
+  fewer items than the one before, is a notice. Off until you set it up.
+  On a server that is already set up, run `cirrusux-setup apply backup`
+  first (docs/BACKUPS.md "A copy of your password manager").
+
 ## [0.16.0] - 2026-12-27
 
 ### Added

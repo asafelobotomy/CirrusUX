@@ -17,7 +17,7 @@ import (
 var startsJob = map[string]bool{
 	"app_install": true, "app_configure": true, "app_update": true, "app_remove": true, "app_restore": true, "backup_check": true, "os_upgrade": true, "archive_delete": true,
 	"self_upgrade": true, "self_rollback": true, "setup_apply": true, "tailscale_signin": true,
-	"backup_run": true, "backup_copy_now": true, "av_run": true,
+	"backup_run": true, "backup_copy_now": true, "passwords_now": true, "passwords_set": true, "av_run": true,
 }
 
 const cameLate = "the answer came late"
@@ -50,6 +50,14 @@ func endOf(e AuditEntry, snap *snapshot.Snapshot) string {
 				return "failed: " + cmp.Or(c.Last.Error, "see the Backups page")
 			}
 			return "finished"
+		}
+		return ""
+	case "passwords_now", "passwords_set":
+		if p := snap.Backups.Passwords; p != nil && !p.Running && p.Last != nil && p.Last.End.After(e.At) {
+			if !p.Last.OK {
+				return "failed: " + cmp.Or(p.Last.Error, "see the Backups page")
+			}
+			return "finished, " + count(p.Last.Items, "item", "items") + " copied"
 		}
 		return ""
 	case "av_run":

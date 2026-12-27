@@ -74,7 +74,8 @@ EOF
 # Written by cirrusux-setup (backup module).
 [Unit]
 Description=CirrusUX system backup
-After=local-fs.target
+After=local-fs.target cirrusux-passwords.service
+Wants=cirrusux-passwords.service
 RequiresMountsFor=$dir
 OnSuccess=cirrusux-backup-copy.service
 
@@ -100,6 +101,57 @@ ExecStart=/usr/local/sbin/cirrusux-helper copy-run
 TimeoutStartSec=24h
 Nice=10
 IOSchedulingClass=idle
+EOF
+	# The password manager's copy is made first, so the backup takes it along;
+	# if that fails, the backup runs all the same. Off until a token is
+	# saved. Root opens the token and files the copy ("+"); in between, an
+	# account that exists only for the run, and can write only to its own
+	# folder in memory, reads the passwords and encrypts them. No swap and no
+	# core dump, so what it holds can't reach a disk that way either.
+	put_file /etc/systemd/system/cirrusux-passwords.service 644 root:root <<EOF
+# Written by cirrusux-setup (backup module).
+[Unit]
+Description=CirrusUX encrypted copy of a password manager
+ConditionPathExists=/var/lib/cirrusux/passwords/state.json
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStartPre=+/usr/local/sbin/cirrusux-helper passwords-open
+ExecStart=/usr/local/sbin/cirrusux-helper passwords-fetch
+ExecStopPost=+/usr/local/sbin/cirrusux-helper passwords-keep
+Environment="PASSWORDS_AGE_RECIPIENT=$rcpt"
+TimeoutStartSec=20min
+Nice=10
+DynamicUser=yes
+RuntimeDirectory=cirrusux-passwords
+RuntimeDirectoryMode=0700
+UMask=0077
+MemorySwapMax=0
+LimitCORE=0
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/etc/cirrusux -/run/docker.sock -/run/podman
 EOF
 	put_file /etc/systemd/system/cirrusux-backup.timer 644 root:root <<EOF
 # Written by cirrusux-setup (backup module).

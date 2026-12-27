@@ -5,6 +5,7 @@ import { mode } from '../api.svelte';
 import { agentRuns } from './agentActions';
 import type { BuildLimits } from '../git/builds';
 import type { BackupCopy } from '../backups/copy';
+import type { PasswordCopies } from '../backups/passwordsWire';
 import type { Disk } from '../storage/disks';
 import type { Install } from '../release';
 import type { AccessInfo, NetEdit, NetworkInfo } from '../access';
@@ -34,6 +35,7 @@ export const live = $state({
   nextBackup: data.nextBackup as Date | null,
   /** The second place backups are copied to; null when that is off. */
   backupCopy: null as BackupCopy | null,
+  passwords: null as PasswordCopies | null,
   nextWakes: [
     { at: data.nextBackup, unit: 'system-backup.timer' },
     { at: data.nextAvScan, unit: 'clamav-weekly-scan.timer' },

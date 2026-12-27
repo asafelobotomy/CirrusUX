@@ -41,7 +41,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		IdleMin: 30, GraceMin: 15, CountLogins: true,
-		BusyUnits:  []string{"cirrusux-backup.service", "cirrusux-backup-copy.service", "cirrusux-av-scan.service", "cirrusux-job-*"},
+		BusyUnits:  []string{"cirrusux-backup.service", "cirrusux-backup-copy.service", "cirrusux-passwords.service", "cirrusux-av-scan.service", "cirrusux-job-*"},
 		WakeTimers: []string{"cirrusux-backup.timer", "cirrusux-av-scan.timer"},
 	}
 }

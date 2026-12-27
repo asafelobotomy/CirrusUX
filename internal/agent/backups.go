@@ -15,6 +15,7 @@ import (
 
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/offsite"
+	"cirrusux/internal/passwords"
 	"cirrusux/internal/restore"
 	"cirrusux/internal/snapshot"
 )
@@ -50,14 +51,35 @@ func (c *Collector) collectBackups(ctx context.Context, s *snapshot.Snapshot, no
 			s.Backups.Copy = &st
 		}
 	}
+	if slices.Contains(s.Features, helperapi.ModPasswords) {
+		var st passwords.Status
+		if err := c.helper(ctx, helperapi.CmdPasswordsStatus, &st); err != nil {
+			errf("password copies: %v", err)
+		} else {
+			s.Backups.Passwords = &st
+		}
+	}
 }
 
 // backupAction runs the actions whose request may hold a secret: where the
-// copies go, checking a backup, and restoring an app. The secret goes to
+// copies go, a password manager's token, checking a backup, and restoring
+// an app. The secret goes to
 // the helper in a file in memory (/run), never on a command line, and it is
 // never logged.
 func (a *Agent) backupAction(ctx context.Context, c command, helper func(string, ...string) ([]string, error)) ([]string, error) {
 	switch c.Action {
+	case "passwords_off":
+		return helper(helperapi.CmdPasswordsOff)
+	case "passwords_now":
+		a.nudgeAwake(ctx)
+		return helper(helperapi.CmdPasswordsNow)
+	case "passwords_set":
+		token, err := passwords.Token(c.Secret)
+		if err != nil {
+			return nil, err
+		}
+		a.nudgeAwake(ctx)
+		return a.withRequest(ctx, c.ID, passwords.Request{Token: token}, helperapi.CmdPasswordsSet, helper)
 	case "backup_copy_off":
 		return helper(helperapi.CmdCopyOff)
 	case "backup_copy_now":

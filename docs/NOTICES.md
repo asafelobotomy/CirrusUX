@@ -5,7 +5,7 @@ The **Notices** page lists what went wrong while nobody was looking. The last 10
 | Kind | You are told when |
 | --- | --- |
 | Server | it should be up and hasn't reported for 15 minutes |
-| Backups | one fails, one is 2 hours late, or a copy to the second place fails |
+| Backups | one fails, one is 2 hours late, a copy to the second place fails, or the password manager's copy fails, is 3 days old or has far fewer items |
 | Apps | one that was running stops, keeps restarting or says it is unhealthy, for 4 minutes or more |
 | Disks | one is over 90% full, or its own health check finds a problem |
 | Security | the virus scan finds something, or a firewall rule is missing |

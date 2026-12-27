@@ -14,6 +14,7 @@ import (
 	"cirrusux/internal/netinfo"
 	"cirrusux/internal/offsite"
 	"cirrusux/internal/osupdate"
+	"cirrusux/internal/passwords"
 	"cirrusux/internal/selfupgrade"
 	"cirrusux/internal/storage"
 )
@@ -139,6 +140,9 @@ type Backups struct {
 	NextRun *time.Time `json:"nextRun,omitempty"`
 	// Copy is the second place backups are copied to; nil when that is off.
 	Copy *offsite.Status `json:"copy,omitempty"`
+	// Passwords is the encrypted copies of a password manager; nil when the
+	// server can't make them.
+	Passwords *passwords.Status `json:"passwords,omitempty"`
 }
 
 type BackupFile struct {
