@@ -1,0 +1,20 @@
+# Looks for newer versions of what CirrusUX depends on, and opens a pull
+# request with them (docs/BUILDS.md, "Pull requests a build opens").
+#
+# The Go code uses only the standard library, so npm's packages are all there
+# is. Newer major versions aren't taken: those are for a person to pick.
+timeout: 20m
+cache: true
+schedule:
+  - weekly mon 05:00
+artifacts:
+  - web/package-lock.json
+pull_request:
+  title: Update dependencies
+steps:
+  - name: web
+    image: node:26
+    env:
+      npm_config_cache: /cache/npm
+    commands:
+      - cd web && npm update --package-lock-only --ignore-scripts

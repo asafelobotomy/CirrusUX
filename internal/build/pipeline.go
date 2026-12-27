@@ -66,6 +66,8 @@ type Pipeline struct {
 	Release *Release `json:"release,omitempty"`
 	// Aur are the kept folders that hold AUR packages (aur.go).
 	Aur []string `json:"aur,omitempty"`
+	// PullRequest, if set, proposes the kept files as a change (pull.go).
+	PullRequest *PullRequest `json:"pullRequest,omitempty"`
 	// Tags are the tags whose push starts a build, as Branches. Empty
 	// means none: tags build only where a pipeline asks.
 	Tags []string `json:"tags,omitempty"`
@@ -145,7 +147,7 @@ func Parse(src []byte) (Pipeline, error) {
 	if !ok {
 		return Pipeline{}, fmt.Errorf("the file should start with steps:")
 	}
-	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule", "release", "aur", "reports"); err != nil {
+	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule", "release", "aur", "pull_request", "reports"); err != nil {
 		return Pipeline{}, err
 	}
 	p := Pipeline{Minutes: DefaultMinutes}
@@ -190,6 +192,9 @@ func Parse(src []byte) (Pipeline, error) {
 		return Pipeline{}, err
 	}
 	if p.Aur, err = textList(top["aur"], aurHelp); err != nil {
+		return Pipeline{}, err
+	}
+	if p.PullRequest, err = readPullRequest(top["pull_request"]); err != nil {
 		return Pipeline{}, err
 	}
 	if p.Reports, err = readReports(top["reports"]); err != nil {
@@ -254,6 +259,9 @@ func (p Pipeline) Validate() error {
 		return err
 	}
 	if err := checkAur(p.Aur, p.Release); err != nil {
+		return err
+	}
+	if err := checkPullRequest(p.PullRequest, p.Artifacts); err != nil {
 		return err
 	}
 	if err := checkReports(p.Reports); err != nil {

@@ -53,6 +53,10 @@ type MirrorRepo struct {
 	// Pull is how many hours pass between bring-ins from URL; 0 brings
 	// in only when a person asks (mirror_pull.go).
 	Pull int `json:"pull,omitempty"`
+	// PullMinutes is the same in minutes, for less than an hour.
+	PullMinutes int `json:"pullMinutes,omitempty"`
+	// Report sends how builds end to GitHub (mirror_report.go).
+	Report bool `json:"report,omitempty"`
 }
 
 // ownSign is one repository's own way of signing in at its address, used
@@ -76,6 +80,12 @@ type mirrorState struct {
 	// went wrong.
 	LastPull  *time.Time `json:"lastPull,omitempty"`
 	PullError string     `json:"pullError,omitempty"`
+	// There is what the last bring-in found at the other place.
+	There map[string]string `json:"there,omitempty"`
+	// Reported is what GitHub was last told of each build, by commit and
+	// name, and ReportError how telling it last went wrong.
+	Reported    map[string]string `json:"reported,omitempty"`
+	ReportError string            `json:"reportError,omitempty"`
 }
 
 type mirrorFile struct {
@@ -111,10 +121,16 @@ type mirrorStore struct {
 	// releasing lets one release go to GitHub at a time, so two builds of
 	// a tag add to one release there.
 	releasing sync.Mutex
+	// reporting is held while GitHub is told of builds (mirror_report.go),
+	// and guards the two after it: when to try a repository again after a
+	// failure, and a commit GitHub didn't have.
+	reporting  sync.Mutex
+	reportWait map[string]time.Time
+	reportMiss map[string]time.Time
 }
 
 func openMirror(path string, box *seal.Box) *mirrorStore {
-	st := &mirrorStore{path: path, box: box, gitHub: newGitHub()}
+	st := &mirrorStore{path: path, box: box, gitHub: newGitHub(), reportWait: map[string]time.Time{}, reportMiss: map[string]time.Time{}}
 	st.buildKey.path, st.buildKey.box = filepath.Join(filepath.Dir(path), "build-signing-key"), box
 	if err := readSealed(box, path, &st.f, (*mirrorFile).each); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Error("copies to GitHub: settings not readable, starting empty; the file is left as it is", "err", err)
@@ -216,6 +232,7 @@ func (s *Server) mirrorDue(ctx context.Context, now time.Time) {
 	for _, repo := range names {
 		s.pullDue(ctx, repo, now)
 		s.mirrorRepo(ctx, repo, now, false)
+		s.reportBuilds(ctx, repo, now)
 	}
 }
 

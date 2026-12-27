@@ -99,6 +99,7 @@ var gitActionSpecs = map[string]actionSpec{
 			err := s.git.Rename(ctx, a["name"], a["to"])
 			if err == nil && s.buildSettings != nil {
 				s.buildSettings.rename(a["name"], a["to"])
+				s.tagWaits.rename(a["name"], a["to"])
 				s.secrets.rename(a["name"], a["to"])
 				s.mirror.rename(a["name"], a["to"])
 			}

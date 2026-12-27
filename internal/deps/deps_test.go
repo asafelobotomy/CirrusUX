@@ -72,3 +72,15 @@ func TestCheck(t *testing.T) {
 		t.Error("no error from a database that is down")
 	}
 }
+
+// As npm writes it: the project and its packages list what they need, as text.
+func TestNpmLockWithRanges(t *testing.T) {
+	const lock = `{"name":"x","lockfileVersion":3,"packages":{
+		"":{"name":"x","version":"1.0.0","dependencies":{"a":"^1.0.0"}},
+		"node_modules/a":{"version":"1.2.0","dependencies":{"b":"~2.0.0"}},
+		"node_modules/b":{"version":"2.0.1"}}}`
+	want := []Package{{"npm", "a", "1.2.0"}, {"npm", "b", "2.0.1"}}
+	if got := Parse("package-lock.json", []byte(lock)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

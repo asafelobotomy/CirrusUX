@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -12,10 +13,22 @@ import (
 
 // Bringing in what a repository's copy elsewhere has and this server
 // lacks (docs/GIT.md): when a person presses the button, or every so many
-// hours when the repository says so. Only forwards: nothing here is
+// hours or minutes when the repository says so. Nothing made here is
 // overwritten or deleted.
 
-const pullWho = "Timed bring-in"
+const (
+	pullWho = "Timed bring-in"
+	// pullRetry is the least time between two tries while bringing in fails.
+	pullRetry = 15 * time.Minute
+)
+
+// every is the time between bring-ins by the clock; 0 is never.
+func (r MirrorRepo) every() time.Duration {
+	if r.PullMinutes > 0 {
+		return time.Duration(r.PullMinutes) * time.Minute
+	}
+	return time.Duration(r.Pull) * time.Hour
+}
 
 func (s *Server) mirrorPullNow(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
@@ -49,16 +62,21 @@ func (s *Server) mirrorPull(ctx context.Context, name, who string) (done string,
 	st.mu.Lock()
 	url := st.f.Repos[name].URL
 	user, token := st.sign(name, url)
+	var had map[string]string
+	if p := st.f.State[name]; p != nil {
+		had = p.There // replaced whole, never changed
+	}
 	st.mu.Unlock()
 	if url == "" {
 		return "", false, "", githost.Errf(githost.CodeCopyAddress, "%s has no address to bring in from", name)
 	}
 	place = githost.Place(url)
 	before := s.pushRefs(ctx, name)
-	got, err := s.git.PullIn(ctx, name, url, user, token)
+	got, err := s.git.PullIn(ctx, name, url, user, token, had)
 	if err != nil {
 		return "", false, place, err
 	}
+	s.mirrorSave(name, func(m *mirrorState) { m.There = got.There })
 	done = place + " has nothing for " + name + " that this server lacks"
 	if len(got.Moved) > 0 {
 		done = "Brought in " + refCount(got.Moved) + " of " + name + " from " + place + ": " + shortRefs(got.Moved)
@@ -86,12 +104,27 @@ func (s *Server) pullDue(ctx context.Context, name string, now time.Time) {
 	cfg := st.f.Repos[name]
 	var last *time.Time
 	was := ""
+	var had map[string]string
 	if p := st.f.State[name]; p != nil {
-		last, was = p.LastPull, p.PullError
+		last, was, had = p.LastPull, p.PullError, p.There
 	}
+	user, token := st.sign(name, cfg.URL)
 	st.mu.Unlock()
-	if cfg.URL == "" || cfg.Pull < 1 || last != nil && now.Sub(*last) < time.Duration(cfg.Pull)*time.Hour || !s.git.Exists(name) {
+	every := cfg.every()
+	if was != "" {
+		every = max(every, pullRetry)
+	}
+	// The clock ticks each minute, give or take: a few seconds early is due.
+	if cfg.URL == "" || cfg.every() == 0 || last != nil && now.Sub(*last) < every-5*time.Second || !s.git.Exists(name) {
 		return
+	}
+	// Asking what is there is quick and holds up no push; when it is what it
+	// was, there is nothing to fetch.
+	if was == "" && had != nil {
+		if refs, err := s.git.RemoteRefs(ctx, name, cfg.URL, user, token); err == nil && maps.Equal(refs, had) {
+			s.mirrorSave(name, func(m *mirrorState) { m.LastPull = &now })
+			return
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()

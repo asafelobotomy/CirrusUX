@@ -114,6 +114,21 @@ func TestSourceWithHistoryAndOtherRepositories(t *testing.T) {
 		t.Errorf("describe = %q", got)
 	}
 
+	// So does all the history of a commit on no branch, as what a waiting
+	// pull request would merge is.
+	gitIn(t, work, "checkout", "-q", "--detach", "app/main")
+	gitIn(t, work, "commit", "-q", "--allow-empty", "-m", "Merged")
+	merged := gitIn(t, work, "rev-parse", "HEAD")
+	gitIn(t, h.path("app"), "fetch", "-q", work, "HEAD:refs/cirrus/pr/1/merge")
+	all.Reset()
+	if err := h.Source(ctx, SourceSpec{Repo: "app", Commit: merged, Depth: -1}, &all); err != nil {
+		t.Fatal(err)
+	}
+	dir = unpack(t, all.Bytes())
+	if got := gitIn(t, dir, "log", "--format=%s"); got != "Merged\nSecond\nFirst" {
+		t.Errorf("the merge's history = %q", got)
+	}
+
 	// A repository or ref that isn't there is refused.
 	for _, x := range []ExtraSource{{Repo: "missing", Path: "x"}, {Repo: "kit", Ref: "v9", Path: "x"}} {
 		if err := h.Source(ctx, SourceSpec{Repo: "app", Commit: sha, Extra: []ExtraSource{x}}, io.Discard); err == nil {
