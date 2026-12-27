@@ -252,7 +252,7 @@ func TestLocalConfig(t *testing.T) {
 
 func TestLocalSelfSigned(t *testing.T) {
 	cfg := testConfig()
-	cfg.DataDir = t.TempDir()
+	cfg.DataDir, cfg.Box = t.TempDir(), testBox()
 	tc, fp, err := LocalTLS(cfg)
 	if err != nil || tc.MinVersion != tls.VersionTLS12 || len(fp) != 95 {
 		t.Fatalf("LocalTLS: %v %q", err, fp)
@@ -274,7 +274,7 @@ func TestLocalSelfSigned(t *testing.T) {
 	}
 	// Replaced a month before it runs out.
 	dns, ips := localNames(cfg)
-	if err := ensureSelfSigned(certFile, filepath.Join(cfg.DataDir, "local-tls", "key.pem"), dns, ips, time.Now().Add(selfSignedFor-selfSignedRenew+time.Hour)); err != nil {
+	if err := ensureSelfSigned(cfg.Box, certFile, filepath.Join(cfg.DataDir, "local-tls", "key.pem"), dns, ips, time.Now().Add(selfSignedFor-selfSignedRenew+time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if _, fp3, _ := LocalTLS(cfg); fp3 == fp {

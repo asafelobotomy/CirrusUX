@@ -4,23 +4,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"cirrusux/internal/build"
-	"cirrusux/internal/fsutil"
 	"cirrusux/internal/githost"
 	"cirrusux/internal/people"
+	"cirrusux/internal/seal"
 )
 
 // Secrets for builds (docs/BUILDS.md): values a repository's pipeline can
 // ask for by name, such as a deploy token. They are kept on the gateway in
-// build-secrets.json (readable by its user only), never shown again after
+// build-secrets.json (locked: sealed.go), never shown again after
 // they are set, and sent to the server only with a build that a person
 // started and whose steps list them. A build a push started never has any.
 
@@ -35,19 +35,29 @@ type secretEntry struct {
 	Updated time.Time `json:"updated"`
 }
 
+type buildSecrets map[string]map[string]secretEntry // repository → name → secret
+
 type secretStore struct {
 	path string
+	box  *seal.Box
 	mu   sync.Mutex
-	m    map[string]map[string]secretEntry // repository → name → secret
+	m    buildSecrets
 }
 
-func openSecrets(path string) *secretStore {
-	st := &secretStore{path: path, m: map[string]map[string]secretEntry{}}
-	if raw, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(raw, &st.m); err != nil {
-			slog.Error("build secrets: not readable, starting empty; the file is left as it is", "err", err)
-			st.m = map[string]map[string]secretEntry{}
+func (m *buildSecrets) each(f eachSecret) {
+	for repo, list := range *m {
+		for name, e := range list {
+			f("build/"+repo+"/"+name, &e.Value)
+			list[name] = e
 		}
+	}
+}
+
+func openSecrets(path string, box *seal.Box) *secretStore {
+	st := &secretStore{path: path, box: box, m: buildSecrets{}}
+	if err := readSealed(box, path, &st.m, (*buildSecrets).each); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("build secrets: not readable, starting empty; the file is left as it is", "err", err)
+		st.m = buildSecrets{}
 	}
 	return st
 }
@@ -71,7 +81,7 @@ func (st *secretStore) values(repo string, names []string) (map[string]string, [
 	out := map[string]string{}
 	var missing []string
 	for _, n := range names {
-		if e, ok := st.m[repo][n]; ok {
+		if e, ok := st.m[repo][n]; ok && e.Value != "" {
 			out[n] = e.Value
 		} else {
 			missing = append(missing, n)
@@ -125,7 +135,7 @@ func (st *secretStore) drop(repo string) {
 }
 
 func (st *secretStore) save() error {
-	return fsutil.WriteJSON(st.path, st.m, 0o600)
+	return writeSealed(st.box, st.path, st.m, (*buildSecrets).each)
 }
 
 const maxSecretsPerRepo = 50

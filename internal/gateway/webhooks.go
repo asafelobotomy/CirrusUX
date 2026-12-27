@@ -8,17 +8,18 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"sync"
 	"time"
 
 	"cirrusux/internal/build"
-	"cirrusux/internal/fsutil"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/seal"
 )
 
 // Webhooks (docs/GIT.md "Webhooks"): a repository tells an address of
@@ -29,7 +30,7 @@ import (
 //	X-Cirrus-Signature: sha256=<HMAC-SHA256 of the body, in hex>
 //
 // An address can hold a key of its own (a chat app's webhook does), so
-// the panel gets back only its host.
+// the panel gets back only its host, and it is stored locked (sealed.go).
 
 const (
 	maxWebhooks = 5
@@ -64,22 +65,30 @@ type webhookFile struct {
 	BuildsSeen time.Time            `json:"buildsSeen"`
 }
 
+func (f *webhookFile) each(do eachSecret) {
+	for _, list := range f.Repos {
+		for i := range list {
+			do("webhook/"+list[i].ID+"/url", &list[i].URL)
+			do("webhook/"+list[i].ID+"/secret", &list[i].Secret)
+		}
+	}
+}
+
 type webhookStore struct {
 	path   string
+	box    *seal.Box
 	mu     sync.Mutex
 	f      webhookFile
 	sweep  sync.Mutex
 	client *http.Client
 }
 
-func openWebhooks(path string) *webhookStore {
-	st := &webhookStore{path: path, client: &http.Client{Timeout: 10 * time.Second,
+func openWebhooks(path string, box *seal.Box) *webhookStore {
+	st := &webhookStore{path: path, box: box, client: &http.Client{Timeout: 10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	if raw, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(raw, &st.f); err != nil {
-			slog.Error("webhooks: file not readable, starting empty; it is left as it is", "err", err)
-			st.f = webhookFile{}
-		}
+	if err := readSealed(box, path, &st.f, (*webhookFile).each); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("webhooks: file not readable, starting empty; it is left as it is", "err", err)
+		st.f = webhookFile{}
 	}
 	if st.f.Repos == nil {
 		st.f.Repos = map[string][]Webhook{}
@@ -91,7 +100,7 @@ func openWebhooks(path string) *webhookStore {
 }
 
 func (st *webhookStore) save() {
-	if err := fsutil.WriteJSON(st.path, st.f, 0o600); err != nil {
+	if err := writeSealed(st.box, st.path, st.f, (*webhookFile).each); err != nil {
 		slog.Error("webhooks: saving failed", "err", err)
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/people"
 	"cirrusux/internal/registry"
+	"cirrusux/internal/seal"
 	"cirrusux/internal/snapshot"
 	"cirrusux/internal/version"
 )
@@ -125,6 +126,8 @@ type Server struct {
 	termCmd func(kind, user string) []string
 	// local signs people in on the local address (local.go); nil when off.
 	local *localAuth
+	// box locks the secrets the stores keep (sealed.go); never nil.
+	box *seal.Box
 	// people are the accounts and what each may do (may.go).
 	people *people.Store
 	// tailscaleStatus asks this machine's Tailscale who is on the tailnet;
@@ -146,12 +149,16 @@ func (s *Server) Close() {
 	if s.stop != nil {
 		s.stop()
 	}
+	s.endAgent()
 }
 
 func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	s := &Server{zone: time.UTC, protocol: snapshot.Protocol, cfg: cfg, store: store, power: power, web: web, queue: NewQueue(), registry: &registry.Client{}, storeClient: newStoreClient()}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	s.previewClient = newPreviewClient(cfg.StorePreviewPrivate)
+	if s.box = cfg.Box; s.box == nil {
+		s.box = noBox()
+	}
 	s.newReleaseDefaults()
 	s.loadPanelSettings()
 	s.setup, s.windowFile = openSetup(store.dir), hostsetup.WindowFile
@@ -169,12 +176,12 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	if !cfg.Dev {
 		s.tailscaleStatus = tailscaleStatus
 	}
-	s.models = openModels(filepath.Join(cfg.DataDir, "models.json"))
+	s.models = openModels(filepath.Join(cfg.DataDir, "models.json"), s.box)
 	s.chats = openChats(filepath.Join(cfg.DataDir, "chat"))
 	s.reports, s.modelUse, s.appDefaults = openReports(reportsPath(cfg.DataDir)), openModelUse(cfg.DataDir), openAppDefaults(cfg.DataDir)
-	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"))
+	s.mcp = openMCP(filepath.Join(cfg.DataDir, "mcp.json"), s.box)
 	s.usage = openUsage(filepath.Join(cfg.DataDir, "usage.jsonl"))
-	s.notices, s.started = openNotices(filepath.Join(cfg.DataDir, "notices.json")), time.Now()
+	s.notices, s.started = openNotices(filepath.Join(cfg.DataDir, "notices.json"), s.box), time.Now()
 	s.cli = openCLI(filepath.Join(cfg.DataDir, "cli.json"))
 	if cfg.Git {
 		s.openGit()
@@ -182,6 +189,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {
 		s.dropShared() // it was switched off by a version that kept them, or with Git hosting off
 	}
+	s.checkSecrets()
 	return s
 }
 

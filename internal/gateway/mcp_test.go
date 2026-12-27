@@ -208,14 +208,6 @@ func TestMCPCommands(t *testing.T) {
 		t.Errorf("ssh is run as %q", real)
 	}
 	s.mcpCmd = func(_, command string) []string { return []string{"setsid", "/bin/sh", "-c", command} } // a group of its own, as sshd gives
-	s.terms.keyOnce.Do(func() {})
-	s.terms.keyErr = nil // there may be no ssh-keygen here
-	if err := os.MkdirAll(s.termDir(), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(s.termDir(), "id_ed25519.pub"), []byte("ssh-ed25519 AAAA x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	full, id := addMCPKey(t, h, mcpFull)
 	if got, bad := callTool(t, h, full, "run_command", `{"command":"id"}`); !bad || !strings.Contains(got, "picked an account") {
 		t.Errorf("before an account is picked: %s", got)
