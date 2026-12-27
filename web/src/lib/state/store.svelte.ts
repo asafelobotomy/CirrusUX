@@ -20,6 +20,8 @@ export interface InstalledApp {
   runtime: string;
   mainPort: number;
   https?: boolean;
+  /** Its HTTPS address on the tailnet. */
+  url?: string;
   installed: Date;
   /** The CirrusStore source it came from; empty for the built-in catalogue. */
   source?: string;
@@ -55,6 +57,8 @@ export interface AppsHost {
   gid?: number;
   bind?: string;
   tz: string;
+  /** Whether apps can have an HTTPS address on the tailnet (tailnet.Info). */
+  tailnet?: { name?: string; problem?: string };
   /** Root allows images of the owner's own (APPS_OWN=yes). */
   ownApps?: boolean;
   /** Root's sign-ins for private images, without their tokens (helperapi.Registry). */
@@ -180,7 +184,7 @@ export function startDemoStore(): void {
     ],
   };
   store.catalogue = demoStoreCatalogue();
-  store.host = { runtime: 'podman', appsDir: '/srv/cirrusux/apps', mediaRoots: ['/srv/media'], tz: 'Europe/London', ownApps: true, uid: 990, gid: 990, registries: [{ image: 'ghcr.io/example', user: 'example', added: day(4).toISOString() }] };
+  store.host = { runtime: 'podman', appsDir: '/srv/cirrusux/apps', mediaRoots: ['/srv/media'], tz: 'Europe/London', tailnet: { name: 'homeserver.example.ts.net' }, ownApps: true, uid: 990, gid: 990, registries: [{ image: 'ghcr.io/example', user: 'example', added: day(4).toISOString() }] };
   store.installed = ['jellyfin', 'navidrome'].map((id) => {
     const a = store.catalogue.find((x) => x.id === id)!;
     const main = a.ports.find((p) => p.main) ?? a.ports[0];
@@ -232,6 +236,7 @@ export function demoConfigure(app: CatalogueApp, options: AppOptions): void {
   const main = app.ports.find((p) => p.main) ?? app.ports[0];
   rec.options = options;
   rec.mainPort = options.ports?.[main.name] ?? main.host;
+  rec.url = options.tailnet && store.host?.tailnet?.name ? `https://${store.host.tailnet.name}:${options.tailnet}` : undefined;
   store.jobs.unshift({ id: Math.random().toString(16).slice(2, 10), action: 'configure', app: app.id, name: app.name, state: 'done', step: `${app.name} has its new settings`, started: now(), finished: now() });
 }
 

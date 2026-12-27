@@ -46,6 +46,8 @@ func (s *Server) signinForm(w http.ResponseWriter, r *http.Request, code int, ms
 	}
 	if s.wrongNetwork(r) {
 		v.Page = "away"
+	} else if s.sharesName(r) {
+		v.Page = "sharedname"
 	} else if !v.Shared && !v.People {
 		v.Page = "nopassword"
 		if code == http.StatusOK && r.Method == http.MethodPost {
@@ -78,6 +80,10 @@ func (s *Server) signForm(w http.ResponseWriter, r *http.Request) bool {
 	}
 	if s.wrongNetwork(r) {
 		s.signPage(w, http.StatusForbidden, signView{Page: "away"})
+		return false
+	}
+	if s.sharesName(r) {
+		s.signPage(w, http.StatusForbidden, signView{Page: "sharedname"})
 		return false
 	}
 	return true

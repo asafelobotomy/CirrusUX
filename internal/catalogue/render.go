@@ -25,6 +25,9 @@ type Host struct {
 	// BindAddress publishes ports on one address only (a LAN or tailnet
 	// address, or 127.0.0.1); empty publishes on all of them.
 	BindAddress string
+	// TailnetName is this server's name on the tailnet, for {{url:name}};
+	// "" when it has none.
+	TailnetName string
 	// Secrets are this app's generated secrets, by name, for
 	// {{secret:name}}. Only the root helper has them; without one, its
 	// place shows masked.
@@ -39,6 +42,13 @@ type Options struct {
 	Env     map[string]string `json:"env,omitempty"`     // env name → one of its choices
 	Devices map[string]bool   `json:"devices,omitempty"` // optional device path → on
 	Places  map[string]string `json:"places,omitempty"`  // data or cache volume name → one of Host.Places
+	Tailnet int               `json:"tailnet,omitempty"` // HTTPS port on the tailnet for the main port; 0: none
+	Local   bool              `json:"local,omitempty"`   // the main port is for the server itself only
+}
+
+// Empty reports whether nothing was chosen.
+func (o Options) Empty() bool {
+	return len(o.Ports) == 0 && len(o.Media) == 0 && len(o.Env) == 0 && len(o.Devices) == 0 && len(o.Places) == 0 && o.Tailnet == 0 && !o.Local
 }
 
 // ParseOptions reads options sent by the panel: one JSON object, unknown
@@ -122,6 +132,11 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 		}
 	}
 	vars := map[string]string{"tz": h.TZ, "uid": strconv.Itoa(h.UID), "gid": strconv.Itoa(h.GID)}
+	if err := o.checkAddress(a); err != nil {
+		return bad("%v", err)
+	}
+	main := a.MainPort()
+	vars["url:"+main.Name] = o.address(h)
 	used := map[string]bool{}
 	for _, port := range a.Ports {
 		host := port.Host
@@ -141,7 +156,11 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 		if port.Same {
 			inside = host
 		}
-		p.Ports = append(p.Ports, PortMap{Name: port.Name, Bind: h.BindAddress, Host: host, Container: inside, Protocol: proto})
+		bind := h.BindAddress
+		if o.Local && port.Name == main.Name {
+			bind = loopback
+		}
+		p.Ports = append(p.Ports, PortMap{Name: port.Name, Bind: bind, Host: host, Container: inside, Protocol: proto})
 		vars["port:"+port.Name] = strconv.Itoa(host)
 	}
 

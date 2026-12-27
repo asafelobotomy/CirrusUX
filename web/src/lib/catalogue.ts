@@ -86,6 +86,17 @@ export interface AppOptions {
   devices?: Record<string, boolean>;
   /** Data or cache folder → the disk it is on. */
   places?: Record<string, string>;
+  /** The port of its HTTPS address on the tailnet; none: it has no address. */
+  tailnet?: number;
+  /** Its main port is open to the server itself only. */
+  local?: boolean;
+}
+
+/** A free port to suggest for an app's HTTPS address. */
+export function tailnetPort(taken: number[]): number {
+  let port = 8444; // 8443 is often the panel's own local address
+  while (taken.includes(port)) port++;
+  return port;
 }
 
 /** The options a page starts with: suggested ports, defaults, and a folder
@@ -110,6 +121,8 @@ export function runningOptions(app: CatalogueApp, recorded: AppOptions | undefin
   for (const v of app.volumes) if (v.kind === 'media' && recorded?.media?.[v.name]) o.media![v.name] = recorded.media[v.name];
   for (const e of app.env ?? []) if (e.choices && recorded?.env?.[e.name] !== undefined && e.choices.includes(recorded.env[e.name])) o.env![e.name] = recorded.env[e.name];
   for (const d of app.devices ?? []) if (d.optional) o.devices![d.path] = recorded?.devices?.[d.path] ?? false;
+  if (recorded?.tailnet) o.tailnet = recorded.tailnet;
+  if (recorded?.local) o.local = true;
   return o;
 }
 
@@ -132,6 +145,9 @@ export function cleanOptions(app: CatalogueApp, o: AppOptions): AppOptions {
   const devices = Object.fromEntries(Object.entries(o.devices ?? {}).filter(([, on]) => on));
   if (Object.keys(devices).length) out.devices = devices;
   if (Object.keys(o.places ?? {}).length) out.places = o.places;
+  // An empty field isn't "off": the server refuses this port, and says why.
+  if (o.tailnet !== undefined) out.tailnet = o.tailnet ?? 1;
+  if (o.local) out.local = true;
   return out;
 }
 

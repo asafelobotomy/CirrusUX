@@ -174,6 +174,43 @@ Ports are published on every address unless the server sets `APPS_BIND`.
 The firewall module keeps them closed to everything but the LAN and the
 tailnet, and the containers' own addresses with them.
 
+### An HTTPS address on the tailnet
+
+The owner can give an app an address such as
+`https://homeserver.example.ts.net:8444`, when installing it or later under
+**Settings**. Tailscale on the server (`tailscale serve`) holds the
+certificate and passes requests on to the app's main port. A definition
+needs nothing for it. An app that must know its own address gets it with
+`{{url:name}}`, with the name of its main port:
+
+```json
+"minVersion": "0.17.0",
+"env": [{ "name": "PUBLIC_URL", "value": "{{url:web}}" }]
+```
+
+- The value has no slash at the end, and is empty while the app has no
+  HTTPS address. The app restarts with the new value when that changes.
+- `{{url:name}}` needs `minVersion` 0.17.0 or later.
+- The app gets plain HTTP with the original `Host`, and `X-Forwarded-Proto`,
+  `X-Forwarded-For` and `X-Forwarded-Host`. WebSockets work.
+- The server needs Tailscale with MagicDNS and HTTPS certificates switched on
+  for the tailnet. Certificates put the server's full name in public
+  certificate logs.
+- Only the tailnet reaches it. CirrusUX never uses Tailscale Funnel, and
+  leaves alone any port that something else already serves.
+- All apps and the panel share the server's name, and browsers send cookies
+  to every port of a name. Apps can therefore see each other's HTTPS
+  cookies. The panel protects its own: while an app has such an address, a
+  password isn't accepted at that name. Signing in with Tailscale, or at the
+  server's address on your network, works as before.
+
+### Closing the port to the network
+
+With **Close its port to the network**, the main port is published on
+`127.0.0.1` only. With an HTTPS address, that is then the one way in. Without
+one, only the server itself and apps on the same private network reach the
+app. Its other ports stay as they are.
+
 ## Volumes
 
 Each:
@@ -282,7 +319,7 @@ Each variable has either a fixed `value` or a list of `choices`, not both.
 | Field | What it is |
 |---|---|
 | `name` | A unique `UPPER_CASE` name |
-| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user), `{{secret:name}}` (below), and `{{port:name}}`: the port of that name as the owner picked it |
+| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user), `{{secret:name}}` (below), and `{{port:name}}`: the port of that name as the owner picked it, and `{{url:name}}`: the app's HTTPS address (below) |
 | `choices` | The values the owner can pick from |
 | `default` | With `choices`: which one is picked first; must be one of them |
 | `label` | With `choices`: what the owner is asked |

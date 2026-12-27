@@ -14,6 +14,7 @@ import (
 
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/store"
+	"cirrusux/internal/tailnet"
 )
 
 // Read-only subcommands (Phase 1).
@@ -261,6 +262,8 @@ type AppsInfo struct {
 	Places []Place `json:"places,omitempty"`
 	// Registries are root's sign-ins for private images, without tokens.
 	Registries []Registry `json:"registries,omitempty"`
+	// Tailnet is whether apps can have an HTTPS address there.
+	Tailnet *tailnet.Info `json:"tailnet,omitempty"`
 }
 
 // Place is a folder for apps' own files.
@@ -276,6 +279,9 @@ type Place struct {
 // Host is what these facts say an install resolves an app with.
 func (i AppsInfo) Host() catalogue.Host {
 	h := catalogue.Host{AppsDir: i.AppsDir, TZ: i.TZ, UID: i.UID, GID: i.GID, Groups: i.Groups, MediaRoots: i.MediaRoots, BindAddress: i.Bind}
+	if i.Tailnet != nil {
+		h.TailnetName = i.Tailnet.Name
+	}
 	for _, p := range i.Places {
 		if p.Path != i.AppsDir {
 			h.Places = append(h.Places, p.Path)

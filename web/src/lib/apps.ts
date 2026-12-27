@@ -12,6 +12,17 @@ export interface AppTile {
   icon: string;
   color: string;
   group: string;
+  /** Its HTTPS address on the tailnet. */
+  url?: string;
+  /** Its port is open to the server itself only. */
+  local?: boolean;
+}
+
+/** Where a browser opens an app: its HTTPS address if it has one, else its
+ *  port. Empty when only the server itself can reach it. */
+export function addressOf(a: Pick<AppTile, 'https' | 'port' | 'url' | 'local'>, host: string): string {
+  if (a.url) return `${a.url}/`;
+  return a.local ? '' : `${a.https ? 'https' : 'http'}://${host}:${a.port}/`;
 }
 
 interface Known { name: string; icon: string; color: string; group: string; https?: boolean }
@@ -72,14 +83,14 @@ function hash(s: string): number {
 /** Tiles for installed apps and other containers that publish a port, by name. */
 export function tilesFor(
   containers: { name: string; port: number | null }[],
-  installed: { id: string; name: string; mainPort: number; https?: boolean }[] = [],
+  installed: { id: string; name: string; mainPort: number; https?: boolean; url?: string; options?: { local?: boolean } }[] = [],
   catalogue: { id: string; icon: string; color: string; group: string }[] = [],
 ): AppTile[] {
   const fromStore: AppTile[] = installed.map((a) => {
     const c = catalogue.find((x) => x.id === a.id);
     const k = KNOWN[a.id];
     return {
-      id: a.id, name: a.name, port: a.mainPort, https: !!a.https,
+      id: a.id, name: a.name, port: a.mainPort, https: !!a.https, url: a.url, local: a.options?.local,
       icon: c?.icon ?? k?.icon ?? 'Package', color: c?.color ?? k?.color ?? PALETTE[hash(a.id) % PALETTE.length],
       group: c?.group ?? k?.group ?? 'Apps',
     };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appKey, cleanOptions, daysLeft, defaultOptions, folderFor, needsMessage, newFolders, ownFolders, placesFor, runningOptions, sourceLabel, type AppDefaults, type CatalogueApp } from '../src/lib/catalogue.ts';
+import { appKey, cleanOptions, daysLeft, defaultOptions, folderFor, needsMessage, newFolders, ownFolders, placesFor, runningOptions, sourceLabel, tailnetPort, type AppDefaults, type CatalogueApp } from '../src/lib/catalogue.ts';
 
 test('apps are keyed by source and id, so a taken id still lists', () => {
   assert.equal(appKey({ id: 'jellyfin' }), 'built-in/jellyfin');
@@ -67,4 +67,13 @@ test('a new app starts from the owner\'s folders and disks', () => {
 test('an installed app keeps its disk whatever the defaults are now', () => {
   assert.deepEqual(runningOptions(vault, { places: { data: '/mnt/big/apps' } }).places, { data: '/mnt/big/apps' });
   assert.deepEqual(runningOptions(vault, {}).places, {});
+});
+
+test("an app's address is kept when something else changes, and an empty port isn't off", () => {
+  const o = runningOptions(vault, { tailnet: 8443, local: true });
+  assert.equal(cleanOptions(vault, o).tailnet, 8443);
+  assert.equal(cleanOptions(vault, o).local, true);
+  assert.equal(cleanOptions(vault, { ...o, tailnet: null as unknown as undefined }).tailnet, 1);
+  assert.ok(!('tailnet' in cleanOptions(vault, { ...o, tailnet: undefined })));
+  assert.equal(tailnetPort([8086, 8444]), 8445);
 });

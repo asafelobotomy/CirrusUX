@@ -20,6 +20,7 @@ import (
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/sysinfo"
+	"cirrusux/internal/tailnet"
 )
 
 // Saved, checked requests wait here for their job (root only).
@@ -61,7 +62,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
 			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind,
 		},
-		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(),
+		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(), Tailnet: tailnet.Client{Run: tailnet.Command},
 		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Lchown, Free: appjob.DiskFree,
 		Mounted: diskMounted, RootOnly: rootAlone, CanUse: appsCanUse(uid, gid),
 	}, nil
@@ -97,7 +98,10 @@ func appsInfo(c conf) (helperapi.AppsInfo, error) {
 	if err != nil {
 		return helperapi.AppsInfo{}, err
 	}
-	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: groups, Sources: sources, OwnApps: c.OwnApps, Places: c.appPlaces(), Registries: registries}, nil
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tn := env.Tailnet.Info(ctx)
+	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: groups, Sources: sources, OwnApps: c.OwnApps, Places: c.appPlaces(), Registries: registries, Tailnet: &tn}, nil
 }
 
 // appJob takes the oldest request the agent left, checks it in full, and

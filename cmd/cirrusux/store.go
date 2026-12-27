@@ -55,6 +55,21 @@ type appOptions struct {
 	Env     map[string]string `json:"env,omitempty"`
 	Devices map[string]bool   `json:"devices,omitempty"`
 	Places  map[string]string `json:"places,omitempty"`
+	Tailnet int               `json:"tailnet,omitempty"`
+	Local   bool              `json:"local,omitempty"`
+}
+
+// Every app's choices about where it answers.
+const (
+	httpsChoice = "tailnet-https"
+	localChoice = "server-only"
+)
+
+func onOffWord(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
 
 func storeCmd(t *tool, args []string) error {
@@ -171,14 +186,16 @@ func (a storeApp) choices(o appOptions) [][]string {
 	}
 	for _, d := range a.Devices {
 		if d.Optional {
-			on := "off"
-			if o.Devices[d.Path] {
-				on = "on"
-			}
-			rows = append(rows, []string{d.Path + "=" + on, d.Why})
+			rows = append(rows, []string{d.Path + "=" + onOffWord(o.Devices[d.Path]), d.Why})
 		}
 	}
-	return rows
+	https := "off"
+	if o.Tailnet != 0 {
+		https = strconv.Itoa(o.Tailnet)
+	}
+	return append(rows,
+		[]string{httpsChoice + "=" + https, "Port of its HTTPS address on your tailnet, such as 8444, or off"},
+		[]string{localChoice + "=" + onOffWord(o.Local), "Close its port to the network"})
 }
 
 func (t *tool) storeShow(a storeApp, v state) error {
@@ -206,7 +223,7 @@ func (t *tool) storeShow(a storeApp, v state) error {
 // options sorts NAME=VALUE into what each names.
 // They are added to o, the ones it has.
 func (a storeApp) options(o appOptions, args []string) (appOptions, error) {
-	o = appOptions{Ports: added(o.Ports), Media: added(o.Media), Env: added(o.Env), Devices: added(o.Devices), Places: added(o.Places)}
+	o = appOptions{Ports: added(o.Ports), Media: added(o.Media), Env: added(o.Env), Devices: added(o.Devices), Places: added(o.Places), Tailnet: o.Tailnet, Local: o.Local}
 next:
 	for _, arg := range args {
 		k, v, ok := strings.Cut(arg, "=")
@@ -248,6 +265,22 @@ next:
 				o.Devices[k] = on
 				continue next
 			}
+		}
+		switch k {
+		case httpsChoice:
+			n, err := strconv.Atoi(v)
+			if v != "off" && (err != nil || n < 1) {
+				return o, usagef("%s is the port for HTTPS, or off", k)
+			}
+			o.Tailnet = n
+			continue
+		case localChoice:
+			on, err := onOff(k, v)
+			if err != nil {
+				return o, err
+			}
+			o.Local = on
+			continue
 		}
 		return o, usagef("%s has no choice %q. cirrusux store show %s lists them", a.Name, k, a.ID)
 	}

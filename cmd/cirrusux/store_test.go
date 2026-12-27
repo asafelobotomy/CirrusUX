@@ -36,7 +36,7 @@ func TestStore(t *testing.T) {
 		if action == "app_remove" {
 			end = `"state":"failed","error":"it is in use"`
 		}
-		jobs = `,"jobs":[{"id":"` + id + `","action":"` + strings.TrimPrefix(action, "app_") + `","app":"` + a["app"] + `",` + end + `}],"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","options":{"ports":{"web":5001},"media":{"books":"/srv/media/books"}}}]`
+		jobs = `,"jobs":[{"id":"` + id + `","action":"` + strings.TrimPrefix(action, "app_") + `","app":"` + a["app"] + `",` + end + `}],"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","options":{"ports":{"web":5001},"media":{"books":"/srv/media/books"},"tailnet":8443,"local":true}}]`
 		r.report()
 		return "started", true
 	}
@@ -63,6 +63,16 @@ func TestStore(t *testing.T) {
 	r.want(r.run("", "store", "change", "jellyfin", "web=1", "-y"), exitFailed, "", "isn't installed")
 	r.want(r.run("", "store", "change", "kavita", "web=5002", "-y", "--wait"), 0, "", "Finished.")
 	if a := <-asked; !strings.Contains(a["options"], `"web":5002`) || !strings.Contains(a["options"], `"books":"/srv/media/books"`) {
+		t.Errorf("asked: %v", a)
+	}
+	r.want(r.run("", "store", "show", "kavita"), 0, "tailnet-https=8443", "")
+	r.want(r.run("", "store", "change", "kavita", "tailnet-https=no", "-y"), exitUsage, "", "or off")
+	r.want(r.run("", "store", "change", "kavita", "web=5003", "-y", "--wait"), 0, "", "Finished.")
+	if a := <-asked; !strings.Contains(a["options"], `"tailnet":8443,"local":true`) {
+		t.Errorf("another change lost its address: %v", a)
+	}
+	r.want(r.run("", "store", "change", "kavita", "tailnet-https=off", "server-only=off", "-y", "--wait"), 0, "", "Finished.")
+	if a := <-asked; strings.Contains(a["options"], "tailnet") || strings.Contains(a["options"], "local") {
 		t.Errorf("asked: %v", a)
 	}
 	r.want(r.run("", "store", "remove", "kavita", "-y", "--wait"), exitFailed, "", "it failed: it is in use")

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appName, tilesFor } from '../src/lib/apps.ts';
+import { addressOf, appName, tilesFor } from '../src/lib/apps.ts';
 
 test('container names map to app names', () => {
   const cases: Record<string, string> = {
@@ -37,4 +37,15 @@ test("the app store's records make tiles without guessing from names", () => {
     [{ id: 'home-assistant', icon: 'House', color: '#18bcf2', group: 'Home' }],
   );
   assert.deepEqual(tiles.map((t) => [t.name, t.port, t.icon]), [['Home Assistant', 18123, 'House'], ['Whoami', 8000, 'Package']]);
+});
+
+test('an app opens at its HTTPS address, and one closed to the network without it nowhere', () => {
+  const [a, b, c] = tilesFor([], [
+    { id: 'a', name: 'A', mainPort: 8086, url: 'https://homeserver.example.ts.net:8443', options: { local: true } },
+    { id: 'b', name: 'B', mainPort: 8087, options: { local: true } },
+    { id: 'c', name: 'C', mainPort: 8088 },
+  ]);
+  assert.equal(addressOf(a, 'homeserver'), 'https://homeserver.example.ts.net:8443/');
+  assert.equal(addressOf(b, 'homeserver'), '');
+  assert.equal(addressOf(c, 'homeserver'), 'http://homeserver:8088/');
 });

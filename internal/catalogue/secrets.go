@@ -25,7 +25,7 @@ const SecretsSince = "0.16.0"
 const MaskedSecret = "********"
 
 var (
-	// {{tz}}, {{uid}}, {{gid}}, {{port:name}} or {{secret:name}}.
+	// {{tz}}, {{uid}}, {{gid}}, {{port:name}}, {{url:name}} or {{secret:name}}.
 	placeRe = regexp.MustCompile(`\{\{([a-z]+)(?::([^{}]*))?\}\}`)
 	// A secret's name.
 	secretNameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,30}$`)
@@ -43,6 +43,7 @@ func (a App) checkPlaceholders(value string) (bad string, ok bool) {
 		switch {
 		case m[1] == "secret" && secretNameRe.MatchString(m[2]):
 		case m[1] == "port" && a.hasPort(m[2]):
+		case m[1] == "url" && len(a.Ports) > 0 && m[2] == a.MainPort().Name:
 		case m[1] != "secret" && m[1] != "port" && m[2] == "" && m[0] == "{{"+m[1]+"}}" && slices.Contains([]string{"tz", "uid", "gid"}, m[1]):
 		default:
 			return m[0], false
@@ -87,8 +88,8 @@ func (a App) secretsNeedVersion() bool {
 func fill(value string, vars, secrets map[string]string) string {
 	return placeRe.ReplaceAllStringFunc(value, func(m string) string {
 		p := placeRe.FindStringSubmatch(m)
-		if p[1] == "port" {
-			return vars["port:"+p[2]]
+		if p[1] == "port" || p[1] == "url" {
+			return vars[p[1]+":"+p[2]]
 		}
 		if p[1] != "secret" {
 			return vars[p[1]]

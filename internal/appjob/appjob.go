@@ -23,6 +23,7 @@ import (
 	"cirrusux/internal/regauth"
 	"cirrusux/internal/seal"
 	"cirrusux/internal/store"
+	"cirrusux/internal/tailnet"
 )
 
 // Request is what the agent asks for: one file per job.
@@ -122,6 +123,8 @@ type Env struct {
 	// OwnApps: root allows apps the owner described themselves (APPS_OWN).
 	OwnApps bool
 	Now     func() time.Time
+	// Tailnet gives apps an HTTPS address there; nil: it can't.
+	Tailnet Tailnet
 	// PortFree reports whether nothing listens on the host port yet.
 	PortFree func(port int, proto string) bool
 	// Healthy checks the app's health URL once.
@@ -175,12 +178,15 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 		if err := e.checkMedia(p, catalogue.Plan{}, inJob); err != nil {
 			return app, o, err
 		}
+		if err := e.checkTailnet(0, r.Options.Tailnet); err != nil {
+			return app, o, err
+		}
 	case "remove", "update", "configure":
 		if !installed {
 			return app, o, fmt.Errorf("%s isn't installed from CirrusStore", app.Name)
 		}
 		if r.Action == "remove" {
-			if !emptyOptions(r.Options) {
+			if !r.Options.Empty() {
 				return app, o, errors.New("remove takes no options")
 			}
 			break
@@ -203,7 +209,7 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 				return app, o, fmt.Errorf("%s already has that definition", app.Name)
 			}
 		} else {
-			if !emptyOptions(r.Options) {
+			if !r.Options.Empty() {
 				return app, o, errors.New("an update takes options only with a newer definition")
 			}
 			if len(app.Services) > 0 && (r.Tag != rec.PreviousTag || r.Digest != rec.PreviousDigest) {
@@ -308,8 +314,13 @@ func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o cata
 		}
 	}
 
+	if err := e.publish(ctx, st, tailnet.Served{}, e.served(p, o)); err != nil {
+		_ = e.Runtime.Down(context.WithoutCancel(ctx), app.ID, appDir)
+		return fmt.Errorf("%w; stopped %s again", err, app.Name)
+	}
+
 	e.step(st, "Recording the install", "")
-	rec := Record{App: app.ID, Name: app.Name, Tag: app.Tag, Digest: app.Digest, Runtime: e.Runtime.Name(), MainPort: hostPortOf(p, app.MainPort()), HTTPS: app.MainPort().HTTPS, Options: o, Installed: e.Now(),
+	rec := Record{App: app.ID, Name: app.Name, Tag: app.Tag, Digest: app.Digest, Runtime: e.Runtime.Name(), MainPort: hostPortOf(p, app.MainPort()), HTTPS: app.MainPort().HTTPS, Options: o, Installed: e.Now(), URL: e.urlOf(app.ID, o),
 		Source: from.Source, Serial: from.Serial, Definition: from.Signed}
 	return fsutil.WriteJSON(filepath.Join(e.RecordsDir, app.ID+".json"), rec, 0o644)
 }
@@ -346,8 +357,4 @@ func (e *Env) find(id string) (catalogue.App, bool) {
 func (e *Env) installed(id string) bool {
 	_, err := os.Stat(filepath.Join(e.RecordsDir, id+".json"))
 	return err == nil
-}
-
-func emptyOptions(o catalogue.Options) bool {
-	return len(o.Ports) == 0 && len(o.Media) == 0 && len(o.Env) == 0 && len(o.Devices) == 0 && len(o.Places) == 0
 }

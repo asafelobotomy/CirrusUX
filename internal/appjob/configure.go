@@ -34,10 +34,13 @@ func (e *Env) checkConfigure(app catalogue.App, rec Record, o catalogue.Options,
 	if err != nil {
 		return err
 	}
-	if oldPlan.Compose() == newPlan.Compose() {
+	if oldPlan.Compose() == newPlan.Compose() && rec.Options.Tailnet == o.Tailnet {
 		return fmt.Errorf("%s already has those settings", app.Name)
 	}
-	return e.newNeeds(oldPlan, newPlan, inJob)
+	if err := e.newNeeds(oldPlan, newPlan, inJob); err != nil {
+		return err
+	}
+	return e.checkTailnet(rec.Options.Tailnet, o.Tailnet)
 }
 
 // elsewhere is what these choices keep outside AppsDir.
@@ -82,6 +85,12 @@ func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o ca
 			err = e.waitHealthy(ctx, url)
 		}
 	}
+	had, want := e.served(oldPlan, rec.Options), e.served(newPlan, o)
+	if err == nil {
+		if err = e.publish(ctx, st, had, want); err != nil {
+			_ = e.publish(context.WithoutCancel(ctx), st, want, had) // whatever part of it was done
+		}
+	}
 	if err != nil {
 		e.step(st, app.Name+" didn't start with the new settings: going back", err.Error())
 		if rerr := e.up(context.WithoutCancel(ctx), oldPlan, appDir); rerr != nil {
@@ -93,7 +102,8 @@ func (e *Env) configure(ctx context.Context, st *Status, app catalogue.App, o ca
 	e.step(st, "Recording the settings", "")
 	main := newPlan.App.MainPort()
 	rec.Options, rec.MainPort, rec.HTTPS = o, hostPortOf(newPlan, main), main.HTTPS
-	if rec.Options.Ports == nil && rec.Options.Media == nil && rec.Options.Env == nil && rec.Options.Devices == nil && rec.Options.Places == nil {
+	rec.URL = e.urlOf(app.ID, o)
+	if rec.Options.Empty() {
 		rec.Options = catalogue.Options{}
 	}
 	if err := fsutil.WriteJSON(filepath.Join(e.RecordsDir, app.ID+".json"), rec, 0o644); err != nil {

@@ -26,6 +26,8 @@ type Checker struct {
 	Cfg Config
 	Sys System
 	Now func() time.Time
+	// Records is the folder with the installed apps' records.
+	Records string
 	// Dir holds the state files (last-msg, last-active, last-wake,
 	// last-suspend, hold); Log is the line-per-event log the agent reads.
 	Dir, Log string
@@ -118,6 +120,7 @@ func (c *Checker) gather(now time.Time) ([]string, bool) {
 		return append(reasons, "can't read connections (ss)"), false
 	}
 	conns := ParseSS(est, lis)
+	served := ServedConns(conns, ServedPorts(c.Records), c.Cfg)
 	// Each family on its own: tailnet clients may come over IPv6. IPv4
 	// failing counts as activity; a host without IPv6 tracking just has none.
 	var tracked string
@@ -130,7 +133,7 @@ func (c *Checker) gather(now time.Time) ([]string, bool) {
 	} else if !errors.Is(err, ErrNotInstalled) {
 		reasons = append(reasons, "can't read forwarded connections (conntrack)")
 	}
-	if r := ConnReason(Counted(conns, c.Cfg)); r != "" {
+	if r := ConnReason(append(Counted(conns, c.Cfg), served...)); r != "" {
 		reasons = append(reasons, r)
 	}
 	reasons = append(reasons, c.playback(now, ParseFlows(tracked))...)

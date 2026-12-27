@@ -6,7 +6,7 @@
   import { tilesFor } from '../apps';
   import { loadCatalogue, store } from '../state/store.svelte';
   import { live } from '../state/live.svelte';
-  import { appState, appUrl, openApp } from '../installed/open';
+  import { appState, openApp, tileLink } from '../installed/open';
   import { ui } from '../state/ui.svelte';
 
   const tiles = $derived(tilesFor(live.containers, store.installed, store.catalogue));
@@ -20,7 +20,7 @@
     {@const Icon = Icons[a.icon as keyof typeof Icons] ?? Icons.Package}
     {@const s = appState(a.id)}
     <li>
-      <a href={appUrl(a)} target="_blank" rel="noopener noreferrer" aria-label="{a.name}, {s.word.toLowerCase()}" onclick={(e) => openApp(e, a.name)}>
+      <a {...tileLink(a)} aria-label="{a.name}, {s.word.toLowerCase()}" onclick={(e) => openApp(e, a.name)}>
         <IconTile color={a.color} size={ui.device === 'phone' ? 52 : 38}><Icon /></IconTile>
         <span class="txt"><strong>{a.name}</strong><span class="st"><StatusDot tone={s.tone} />{s.word}</span></span>
         <span class="go"><Icons.ArrowUpRight size={15} /></span>

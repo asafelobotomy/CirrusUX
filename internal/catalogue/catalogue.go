@@ -103,7 +103,7 @@ type Device struct {
 }
 
 // Env is one environment variable: a fixed Value, which may use {{tz}},
-// {{uid}}, {{gid}}, {{port:name}} and {{secret:name}} (secrets.go), or a choice from Choices.
+// {{uid}}, {{gid}}, {{port:name}}, {{url:name}} and {{secret:name}} (secrets.go), or a choice from Choices.
 type Env struct {
 	Name    string   `json:"name"`
 	Value   string   `json:"value,omitempty"`
@@ -302,9 +302,12 @@ func (a App) Validate() error {
 			return bad("env %s: one line only", e.Name)
 		}
 		if p, ok := a.checkPlaceholders(e.Value); !ok {
-			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}}, {{port:name}} or {{secret:name}}", e.Name, p)
+			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}}, {{port:name}}, {{url:name}} (the main port) or {{secret:name}}", e.Name, p)
 		}
 		names[e.Name] = true
+	}
+	if err := a.checkAddress(); err != nil {
+		return bad("%v", err)
 	}
 	if !a.secretsNeedVersion() {
 		return bad("it uses a generated secret: set minVersion to %s or later", SecretsSince)

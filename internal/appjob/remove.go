@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"cirrusux/internal/catalogue"
+	"cirrusux/internal/tailnet"
 )
 
 func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
@@ -15,6 +16,17 @@ func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
 	// A disk that isn't mounted would leave its half behind, unseen.
 	if err := e.placesReady(rec.Options); err != nil {
 		return err
+	}
+	// Its address goes first: another app may get its port later.
+	stillServed := ""
+	if had := rec.Options.Tailnet; had != 0 {
+		p, err := e.plan(e.running(rec, app), rec.Options, false)
+		if err == nil {
+			err = e.publish(ctx, st, e.served(p, rec.Options), tailnet.Served{})
+		}
+		if err != nil {
+			stillServed = fmt.Sprintf(". Its HTTPS address couldn't be taken down (%v): run sudo tailscale serve --https=%d off", err, had)
+		}
 	}
 	e.step(st, "Stopping "+app.Name, "")
 	if err := e.Runtime.Down(ctx, app.ID, appDir); err != nil {
@@ -55,6 +67,6 @@ func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
 	if b, err := os.ReadFile(recFile); err == nil {
 		_ = os.WriteFile(filepath.Join(dest, "cirrusux-record.json"), b, 0o644)
 	}
-	st.Detail = "archived to " + dest + also
+	st.Detail = "archived to " + dest + also + stillServed
 	return os.Remove(recFile)
 }

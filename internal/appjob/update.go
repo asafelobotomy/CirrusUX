@@ -86,6 +86,13 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 			err = e.waitHealthy(ctx, url)
 		}
 	}
+	opts := optionsOf(newPlan, rec.Options, more)
+	had, want := e.served(oldPlan, rec.Options), e.served(newPlan, opts)
+	if err == nil {
+		if err = e.publish(ctx, st, had, want); err != nil {
+			_ = e.publish(back, st, want, had) // whatever part of it was done
+		}
+	}
 	if err != nil {
 		e.step(st, fmt.Sprintf("%s %s didn't work: going back to %s", app.Name, tag, rec.Tag), err.Error())
 		// The version that didn't work may still be running and writing.
@@ -115,7 +122,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	rec.Tag, rec.Digest, rec.Updated = tag, digest, e.Now()
 	rec.Source, rec.Serial, rec.Definition = from.Source, from.Serial, from.Signed
 	rec.Name, rec.MainPort, rec.HTTPS = app.Name, hostPortOf(newPlan, app.MainPort()), app.MainPort().HTTPS
-	rec.Options = optionsOf(newPlan, rec.Options, more)
+	rec.Options, rec.URL = opts, e.urlOf(app.ID, opts)
 	st.Detail = "backup in " + backup
 	return fsutil.WriteJSON(filepath.Join(e.RecordsDir, app.ID+".json"), rec, 0o644)
 }

@@ -96,9 +96,9 @@
               <th scope="row"><span class="n"><IconTile color={t.color} size={32}><Icon /></IconTile><span class="c-item"><span>{t.name}</span>{#if rec?.source}<span>{rec.source === OWN ? 'your own' : `from ${sourceLabel(rec.source)}`}</span>{/if}{#if rec?.services?.length}<span>{rec.services.length + 1} containers</span>{/if}</span></span></th>
               <td><span class="st" title={c?.upSince && awake ? `Up for ${fmtDuration(clock.now - c.upSince.getTime())}` : undefined}><StatusDot tone={s.tone} />{runningJob(t.id) ? 'Working' : awake && c?.health === 'healthy' ? 'Healthy' : s.word}</span></td>
               <td><code>{rec?.tag ?? c?.tag ?? '–'}</code>{#if u}<small><a href="#/updates">{u.latest === rec?.tag ? 'new definition' : `${u.latest} is out`}</a></small>{:else if c?.tag === 'latest'}<small class="c-warn">not pinned</small>{/if}</td>
-              <td><code>:{t.port}</code></td>
+              <td><code>:{t.port}</code>{#if t.url}<small>{t.url.replace(/^.*:/, 'HTTPS on :')}</small>{/if}{#if t.local}<small>closed to the network</small>{/if}</td>
               {#if memMb}<td>{memOf(t.id) ? fmtBytes(memOf(t.id) * 1e6) : '–'}</td>{/if}
-              <td class="r"><span class="b"><a class="open" href={appUrl(t)} target="_blank" rel="noopener noreferrer" aria-label="Open {t.name}" onclick={(e) => openApp(e, t.name)}><Icons.ArrowUpRight size={15} />Open</a>{#if items.length}<Menu {items} label="More for {t.name}" />{/if}</span></td>
+              <td class="r"><span class="b">{#if appUrl(t)}<a class="open" href={appUrl(t)} target="_blank" rel="noopener noreferrer" aria-label="Open {t.name}" onclick={(e) => openApp(e, t.name)}><Icons.ArrowUpRight size={15} />Open</a>{/if}{#if items.length}<Menu {items} label="More for {t.name}" />{/if}</span></td>
             </tr>
           {/each}
         </tbody>

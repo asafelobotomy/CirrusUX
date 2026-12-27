@@ -34,6 +34,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Go back with the old data.** After an update, an app can go back to the
   version before together with its data from before the update. What was added
   since is kept in the archive. It works for updates made from this version on.
+- **An HTTPS address for an app.** On a server with Tailscale, an app can get
+  an address such as `https://homeserver.example.ts.net:8444`, with a
+  certificate and for your tailnet only. A definition can pass it to the app
+  with `{{url:name}}` (docs/APPS.md "An HTTPS address on the tailnet").
+  While an app has one, the panel's password sign-in is refused at that same
+  name, so apps never receive it.
+- **Close an app's port to the network.** An app can be reachable at its
+  HTTPS address only, or by nothing but the server itself.
 - **Apps that need longer to stop get it.** A definition can say how many
   seconds an app may take to finish its work when it stops (`stopSeconds`,
   docs/APPS.md "Time to stop"). With Docker, run

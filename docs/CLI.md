@@ -120,7 +120,7 @@ cirrusux api /api/git/trash
 | `files folder PATH`, `files move PATH TO`, `files delete PATH` | Make a folder, move or rename, delete |
 | `files deleted`, `files restore ID` | What was deleted, and put it back |
 | `store`, `store show APP` | CirrusStore's apps, or one and its choices |
-| `store install APP [NAME=VALUE…] [--wait]`, `store remove APP [--wait]` | Install or remove an app. Folders you leave out are your defaults for new apps; `data=/mnt/big/cirrusux-apps` picks the disk for that folder of the app |
+| `store install APP [NAME=VALUE…] [--wait]`, `store remove APP [--wait]` | Install or remove an app. Folders you leave out are your defaults for new apps; `data=/mnt/big/cirrusux-apps` picks the disk for that folder of the app. `tailnet-https=8444` gives it an HTTPS address on your tailnet, `server-only=on` closes its port to the network |
 | `store change APP NAME=VALUE… [--wait]` | Change an installed app's choices. It restarts |
 | `store sources`, `store check` | Where the apps come from, and look there for new ones |
 | `updates`, `updates check` | The updates known, or look for new ones |

@@ -45,6 +45,8 @@ type Record struct {
 	HTTPS        bool              `json:"https,omitempty"`
 	Options      catalogue.Options `json:"options"`
 	Installed    time.Time         `json:"installed"`
+	// URL is its HTTPS address on the tailnet, if it has one.
+	URL string `json:"url,omitempty"`
 	// Where the definition came from: Source "" is the built-in catalogue;
 	// otherwise Definition is the exact signed envelope installed, which
 	// updates, rollbacks and removal use from then on.

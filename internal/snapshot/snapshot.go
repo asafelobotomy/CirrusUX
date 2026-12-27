@@ -184,6 +184,8 @@ type App struct {
 	MainPort  int       `json:"mainPort"`
 	HTTPS     bool      `json:"https,omitempty"`
 	Installed time.Time `json:"installed"`
+	// URL is its HTTPS address on the tailnet, if the owner gave it one.
+	URL string `json:"url,omitempty"`
 	// Image is the image its recorded definition names, so updates can be
 	// looked for when no catalogue lists the app any more.
 	Image string `json:"image,omitempty"`
