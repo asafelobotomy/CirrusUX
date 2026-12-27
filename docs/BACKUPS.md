@@ -68,7 +68,7 @@ The copies are in `/var/lib/cirrusux/passwords/copies`, for root only, and in ev
 age -d -i identity.txt proton-pass-DATE-N-items.tar.age | tar -xf -
 ```
 
-`archive.html` is a page with everything in it, attachments included: open it in a browser and type the password from `archive-password.txt`. The `vaults` folder has every item as JSON, for moving to another password manager. Whether passkeys are in either depends on Proton's tool, and its documentation doesn't say: don't count on it.
+`archive.html` is a page with everything in it, attachments included: open it in a browser and type the password from `archive-password.txt`. The `vaults` folder has every item as JSON, for moving to another password manager. Passkeys are in the JSON with their private keys (seen with `pass-cli` 2.8.2), but few password managers can take them in that way. Attachments are only in the page.
 
 ## Checking and restoring
 
