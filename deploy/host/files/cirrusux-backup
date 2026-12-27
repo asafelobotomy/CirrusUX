@@ -78,7 +78,8 @@ part="$BACKUP_DIR/$name.partial"
 
 recipients=()
 for r in $BACKUP_AGE_RECIPIENT; do recipients+=(-r "$r"); done
-excludes=(--exclude="${BACKUP_DIR#/}")
+# The gateway's key for the AUR stays out: a lost one is replaced, not restored.
+excludes=(--exclude="${BACKUP_DIR#/}" --exclude=var/lib/cirrusux-gateway/aur)
 for e in ${BACKUP_EXCLUDE:-}; do excludes+=(--exclude="${e#/}"); done
 paths=()
 for p in $BACKUP_PATHS; do [ -e "$p" ] && paths+=("$p"); done

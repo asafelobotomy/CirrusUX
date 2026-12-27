@@ -1,5 +1,6 @@
 <script lang="ts">
   // A repository's releases, newest first, with their files.
+  import AurDialog from './AurDialog.svelte';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import Card from '../components/Card.svelte';
@@ -13,6 +14,7 @@
   import { Download, Pencil, Plus, Trash2, Upload } from '../icons';
   import { getMirror, type Repo } from './api';
   import { confirmGit } from './actions';
+  import { aurPage } from './aur';
   import { gitHref } from './diff';
   import { gitData, reload } from './state.svelte';
   import { addReleaseFile, listReleases, releaseFileUrl, releaseToGitHub, type Release } from './releases';
@@ -26,6 +28,9 @@
   /** What is being sent: the release, and how far in percent. */
   let sending = $state<{ id: string; name: string; pct: number } | null>(null);
   let publishing = $state('');
+  /** The AUR package being looked over. */
+  let aur = $state.raw<{ release: Release | null; name: string }>({ release: null, name: '' });
+  let aurOpen = $state(false);
   let picker: HTMLInputElement | undefined = $state();
   let into: Release | null = null;
 
@@ -115,6 +120,15 @@
           {/each}
         </ul>
       {/if}
+      {#if r.aur?.length}
+        <h3 class="c-eyebrow">AUR packages</h3>
+        <ul class="c-list">
+          {#each r.aur as p (p.name)}
+            <li><div class="c-item"><span>{p.name} {p.version}</span><span>{#if p.submitted}<a href={aurPage(p.name)} target="_blank" rel="noreferrer noopener">Submitted</a> {fmtAgo(new Date(p.submitted))} by {p.who}{:else}Not submitted from here{/if}</span></div>
+              {#if mayChange && !p.submitted}<div class="c-end"><Button size="sm" aria-label="Check {p.name} and submit it to the AUR" onclick={() => { aur = { release: r, name: p.name }; aurOpen = true; }}>Check and submit…</Button></div>{/if}</li>
+          {/each}
+        </ul>
+      {/if}
       {#if mayChange}<div class="c-row"><Button size="sm" variant="ghost" disabled={!!sending} onclick={() => pick(r)}>{#snippet icon()}<Upload />{/snippet}Add files</Button>{#if sending?.id === r.id}<span class="muted c-small" role="status">Sending {sending.name}: {sending.pct}%</span>{/if}</div>{/if}
     </Card>
   {:else}
@@ -124,6 +138,7 @@
 
 <input bind:this={picker} type="file" multiple hidden onchange={(e) => { const l = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void send(l); }} />
 <ReleaseDialog bind:open {repo} old={editing} {github} />
+<AurDialog bind:open={aurOpen} repo={repo.name} release={aur.release} name={aur.name} />
 
 <style>
   h2 { font-size: 1.134rem; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }

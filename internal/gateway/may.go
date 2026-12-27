@@ -127,7 +127,9 @@ var routeNeeds = map[string]need{
 	"PUT /api/git/repos/{name}/file": ownRepo,
 	"GET /api/git/repos/{name}/deps": seeCode, "POST /api/git/repos/{name}/deps/check": ownRepo,
 	"GET /api/git/signing-keys": seeCode, "PUT /api/git/signing-keys": allCode,
-	"GET /api/git/repos/{name}/todo": seeCode, "POST /api/git/repos/{name}/todo": ownRepo,
+	"GET /api/git/aur-key": allCode, "POST /api/git/aur-key": allCode, "DELETE /api/git/aur-key": allCode,
+	"GET /api/git/repos/{name}/releases/{id}/aur/{package}": ownRepo,
+	"GET /api/git/repos/{name}/todo":                        seeCode, "POST /api/git/repos/{name}/todo": ownRepo,
 	"PUT /api/git/repos/{name}/todo/{id}": ownRepo, "DELETE /api/git/repos/{name}/todo/{id}": ownRepo,
 	"GET /api/git/repos/{name}/webhooks": seeCode, "POST /api/git/repos/{name}/webhooks": ownRepo,
 	"DELETE /api/git/repos/{name}/webhooks/{id}": ownRepo, "POST /api/git/repos/{name}/webhooks/{id}/test": ownRepo,
@@ -272,6 +274,8 @@ var actionNeeds = map[string]actionNeed{
 	"git_check": changesRepo,
 	// These choose what the one GitHub token writes to.
 	"git_mirror": act(allCode), "git_mirror_default": act(allCode),
+	// And this what the one AUR key does.
+	"git_aur_submit": act(allCode),
 }
 
 func allFiles(_ *Server, a people.Access, _ map[string]string) bool {

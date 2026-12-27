@@ -23,6 +23,7 @@
   import RepoView from '../lib/git/RepoView.svelte';
   import Search from '../lib/git/Search.svelte';
   import Tokens from '../lib/git/Tokens.svelte';
+  import AurKey from '../lib/git/AurKey.svelte';
   import SigningKeys from '../lib/git/SigningKeys.svelte';
   import Trash from '../lib/git/Trash.svelte';
   import { Download, Info, Plus } from '../lib/icons';
@@ -81,7 +82,7 @@
     {#if mode.live && list?.some((r) => !r.empty)}<Search />{/if}
     <RepoList {list} {error} />
     <Tokens />
-    {#if can('code', 'all')}<SigningKeys />{/if}
+    {#if can('code', 'all')}<SigningKeys /><AurKey />{/if}
     <Trash />
     <p class="c-note"><Info /><span>Got a code such as <code>CG-301</code>? <a href={codeHref()}>Error codes</a> says what to do.</span></p>
   </div>

@@ -91,6 +91,8 @@ type Server struct {
 	gitHooks           string        // the folder of the push rules' hook; empty when it couldn't be written
 	webhooks           *webhookStore // webhooks.go
 	signing            *signingKeys  // git_signing.go
+	aurKey             *aurKeyStore  // aur_key.go
+	aurClient          *http.Client  // aur.go
 	deps               *depsStore    // deps.go
 	// secrets are builds' secrets (builds_secrets.go).
 	secrets *secretStore

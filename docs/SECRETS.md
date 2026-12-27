@@ -14,7 +14,7 @@ connected apps and the command line tool.
 
 | Where | What |
 |---|---|
-| `/var/lib/cirrusux-gateway` | Build secrets, tokens for copies to GitHub, model keys, webhook addresses and their secrets, the notice address, the secrets of two-step codes and connected apps, the key that signs builds, the terminal's SSH key, the local address's certificate key |
+| `/var/lib/cirrusux-gateway` | Build secrets, tokens for copies to GitHub, model keys, webhook addresses and their secrets, the notice address, the secrets of two-step codes and connected apps, the key that signs builds, the terminal's SSH key, the AUR key (left out of the system backup), the local address's certificate key |
 | `/etc/cirrusux/gateway.env`, `agent.env` | `CIRRUS_AGENT_TOKEN`, `ASSISTANT_API_KEY`, and a proxy's address if it has a password in it |
 | `/etc/cirrusux/router.env` | `ROUTER_PASSWORD`, and `ROUTER_PROXY` if it has a password in it |
 | `/var/lib/cirrusux/app-secrets` | The passwords made for apps |

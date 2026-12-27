@@ -57,7 +57,7 @@ func (h *Host) tip(ctx context.Context, p, branch string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// commitTree makes a commit of tree on parent, by a (and written by
+// commitTree makes a commit of tree on parent (none for a first commit), by a (and written by
 // writer, when the change was first someone else's).
 func (h *Host) commitTree(ctx context.Context, p, tree, parent, msg string, a Author, writer []string) (string, error) {
 	when := h.now().UTC().Format(time.RFC3339)
@@ -69,7 +69,11 @@ func (h *Host) commitTree(ctx context.Context, p, tree, parent, msg string, a Au
 	}
 	var out limitWriter
 	out.n = 4096
-	if err := h.execIn(ctx, p, strings.NewReader(msg), &out, env, "commit-tree", tree, "-p", parent); err != nil {
+	args := []string{"commit-tree", tree}
+	if parent != "" {
+		args = append(args, "-p", parent)
+	}
+	if err := h.execIn(ctx, p, strings.NewReader(msg), &out, env, args...); err != nil {
 		return "", err
 	}
 	return strings.TrimSpace(out.buf.String()), nil
