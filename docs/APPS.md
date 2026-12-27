@@ -187,8 +187,13 @@ lead this one to any folder on the server. That is checked at each install,
 update and change of settings, and again whenever the app starts: from the
 panel, at boot and after a crash. An app that is refused stays off, and
 `journalctl -u cirrusux-<id>` says which folder. Put the folder back, or name
-where it leads in `APPS_MEDIA_ROOTS`, then run
-`sudo systemctl start cirrusux-<id>`.
+where it leads in `APPS_MEDIA_ROOTS`, then start it at a terminal (the panel
+can't, as a refused app has no container):
+
+```sh
+sudo systemctl reset-failed cirrusux-<id>   # systemd may still be holding it back
+sudo systemctl start cirrusux-<id>
+```
 
 With `APPS_RUNTIME=docker`, Docker itself starts apps at boot and after a
 crash, and doesn't look: only the panel's own starts are checked.
