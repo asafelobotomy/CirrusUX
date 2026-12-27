@@ -130,7 +130,7 @@ func (e *Env) restore(ctx context.Context, st *Status, backup string, unpack Unp
 	}
 	if err == nil {
 		e.step(st, "Starting "+rec.Name+" with the restored files", "")
-		err = e.Runtime.Up(ctx, plan, appDir)
+		err = e.up(ctx, plan, appDir)
 	}
 	if err == nil {
 		if url := e.healthURL(plan.App, plan); url != "" {
@@ -150,7 +150,7 @@ func (e *Env) restore(ctx context.Context, st *Status, backup string, unpack Unp
 			return fmt.Errorf("the restore failed (%v), and so did putting the files back (%v); they're whole in %s", err, rerr, w.aside)
 		}
 	}
-	if rerr := e.Runtime.Up(back, plan, appDir); rerr != nil {
+	if rerr := e.up(back, plan, appDir); rerr != nil {
 		return fmt.Errorf("the restore failed (%v). The files from before are back, but %s didn't start: %v", err, rec.Name, rerr)
 	}
 	return fmt.Errorf("the restore failed (%v); %s has its files from before", err, rec.Name)

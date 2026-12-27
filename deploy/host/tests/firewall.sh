@@ -65,6 +65,49 @@ cmp -s $ROOT/var/lib/cirrusux/firewall/$(ls $ROOT/var/lib/cirrusux/firewall | gr
 SSH_CONNECTION="192.0.2.77 5000 192.0.2.2 22" $H/cirrusux-setup check firewall > /dev/null; [ $? = 2 ] || fail "check doesn't see host.env's rules as a change after the rollback"
 echo "7 manual rollback restores the earlier ruleset"
 
+# A device beside this machine that isn't allowed, a container, and one that is
+# allowed: real packets, each in a network namespace of its own. A closed port
+# answers "refused" at once when the packet arrives, and nothing when dropped.
+if command -v ip >/dev/null && echo 1 2>/dev/null > /proc/sys/net/ipv4/ip_forward; then
+	PIDS=""; trap 'kill $PIDS 2>/dev/null; rm -rf "$T"' EXIT
+	# box NAME IFACE ADDRESS GATEWAY-ADDRESS: a namespace joined to this one by IFACE.
+	box() {
+		unshare -n sleep 300 & local pid=$!
+		PIDS="$PIDS $pid"; printf -v "$1" %s "$pid"
+		for _ in $(seq 50); do [ "$(readlink /proc/$pid/ns/net)" != "$(readlink /proc/self/ns/net)" ] && break; sleep 0.1; done
+		ip link add "$2" type veth peer name eth0 netns "$pid"
+		ip addr add "$4" dev "$2"; ip link set "$2" up
+		nsenter -t "$pid" -n sh -c "ip link set lo up; ip addr add $3 dev eth0; ip link set eth0 up; ip route add default via ${4%/*}"
+	}
+	ip link set lo up
+	box STRANGER lan0 203.0.113.5/24 203.0.113.1/24
+	box ALLOWED lan1 192.0.2.5/24 192.0.2.1/24
+	box PODMAN podman1 10.89.0.5/24 10.89.0.1/24
+	box BRIDGE br-0123456789ab 172.18.0.5/24 172.18.0.1/24
+	# reach BOX ADDRESS PORT: whether a new connection gets there.
+	reach() { nsenter -t "$1" -n timeout 1 bash -c ": </dev/tcp/$2/$3" 2>/dev/null; [ $? != 124 ]; }
+	nft delete table inet cirrusux
+	reach $STRANGER 10.89.0.5 8096 || fail "the test's own networks don't work"
+	printf 'FIREWALL_ALLOW="192.0.2.0/24"\nFIREWALL_PUBLIC_TCP="80"\n' > $CONFIG
+	$H/cirrusux-setup apply firewall >/dev/null || fail "apply with networks"
+	$H/cirrusux-setup firewall-confirm >/dev/null || fail "confirm with networks"
+	nft 'table ip t { chain p { type nat hook prerouting priority dstnat; tcp dport { 80, 8096 } fib daddr type local dnat to 10.89.0.5; }; }'
+	for c in 10.89.0.5 172.18.0.5; do
+		for port in 80 8096; do reach $STRANGER $c $port && fail "a device that isn't allowed reaches $c:$port directly"; done
+		reach $ALLOWED $c 8096 || fail "an allowed device can't reach $c"
+	done
+	reach $STRANGER 203.0.113.1 8096 && fail "a published port is open to a device that isn't allowed"
+	reach $STRANGER 203.0.113.1 80 || fail "a public port is closed"
+	reach $ALLOWED 192.0.2.1 8096 || fail "a published port is closed to an allowed device"
+	reach $PODMAN 203.0.113.5 443 || fail "a container can't reach the network"
+	reach $PODMAN 172.18.0.5 80 || fail "containers can't reach each other's networks as before"
+	ip route add default via 172.18.0.5
+	$H/cirrusux-setup check firewall 2>&1 | grep -q "br-0123456789ab is named like a container network" || fail "no warning about the machine's own interface"
+	echo "8 containers' own addresses are closed to devices that aren't allowed; allowed ones, public ports and containers' own traffic work"
+else
+	echo "8 skipped: no ip command, or forwarding can't be switched on here"
+fi
+
 # in_net: IPv4 and IPv6 prefixes (sourced from the module).
 . $H/lib.sh; . $H/modules/firewall.sh
 yes_() { in_net "$1" "$2" || fail "in_net $1 $2 should match"; }
@@ -76,4 +119,4 @@ yes_ 2001:db8:0:1::5 2001:db8:0:1::/64; no_ 2001:db8:0:2::5 2001:db8:0:1::/64
 yes_ 2001:db8::1 2001:db8::1; no_ 2001:db8::2 2001:db8::1
 yes_ 2001:0DB8::1%eth0 2001:db8::/33; no_ 2001:db8:8000::1 2001:db8::/33
 yes_ ::ffff:192.0.2.5 192.0.2.0/24; no_ 192.0.2.5 fd00::/8; no_ fd00::1 192.0.2.0/24
-echo "8 in_net matches IPv4 and IPv6 prefixes"
+echo "9 in_net matches IPv4 and IPv6 prefixes"

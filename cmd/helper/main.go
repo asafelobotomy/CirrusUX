@@ -63,6 +63,8 @@ var argChecks = map[string]func(a []string) bool{
 	helperapi.CmdSetupRun:        setupArgs,
 	helperapi.CmdTailscaleSignin: func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdTailscaleRun:    func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdAppMedia:        func(a []string) bool { return len(a) == 1 && containerRe.MatchString(a[0]) },
+	helperapi.CmdMediaCheck:      mediaArgs,
 	helperapi.CmdStorageRun: func(a []string) bool {
 		return len(a) == 3 && (a[0] == "scan" || a[0] == "delete") && helperapi.JobRe.MatchString(a[1]) && entryRe.MatchString(a[2])
 	},
@@ -98,6 +100,10 @@ func main() {
 			fail("%v", err)
 		}
 		os.Stdout.Write(out)
+		return
+	}
+	if os.Args[1] == helperapi.CmdMediaCheck {
+		mediaCheck(os.Args[2:])
 		return
 	}
 	c, err := loadAll(configPath, confDir)
@@ -177,6 +183,9 @@ func main() {
 	case helperapi.CmdAppRun:
 		need(helperapi.ModApps)
 		out, err = appRun(c, os.Args[2])
+	case helperapi.CmdAppMedia:
+		need(helperapi.ModApps)
+		out, err = appMedia(c, os.Args[2])
 	case helperapi.CmdOSCheck, helperapi.CmdOSUpgrade:
 		need(helperapi.ModOS)
 		out, err = osJob(ctx, strings.TrimPrefix(sub, "os-"))

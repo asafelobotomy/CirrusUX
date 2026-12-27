@@ -103,7 +103,7 @@ func TestRenderersKeepToOneLine(t *testing.T) {
 		services := 0
 		for _, line := range strings.Split(out, "\n") {
 			l := strings.TrimSpace(line)
-			if strings.HasPrefix(l, "PodmanArgs") && !strings.HasPrefix(l, "PodmanArgs=--network-alias=") || strings.HasPrefix(l, "ExecStartPre") {
+			if strings.HasPrefix(l, "PodmanArgs") && !strings.HasPrefix(l, "PodmanArgs=--network-alias=") || strings.HasPrefix(l, "ExecStartPre") && l != mediaCheck(p.Mounts) {
 				t.Errorf("%s: a definition added the line %q", name, l)
 			}
 			if l == "[Service]" {
