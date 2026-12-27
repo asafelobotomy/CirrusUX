@@ -206,12 +206,22 @@ export function arrive(el: HTMLElement, on: PageEvents): () => void {
   for (const t of terms.tabs) if (t.id && t.state !== 'elsewhere') void follow(t);
   const retry = () => { for (const b of behind.values()) b.stream?.retry(); };
   addEventListener('online', retry);
+  // A reload or a closed window lets go at once, so the next page can have
+  // the sessions. A page the browser kept (Back) reads on.
+  const gone = () => { for (const b of behind.values()) b.stream?.stop(); };
+  const back = (e: PageTransitionEvent) => {
+    if (e.persisted) for (const t of terms.tabs) if (t.id && t.state !== 'elsewhere') void follow(t);
+  };
+  addEventListener('pagehide', gone);
+  addEventListener('pageshow', back);
   return () => {
     removeEventListener('online', retry);
+    removeEventListener('pagehide', gone);
+    removeEventListener('pageshow', back);
     screenOf(terms.at)?.hide();
     host = page = null;
     // Nobody is looking: the idle limit counts from now.
-    for (const b of behind.values()) b.stream?.stop();
+    gone();
   };
 }
 

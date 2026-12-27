@@ -148,6 +148,12 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   own to the file the container runtime reads. Only someone holding a
   signing key the server trusts could have used this. The official
   catalogue never did.
+- An app's media folder can no longer be a link that leads out of the media
+  folders. An app that writes there could have planted one, to `/etc` for
+  example, which the next app given that folder would have reached. If you
+  made such a link yourself, add the folder it leads to to `APPS_MEDIA_ROOTS`
+  in host.env and run `sudo cirrusux-setup apply apps`, or the app's next
+  update is refused.
 
 ### Changed
 

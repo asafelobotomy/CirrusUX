@@ -83,6 +83,9 @@ export class Stream {
       } catch {
         if (this.#stopped) break;
         this.#d.state('lost');
+        // Cut by something else than retry(): never ask again at once. A page
+        // being closed (Firefox) would take the session from the one after it.
+        if (!this.#ctl.signal.aborted) fails ||= 1;
       }
       // Asking again is what tells an ended session from a cut connection.
       if (fails) await wait(Math.min(10_000, 250 * 2 ** fails), this.#ctl.signal);
