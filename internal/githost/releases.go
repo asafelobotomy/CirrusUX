@@ -57,6 +57,8 @@ type Release struct {
 	Build  string         `json:"build,omitempty"`
 	Files  []ReleaseFile  `json:"files"`
 	GitHub *ReleaseGitHub `json:"github,omitempty"`
+	// Aur are the AUR packages of this version (aur.go).
+	Aur []AurPackage `json:"aur,omitempty"`
 	// Deleted is when it was deleted; it can be put back for keepFor.
 	Deleted *time.Time `json:"deleted,omitempty"`
 }

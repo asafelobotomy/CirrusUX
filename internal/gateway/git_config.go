@@ -64,6 +64,7 @@ func (s *Server) openGit() {
 	s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
 	s.deps = openDeps(filepath.Join(cfg.DataDir, "git-deps.json"))
 	s.signing = openSigningKeys(filepath.Join(cfg.DataDir, "git-signing-keys.json"))
+	s.aurKey, s.aurClient = &aurKeyStore{dir: filepath.Join(cfg.DataDir, "aur")}, newAurClient(cfg.GitImportPrivate)
 	if cfg.GitNoSandbox {
 		h.NoSandbox()
 	}

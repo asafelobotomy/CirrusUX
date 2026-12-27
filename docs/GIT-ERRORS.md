@@ -512,6 +512,60 @@ The gateway's machine couldn't reach api.osv.dev within 30 seconds, or its answe
 
 **What to do:** Check that the gateway's machine can reach the internet, then try again.
 
+### CG-561: The release has no such AUR package
+
+The release was made without that package: aur: in the pipeline names the folders to keep, and a build only adds them to the release it makes. Or its files were damaged since.
+
+**What to do:** Open the repository's Releases tab and pick a package listed under the release. To add one, name its folder under aur: in the pipeline and release a new version.
+
+### CG-562: The folder isn't an AUR package
+
+Each folder under aur: is named after its package and holds a PKGBUILD and a .SRCINFO, with no folders inside, up to 100 files, and no file over 256 KB.
+
+**What to do:** Look at what the build's step put in the folder. makepkg --printsrcinfo > .SRCINFO makes the second file.
+
+### CG-563: The package isn't ready to submit
+
+The check found a problem: the version isn't the release's or isn't newer than the AUR's, a checksum is missing or wrong, a file it names isn't there, or the release is a draft or a pre-release.
+
+**What to do:** Open the package on the Releases tab, which lists each problem. Put it right in the repository and release again.
+
+### CG-564: This server has no key for the AUR
+
+Packages are submitted with an SSH key this server makes for itself, and it has none yet.
+
+**What to do:** On the Repositories page, press Create key under AUR key, and add the line it shows to your account on aur.archlinux.org.
+
+### CG-565: The AUR couldn't be reached
+
+The AUR was down or in maintenance, the gateway's machine couldn't reach aur.archlinux.org on ports 443 and 22, or OpenSSH isn't installed there. Nothing was submitted.
+
+**What to do:** Try again later: the package stays ready on the release. If it keeps failing, check that the gateway's machine can reach port 22 outside, and that ssh is installed.
+
+### CG-566: The AUR's host key is another one
+
+The server that answered for aur.archlinux.org showed another key than the one built into CirrusUX. Something may be in between, or the AUR changed its key. Nothing was sent.
+
+**What to do:** Look for news of a changed key on archlinux.org. If there is some, update CirrusUX. If there is none, don't submit from this network.
+
+### CG-567: The AUR didn't let this server in
+
+The server's key isn't on an AUR account, or it is, but that account doesn't maintain the package.
+
+**What to do:** Copy the key from AUR key on the Repositories page to SSH Public Key under My Account on aur.archlinux.org. If it's there, check who maintains the package.
+
+### CG-568: The package changed on the AUR meanwhile
+
+The AUR has a commit that wasn't there when you compared, by you from elsewhere or by a co-maintainer. Nothing was overwritten.
+
+**What to do:** Open the package again, look at the new comparison, and submit it if it is still right.
+
+### CG-569: The AUR refused the package
+
+The AUR checks each commit it is sent and turned this one down, or git failed on the way. The message has the AUR's own words where it gave any.
+
+**What to do:** Do what the AUR's message says, and release again if files have to change. Without one, look in the gateway's log at that time.
+
 ## Pull requests
 
 ### CG-701: There's no pull request with that number

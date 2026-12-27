@@ -7,6 +7,15 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- **Submit AUR packages from a release.** A pipeline names the folders that
+  hold them with `aur:`, and they are kept with the release. On the Releases
+  tab, **Check and submit** compares a package with the AUR's copy, checks its
+  version and every checksum, and after you confirm pushes it with a key the
+  server makes for itself (docs/BUILDS.md "AUR packages"). Nothing is
+  submitted by itself.
+
 ## [0.16.0] - 2026-12-27
 
 ### Added

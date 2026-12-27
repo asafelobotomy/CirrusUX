@@ -49,6 +49,7 @@ func (s *Server) gitRoutes(api routes) {
 	api.HandleFunc("POST /api/git/tokens", on(s.gitTokenCreate))
 	api.HandleFunc("DELETE /api/git/tokens/{id}", on(s.gitTokenRevoke))
 	s.releaseRoutes(api, on)
+	s.aurRoutes(api, on)
 }
 
 func gitReply(w http.ResponseWriter, v any, err error) {
