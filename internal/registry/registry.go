@@ -155,6 +155,9 @@ var paramRe = regexp.MustCompile(`(\w+)="([^"]*)"`)
 // token asks the registry's token service for a pull token.
 func (c *Client) token(ctx context.Context, challenge string) (string, error) {
 	if !strings.HasPrefix(strings.ToLower(challenge), "bearer ") {
+		if c.SignIn == nil {
+			return "", ErrNotPublic // it takes a name and password, or nobody
+		}
 		return "", fmt.Errorf("registry wants %q, not an anonymous token", challenge)
 	}
 	params := map[string]string{}
