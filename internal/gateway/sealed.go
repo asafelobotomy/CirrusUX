@@ -96,9 +96,16 @@ const (
 // and tells the owner of anything that can't be opened. NewServer calls it
 // when everything else is read.
 func (s *Server) checkSecrets() {
+	if s.git == nil {
+		// Git hosting is off, but may have been on. Opening them locks them.
+		openSecrets(filepath.Join(s.cfg.DataDir, "build-secrets.json"), s.box)
+		openMirror(filepath.Join(s.cfg.DataDir, "git-mirror.json"), s.box)
+		openWebhooks(filepath.Join(s.cfg.DataDir, "git-webhooks.json"), s.box)
+	}
 	for name, path := range map[string]string{
 		secretBuildKey:    filepath.Join(s.cfg.DataDir, "build-signing-key"),
 		secretTerminalKey: s.terminalKeyFile(),
+		secretLocalTLS:    filepath.Join(s.cfg.DataDir, "local-tls", "key.pem"),
 	} {
 		if _, err := s.box.ReadFile(path, name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			slog.Error("a stored key can't be used", "file", filepath.Base(path), "err", err)

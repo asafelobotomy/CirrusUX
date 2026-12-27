@@ -35,7 +35,7 @@ $H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail apply; }
 for p in root gateway agent; do [ "$(stat -c '%a %s' $ROOT/var/lib/cirrusux-keys/$p.key)" = "600 32" ] || fail "$p's key"; done
 [ "$(stat -c %a $ROOT/var/lib/cirrusux-keys)" = 700 ] || fail "the keys' folder"
 for p in gateway agent; do
-	grep -qx "LoadCredential=cirrusux-$p-key:/var/lib/cirrusux-keys/$p.key" $ROOT/etc/systemd/system/cirrusux-$p.service.d/key.conf || fail "$p's unit doesn't get its key"
+	grep -qx "StandardInput=file:/var/lib/cirrusux-keys/$p.key" $ROOT/etc/systemd/system/cirrusux-$p.service.d/key.conf || fail "$p's unit doesn't get its key"
 	case "$(get $p.env CIRRUS_AGENT_TOKEN)" in sealed:1:CIRRUS_AGENT_TOKEN:*) ;; *) fail "$p.env holds its token in the open" ;; esac
 done
 t=$(opened gateway gateway.env CIRRUS_AGENT_TOKEN)

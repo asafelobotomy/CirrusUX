@@ -37,6 +37,7 @@ var rootBox = sync.OnceValues(func() (*seal.Box, error) {
 var keysOps = map[string]string{
 	"where":       "PART",
 	"make":        "PART",
+	"as-file":     "PART",
 	"plain":       "FILE",
 	"lock":        "PART FILE",
 	"unlock":      "PART FILE",
@@ -92,6 +93,8 @@ func keysCommand(ctx context.Context, c conf, confErr error, a []string) error {
 	case "make":
 		_, err := keys.Box(ctx, arg(1))
 		return err
+	case "as-file":
+		return keys.AsFile(ctx, arg(1))
 	case "plain":
 		names, err := seal.EnvPlain(arg(1))
 		if len(names) > 0 {

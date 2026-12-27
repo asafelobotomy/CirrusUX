@@ -15,30 +15,58 @@ keys_ready() { [ -x "$(release_dir)/bin/cirrusux-helper" ]; }
 # keys_make PART: its key, once.
 keys_make() {
 	keys_ready || return 0
+	local whose="the $1's"
+	[ "$1" != root ] || whose="root's"
 	if [ -n "$(_keys where "$1")" ]; then
-		ok "the $1's key for stored secrets"
+		ok "$whose key for stored secrets"
 	else
-		change "make the $1's key, which locks the secrets it stores" "—" _keys make "$1"
+		change "make $whose key, which locks the secrets it stores" "—" _keys_make "$1"
 	fi
 }
 
-# keys_service PART: let its systemd unit have the key. A unit that names a
+_keys_make() {
+	_keys make "$1"
+	_keys_settle "$1"
+}
+
+# _keys_settle PART: see that its new key arrives where it's needed.
+_keys_settle() {
+	local by path
+	read -r by path <<<"$(_keys where "$1")"
+	if [ "$1" = root ] || [ "$by" = key ] || [ -z "$path" ] || _keys_arrive "$1" "$path"; then return 0; fi
+	# Some containers' systemd says it hands a credential over and doesn't.
+	# Better known now than once the service needs it.
+	say "    systemd can't hand a credential to a service here, so the key is a file for root instead"
+	_keys as-file "$1"
+}
+
+# _keys_arrive PART PATH: whether a service would really get this key.
+_keys_arrive() {
+	# shellcheck disable=SC2016 # for the shell in the unit
+	timeout 60 systemd-run --quiet --wait --collect -p User=cirrusux \
+		-p "LoadCredentialEncrypted=cirrusux-$1-key:$2" \
+		sh -c 'test -s "$CREDENTIALS_DIRECTORY/$1"' sh "cirrusux-$1-key" >/dev/null 2>&1
+}
+
+# keys_service PART: let its systemd unit have the key: as a credential, or
+# as its standard input, a file systemd opens as root. A unit that names a
 # key that isn't there doesn't start, so this is a file of its own, written
 # once there is one.
 keys_service() {
 	keys_ready && ! is_runit || return 0
-	local by path load=LoadCredentialEncrypted
+	local by path how
 	read -r by path <<<"$(_keys where "$1")"
 	if [ -z "$path" ]; then
 		[ "$MODE" = check ] || die "the $1's key wasn't made"
 		change "give cirrusux-$1.service its key" "—" true
 		return 0
 	fi
-	[ "$by" != key ] || load=LoadCredential
+	how="LoadCredentialEncrypted=cirrusux-$1-key:$path"
+	[ "$by" != key ] || how="StandardInput=file:$path"$'\n'"Environment=CIRRUS_KEY_FD=0"
 	put_file "/etc/systemd/system/cirrusux-$1.service.d/key.conf" 644 root:root <<EOF
 # Written by cirrusux-setup (docs/SECRETS.md).
 [Service]
-$load=cirrusux-$1-key:$path
+$how
 EOF
 }
 
@@ -143,6 +171,7 @@ keys_restore() {
 	for d in "$dir" "$dir/run/cirrusux-backup-keys"; do
 		if [ -f "$d/root.key" ] || [ -f "$d/gateway.key" ] || [ -f "$d/agent.key" ]; then
 			parts=$(_keys import "$d") || die "the keys weren't put back"
+			for part in $parts; do _keys_settle "$part"; done
 			say "Put back the keys of: $parts"
 			log_line "restore-keys: $parts"
 			"$HERE/cirrusux-setup" apply cirrusux
