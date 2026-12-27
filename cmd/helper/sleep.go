@@ -95,3 +95,10 @@ func sleepNow(ctx context.Context, c conf) (helperapi.Result, error) {
 	}
 	return helperapi.Result{Output: []string{"going to sleep in a few seconds"}}, nil
 }
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}

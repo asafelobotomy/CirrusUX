@@ -393,10 +393,3 @@ func run(ctx context.Context, name string, args ...string) (helperapi.Result, er
 	}
 	return helperapi.Result{Output: lines}, nil
 }
-
-func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
-}
