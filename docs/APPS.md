@@ -542,6 +542,13 @@ An update stops the app, copies its settings and data aside, and starts
 the new version. It is refused beforehand if the disk has no room for the
 copy.
 
+**Back to** the version before keeps today's data. If the new version changed
+its data so the old one can't read it, use **Back with old data** instead: it
+puts back the copy from just before the update. What was added since goes to
+the archive, and undoing it brings that back. The copy holds the app's
+settings and data, not its cache or your media folders. The choice is there
+until the next update, or until you delete the copy from the archive.
+
 The index has its own serial, one up each time it's rebuilt.
 
 ### Expiry

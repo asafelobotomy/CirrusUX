@@ -47,8 +47,16 @@ type AppUpdate struct {
 
 var (
 	errBadPin     = errors.New("an update needs an exact tag (never latest) and a sha256 digest")
+	errNoOldData  = errors.New("the server has no copy of the app's data from before the update")
 	errNotOffered = errors.New("that version wasn't offered: check for updates first")
 )
+
+func updateLabel(a map[string]string) string {
+	if a["data"] != "" {
+		return "Started putting " + appName(a["app"]) + " back to " + a["tag"] + " with its data from then"
+	}
+	return "Started updating " + appName(a["app"]) + " to " + a["tag"]
+}
 
 // checkUpdates asks the registries about every installed app.
 func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request) {
@@ -151,8 +159,14 @@ func (s *Server) checkUpdate(a map[string]string, snap *snapshot.Snapshot) error
 	}
 	for _, x := range snap.Apps {
 		if x.ID == a["app"] && x.PreviousTag == a["tag"] && x.PreviousDigest == a["digest"] {
+			if a["data"] != "" && x.PreviousData == nil {
+				return errNoOldData
+			}
 			return nil // rolling back
 		}
+	}
+	if a["data"] != "" {
+		return errors.New("only going back to the previous version takes the data from before the update")
 	}
 	if a["store"] == "" && a["options"] != "" {
 		return errors.New("an update takes options only with a newer definition")

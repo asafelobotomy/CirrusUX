@@ -37,6 +37,9 @@ type Request struct {
 	// image. Rolling back is an update to the previous version.
 	Tag    string `json:"tag,omitempty"`
 	Digest string `json:"digest,omitempty"`
+	// WithData goes back to the previous version with its data from before
+	// the update; today's data goes to the archive.
+	WithData bool `json:"withData,omitempty"`
 	// Source is the CirrusStore source the app comes from ("" or built-in
 	// for the built-in catalogue). Definition is its signed envelope, for an
 	// install or a definition update; built-in apps have none.
@@ -66,6 +69,9 @@ func ParseRequest(b []byte) (Request, error) {
 	}
 	if r.Definition != nil && (r.Source == "" || r.Source == store.BuiltIn || r.Action == "remove" || r.Action == "configure") {
 		return r, errors.New("a signed definition comes with an install or update from a CirrusStore source")
+	}
+	if r.WithData && (r.Action != "update" || r.Definition != nil) {
+		return r, errors.New("only going back to the previous version takes the data from before")
 	}
 	switch r.Action {
 	case "install", "remove", "configure":
@@ -212,6 +218,12 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 		if err == nil {
 			err = e.newNeeds(oldPlan, newPlan, inJob)
 		}
+		if err == nil && r.WithData {
+			if r.Tag != rec.PreviousTag || r.Digest != rec.PreviousDigest {
+				return app, o, fmt.Errorf("only going back to %s takes the data from before", rec.PreviousTag)
+			}
+			_, err = e.oldCopy(newPlan, optionsOf(newPlan, rec.Options, r.Options), rec.PreviousCopy)
+		}
 		if err != nil {
 			return app, o, err
 		}
@@ -237,7 +249,7 @@ func (e *Env) Run(ctx context.Context, r Request) error {
 	case "remove":
 		return e.finish(&st, e.remove(ctx, &st, app))
 	case "update":
-		return e.finish(&st, e.update(ctx, &st, app, r.Tag, r.Digest, o, r.Options))
+		return e.finish(&st, e.update(ctx, &st, app, r.Tag, r.Digest, o, r.Options, r.WithData))
 	case "configure":
 		return e.finish(&st, e.configure(ctx, &st, app, r.Options))
 	}

@@ -173,7 +173,10 @@ type App struct {
 	// The version before the last update, for rolling back.
 	PreviousTag    string `json:"previousTag,omitempty"`
 	PreviousDigest string `json:"previousDigest,omitempty"`
-	Runtime        string `json:"runtime"`
+	// PreviousData is when the copy of its data from before that update was
+	// made; nil without one.
+	PreviousData *time.Time `json:"previousData,omitempty"`
+	Runtime      string     `json:"runtime"`
 	// Source is the CirrusStore source it came from ("" for the built-in
 	// catalogue), and Serial its definition's.
 	Source    string    `json:"source,omitempty"`

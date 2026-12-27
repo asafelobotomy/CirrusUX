@@ -31,6 +31,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   name. Installing, updating and **Check for updates** then work as with
   public images. The token is encrypted and never reaches the panel
   (docs/APPS.md "Private images").
+- **Go back with the old data.** After an update, an app can go back to the
+  version before together with its data from before the update. What was added
+  since is kept in the archive. It works for updates made from this version on.
 - **Apps that need longer to stop get it.** A definition can say how many
   seconds an app may take to finish its work when it stops (`stopSeconds`,
   docs/APPS.md "Time to stop"). With Docker, run

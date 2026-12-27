@@ -11,7 +11,7 @@
   import { has, mode } from '../lib/api.svelte';
   import { agentCan, live, needsAgent } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
-  import { checkOS, confirmOSUpgrade, confirmUpdate } from '../lib/state/actions';
+  import { checkOS, confirmBackWithData, confirmOSUpgrade, confirmUpdate } from '../lib/state/actions';
   import { checkUpdates, findApp, loadCatalogue, loadUpdates, runningJob, store, updatable } from '../lib/state/store.svelte';
   import { needsMessage, sourceLabel } from '../lib/catalogue';
   import { fmtAgo, fmtDayTime } from '../lib/time.svelte';
@@ -86,6 +86,7 @@
                 {:else if u}<Badge tone="ok">Up to date</Badge>{/if}
                 {#if a.previousTag && a.previousDigest && cat && !runningJob(a.id)}
                   <Button size="sm" variant="ghost" disabled={!canApp} title={needsAgent('app_update')} onclick={() => confirmUpdate(cat, a.tag, a.previousTag!, a.previousDigest!, true)}>Back to {a.previousTag}…</Button>
+                  {#if a.previousData}<Button size="sm" variant="ghost" disabled={!canApp} title={needsAgent('app_update') || `Its settings and data from ${fmtDayTime(a.previousData)}`} onclick={() => confirmBackWithData(cat, a)}>Back with old data…</Button>{/if}
                 {/if}
               </div>
             </li>

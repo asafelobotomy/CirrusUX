@@ -42,7 +42,7 @@ interface Snap {
   features?: string[];
   timeline: { from: string; to?: string; state: 'awake' | 'asleep'; reason?: string }[];
   errors?: string[];
-  apps?: { id: string; name: string; tag: string; digest?: string; previousTag?: string; previousDigest?: string; runtime: string; mainPort: number; https?: boolean; installed: string; source?: string; serial?: number; image?: string; options?: AppOptions }[];
+  apps?: { id: string; name: string; tag: string; digest?: string; previousTag?: string; previousDigest?: string; previousData?: string; runtime: string; mainPort: number; https?: boolean; installed: string; source?: string; serial?: number; image?: string; options?: AppOptions }[];
   storage?: { measured: string; roots: StorageResult['roots']; archive: (Omit<ArchiveEntry, 'modified'> & { modified: string })[] };
   osUpdates?: { checked: string; packages: { name: string; from: string; to: string; security?: boolean }[]; rebootRequired?: boolean; upgraded?: string; upgradedCount?: number };
   jobs?: { id: string; action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback' | 'restore' | 'backup-check'; app: string; name: string; state: 'running' | 'done' | 'failed'; step: string; detail?: string; error?: string; started: string; finished?: string }[];
@@ -135,7 +135,7 @@ function apply(st: StateResp): void {
   live.install = s.install ?? null;
   live.actions = s.actions ?? [];
   mode.features = s.features ?? [];
-  store.installed = (s.apps ?? []).map((a) => ({ ...a, installed: new Date(a.installed) }));
+  store.installed = (s.apps ?? []).map((a) => ({ ...a, installed: new Date(a.installed), previousData: a.previousData ? new Date(a.previousData) : undefined }));
   store.jobs = (s.jobs ?? []).map((j) => ({ ...j, started: new Date(j.started), finished: d(j.finished) }));
   reloadOwn();
   store.host = s.appsHost ?? null;

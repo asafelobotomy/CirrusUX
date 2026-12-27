@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -88,6 +89,10 @@ func storageRun(c conf, what, job, name string) (helperapi.Result, error) {
 		var path string
 		if path, err = storage.Delete(p, name); err == nil {
 			storage.Forget(helperapi.StorageFile, name)
+			apps := appjob.Env{RecordsDir: helperapi.AppRecordsDir, StatusDir: helperapi.JobsDir}
+			if ferr := apps.ForgetCopy(name); ferr != nil {
+				slog.Warn("a deleted copy is still in an app's record", "copy", name, "err", ferr)
+			}
 			st.Step, st.Detail = name+" is deleted", path
 		}
 	default:

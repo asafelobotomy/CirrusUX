@@ -14,6 +14,8 @@ export interface InstalledApp {
   digest?: string;
   /** The version before the last update, for rolling back. */
   previousTag?: string;
+  /** When the copy of its data from before the last update was made. */
+  previousData?: Date;
   previousDigest?: string;
   runtime: string;
   mainPort: number;
@@ -264,6 +266,7 @@ export function demoJob(action: 'install' | 'remove' | 'update', app: CatalogueA
     if (action === 'update') {
       const rec = store.installed.find((a) => a.id === app.id)!;
       rec.previousTag = rec.tag;
+      rec.previousData = now();
       rec.previousDigest = rec.digest ?? app.digest;
       rec.tag = tag!;
       rec.source = app.source === BUILT_IN ? undefined : app.source;

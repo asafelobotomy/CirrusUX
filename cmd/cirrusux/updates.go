@@ -53,6 +53,9 @@ func updates(t *tool, args []string) error {
 	if t.flags.on("wait") && (what != "install" && what != "back" || slices.Contains(args, ofGateway)) {
 		return usagef("--wait goes with cirrusux updates install and back, but not for the gateway")
 	}
+	if t.flags.on("old-data") && (what != "back" || slices.Contains([]string{ofSystem, ofCirrusux, ofGateway}, args[0])) {
+		return usagef("--old-data goes with cirrusux updates back APP")
+	}
 	c, v, err := t.look(nil)
 	if err != nil {
 		return err
@@ -262,5 +265,12 @@ func (t *tool) goBack(c *client, v state, name string) error {
 	if a.PreviousTag == "" || a.PreviousDigest == "" {
 		return fmt.Errorf("%s has no version to go back to", name)
 	}
-	return t.start(c, v, "app_update", map[string]string{"app": name, "tag": a.PreviousTag, "digest": a.PreviousDigest}, "update", name, wait)
+	back := map[string]string{"app": name, "tag": a.PreviousTag, "digest": a.PreviousDigest}
+	if t.flags.on("old-data") {
+		if a.PreviousData == nil {
+			return fmt.Errorf("the server has no copy of %s's data from before the update", name)
+		}
+		back["data"] = "before"
+	}
+	return t.start(c, v, "app_update", back, "update", name, wait)
 }

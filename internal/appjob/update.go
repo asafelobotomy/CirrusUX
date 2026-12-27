@@ -3,9 +3,7 @@ package appjob
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
-	"strings"
 
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/fsutil"
@@ -16,8 +14,9 @@ import (
 // and the previous version back by itself.
 //
 // app is the definition to move to: the installed one with another pin, a
-// newer signed definition (from), or the previous one, to roll back.
-func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, digest string, from origin, more catalogue.Options) error {
+// newer signed definition (from), or the previous one, to roll back. With
+// withData, the previous one also gets its data from before the update.
+func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, digest string, from origin, more catalogue.Options, withData bool) error {
 	rec, err := e.record(app.ID)
 	if err != nil {
 		return err
@@ -38,7 +37,17 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	stamp := fmt.Sprintf("%s-before-%s-%s", app.ID, rec.Tag, e.Now().Format("20060102-150405"))
 	backup := filepath.Join(e.ArchiveDir, stamp)
 	kept := e.keeps(current, rec.Options, stamp)
-	if err := e.roomForAll(kept); err != nil {
+	var old []keep
+	if withData {
+		opts := optionsOf(newPlan, rec.Options, more)
+		if old, err = e.oldCopy(newPlan, opts, rec.PreviousCopy); err == nil {
+			err = e.roomForOld(old)
+		}
+		kept = both(kept, e.keeps(next, opts, stamp))
+	} else {
+		err = e.roomForAll(kept)
+	}
+	if err != nil {
 		return err
 	}
 
@@ -49,17 +58,16 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	if err := e.Runtime.Stop(ctx, app.ID, appDir); err != nil {
 		return fmt.Errorf("stop: %w", err)
 	}
-	for _, k := range kept {
-		err := os.MkdirAll(filepath.Dir(k.dst), 0o750)
-		if err == nil {
-			err = e.copy(ctx, k.src, k.dst)
-		}
-		if err != nil {
-			if rerr := e.up(back, oldPlan, appDir); rerr != nil {
-				return fmt.Errorf("backup: %v; and starting %s again failed: %v", err, app.Name, rerr)
+	if err := e.setAside(ctx, kept, old); err != nil {
+		if withData {
+			if rerr := e.putBack(back, kept, old); rerr != nil {
+				return fmt.Errorf("backup: %v; and putting %s's folders back failed too (%v)", err, app.Name, rerr)
 			}
-			return fmt.Errorf("backup: %w; %s runs on %s as before", err, app.Name, rec.Tag)
 		}
+		if rerr := e.up(back, oldPlan, appDir); rerr != nil {
+			return fmt.Errorf("backup: %v; and starting %s again failed: %v", err, app.Name, rerr)
+		}
+		return fmt.Errorf("backup: %w; %s runs on %s as before", err, app.Name, rec.Tag)
 	}
 
 	e.step(st, fmt.Sprintf("Starting %s %s", app.Name, tag), "")
@@ -82,20 +90,9 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 		e.step(st, fmt.Sprintf("%s %s didn't work: going back to %s", app.Name, tag, rec.Tag), err.Error())
 		// The version that didn't work may still be running and writing.
 		_ = e.Runtime.Stop(back, app.ID, appDir)
-		var restoreErrs []string
-		for _, k := range kept {
-			rerr := os.RemoveAll(k.src)
-			if rerr == nil {
-				rerr = e.copy(back, k.dst, k.src)
-			}
-			if rerr != nil {
-				restoreErrs = append(restoreErrs, k.name+": "+rerr.Error()+", whole in "+k.dst)
-			}
-		}
-		if len(restoreErrs) > 0 {
+		if rerr := e.putBack(back, kept, old); rerr != nil {
 			// Don't start the old version on half its data: say where it is.
-			return fmt.Errorf("update failed (%v), and putting %s's folders back failed too (%s)",
-				err, app.Name, strings.Join(restoreErrs, "; "))
+			return fmt.Errorf("update failed (%v), and putting %s's folders back failed too (%v)", err, app.Name, rerr)
 		}
 		if rerr := e.up(back, oldPlan, appDir); rerr != nil {
 			return fmt.Errorf("update failed (%v), and so did going back: %v; the backup is in %s", err, rerr, backup)
@@ -111,6 +108,10 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	e.dropImages(ctx, e.previousImages(rec), append(images(current), images(next)...))
 	rec.PreviousTag, rec.PreviousDigest = rec.Tag, prevDigest
 	rec.PreviousSource, rec.PreviousSerial, rec.PreviousDefinition = rec.Source, rec.Serial, rec.Definition
+	rec.PreviousCopy = ""
+	if len(kept) > 0 {
+		rec.PreviousCopy = stamp
+	}
 	rec.Tag, rec.Digest, rec.Updated = tag, digest, e.Now()
 	rec.Source, rec.Serial, rec.Definition = from.Source, from.Serial, from.Signed
 	rec.Name, rec.MainPort, rec.HTTPS = app.Name, hostPortOf(newPlan, app.MainPort()), app.MainPort().HTTPS

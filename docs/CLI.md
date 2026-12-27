@@ -126,6 +126,7 @@ cirrusux api /api/git/trash
 | `updates`, `updates check` | The updates known, or look for new ones |
 | `updates install APP… [--wait]` | Update these apps. `all` is every app, `system` the operating system, `cirrusux` the server's CirrusUX and `gateway` a separate gateway's |
 | `updates back APP [--wait]` | Go back to the version before; also `cirrusux` and `gateway` |
+| `updates back APP --old-data` | The same, with the app's data from before the update. What was added since goes to the archive |
 | `network` | Addresses, DNS and Tailscale's settings |
 | `network dns SERVER… [--search DOMAINS]`, `network dns off` | Set the DNS servers, or use the system's own |
 | `network tailscale [dns=on\|off] [routes=on\|off]` | What the server takes from the tailnet |

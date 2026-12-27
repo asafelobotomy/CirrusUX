@@ -277,6 +277,9 @@ func installedApps() []snapshot.App {
 		opts := r.Options
 		def, known := r.Def(builtIn)
 		a := snapshot.App{Image: def.Image, Options: &opts, ID: r.App, Name: r.Name, Tag: r.Tag, Digest: r.Digest, PreviousTag: r.PreviousTag, PreviousDigest: r.PreviousDigest, Runtime: r.Runtime, MainPort: r.MainPort, HTTPS: r.HTTPS, Installed: r.Installed, Source: r.Source, Serial: r.Serial}
+		if r.PreviousCopy != "" {
+			a.PreviousData = &r.Updated
+		}
 		for _, s := range def.Services {
 			a.Services = append(a.Services, s.Name)
 		}

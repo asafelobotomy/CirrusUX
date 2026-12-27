@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"cirrusux/internal/registry"
 	"cirrusux/internal/snapshot"
@@ -74,5 +75,31 @@ func TestUpdates(t *testing.T) {
 	_ = s.store.SaveSnapshot(snap)
 	if w := post("0.64.2", oldDigest); w.Code != http.StatusAccepted {
 		t.Errorf("rollback: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestBackWithOldData(t *testing.T) {
+	s, h := newTestServer(t)
+	snap := awakeSnap()
+	snap.Apps = []snapshot.App{{ID: "navidrome", Name: "Navidrome", Tag: "0.65.1", Digest: newDigest, PreviousTag: "0.64.2", PreviousDigest: oldDigest}}
+	_ = s.store.SaveSnapshot(snap)
+	back := func(data string) *httptest.ResponseRecorder {
+		return do(h, "POST", "/api/actions", fmt.Sprintf(`{"action":"app_update","args":{"app":"navidrome","tag":"0.64.2","digest":%q,"data":%q}}`, oldDigest, data), actor)
+	}
+	if w := back("before"); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "no copy") {
+		t.Errorf("without a copy: %d %s", w.Code, w.Body)
+	}
+	at := time.Now()
+	snap.Apps[0].PreviousData = &at
+	_ = s.store.SaveSnapshot(snap)
+	if w := back("all"); w.Code != http.StatusBadRequest {
+		t.Errorf("another word: %d", w.Code)
+	}
+	if w := back("before"); w.Code != http.StatusAccepted {
+		t.Fatalf("back: %d %s", w.Code, w.Body)
+	}
+	c := s.queue.Next(t.Context())
+	if c.Args["data"] != "before" || c.Undo.Args["data"] != "before" || c.Undo.Args["tag"] != "0.65.1" || !strings.Contains(c.Label, "back to 0.64.2 with its data") {
+		t.Errorf("queued %+v, undo %+v", c, c.Undo)
 	}
 }

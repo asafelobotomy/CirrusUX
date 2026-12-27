@@ -290,7 +290,7 @@ var requestsDir = helperapi.RequestsDir
 func writeRequest(c command) error {
 	req := appjob.Request{Job: c.ID, Action: strings.TrimPrefix(c.Action, "app_"), App: c.Args["app"]}
 	if req.Action == "update" {
-		req.Tag, req.Digest = c.Args["tag"], c.Args["digest"]
+		req.Tag, req.Digest, req.WithData = c.Args["tag"], c.Args["digest"], c.Args["data"] == "before"
 	}
 	// The source and its signed definition go on as they came; the helper
 	// verifies the signature itself.

@@ -76,7 +76,7 @@ func TestUpdates(t *testing.T) {
 	r.login()
 	r.more = func(s *snapshot.Snapshot) {
 		if err := fill(s, `{`+appsHost+`,"install":{"managed":true,"current":"v0.15.0","previous":"v0.14.0"},"osUpdates":{"checked":"2026-12-26T12:00:00Z","packages":[{"name":"curl"}]},
-			"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","digest":"sha256:`+strings.Repeat("a", 64)+`","previousTag":"0.7.0","previousDigest":"sha256:`+strings.Repeat("b", 64)+`"}]}`); err != nil {
+			"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","digest":"sha256:`+strings.Repeat("a", 64)+`","previousTag":"0.7.0","previousDigest":"sha256:`+strings.Repeat("b", 64)+`","previousData":"2026-12-20T12:00:00Z"}]}`); err != nil {
 			t.Error(err)
 		}
 	}
@@ -95,8 +95,10 @@ func TestUpdates(t *testing.T) {
 	r.want(r.run("", "updates", "install", "system"), exitUsage, "", "needs --yes")
 	r.want(r.run("", "updates", "install", "system", "-y"), 0, "started", "")
 	r.want(r.run("", "updates", "back", "kavita", "-y"), 0, "started", "")
+	r.want(r.run("", "updates", "back", "kavita", "--old-data", "-y"), 0, "started", "")
+	r.want(r.run("", "updates", "back", "cirrusux", "--old-data", "-y"), exitUsage, "", "--old-data goes with")
 	r.want(r.run("", "updates", "back", "cirrusux", "-y"), 0, "started", "")
-	for _, want := range []string{"os_upgrade  ", "app_update kavita 0.7.0", "self_rollback  "} {
+	for _, want := range []string{"os_upgrade  ", "app_update kavita 0.7.0", "app_update kavita 0.7.0", "self_rollback  "} {
 		if got := <-asked; got != want {
 			t.Errorf("asked %q, want %q", got, want)
 		}
