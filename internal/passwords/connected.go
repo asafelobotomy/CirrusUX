@@ -2,10 +2,12 @@ package passwords
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"cirrusux/internal/fsutil"
 )
@@ -13,7 +15,7 @@ import (
 // The parts of a sign-in (connect.go) that run as root.
 
 // Prepare readies the newest tool, and hands over the extra password and
-// the name of the token to replace.
+// the name and vaults of the token to replace.
 func (st Store) Prepare(ctx context.Context, get Get, extraAt, run string) error {
 	err := st.prepare(ctx, get, extraAt, run)
 	if err != nil {
@@ -36,10 +38,15 @@ func (st Store) prepare(ctx context.Context, get Get, extraAt, run string) error
 			return err
 		}
 	}
-	if s := st.state(); s != nil && tokenNameRe.MatchString(s.TokenName) {
-		return handOver(filepath.Join(run, oldFile), run, []byte(s.TokenName))
+	s := st.state()
+	if s == nil || !tokenNameRe.MatchString(s.TokenName) {
+		return nil
 	}
-	return nil
+	old, err := json.Marshal(made{Name: s.TokenName, Shares: s.Shares})
+	if err != nil {
+		return err
+	}
+	return handOver(filepath.Join(run, oldFile), run, old)
 }
 
 // Connected seals the token a sign-in made, and notes how it ended. It says
@@ -61,7 +68,7 @@ func (st Store) Connected(unseal func() (Box, error), run string) (bool, error) 
 	if err := os.MkdirAll(st.Dir, 0o700); err != nil {
 		return false, err
 	}
-	p.URL, p.Vaults = "", nil // never to a disk
+	p.URL, p.Vaults, p.Copied = "", nil, nil // never to a disk
 	return p.Step == StepDone, fsutil.WriteJSON(st.file(signinFile), p, 0o600)
 }
 
@@ -74,7 +81,9 @@ func (st Store) sealMade(unseal func() (Box, error), m made) error {
 	if err != nil {
 		return err
 	}
-	return st.set(box, token, m.Name)
+	m.Token = token
+	m.Shares = slices.DeleteFunc(m.Shares, func(id string) bool { return !shareRe.MatchString(id) })
+	return st.set(box, m)
 }
 
 // read is what the unprivileged part says, checked and cut to plain lines.
@@ -92,6 +101,7 @@ func (st Store) read(run string) Progress {
 	for i, v := range p.Vaults {
 		p.Vaults[i] = oneLine(v)
 	}
+	p.Copied = slices.DeleteFunc(p.Copied, func(i int) bool { return i < 0 || i >= len(p.Vaults) })
 	p.Step, p.Error, p.Note = oneLine(p.Step), oneLine(p.Error), oneLine(p.Note)
 	return p
 }

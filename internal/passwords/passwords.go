@@ -83,6 +83,8 @@ type state struct {
 	Good *Last `json:"good,omitempty"`
 	// TokenName is the token's name in Proton, when a sign-in made it.
 	TokenName string `json:"tokenName,omitempty"`
+	// Shares are the IDs of the vaults chosen then, never their names.
+	Shares []string `json:"shares,omitempty"`
 }
 
 // Status is what the panel shows: counts and times, never a name.
@@ -164,21 +166,21 @@ func (st Store) Set(box Box, q Request) error {
 	if err := os.RemoveAll(st.ToolDir); err != nil {
 		return err
 	}
-	return st.set(box, q.Token, "")
+	return st.set(box, made{Token: q.Token})
 }
 
-func (st Store) set(box Box, token, name string) error {
+func (st Store) set(box Box, m made) error {
 	if err := os.MkdirAll(st.Dir, 0o700); err != nil {
 		return err
 	}
-	if err := box.WriteFile(st.file(tokenFile), tokenName, []byte(token)); err != nil {
+	if err := box.WriteFile(st.file(tokenFile), tokenName, []byte(m.Token)); err != nil {
 		return fmt.Errorf("sealing the token: %v", err)
 	}
 	s := st.state()
 	if s == nil {
 		s = &state{Since: st.Now()}
 	}
-	s.Last, s.TokenName = nil, name // the last run was with the old token
+	s.Last, s.TokenName, s.Shares = nil, m.Name, m.Shares // the last run was with the old token
 	return fsutil.WriteJSON(st.file(stateFile), s, 0o600)
 }
 

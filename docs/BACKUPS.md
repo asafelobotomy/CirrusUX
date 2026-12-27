@@ -35,7 +35,7 @@ Press **Set up** under **Password manager**. No terminal is needed:
 
 Proton's tool needs a paid Proton plan.
 
-- **A vault you add later isn't copied** until you press **Change**, sign in again and choose it. The page shows how many vaults were read.
+- **A vault you add later isn't copied** until you press **Change**, sign in again and tick it too. The vaults you chose before are ticked already; one you untick is no longer copied. The page shows how many vaults were read.
 - **The token ends** after a year. The copies then fail, and you get a [notice](NOTICES.md). Press **Change** and sign in again. The token before is deleted in Proton, or the wizard asks you to.
 - The last 30 copies are kept, and always the one with the most items. A copy with far fewer items than the one before is a notice too.
 

@@ -2,6 +2,7 @@ package passwords
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -79,6 +80,9 @@ func (r *rig) signin(mode, extra, choice string, stopAt string) (Progress, bool)
 			if strings.Join(p.Vaults, "|") != "Personal|--Work|Bank" {
 				r.t.Errorf("%q", p.Vaults)
 			}
+			if got := fmt.Sprint(p.Copied); r.copied != "" && got != r.copied {
+				r.t.Errorf("copied so far: %s, want %s", got, r.copied)
+			}
 			if err := r.Choose(choice, r.run); err != nil {
 				r.t.Fatal(err)
 			}
@@ -114,12 +118,18 @@ func TestSigningInMakesATokenForTheChosenVaults(t *testing.T) {
 	if b, _ := os.ReadFile(r.file(signinFile)); strings.Contains(string(b), "Personal") || strings.Contains(string(b), "https") {
 		t.Errorf("on the disk: %s", b)
 	}
-	// The next one replaces that token, and says so if it can't.
+	// The next one replaces that token, and says so if it can't. It knows
+	// which vaults were chosen, by their IDs only.
 	s := r.state()
+	if strings.Join(s.Shares, "|") != "SHARE-ONE==" {
+		t.Errorf("shares %q", s.Shares)
+	}
+	r.copied = "[0]"
 	r.at = r.at.Add(time.Hour)
 	if p, ok := r.signin("", "", "2", ""); !ok || !strings.Contains(p.Note, s.TokenName) {
 		t.Errorf("%+v", p)
 	}
+	r.copied = "[]"
 	s = r.state()
 	s.TokenName = "cirrusux-20251227-033000"
 	writeState(t, r, s)

@@ -12,7 +12,7 @@ export const readPasswords = (w: WirePasswords | undefined): PasswordCopies | nu
   (w ? { on: w.on, copies: w.copies, running: w.running, keys: w.keys ?? [], last: run(w.last), good: run(w.good) } : null);
 
 /** Where signing in to Proton stands (passwords.Progress). */
-export interface Progress { step: '' | 'starting' | 'open' | 'choose' | 'saving' | 'done' | 'failed'; url?: string; vaults?: string[]; error?: string; note?: string }
+export interface Progress { step: '' | 'starting' | 'open' | 'choose' | 'saving' | 'done' | 'failed'; url?: string; vaults?: string[]; /** Places in vaults of those chosen last time. */ copied?: number[]; error?: string; note?: string }
 
 export function readProgress(line: string | undefined): Progress | null {
   try {

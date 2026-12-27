@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -63,7 +64,9 @@ type Progress struct {
 	Step   string   `json:"step,omitempty"`
 	URL    string   `json:"url,omitempty"`
 	Vaults []string `json:"vaults,omitempty"`
-	Error  string   `json:"error,omitempty"`
+	// Copied are the places in Vaults of those the last sign-in chose.
+	Copied []int  `json:"copied,omitempty"`
+	Error  string `json:"error,omitempty"`
 	// Note is something the owner should do in Proton, when it is done.
 	Note string `json:"note,omitempty"`
 }
@@ -94,7 +97,9 @@ func (f *Fetcher) progress(p Progress) error {
 }
 
 func (f *Fetcher) connect(ctx context.Context) (note string, err error) {
-	extra, old := f.take(extraFile), f.take(oldFile)
+	extra := f.take(extraFile)
+	var old made
+	_ = json.Unmarshal([]byte(f.take(oldFile)), &old) // there may be none
 	f.setEnv()
 	defer func() {
 		// Also when it was stopped halfway: the sign-in reaches everything.
@@ -111,11 +116,14 @@ func (f *Fetcher) connect(ctx context.Context) (note string, err error) {
 	if err != nil {
 		return "", err
 	}
-	var names []string
-	for _, v := range vaults {
-		names = append(names, oneLine(v.name))
+	ask := Progress{Step: StepChoose}
+	for i, v := range vaults {
+		ask.Vaults = append(ask.Vaults, oneLine(v.name))
+		if v.share != "" && slices.Contains(old.Shares, v.share) {
+			ask.Copied = append(ask.Copied, i)
+		}
 	}
-	if err := f.progress(Progress{Step: StepChoose, Vaults: names}); err != nil {
+	if err := f.progress(ask); err != nil {
 		return "", err
 	}
 	chosen, err := f.choice(ctx, vaults)
@@ -125,7 +133,7 @@ func (f *Fetcher) connect(ctx context.Context) (note string, err error) {
 	if err := f.progress(Progress{Step: StepSaving}); err != nil {
 		return "", err
 	}
-	return f.makeToken(ctx, chosen, old)
+	return f.makeToken(ctx, chosen, old.Name)
 }
 
 // take reads a file root handed over, and deletes it. One that can't be
@@ -231,7 +239,13 @@ func (f *Fetcher) makeToken(ctx context.Context, chosen []vault, old string) (no
 			return "", fmt.Errorf("letting the token read vault %d of %d: %v", i+1, len(chosen), err)
 		}
 	}
-	b, err := json.Marshal(made{Token: token, Name: name})
+	m := made{Token: token, Name: name}
+	for _, v := range chosen {
+		if v.share != "" {
+			m.Shares = append(m.Shares, v.share)
+		}
+	}
+	b, err := json.Marshal(m)
 	if err != nil {
 		return "", err
 	}
@@ -247,10 +261,12 @@ func (f *Fetcher) makeToken(ctx context.Context, chosen []vault, old string) (no
 	return note, nil
 }
 
-// made is the new token, on its way to root.
+// made is the new token on its way to root, or, without the token itself,
+// the one it replaces.
 type made struct {
-	Token string `json:"token"`
-	Name  string `json:"name"`
+	Token  string   `json:"token,omitempty"`
+	Name   string   `json:"name"`
+	Shares []string `json:"shares,omitempty"`
 }
 
 var tokenNameRe = regexp.MustCompile(`^cirrusux-[0-9]{8}-[0-9]{6}$`)

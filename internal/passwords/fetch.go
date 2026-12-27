@@ -135,6 +135,7 @@ var skippedRe = regexp.MustCompile(`(?i)(attachment.*(skip|fail)|(skip|fail).*at
 type vault struct {
 	raw        json.RawMessage
 	args, name string
+	share      string // its ID, if it has a proper one
 }
 
 var shareRe = regexp.MustCompile(`^[A-Za-z0-9_=-]{8,200}$`)
@@ -168,9 +169,9 @@ func (f *Fetcher) vaults(ctx context.Context) ([]vault, error) {
 				return nil, errors.New("two vaults have the same name. Rename one in Proton Pass")
 			}
 			names[v.Name] = true
-			arg = "--vault-name=" + v.Name
+			arg, v.ShareID = "--vault-name="+v.Name, ""
 		}
-		vs = append(vs, vault{raw, arg, v.Name})
+		vs = append(vs, vault{raw, arg, v.Name, v.ShareID})
 	}
 	return vs, nil
 }

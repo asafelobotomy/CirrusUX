@@ -84,5 +84,5 @@ export function cancel(): void {
 
 /** The demo's stand-in for signing in at Proton. */
 export function demoSignedIn(): void {
-  if (!mode.live) signin.p = { step: 'choose', vaults: ['Personal', 'Family', 'Work'] };
+  if (!mode.live) signin.p = { step: 'choose', vaults: ['Personal', 'Family', 'Work'], copied: live.passwords?.on ? [0, 1] : [] };
 }

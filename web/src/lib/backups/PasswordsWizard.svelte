@@ -24,6 +24,14 @@
   let hasExtra = $state(false);
   let picked = $state<Record<number, boolean>>({});
   const places = $derived((p.vaults ?? []).map((_, i) => i).filter((i) => picked[i]));
+  // Changing starts from what is copied now, so nothing drops out unnoticed.
+  const again = !!live.passwords?.on;
+  let started = false;
+  $effect(() => {
+    if (p.step !== 'choose' || started) return;
+    started = true;
+    picked = Object.fromEntries((p.copied ?? []).map((i) => [i, true]));
+  });
   let sending = $state(false);
   let heading = $state<HTMLElement>();
 
@@ -60,7 +68,7 @@
       <p class="bad c-wrap" role="alert">{p.error}</p>
       {#if p.note}<p class="c-wrap">{p.note}</p>{/if}
       <p class="muted">Nothing was changed on {mode.server}.</p>
-      <div class="end"><Button onclick={() => (open = false)}>Close</Button><Button variant="primary" onclick={() => { keyed = true; signin.p = { step: '' }; }}>Try again</Button></div>
+      <div class="end"><Button onclick={() => (open = false)}>Close</Button><Button variant="primary" onclick={() => { keyed = true; started = false; signin.p = { step: '' }; }}>Try again</Button></div>
     {:else if at === 0}
       <h2 tabindex="-1" bind:this={heading}>Check your backup key</h2>
       <p>Copies open only with the backup key you were given when CirrusUX was installed. Keep it outside Proton Pass too: if it is only in there, you lose both at once.</p>
@@ -97,8 +105,8 @@
     {:else if p.step === 'choose'}
       <h2 tabindex="-1" bind:this={heading}>Choose the vaults to copy</h2>
       <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
-        <fieldset disabled={sending}><legend class="muted c-small">{mode.server} can read only the ones you choose.</legend>
-          {#each p.vaults ?? [] as v, i (i)}<label class="check"><input type="checkbox" bind:checked={picked[i]} /><span class="c-wrap">{v}</span></label>{/each}
+        <fieldset disabled={sending}><legend class="muted c-small">{mode.server} can read only the ones you choose.{again ? " A vault you don't tick is no longer copied. The copies already made stay." : ''}</legend>
+          {#each p.vaults ?? [] as v, i (i)}<label class="check"><input type="checkbox" bind:checked={picked[i]} /><span class="c-wrap">{v}{#if p.copied?.includes(i)}<span class="c-small {picked[i] ? 'muted' : 'bad'}"> {picked[i] ? 'Copied now' : 'Will no longer be copied'}</span>{/if}</span></label>{/each}
         </fieldset>
         {#if p.error}<p class="bad c-small" role="alert">{p.error}</p>{/if}
         <p class="muted c-small">The first copy starts right after this.</p>

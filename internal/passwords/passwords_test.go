@@ -51,6 +51,7 @@ type rig struct {
 	fetched int
 	pub     string
 	key     string // the age identity's file
+	copied  string // the vaults a sign-in should know as chosen
 }
 
 // The stand-in for pass-cli answers in the shapes that others' code for the

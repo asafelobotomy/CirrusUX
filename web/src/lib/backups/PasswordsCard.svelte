@@ -46,7 +46,7 @@
       <Button variant="ghost" disabled={!!why} title={why} onclick={setUp}>Change…</Button>
       <Button variant="ghost" disabled={!!why} title={why} onclick={confirmPasswordsOff}>Stop…</Button>
     </div>
-    <p class="muted c-small">A vault you add later isn't copied until you press Change and choose it.</p>
+    <p class="muted c-small">A vault you add later isn't copied until you press Change and tick it too.</p>
   {:else if editing}
     <form onsubmit={(e) => { e.preventDefault(); save(); }}>
       <p>Make a token that can only read, on a computer where Proton's <code>pass-cli</code> is signed in. Repeat the second line for each vault.</p>
