@@ -63,6 +63,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   made, but the tag's own builds never started.
 - **Builds that start together on a new server no longer collide.** One
   could fail with "couldn't create the cirrusux-build network".
+- **A long update no longer leaves an app stopped.** Copying a large app's
+  data could run into the job's 45 minutes, which ended it with the app
+  stopped. The copy now has hours, and one that still doesn't finish starts
+  the app again as it was.
 
 ### Removed
 

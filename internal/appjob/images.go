@@ -4,12 +4,18 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"cirrusux/internal/catalogue"
 )
 
+// downloadTime is how long an app's images may take to arrive.
+const downloadTime = 40 * time.Minute
+
 // download fetches every image the app runs.
 func (e *Env) download(ctx context.Context, st *Status, app catalogue.App) error {
+	ctx, cancel := context.WithTimeout(ctx, downloadTime)
+	defer cancel()
 	refs := app.ImageRefs()
 	for i, ref := range refs {
 		name := app.Image + ":" + app.Tag

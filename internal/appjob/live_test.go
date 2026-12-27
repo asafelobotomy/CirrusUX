@@ -76,7 +76,7 @@ func liveEnv(t *testing.T) (*Env, string) {
 		},
 		HealthTimeout: 2 * time.Minute,
 		// The container's files belong to its mapped user: copy them as it.
-		Copy: func(src, dst string) error {
+		Copy: func(_ context.Context, src, dst string) error {
 			if out, err := exec.Command("podman", "unshare", "cp", "-a", "--", src, dst).CombinedOutput(); err != nil {
 				return &copyErr{string(out)}
 			}

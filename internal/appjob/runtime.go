@@ -158,8 +158,8 @@ func writePlan(path, content string, mode os.FileMode) error {
 }
 
 // CopyTree copies a folder, keeping owners, modes and times (cp -a).
-func CopyTree(src, dst string) error {
-	if out, err := exec.Command("cp", "-a", "--", src, dst).CombinedOutput(); err != nil {
+func CopyTree(ctx context.Context, src, dst string) error {
+	if out, err := exec.CommandContext(ctx, "cp", "-a", "--", src, dst).CombinedOutput(); err != nil {
 		return fmt.Errorf("cp: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil

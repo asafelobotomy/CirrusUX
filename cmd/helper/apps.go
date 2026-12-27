@@ -32,6 +32,11 @@ const appSecretsDir = "/var/lib/cirrusux/app-secrets"
 // podmanUnits is where Podman finds the units it makes services of.
 const podmanUnits = "/etc/containers/systemd"
 
+// appJobTime is how long a job may take in all. Downloads and starts have
+// limits of their own (appjob); copying a big app's data has only this one,
+// and ends in time to start the app again before systemd stops the job.
+const appJobTime = 5 * time.Hour
+
 // appEnv builds the job runner for this machine from the helper's config.
 func appEnv(c conf) (*appjob.Env, error) {
 	cat, err := catalogue.Load()
@@ -119,7 +124,7 @@ func appJob(ctx context.Context, c conf, job string) (helperapi.Result, error) {
 		return helperapi.Result{}, err
 	}
 	_ = env.Queue(req) // shows as running in the agent's next report
-	unit, err := launchJob(ctx, req.Job, []string{"RuntimeMaxSec=45min"}, helperapi.CmdAppRun, req.Job)
+	unit, err := launchJob(ctx, req.Job, []string{"RuntimeMaxSec=6h"}, helperapi.CmdAppRun, req.Job)
 	if err != nil {
 		_ = env.Refuse(req, err)
 		return helperapi.Result{}, err
@@ -154,7 +159,7 @@ func appRun(c conf, job string) (helperapi.Result, error) {
 		return helperapi.Result{}, fmt.Errorf("saved request %s is damaged", job)
 	}
 	defer os.Remove(saved)
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), appJobTime)
 	defer cancel()
 	if err := env.Run(ctx, req); err != nil {
 		return helperapi.Result{}, err

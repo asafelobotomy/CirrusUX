@@ -127,7 +127,7 @@ type Env struct {
 	// link; nil skips (tests).
 	Chown func(path string, uid, gid int) error
 	// Copy copies a folder with owners and modes; nil uses CopyTree.
-	Copy func(src, dst string) error
+	Copy func(ctx context.Context, src, dst string) error
 	// Free is the space left for dir, in bytes; nil skips the check (tests).
 	Free func(dir string) (uint64, error)
 }

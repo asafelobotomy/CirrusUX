@@ -52,7 +52,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	for _, k := range kept {
 		err := os.MkdirAll(filepath.Dir(k.dst), 0o750)
 		if err == nil {
-			err = e.copy(k.src, k.dst)
+			err = e.copy(ctx, k.src, k.dst)
 		}
 		if err != nil {
 			if rerr := e.up(back, oldPlan, appDir); rerr != nil {
@@ -86,7 +86,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 		for _, k := range kept {
 			rerr := os.RemoveAll(k.src)
 			if rerr == nil {
-				rerr = e.copy(k.dst, k.src)
+				rerr = e.copy(back, k.dst, k.src)
 			}
 			if rerr != nil {
 				restoreErrs = append(restoreErrs, k.name+": "+rerr.Error()+", whole in "+k.dst)
@@ -141,9 +141,9 @@ func optionsOf(p catalogue.Plan, recorded, more catalogue.Options) catalogue.Opt
 	return o
 }
 
-func (e *Env) copy(src, dst string) error {
+func (e *Env) copy(ctx context.Context, src, dst string) error {
 	if e.Copy != nil {
-		return e.Copy(src, dst)
+		return e.Copy(ctx, src, dst)
 	}
-	return CopyTree(src, dst)
+	return CopyTree(ctx, src, dst)
 }
