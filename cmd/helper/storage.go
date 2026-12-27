@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"cirrusux/internal/appjob"
@@ -15,7 +16,8 @@ import (
 func (c conf) places() storage.Places {
 	var p storage.Places
 	add := func(path, label string) {
-		if path != "" {
+		// STORAGE_ROOTS may name a media folder again: each is shown once.
+		if path != "" && !slices.ContainsFunc(p.Roots, func(r storage.RootSpec) bool { return r.Path == path }) {
 			p.Roots = append(p.Roots, storage.RootSpec{Path: path, Label: label})
 		}
 	}

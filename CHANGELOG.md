@@ -197,6 +197,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - A message sent the moment a chat answer ends is no longer refused with "still being answered".
 - `cirrusux updates` no longer offers a release older than the one a machine
   has.
+- The file manager opens when `STORAGE_ROOTS` names a folder that is a media
+  folder too. It stayed on "Loading…".
 - The gateway's log no longer warns about every build record at each start.
 - Going back to an older release works when it lacks a module this one has,
   and moves nothing when the older release's check fails. It used to stop

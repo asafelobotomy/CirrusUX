@@ -95,6 +95,7 @@ async function follow(tab: Tab, how: { take?: boolean; fresh?: boolean } = {}): 
   const at = b.stream?.at ?? 0;
   const { id } = tab;
   let first = true;
+  let lost: ReturnType<typeof setTimeout> | undefined;
   const stream = new Stream({
     get: (from, take, signal) => fetch(`/api/terminal/${id}/output?view=${view}&from=${from}${take ? '&take=1' : ''}`, { headers: H, signal, cache: 'no-store' }),
     data: async (bytes, old) => {
@@ -106,6 +107,13 @@ async function follow(tab: Tab, how: { take?: boolean; fresh?: boolean } = {}): 
       first = true;
     },
     state: (s) => {
+      clearTimeout(lost);
+      // A line that is back within a moment isn't worth a word: Firefox cuts
+      // it over and over in a tab that came from a public website.
+      if (s === 'lost' && tab.state === 'open') {
+        lost = setTimeout(() => { if (b.stream === stream && tab.state === 'open') tab.state = 'lost'; }, 1500);
+        return;
+      }
       tab.state = s;
       if (s === 'open' && first) resize(tab);
       first = false;
@@ -114,6 +122,7 @@ async function follow(tab: Tab, how: { take?: boolean; fresh?: boolean } = {}): 
   stream.at = at;
   b.stream = stream;
   const end = await stream.run(how);
+  clearTimeout(lost);
   if (b.stream !== stream || end.why === 'stopped') return;
   if (end.why === 'elsewhere') {
     tab.state = 'elsewhere';

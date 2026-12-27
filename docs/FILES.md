@@ -77,7 +77,9 @@ drive. A right click has the same choices.
   move it back instead. A file that changed meanwhile stays in the old place
   too, and the panel says so.
 - Keep the tab open until it is done. Closing it, or **Stop**, ends the copy
-  and removes what wasn't finished.
+  and removes what wasn't finished. If the agent or the server itself stops
+  in the middle, the unfinished copy stays as a hidden
+  `.cirrusux-upload-…` file, which you can delete.
 
 ## The sidebar
 
