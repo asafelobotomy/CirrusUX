@@ -81,6 +81,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **Stop keeps an app stopped with Podman.** Its service started it again.
+  A stopped app stays on the Installed page, so you can start it there. It
+  also starts when the server restarts.
+- **Removed or stopped apps** no longer leave a failed service behind.
+- **The Backups page** no longer says "No schedule found" during a backup.
 - **Builds that switch user.** A root step can now run `makepkg` or tests as
   another account. `/workspace` was closed to every account but its own.
 - **systemd in a privileged step.** A container with systemd can start inside

@@ -67,11 +67,11 @@ func TestAlertsLeaveAloneWhatWasMeant(t *testing.T) {
 		snap.TakenAt = at.Add(after)
 		s.alertsFrom(&snap)
 	}
-	up := snapshot.Snapshot{Containers: []snapshot.Container{box("a", "running", "running", "Up"), box("b", "running", "running", "Up"), box("c", "running", "running", "Up")},
+	up := snapshot.Snapshot{Containers: []snapshot.Container{box("a", "running", "running", "Up"), box("b", "running", "running", "Up"), box("c", "running", "running", "Up"), box("a.database", "running", "running", "Up")},
 		Apps: []snapshot.App{{ID: "c"}}}
 	report(0, up)
 	s.notices.stoppedOnPurpose("a")
-	down := snapshot.Snapshot{Containers: []snapshot.Container{box("a", "exited", "exited", "Exited (137) 1 minute ago"), box("b", "exited", "exited", "Exited (0) 1 minute ago")}}
+	down := snapshot.Snapshot{Containers: []snapshot.Container{box("a", "exited", "exited", "Exited (137) 1 minute ago"), box("a.database", "exited", "exited", "Stopped"), box("b", "exited", "exited", "Exited (0) 1 minute ago")}}
 	report(5*time.Minute, down)
 	report(10*time.Minute, down)
 	if got := titles(s); len(got) != 0 {

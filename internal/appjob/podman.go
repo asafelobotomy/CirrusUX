@@ -3,6 +3,7 @@ package appjob
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,6 +42,34 @@ func (p Podman) Pull(ctx context.Context, ref, auth string, progress func(string
 func (p Podman) unit(id string) string  { return filepath.Join(p.UnitDir, "cirrusux-"+id+".container") }
 func (Podman) service(id string) string { return "cirrusux-" + id + ".service" }
 
+// stop stops a service. Many apps end with an error code when they're told
+// to stop, which would leave the service listed as failed, even once its
+// app is removed; reset-failed clears that, and fails when there is nothing
+// to clear.
+func (p Podman) stop(ctx context.Context, service string) error {
+	if err := p.systemctl(ctx, "stop", service); err != nil {
+		return err
+	}
+	_ = p.systemctl(ctx, "reset-failed", service)
+	return nil
+}
+
+// Service starts, stops or restarts the service of one app's container,
+// named as the container is: "immich", or "immich.database" for one beside
+// it. Its services stop with the app (PartOf), and start with it (Wants).
+func (p Podman) Service(ctx context.Context, verb, container string) error {
+	if _, err := os.Stat(p.unit(container)); err != nil {
+		return fmt.Errorf("%s isn't an app CirrusUX runs with Podman", container)
+	}
+	if verb == "stop" {
+		if err := p.stop(ctx, p.service(container)); err != nil || strings.Contains(container, ".") {
+			return err
+		}
+		return p.stopExtras(ctx, p.extras(container))
+	}
+	return p.systemctl(ctx, verb, p.service(container))
+}
+
 // extras are the unit files beside an app's main one: its services' and
 // its network's. An app's id has no dot, so these are its alone.
 func (p Podman) extras(id string) []string {
@@ -54,7 +83,7 @@ func (p Podman) stopExtras(ctx context.Context, files []string) error {
 	var errs []error
 	for _, f := range files {
 		if name, ok := strings.CutSuffix(filepath.Base(f), ".container"); ok {
-			errs = append(errs, p.systemctl(ctx, "stop", name+".service"))
+			errs = append(errs, p.stop(ctx, name+".service"))
 		}
 	}
 	return errors.Join(errs...)
@@ -130,7 +159,7 @@ func (p Podman) Stop(ctx context.Context, appID, _ string) error {
 	if _, err := os.Stat(p.unit(appID)); err != nil {
 		return nil
 	}
-	if err := p.systemctl(ctx, "stop", p.service(appID)); err != nil {
+	if err := p.stop(ctx, p.service(appID)); err != nil {
 		return err
 	}
 	// Stopping the app stops these too (PartOf); this waits until they are,

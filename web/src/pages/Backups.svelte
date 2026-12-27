@@ -46,7 +46,7 @@
         <p class="muted">{run && !running ? `${fmtAgo(run.end)}${run.sizeGb ? ` · ${fmtGb(run.sizeGb, true)}` : ''}${newest?.encrypted ? ' · encrypted with age' : ''}` : running ? `Started ${fmtAgo(run!.start)}` : newest ? `Newest file: ${fmtDayTime(newest.at)}.` : 'Press Back up now to start.'}</p>
         {#if run && !run.ok && run.summary}<p class="c-bad c-small c-wrap">{run.summary}</p>{/if}
       </div>
-      <div class="next"><h2 class="c-eyebrow">Next</h2><strong>{next ? fmtDayTime(next) : 'Not known'}</strong><span class="c-small muted">{!next ? 'No schedule found.' : sleeps() ? `${mode.server} wakes for it.` : 'Starts by itself.'}</span></div>
+      <div class="next"><h2 class="c-eyebrow">Next</h2><strong>{next ? fmtDayTime(next) : running ? 'After this one' : 'Not known'}</strong><span class="c-small muted">{!next ? (running ? 'The time shows when this backup ends.' : 'No schedule found.') : sleeps() ? `${mode.server} wakes for it.` : 'Starts by itself.'}</span></div>
     </div>
   </Card>
 

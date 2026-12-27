@@ -230,7 +230,7 @@ func TestRuntimes(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "systemd", "cirrusux-uptime-kuma.container")); err == nil {
 		t.Error("unit left behind")
 	}
-	want := "systemctl daemon-reload|systemctl restart cirrusux-uptime-kuma.service|systemctl stop cirrusux-uptime-kuma.service|systemctl daemon-reload"
+	want := "systemctl daemon-reload|systemctl restart cirrusux-uptime-kuma.service|systemctl stop cirrusux-uptime-kuma.service|systemctl reset-failed cirrusux-uptime-kuma.service|systemctl daemon-reload"
 	if strings.Join(ran, "|") != want {
 		t.Errorf("podman ran %v", ran)
 	}

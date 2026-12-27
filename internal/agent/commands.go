@@ -269,6 +269,7 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		cs = withStopped(cs)
 		if !slices.ContainsFunc(cs, func(x snapshot.Container) bool { return x.Name == name }) {
 			return nil, fmt.Errorf("no container named %q", name)
 		}
@@ -278,6 +279,13 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 			if _, err := helper(helperapi.CmdAppMedia, name); err != nil {
 				return nil, err
 			}
+		}
+		if podmanApp(name) {
+			ctx, cancel := context.WithTimeout(ctx, stopTime(name))
+			defer cancel()
+			var r helperapi.Result
+			err := col.helper(ctx, helperapi.CmdAppService, &r, verb, name)
+			return r.Output, err
 		}
 		return col.containerAction(ctx, name, verb)
 	}

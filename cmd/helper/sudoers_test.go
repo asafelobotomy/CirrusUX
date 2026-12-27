@@ -57,6 +57,7 @@ var sampleArgs = map[string][]string{
 	helperapi.CmdAppJob:          {"0123456789abcdef"},
 	helperapi.CmdArchiveDelete:   {"navidrome-20261101-120000"},
 	helperapi.CmdAppMedia:        {"immich.db"},
+	helperapi.CmdAppService:      {"restart", "immich.db"},
 	helperapi.CmdImageLook:       {"0123456789abcdef"},
 	helperapi.CmdJournal:         {"cirrusux-agent.service"},
 	helperapi.CmdSelfUpgrade:     {"v0.9.0"},

@@ -107,7 +107,7 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 	if cs, err := c.containers(ctx, true); err != nil {
 		errf("containers: %v", err)
 	} else {
-		s.Containers = cs
+		s.Containers = withStopped(cs)
 	}
 
 	if has(helperapi.ModBackup) {
@@ -337,10 +337,13 @@ func (c *Collector) helper(ctx context.Context, sub string, out any, args ...str
 }
 
 // helperTimeout leaves the helper time to finish its own work first: it
-// gives the egress report 150 s and everything else 30 s.
+// gives the egress report 150 s, an app's service ServiceTime, and everything else 30 s.
 func helperTimeout(sub string) time.Duration {
 	if sub == helperapi.CmdEgressReport {
 		return 3 * time.Minute
+	}
+	if sub == helperapi.CmdAppService {
+		return helperapi.ServiceTime + 10*time.Second
 	}
 	return 40 * time.Second
 }

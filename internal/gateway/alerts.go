@@ -256,13 +256,14 @@ func appTroubles(snap *snapshot.Snapshot, a *alertState) []trouble {
 	return out
 }
 
-// stoppedOnPurpose forgets a container someone stopped from the panel.
+// stoppedOnPurpose forgets a container someone stopped from the panel, and
+// the ones beside it: under Podman they stop with their app.
 func (st *noticeStore) stoppedOnPurpose(name string) {
 	if st == nil {
 		return
 	}
 	st.mu.Lock()
-	st.f.Alerts.Up = slices.DeleteFunc(st.f.Alerts.Up, func(n string) bool { return n == name })
+	st.f.Alerts.Up = slices.DeleteFunc(st.f.Alerts.Up, func(n string) bool { return n == name || strings.HasPrefix(n, name+".") })
 	st.save()
 	st.mu.Unlock()
 }
