@@ -91,9 +91,13 @@ the server again, and they start with it:
 ```
 sudo mkdir -p /srv/cirrusux /etc/containers/systemd
 sudo cp -a /restore/here/srv/cirrusux/. /srv/cirrusux/
-sudo cp -a /restore/here/etc/containers/systemd/cirrusux-* /etc/containers/systemd/
+sudo sh -c 'cp -a /restore/here/etc/containers/systemd/cirrusux-* /etc/containers/systemd/'
 sudo reboot
 ```
+
+Once it's back, run `sudo cirrusux-setup apply`, so the server follows the
+restored settings, the backup key among them. As after an install, a firewall
+or SSH change waits for you to confirm it.
 
 Media folders and apps' data on other disks aren't in the backup unless you
 added them to `BACKUP_PATHS`.
