@@ -15,6 +15,27 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Bring in new commits every few minutes.** Timed bring-ins can run from
   every minute, not only every hour. A branch rewritten on the other side is
   followed when nothing was added to it here.
+- **Submit AUR packages from a release.** A pipeline names the folders that
+  hold them with `aur:`, and they are kept with the release. On the Releases
+  tab, **Check and submit** compares a package with the AUR's copy, checks its
+  version and every checksum, and after you confirm pushes it with a key the
+  server makes for itself (docs/BUILDS.md "AUR packages"). Nothing is
+  submitted by itself.
+
+### Security
+
+- **Stored secrets are encrypted.** Tokens, keys and passwords that CirrusUX
+  has to keep (build secrets, tokens for copies to GitHub, model keys,
+  webhook and notice addresses, two-step codes, apps' passwords, keys for
+  backup copies, the build signing key, the terminal's SSH key, and the
+  secrets in the settings files) no longer lie on the disk as they are. The
+  upgrade makes the keys, bound to the security chip (TPM) if the server has
+  one, and encrypts what is there. Someone who is root on the running server
+  can still read them: docs/SECRETS.md has the limits. Earlier copies can
+  remain in old backups, so replace the tokens that matter most.
+- The encrypted system backup holds the keys too, and
+  `cirrusux-setup restore-keys` puts them back on a new server. Going back to
+  0.16 writes the secrets back unencrypted first, and says so.
 
 ### Changed
 
@@ -23,6 +44,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   could go out from a commit whose tests failed. The tag now waits for the
   commit's builds. If they fail, the first later commit that passes with the
   same version gets it.
+- An app with a password of its own starts from CirrusUX only: its compose
+  file has a placeholder, so `docker compose up` by hand refuses.
 
 ### Fixed
 
@@ -33,6 +56,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   made, but the tag's own builds never started.
 - **Builds that start together on a new server no longer collide.** One
   could fail with "couldn't create the cirrusux-build network".
+
+### Removed
+
+- `cirrusux login --in-file`. The command line tool's key stays in the
+  computer's password store; without one, use `CIRRUSUX_TOKEN` and
+  `CIRRUSUX_URL` (docs/CLI.md "Keys"). A key an earlier version left in its
+  settings file moves over the next time you use it.
 
 ## [0.16.1] - 2026-12-27
 

@@ -86,7 +86,7 @@ func (s *Server) releaseOfBuild(ctx context.Context, run BuildRun) (rel githost.
 	}
 	want := run.Pipeline.Release
 	pack := s.builds.artifactsPath(run.ID)
-	names, notes, err := offered(pack, *want)
+	names, notes, err := offered(pack, run.Pipeline)
 	if err != nil {
 		return rel, 0, err
 	}
@@ -120,7 +120,7 @@ func (s *Server) releaseOfBuild(ctx context.Context, run BuildRun) (rel githost.
 		return err
 	}
 	err = packFiles(pack, func(h *tar.Header, r io.Reader) error {
-		if want.Notes != "" && h.Name == want.Notes || !want.Offers(h.Name) {
+		if want.Notes != "" && h.Name == want.Notes || !want.Offers(h.Name) || isAur(run.Pipeline, h.Name) {
 			return nil
 		}
 		return add(path.Base(h.Name), r)
@@ -142,12 +142,16 @@ func (s *Server) releaseOfBuild(ctx context.Context, run BuildRun) (rel githost.
 			}
 		}
 	}
+	if err == nil {
+		err = s.keepAur(run, rel.ID, pack)
+	}
 	return rel, kept, err
 }
 
 // offered is what a pack holds for a release: the names its files will
 // have, and its notes, nil when the pipeline names none.
-func offered(pack string, want build.Release) (names map[string]bool, notes []byte, err error) {
+func offered(pack string, p *build.Pipeline) (names map[string]bool, notes []byte, err error) {
+	want := p.Release
 	names = map[string]bool{}
 	err = packFiles(pack, func(h *tar.Header, r io.Reader) error {
 		if want.Notes != "" && h.Name == want.Notes {
@@ -157,7 +161,7 @@ func offered(pack string, want build.Release) (names map[string]bool, notes []by
 			notes = bytes.ToValidUTF8(notes, nil)
 			return rerr
 		}
-		if !want.Offers(h.Name) {
+		if !want.Offers(h.Name) || isAur(p, h.Name) {
 			return nil
 		}
 		base := path.Base(h.Name)
@@ -175,7 +179,7 @@ func offered(pack string, want build.Release) (names map[string]bool, notes []by
 		return nil, nil, err
 	case want.Notes != "" && notes == nil:
 		return nil, nil, errors.New("release: notes: the build kept no file called " + want.Notes)
-	case len(names) == 0:
+	case len(names) == 0 && len(p.Aur) == 0:
 		return nil, nil, errors.New("the build kept no files for the release to offer")
 	}
 	return names, notes, nil

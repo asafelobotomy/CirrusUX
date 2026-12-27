@@ -144,7 +144,7 @@ func TestPushBuildsNeverGetSecrets(t *testing.T) {
 }
 
 func TestSecretsFollowRenameAndPurge(t *testing.T) {
-	st := openSecrets(filepath.Join(t.TempDir(), "s.json"))
+	st := openSecrets(filepath.Join(t.TempDir(), "s.json"), noBox())
 	st.set("notes", "A_B", "abcdefghij")
 	st.rename("notes", "journal")
 	if v, missing := st.values("journal", []string{"A_B"}); len(missing) != 0 || v["A_B"] != "abcdefghij" {
@@ -153,7 +153,7 @@ func TestSecretsFollowRenameAndPurge(t *testing.T) {
 	if _, missing := st.values("notes", []string{"A_B"}); len(missing) != 1 {
 		t.Fatal("the old name kept it")
 	}
-	again := openSecrets(st.path)
+	again := openSecrets(st.path, noBox())
 	if v, _ := again.values("journal", []string{"A_B"}); v["A_B"] != "abcdefghij" {
 		t.Fatal("lost on restart")
 	}

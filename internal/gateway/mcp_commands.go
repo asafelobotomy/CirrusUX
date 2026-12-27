@@ -131,10 +131,11 @@ func (s *Server) commandArgv(account, command string) []string {
 		return s.mcpCmd(account, command)
 	}
 	dir := s.termDir()
-	return []string{"ssh", "-F", "/dev/null", "-T", "-i", filepath.Join(dir, "id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
-		"-o", "UserKnownHostsFile=" + filepath.Join(dir, "known_hosts"), "-o", "StrictHostKeyChecking=yes", "-o", "LogLevel=ERROR",
+	argv := append([]string{"ssh", "-F", "/dev/null", "-T"}, s.keyOptions()...)
+	return append(argv, "-o", "BatchMode=yes",
+		"-o", "UserKnownHostsFile="+filepath.Join(dir, "known_hosts"), "-o", "StrictHostKeyChecking=yes", "-o", "LogLevel=ERROR",
 		"-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
-		"-p", strconv.Itoa(s.cfg.Terminal.Port), "-l", account, "--", s.cfg.Terminal.Host, command}
+		"-p", strconv.Itoa(s.cfg.Terminal.Port), "-l", account, "--", s.cfg.Terminal.Host, command)
 }
 
 // sshRun runs a command as an account and returns what it printed. A

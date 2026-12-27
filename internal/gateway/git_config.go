@@ -61,10 +61,11 @@ func (s *Server) openGit() {
 	s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 	s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 	s.tagWaits = openTagWaits(filepath.Join(cfg.DataDir, "git-tag-waits.json"))
-	s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
-	s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
+	s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json"), s.box), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"), s.box)
+	s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"), s.box)
 	s.deps = openDeps(filepath.Join(cfg.DataDir, "git-deps.json"))
 	s.signing = openSigningKeys(filepath.Join(cfg.DataDir, "git-signing-keys.json"))
+	s.aurKey, s.aurClient = &aurKeyStore{dir: filepath.Join(cfg.DataDir, "aur"), box: s.box}, newAurClient(cfg.GitImportPrivate)
 	if cfg.GitNoSandbox {
 		h.NoSandbox()
 	}

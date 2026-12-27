@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,18 @@ func (f *fakeKeys) set(a, k string) error {
 
 func (f *fakeKeys) remove(a string) error { delete(f.has, a); return nil }
 
+// fileKeys is a password store in a folder, for the tests in which git
+// starts this program again.
+type fileKeys string
+
+func (f fileKeys) path(a string) string { return filepath.Join(string(f), "store-"+url.QueryEscape(a)) }
+func (f fileKeys) get(a string) (string, error) {
+	b, err := os.ReadFile(f.path(a))
+	return string(b), err
+}
+func (f fileKeys) set(a, k string) error { return os.WriteFile(f.path(a), []byte(k), 0o600) }
+func (f fileKeys) remove(a string) error { return os.Remove(f.path(a)) }
+
 func TestPasswordStore(t *testing.T) {
 	r := newRig(t)
 	f := &fakeKeys{has: map[string]string{}}
@@ -57,17 +70,36 @@ func TestPasswordStore(t *testing.T) {
 	f.locked = true
 	r.want(r.run("", "repos"), exitSignin, "", "it is locked. Run cirrusux login")
 	f.locked = false
-	r.want(r.run("y\n", "login", r.URL, "--name", "laptop", "--in-file"), 0, "", "Signed in")
-	if len(f.has) != 0 || !inFile() {
-		t.Errorf("--in-file kept it: %d, in the file: %v", len(f.has), inFile())
+	// Without a store that keeps things no key is made or written.
+	file := filepath.Join(r.dir, "cirrusux", "config.json")
+	was, _ := os.ReadFile(file)
+	for _, broken := range []keyStore{nil, &fakeKeys{has: map[string]string{}, deaf: true}, &fakeKeys{has: map[string]string{}, locked: true}} {
+		r.keys = broken
+		r.want(r.run("y\n", "login", r.URL, "--name", "other"), exitSignin, "", "CIRRUSUX_TOKEN")
+		if b, _ := os.ReadFile(file); string(b) != string(was) {
+			t.Error("login changed the settings")
+		}
 	}
-	r.want(r.run("", "repos"), 0, "", "")
-	f.deaf = true
-	r.login()
-	if !inFile() {
-		t.Error("the key was lost by a store that keeps nothing")
+	if _, body := r.owner("GET", r.URL+"/api/cli", nil); strings.Contains(body, `"other"`) {
+		t.Errorf("a key was made with nowhere to go: %s", body)
 	}
-	f.deaf = false
+	r.keys = f
+	// One that an earlier version left in the file moves.
+	key := f.has[r.URL]
+	host := strings.TrimPrefix(r.URL, "https://")
+	left := strings.Replace(string(was), `"keep": "system"`, `"key": "`+key+`"`, 1)
+	if left == string(was) {
+		t.Fatalf("settings: %s", was)
+	}
+	os.WriteFile(file, []byte(left), 0o600)
+	f.locked = true
+	r.want(r.run("", "repos"), 0, "", "Warning: your key for "+host+" is unencrypted")
+	f.locked, f.has = false, map[string]string{}
+	r.want(r.run("", "repos"), 0, "", "None.")
+	if inFile() || f.has[r.URL] != key {
+		t.Error("the key stayed in the file")
+	}
+	r.want(r.run("", "repos"), 0, "", "None.")
 	r.login()
 	r.want(r.run("", "logout"), 0, "", "Signed out")
 	if len(f.has) != 0 {

@@ -20,6 +20,7 @@ import (
 
 	"cirrusux/internal/gateway"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/seal"
 	"cirrusux/internal/version"
 	"cirrusux/web"
 )
@@ -50,11 +51,23 @@ func main() {
 		}
 		return
 	}
+	box, err := seal.FromService(seal.Gateway)
+	if err == nil {
+		err = box.OpenEnviron()
+	}
+	if err != nil {
+		slog.Error("stored secrets", "err", err)
+		os.Exit(2)
+	}
 	cfg, err := gateway.ConfigFromEnv()
+	if err == nil && cfg.Dev && !box.Ready() {
+		box, err = gateway.DevBox(cfg.DataDir)
+	}
 	if err != nil {
 		slog.Error("config", "err", err)
 		os.Exit(2)
 	}
+	cfg.Box = box
 	// The panel's socket first, before anything else runs (its mode is set
 	// through the process's umask).
 	var sock net.Listener

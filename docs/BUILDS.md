@@ -127,8 +127,8 @@ characters to 8 KB. Up to 20 a step and 50 a repository.
   called or holds reaches the environment of anything running as root.
 - Output that holds a secret has it replaced with `***`. That's
   best-effort: a step that encodes or splits a value can still reveal it.
-- The gateway keeps secrets in plain text in its data folder (mode 0600),
-  so they're in backups of it. Treat the backup like the secrets.
+- The gateway keeps secrets encrypted in its data folder
+  ([SECRETS.md](SECRETS.md)).
 
 **Caches.** `cache:` gives every step `/cache`, a folder that stays between
 builds (set `GOCACHE` and `GOPATH`, `CARGO_HOME`, `npm_config_cache` and the like to point there;
@@ -643,10 +643,11 @@ sha256sum notes-1.4.0.tar.gz     # the sum must be the one in cirrus-build.json
 ```
 
 - The key is an Ed25519 key the gateway makes the first time it signs,
-  kept in its data folder as `build-signing-key` (mode 0600). Publish the
+  kept encrypted in its data folder as `build-signing-key`. Publish the
   **Show key** line where people who check your releases will find
-  it, such as the repository's README. Whoever has the gateway's data
-  folder can sign as it, so treat a backup of it like the key.
+  it, such as the repository's README. The key is in the encrypted
+  system backup too, for a server that has to be replaced
+  ([SECRETS.md](SECRETS.md)).
 - A record is only as good as the pipeline: it says what ran and what
   came out, not that the commit is one you approve of. Anyone who can
   push can get a record for what they pushed.
@@ -735,6 +736,75 @@ Releases tab sends what is missing.
   ```sh
   until git ls-remote --exit-code --tags "https://github.com/me/notes" "refs/tags/$CIRRUS_REF" >/dev/null; do sleep 15; done
   ```
+
+### AUR packages
+
+A release can carry packages for the
+[Arch User Repository](https://aur.archlinux.org/), which you then submit
+from its page. A step makes each package's folder, and `aur:` names them:
+
+```yaml
+# .cirrus/release.yml, added to the one above
+artifacts:
+  - dist
+aur:
+  - dist/aur/notes            # the folder is named after the package
+  - dist/aur/notes-bin
+```
+
+Each folder holds a `PKGBUILD`, a `.SRCINFO` (`makepkg --printsrcinfo`) and
+whatever else belongs to the package, such as an install script. No folders
+inside it, and no file over 256 KB. These files aren't among the release's
+downloads. Up to 10 packages.
+
+**Once, for the server:** on the Repositories page, press **Create key…**
+under *AUR key*, and add the line it shows to *SSH Public Key* under *My
+Account* on aur.archlinux.org. Set your name and e-mail address in your Git
+profile too: the AUR shows them on every commit.
+
+**For each version:** open the release, and press **Check and submit…**
+beside a package. The gateway fetches the AUR's copy, shows what would
+change, and says what is wrong. It won't submit a package when
+
+- its version isn't the release's, or isn't newer than the AUR's;
+- `.SRCINFO` is for another package, or doesn't match the `PKGBUILD`;
+- a checksum is missing, `SKIP`, a placeholder or wrong. Each `https`
+  source is downloaded to see (up to 2 GB each), so a source on GitHub has
+  to be public by then. `SKIP` is fine for a signature, and for a Git
+  source that names a commit or a tag. Use `sha256sums` or `sha512sums`:
+  `b2sums` alone can't be checked here;
+- a file it names isn't in its folder;
+- the release is a draft or a pre-release, or its tag has moved.
+
+**Submit…** asks once more, checks everything again, and pushes one commit.
+It never forces: if the package changed on the AUR since you looked, nothing
+is sent and you compare again. If the AUR is down, the package stays ready
+on the release.
+
+- **Nothing is submitted by itself**, and the AUR isn't asked anything until
+  you open a package.
+- **A PKGBUILD is never run** on the gateway. The checks read text, so they
+  don't say that the package builds: have a step do that, or build it with
+  `makepkg` before you submit. A version the script works out can't be
+  compared with `.SRCINFO`, which the page says.
+- **The key** is an Ed25519 key used for nothing else. It is kept encrypted
+  in `<data>/aur`, and opened to the gateway's memory for a submission: ssh
+  gets it through a pipe, never from a file. Without a way to encrypt it, no
+  key is made. No build sees it. Whoever fully controls the running server
+  can still use it. The system backup leaves
+  that folder out when the gateway's data is in `/var/lib/cirrusux-gateway`;
+  elsewhere, add it to `BACKUP_EXCLUDE`. If the server is lost or taken, remove
+  the key from your AUR account.
+- **The AUR's host key** is built in (`SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4`).
+  A server that shows another gets nothing (`CG-566`).
+- The gateway's machine needs the `ssh` program, and to reach
+  aur.archlinux.org on ports 443 and 22.
+- A fix to the packaging alone (a higher `pkgrel` for the same version) needs
+  a release of its own, or a push by hand.
+
+From the command line, `GET /api/git/repos/{name}/releases/{id}/aur/{package}`
+gives the comparison and the action `git_aur_submit` submits it, with a key
+that may do anything. The AUR key itself is made and deleted in the panel only.
 
 ## What a step can and can't do
 

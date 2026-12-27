@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"cirrusux/internal/fsutil"
+	"cirrusux/internal/seal"
 )
 
 type doc struct {
@@ -36,6 +36,7 @@ type doc struct {
 // and only then used.
 type Store struct {
 	path string
+	box  *seal.Box // locks what sealed.go names
 	mu   sync.Mutex
 	d    doc
 	// broken is why the file can't be used. Only the logins in the
@@ -61,18 +62,21 @@ var ErrNoPerson = errors.New("there's no such person")
 // Load reads the accounts, and makes an owner of each login the gateway's
 // settings name and the file hasn't seen: those people could do everything
 // before there were accounts. With one, that is only the first (one.go).
-func Load(path string, logins []string, one bool) *Store {
-	st := &Store{path: path, One: one, Now: time.Now, d: doc{Rules: DefaultRules},
+func Load(path string, box *seal.Box, logins []string, one bool) *Store {
+	st := &Store{path: path, box: box, One: one, Now: time.Now, d: doc{Rules: DefaultRules},
 		WayIn: func(p Person, _ Rules) bool { return p.Tailscale != "" || p.Password != "" }, SharedOn: func(string) bool { return false }}
 	b, err := os.ReadFile(path)
+	plain := false
 	if err == nil {
-		err = json.Unmarshal(b, &st.d)
+		if err = json.Unmarshal(b, &st.d); err == nil {
+			plain, err = openSecrets(box, &st.d)
+		}
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		st.broken, st.d = fmt.Errorf("the accounts file can't be read: %w", err), doc{Rules: DefaultRules}
 	}
-	if st.settle(logins) && st.broken == nil {
-		_ = fsutil.WriteJSON(st.path, st.d, 0o600) // tried again at the next change
+	if (st.settle(logins) || plain && box.Ready()) && st.broken == nil {
+		_ = st.write(st.d) // tried again at the next change
 	}
 	return st
 }
@@ -159,7 +163,7 @@ func (st *Store) change(f func(d *doc) error) error {
 	if err := st.check(&next); err != nil {
 		return err
 	}
-	if err := fsutil.WriteJSON(st.path, next, 0o600); err != nil {
+	if err := st.write(next); err != nil {
 		return fmt.Errorf("couldn't save the change: %w", err)
 	}
 	st.d = next

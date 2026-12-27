@@ -26,7 +26,7 @@ func init() {
 
 // copyCommand is the copies in a second place (internal/offsite).
 func copyCommand(ctx context.Context, c conf, sub string, args []string) (any, error) {
-	st := offsite.Store{Dir: offsite.Dir, Run: offsite.RunTool, Now: time.Now}
+	st := offsite.Store{Dir: offsite.Dir, Run: offsite.RunTool, Now: time.Now, Box: rootBox}
 	said := func(s string) helperapi.Result { return helperapi.Result{Output: []string{s}} }
 	switch sub {
 	case helperapi.CmdCopyStatus:

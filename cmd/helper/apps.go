@@ -29,6 +29,9 @@ const jobsQueue = "/var/lib/cirrusux/jobs"
 // takes with the rest of CirrusUX's state.
 const appSecretsDir = "/var/lib/cirrusux/app-secrets"
 
+// podmanUnits is where Podman finds the units it makes services of.
+const podmanUnits = "/etc/containers/systemd"
+
 // appEnv builds the job runner for this machine from the helper's config.
 func appEnv(c conf) (*appjob.Env, error) {
 	cat, err := catalogue.Load()
@@ -43,7 +46,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 	gid, _ := strconv.Atoi(u.Gid)
 	var rt appjob.Runtime = appjob.Docker{Exec: appjob.RunCommand}
 	if c.ContainerRuntime == "podman" {
-		rt = appjob.Podman{Exec: appjob.RunCommand, UnitDir: "/etc/containers/systemd"}
+		rt = appjob.Podman{Exec: appjob.RunCommand, UnitDir: podmanUnits}
 	}
 	archive := c.archiveDir()
 	sources, _ := storeSources(c)
@@ -53,7 +56,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
 			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind,
 		},
-		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir,
+		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir, Box: rootBox,
 		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Lchown, Free: appjob.DiskFree,
 		Mounted: diskMounted, RootOnly: rootAlone, CanUse: appsCanUse(uid, gid),
 	}, nil

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"cirrusux/internal/seal"
 )
 
 // The local address is HTTPS only, so the password never crosses the
@@ -42,11 +44,14 @@ func LocalTLS(c Config) (*tls.Config, string, error) {
 		dir := filepath.Join(c.DataDir, "local-tls")
 		certFile, keyFile = filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
 		dns, ips := localNames(c)
-		if err := ensureSelfSigned(certFile, keyFile, dns, ips, time.Now()); err != nil {
+		if err := ensureSelfSigned(c.Box, certFile, keyFile, dns, ips, time.Now()); err != nil {
 			return nil, "", fmt.Errorf("making the local address's certificate: %w", err)
 		}
 	}
 	r := &certReloader{cert: certFile, key: keyFile}
+	if c.Local.Cert == "" {
+		r.box = c.Box
+	}
 	cert, err := r.get()
 	if err != nil {
 		return nil, "", err
@@ -69,9 +74,12 @@ func Fingerprint(der []byte) string {
 
 type certReloader struct {
 	cert, key string
-	mu        sync.Mutex
-	mod       time.Time
-	loaded    *tls.Certificate
+	// box opens the key when it is the gateway's own; nil for a file of
+	// the owner's, which is theirs to look after.
+	box    *seal.Box
+	mu     sync.Mutex
+	mod    time.Time
+	loaded *tls.Certificate
 }
 
 func (r *certReloader) get() (*tls.Certificate, error) {
@@ -85,7 +93,7 @@ func (r *certReloader) get() (*tls.Certificate, error) {
 		return nil, err
 	}
 	if r.loaded == nil || !fi.ModTime().Equal(r.mod) {
-		c, err := tls.LoadX509KeyPair(r.cert, r.key)
+		c, err := r.load()
 		if err != nil {
 			if r.loaded != nil {
 				return r.loaded, nil // half-written during a renewal, say
@@ -95,6 +103,21 @@ func (r *certReloader) get() (*tls.Certificate, error) {
 		r.loaded, r.mod = &c, fi.ModTime()
 	}
 	return r.loaded, nil
+}
+
+func (r *certReloader) load() (tls.Certificate, error) {
+	if r.box == nil {
+		return tls.LoadX509KeyPair(r.cert, r.key)
+	}
+	cert, err := os.ReadFile(r.cert)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	key, err := r.box.ReadFile(r.key, secretLocalTLS)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	return tls.X509KeyPair(cert, key)
 }
 
 // localNames are the names and addresses a self-signed certificate covers:
@@ -130,11 +153,12 @@ func localNames(c Config) (dns []string, ips []net.IP) {
 }
 
 // ensureSelfSigned makes a certificate unless a current one is there.
-func ensureSelfSigned(certFile, keyFile string, dns []string, ips []net.IP, now time.Time) error {
+func ensureSelfSigned(box *seal.Box, certFile, keyFile string, dns []string, ips []net.IP, now time.Time) error {
 	if b, err := os.ReadFile(certFile); err == nil {
 		if blk, _ := pem.Decode(b); blk != nil {
 			if c, err := x509.ParseCertificate(blk.Bytes); err == nil && c.NotAfter.Sub(now) > selfSignedRenew {
-				if _, err := os.Stat(keyFile); err == nil {
+				// One whose key can't be opened is of no use: a new one is made.
+				if _, err := box.ReadFile(keyFile, secretLocalTLS); err == nil {
 					return nil
 				}
 			}
@@ -175,7 +199,7 @@ func ensureSelfSigned(certFile, keyFile string, dns []string, ips []net.IP, now 
 		return err
 	}
 	// The key first, so the certificate never points at a missing one.
-	if err := writeFileAtomic(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb})); err != nil {
+	if err := box.WriteFile(keyFile, secretLocalTLS, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb})); err != nil {
 		return err
 	}
 	return writeFileAtomic(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
