@@ -3,8 +3,9 @@
 // with age before they are written, so the other place only ever holds what
 // it can't read. rclone does the moving; this decides what moves.
 //
-// It is off until the owner fills it in. The settings, the SSH key made for
-// it and the bucket's secret key stay in Dir, which only root reads.
+// It is off until the owner fills it in. The settings stay in Dir, which
+// only root reads; the SSH key made for it and the bucket's secret key are
+// there too, locked with root's key (internal/seal).
 package offsite
 
 import (
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"cirrusux/internal/fsutil"
+	"cirrusux/internal/seal"
 )
 
 // Dir holds the settings, keys and last result.
@@ -191,6 +193,8 @@ type Store struct {
 	Dir string
 	Run Run
 	Now func() time.Time
+	// Box opens root's box, which locks the two secrets.
+	Box func() (*seal.Box, error)
 }
 
 func (st Store) file(name string) string { return filepath.Join(st.Dir, name) }
@@ -251,8 +255,8 @@ func (st Store) Set(ctx context.Context, q Request) error {
 	switch q.Kind {
 	case SFTP:
 		if _, err := os.Stat(st.file(keyFile)); err != nil {
-			if _, err := st.Run(ctx, nil, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "cirrusux-backup-copy", "-f", st.file(keyFile)); err != nil {
-				return fmt.Errorf("making the key: %v", err)
+			if err := st.newKey(); err != nil {
+				return fmt.Errorf("making the key: %w", err)
 			}
 		}
 		if old == nil || old.Kind != SFTP || old.Host != q.Host || old.Port != q.Port || !st.has(hostsFile) {
@@ -268,7 +272,7 @@ func (st Store) Set(ctx context.Context, q Request) error {
 		_ = os.Remove(st.file(secretFile))
 	case S3:
 		if q.Secret != "" {
-			if err := fsutil.WriteFile(st.file(secretFile), []byte(q.Secret), 0o600); err != nil {
+			if err := st.writeSecret(secretFile, []byte(q.Secret)); err != nil {
 				return err
 			}
 		} else if old == nil || old.Kind != S3 || old.AccessKey != q.AccessKey || old.Endpoint != q.Endpoint || !st.has(secretFile) {

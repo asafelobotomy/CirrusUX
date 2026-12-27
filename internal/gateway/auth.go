@@ -32,7 +32,7 @@ const devUser = "dev"
 // one person, only the first is.
 func (s *Server) openPeople() {
 	cfg := s.cfg
-	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers, !cfg.ManyPeople)
+	s.people = people.Load(filepath.Join(cfg.DataDir, "people.json"), s.box, cfg.AllowedUsers, !cfg.ManyPeople)
 	if n := len(cfg.AllowedUsers); s.people.One && n > 1 {
 		slog.Warn("the panel is for one person: of the logins in CIRRUS_ALLOWED_USERS only the owner's opens it. If that isn't yours, put yours first and restart", "owner", s.people.OwnerID(), "logins", n)
 	}

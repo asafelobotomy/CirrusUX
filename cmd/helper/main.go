@@ -20,7 +20,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"cirrusux/internal/execx"
 	"cirrusux/internal/helperapi"
@@ -112,6 +111,10 @@ func main() {
 		return
 	}
 	c, err := loadAll(configPath, confDir)
+	if os.Args[1] == helperapi.CmdKeys {
+		keysCommand(c, err, os.Args[2:])
+		return
+	}
 	if err != nil {
 		fail("%v", err)
 	}
@@ -193,6 +196,9 @@ func main() {
 	case helperapi.CmdAppRun:
 		need(helperapi.ModApps)
 		out, err = appRun(c, os.Args[2])
+	case helperapi.CmdAppEnv:
+		need(helperapi.ModApps)
+		out, err = appEnvFile(c, os.Args[2])
 	case helperapi.CmdAppMedia:
 		need(helperapi.ModApps)
 		out, err = appMedia(c, os.Args[2])
@@ -258,15 +264,6 @@ func main() {
 	if err := json.NewEncoder(os.Stdout).Encode(out); err != nil {
 		fail("encode: %v", err)
 	}
-}
-
-// timeoutFor gives the slow egress report longer than everything else. The
-// agent waits a little longer than this for each subcommand.
-func timeoutFor(sub string) time.Duration {
-	if sub == helperapi.CmdEgressReport {
-		return 150 * time.Second
-	}
-	return 30 * time.Second
 }
 
 func fail(format string, a ...any) {

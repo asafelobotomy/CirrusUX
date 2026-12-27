@@ -13,8 +13,8 @@ import (
 
 // The computer's own password store keeps the keys where there is one:
 // the keychain of macOS, the Credential Manager of Windows, or on Linux
-// what secret-tool reaches (GNOME's keyring, KWallet). Elsewhere they are
-// in the settings file.
+// what secret-tool reaches (GNOME's keyring, KWallet). They go nowhere else:
+// a computer without one uses CIRRUSUX_TOKEN.
 
 type keyStore interface {
 	get(account string) (string, error)
@@ -32,22 +32,62 @@ const inSystem = "system"
 // to unlock it.
 const keyWait = time.Minute
 
-// keep puts a server's key in the password store if it can, and otherwise
-// leaves it for the settings file.
-func (t *tool) keep(s server) server {
-	s.Keep = ""
-	if t.keys == nil || t.flags.on("in-file") {
-		return s
+// canKeep sees that the password store keeps something, before a key is
+// made that would have nowhere to go.
+func (t *tool) canKeep() error {
+	err := errors.New("there is none on this computer")
+	if t.keys != nil {
+		const at = "test"
+		want := random()
+		if err = t.keys.set(at, want); err == nil {
+			var got string
+			// Some stores say yes and keep nothing.
+			if got, err = t.keys.get(at); err == nil && got != want {
+				err = errors.New("it kept nothing")
+			}
+			_ = t.keys.remove(at)
+		}
 	}
-	if err := t.keys.set(s.URL, s.Key); err != nil {
-		return s
+	if err == nil {
+		return nil
 	}
-	// Some stores say yes and keep nothing.
-	if got, err := t.keys.get(s.URL); err != nil || got != s.Key {
-		return s
+	hint := ""
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		hint = " On Linux that is the desktop's keyring, reached with secret-tool (Debian and Ubuntu: libsecret-tools)."
+	}
+	return exitError{exitSignin, fmt.Sprintf("a key is only kept in this computer's password store, which can't be used: %v.%s Without one, make a key in the panel (Settings, Command line), and give it in CIRRUSUX_TOKEN with the panel's address in CIRRUSUX_URL", err, hint)}
+}
+
+// keep puts a server's key in the password store.
+func (t *tool) keep(s server) (server, error) {
+	if t.keys == nil {
+		return s, t.canKeep()
+	}
+	err := t.keys.set(s.URL, s.Key)
+	if err == nil {
+		var got string
+		if got, err = t.keys.get(s.URL); err == nil && got != s.Key {
+			err = errors.New("it kept nothing")
+		}
+	}
+	if err != nil {
+		return s, fmt.Errorf("this computer's password store didn't take the key: %w", err)
 	}
 	s.Keep, s.Key = inSystem, ""
-	return s
+	return s, nil
+}
+
+// fromFile moves a key that an earlier version left in the settings file to
+// the password store. Until there is one it goes on working from there.
+func (t *tool) fromFile(set settings, name string) {
+	kept, err := t.keep(set.Servers[name])
+	if err == nil {
+		set.Servers[name] = kept
+		err = t.save(set)
+	}
+	if err != nil {
+		fmt.Fprintf(t.err, "Warning: your key for %s is unencrypted in %s, and can't move to the password store: %v\n", name, t.file(), err)
+	}
 }
 
 // withKey is a server with its key, wherever that is kept.
@@ -63,7 +103,7 @@ func (t *tool) withKey(s server) (server, error) {
 		err = errors.New("it isn't there")
 	}
 	if err != nil {
-		return s, exitError{exitSignin, fmt.Sprintf("your key is in this computer's password store, which didn't give it: %v. Run cirrusux login again, with --in-file where nobody can unlock the store", err)}
+		return s, exitError{exitSignin, fmt.Sprintf("your key is in this computer's password store, which didn't give it: %v. Run cirrusux login again, or give a key in CIRRUSUX_TOKEN where nobody can unlock the store", err)}
 	}
 	return s, nil
 }
@@ -132,6 +172,9 @@ func (keychain) remove(account string) error {
 	_, err := keyTool("", security, "delete-generic-password", "-s", keyService, "-a", account)
 	return err
 }
+
+// ownKeys is systemKeys; tests, which start this program too, replace it.
+var ownKeys = systemKeys
 
 // systemKeys is this computer's password store, or nil.
 func systemKeys() keyStore {

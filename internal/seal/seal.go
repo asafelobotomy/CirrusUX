@@ -24,8 +24,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -56,6 +58,8 @@ type Box struct {
 	mu sync.Mutex
 	// plain are the hashes of secrets read unlocked while there is no key.
 	plain map[[32]byte]bool
+	// lost are the locked secrets that couldn't be opened, by name.
+	lost map[string]string
 }
 
 // New is a box with a key.
@@ -95,10 +99,17 @@ func cleanName(name string) string {
 
 func bound(name string) []byte { return []byte("cirrusux secret\x00" + name) }
 
-// Seal locks a secret under its name. Nothing ("") stays nothing.
+// Seal locks a secret under its name. Nothing ("") stays nothing, except
+// where Open failed: then it is the locked text again, so a file written
+// while the key is missing still has the secret when the key is back.
 func (b *Box) Seal(name, secret string) (string, error) {
 	if secret == "" {
-		return "", nil
+		if b == nil {
+			return "", nil
+		}
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return b.lost[cleanName(name)], nil
 	}
 	if !b.Ready() {
 		if b != nil {
@@ -111,6 +122,9 @@ func (b *Box) Seal(name, secret string) (string, error) {
 		return "", ErrNoKey
 	}
 	name = cleanName(name)
+	b.mu.Lock()
+	delete(b.lost, name)
+	b.mu.Unlock()
 	nonce := make([]byte, b.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		return "", err
@@ -118,8 +132,28 @@ func (b *Box) Seal(name, secret string) (string, error) {
 	return prefix + name + ":" + b64.EncodeToString(b.aead.Seal(nonce, nonce, []byte(secret), bound(name))), nil
 }
 
+// Lost are the names of the secrets that couldn't be opened, sorted.
+func (b *Box) Lost() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Sorted(maps.Keys(b.lost))
+}
+
 // Open is the secret in text, which may also be one that was never locked.
 func (b *Box) Open(name, text string) (string, error) {
+	s, err := b.openText(name, text)
+	if err != nil && b != nil {
+		b.mu.Lock()
+		if b.lost == nil {
+			b.lost = map[string]string{}
+		}
+		b.lost[cleanName(name)] = text
+		b.mu.Unlock()
+	}
+	return s, err
+}
+
+func (b *Box) openText(name, text string) (string, error) {
 	if !Sealed(text) {
 		if !b.Ready() && b != nil && text != "" {
 			b.mu.Lock()

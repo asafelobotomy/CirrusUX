@@ -5,8 +5,11 @@ definitions are described in `APPS.md`.
 
 CirrusUX reads three small files, one per part. All of them use plain
 `NAME=value` lines, which systemd's `EnvironmentFile=` reads for the gateway
-and the agent. Secrets live only in these files (mode 600), never in the
-browser, the logs or the repository (decision D12).
+and the agent. Secrets are never in the browser, the logs or the repository
+(decision D12). Type one into these files as it is: the next
+`sudo cirrusux-setup apply` encrypts it there, and it then reads
+`sealed:1:…` ([SECRETS.md](SECRETS.md)). To change one, write the new value
+over it and apply again.
 
 | File | On | Read by | Owner, mode |
 |---|---|---|---|
@@ -309,6 +312,7 @@ settings above. `cirrusux-idle` reads it every minute, and the agent reads
 Read only by `cirrusux-router-check` and `cirrusux-router-wake` (split
 setup, optional), as root. You
 write it yourself, owner root and mode 600; the script refuses it otherwise.
+The next `sudo cirrusux-setup apply` on that machine encrypts the password.
 The panel never sees it.
 
 | Setting | Default | What it does |

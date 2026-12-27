@@ -17,6 +17,33 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   choose the vaults, and the server makes itself a token that can only read
   those (docs/BACKUPS.md "A copy of your password manager").
 
+### Security
+
+- **Stored secrets are encrypted.** Tokens, keys and passwords that CirrusUX
+  has to keep (build secrets, tokens for copies to GitHub, model keys,
+  webhook and notice addresses, two-step codes, apps' passwords, keys for
+  backup copies, the build signing key, the terminal's SSH key, and the
+  secrets in the settings files) no longer lie on the disk as they are. The
+  upgrade makes the keys, bound to the security chip (TPM) if the server has
+  one, and encrypts what is there. Someone who is root on the running server
+  can still read them: docs/SECRETS.md has the limits. Earlier copies can
+  remain in old backups, so replace the tokens that matter most.
+- The encrypted system backup holds the keys too, and
+  `cirrusux-setup restore-keys` puts them back on a new server. Going back to
+  0.16 writes the secrets back unencrypted first, and says so.
+
+### Changed
+
+- An app with a password of its own starts from CirrusUX only: its compose
+  file has a placeholder, so `docker compose up` by hand refuses.
+
+### Removed
+
+- `cirrusux login --in-file`. The command line tool's key stays in the
+  computer's password store; without one, use `CIRRUSUX_TOKEN` and
+  `CIRRUSUX_URL` (docs/CLI.md "Keys"). A key an earlier version left in its
+  settings file moves over the next time you use it.
+
 ## [0.16.1] - 2026-12-27
 
 ### Security

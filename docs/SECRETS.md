@@ -1,0 +1,115 @@
+# Stored secrets
+
+CirrusUX has to keep some keys, tokens and passwords, because it uses them by
+itself: to copy a repository to GitHub, start an app's database, or send a
+backup away at night. It never writes them to a disk unencrypted. Each is
+locked (AES-256-GCM), with its own name bound in, so one can't be put in the
+place of another.
+
+What only has to be recognised is kept as a hash, which can't be turned back:
+passwords for the panel, Git access tokens, sign-ins, and the keys of
+connected apps and the command line tool.
+
+## What is locked
+
+| Where | What |
+|---|---|
+| `/var/lib/cirrusux-gateway` | Build secrets, tokens for copies to GitHub, model keys, webhook addresses and their secrets, the notice address, the secrets of two-step codes and connected apps, the key that signs builds, the terminal's SSH key, the local address's certificate key |
+| `/etc/cirrusux/gateway.env`, `agent.env` | `CIRRUS_AGENT_TOKEN`, `ASSISTANT_API_KEY`, and a proxy's address if it has a password in it |
+| `/etc/cirrusux/router.env` | `ROUTER_PASSWORD`, and `ROUTER_PROXY` if it has a password in it |
+| `/var/lib/cirrusux/app-secrets` | The passwords made for apps |
+| `/var/lib/cirrusux/backup-copy` | The SSH key or bucket key for backup copies |
+| `/var/lib/cirrusux/passwords` | The token that reads Proton Pass. The copies there are encrypted with [age](https://age-encryption.org) to your backup key instead ([BACKUPS.md](BACKUPS.md#a-copy-of-your-password-manager)) |
+
+A locked value looks like `sealed:1:<name>:<letters>`. The compose files and
+units of apps have a placeholder where the password was. Build secrets on
+their way to a step, and an app's passwords while it starts, are in files in
+`/run`, which is memory, for root or the build's own user only.
+
+You can still write a value into an env file as it is. The next
+`sudo cirrusux-setup apply` locks it, in the file and in its dated copies.
+
+## The keys
+
+Three parts have a key each: root's helper, the gateway and the agent. They
+are in `/var/lib/cirrusux-keys`, for root only. How each is protected shows in
+its file's name:
+
+| File | Protection |
+|---|---|
+| `….tpm.cred` | Encrypted by systemd with the server's security chip (TPM) and its host key. A disk taken out of the server gives nothing away |
+| `….cred` | Encrypted by systemd with the host key, a file for root in `/var/lib/systemd` |
+| `….key` | A file for root, where systemd is older than 250, missing, or can't hand over credentials (some containers) |
+
+Setup makes them and picks the best way that works. The services get theirs
+from systemd when they start, so a program running as `cirrusux` elsewhere
+can't read it from a file. The chip isn't asked about the firmware's state, so
+a firmware or Secure Boot update doesn't lock you out.
+
+## What this protects against, and what not
+
+It helps when files leave the server: a copied folder, another tool's backup,
+a file shown or sent by mistake. With a security chip also a stolen disk.
+
+- **Someone who is root on the running server can still read everything.** The
+  server opens its secrets with nobody there, so whoever controls it can too.
+  Give tokens only the rights they need.
+- Without a chip, someone with the whole system disk has the host key as well.
+  Encrypt the disk if that matters to you.
+- Docker and Podman write down what an app was started with, its passwords
+  included, in folders of their own for root (`/var/lib/docker`,
+  `/var/lib/containers`).
+- What earlier versions stored unencrypted can stay on the disk in places
+  that are free but not overwritten yet, and in old backups. Replace the
+  tokens that matter most.
+- Keys of other programs are theirs: the server's SSH host keys, Tailscale's
+  state, the FTPS certificate's key, and a file you name in
+  `CIRRUS_LOCAL_TLS_KEY`.
+
+## Backups and a new server
+
+Copied to another machine, the locked files are of no use without the keys,
+and those only open on this one. So the [encrypted backup](BACKUPS.md) takes
+the keys along as they are. A backup made with another tool doesn't have them.
+
+On a new server, install CirrusUX, unpack the backup into an empty folder,
+stop the services, copy the files back, then put back the keys:
+
+```
+sudo systemctl stop cirrusux-gateway cirrusux-agent
+sudo cp -a /restore/here/etc/cirrusux/. /etc/cirrusux/
+sudo cp -a /restore/here/var/lib/cirrusux/. /var/lib/cirrusux/
+sudo cp -a /restore/here/var/lib/cirrusux-gateway/. /var/lib/cirrusux-gateway/
+sudo cirrusux-setup restore-keys /restore/here
+sudo systemctl start cirrusux-gateway cirrusux-agent
+```
+
+Do the same with `restore-keys` alone if a new mainboard or a cleared chip
+means a key no longer opens: the services then don't start, and their log says
+which key it is. Delete the unpacked backup afterwards.
+
+If the keys are lost for good, enter the secrets again. The panel's Notices
+page says when some can't be opened.
+
+## Going back a version
+
+Releases before 0.17.0 can't read locked secrets. `cirrusux-setup rollback` to
+one of them writes them back unencrypted first, and says so. The next upgrade
+locks them again.
+
+## By hand
+
+`sudo cirrusux-helper keys …`, for root only:
+
+| Command | What it does |
+|---|---|
+| `where PART` | How a part's key is protected, and its file. A part is `root`, `gateway` or `agent` |
+| `make PART` | Makes its key, if it has none |
+| `plain FILE` | Names the settings of an env file that aren't locked |
+| `lock PART FILE`, `unlock PART FILE` | Locks or opens an env file's secrets, in the file |
+| `seal PART NAME`, `open PART NAME` | The same for one value, from standard input to standard output |
+| `plain-data`, `lock-data` | Names, or locks, what root's side has unencrypted |
+| `export FOLDER`, `import FOLDER` | The keys themselves, unencrypted. Use a folder in `/run` |
+
+A gateway without a key (installed without `cirrusux-setup`) goes on using
+what is stored already, but saves no new secret.

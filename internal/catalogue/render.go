@@ -76,6 +76,9 @@ type Plan struct {
 	// Secrets: a variable holds a generated secret, so the files this plan
 	// is written to are for root only.
 	Secrets bool
+	// SecretValues are those secrets by name, for the root helper, which
+	// keeps them out of the files.
+	SecretValues map[string]string `json:"-"`
 }
 
 type PortMap struct {
@@ -215,6 +218,9 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 	}
 
 	p.Secrets = len(a.SecretNames()) > 0
+	if p.Secrets {
+		p.SecretValues = h.Secrets
+	}
 	p.Services = resolveServices(a, o, h, vars)
 	if a.Network != "" {
 		p.Network = "cirrusux." + a.Network

@@ -14,4 +14,11 @@ exec 2>&1
 install -d -m 700 -o cirrusux -g cirrusux /var/lib/cirrusux-gateway
 # And what RuntimeDirectory= does: the folder for the panel's socket.
 install -d -m 755 -o cirrusux -g cirrusux /run/cirrusux-gateway
+# What systemd's LoadCredential= does: the key that locks the gateway's
+# stored secrets, opened by root and handed over as file 3 (docs/SECRETS.md).
+key=/var/lib/cirrusux-keys/gateway.key
+if [ -f "$key" ]; then
+	exec 3<"$key"
+	export CIRRUS_KEY_FD=3
+fi
 exec chpst -u cirrusux:cirrusux /usr/local/bin/cirrusux-gateway -env /etc/cirrusux/gateway.env

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"cirrusux/internal/seal"
 	"cirrusux/internal/sysinfo"
 )
 
@@ -107,6 +108,10 @@ type Config struct {
 	// Local is the panel on the local network with its own password
 	// (local.go), off by default.
 	Local LocalConfig
+
+	// Box locks the secrets the gateway stores (sealed.go). Not a setting:
+	// its key comes from systemd or the run script.
+	Box *seal.Box
 }
 
 // AssistantConfig picks an OpenAI-compatible chat API.

@@ -60,8 +60,8 @@ func (s *Server) openGit() {
 	s.gitPeople = openGitPeople(filepath.Join(cfg.DataDir, "git-people.json"))
 	s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
 	s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
-	s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json")), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"))
-	s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"))
+	s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json"), s.box), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"), s.box)
+	s.webhooks = openWebhooks(filepath.Join(cfg.DataDir, "git-webhooks.json"), s.box)
 	s.deps = openDeps(filepath.Join(cfg.DataDir, "git-deps.json"))
 	s.signing = openSigningKeys(filepath.Join(cfg.DataDir, "git-signing-keys.json"))
 	if cfg.GitNoSandbox {

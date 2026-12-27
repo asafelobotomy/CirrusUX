@@ -20,6 +20,7 @@ import (
 
 	"cirrusux/internal/build"
 	"cirrusux/internal/fsutil"
+	"cirrusux/internal/seal"
 	"cirrusux/internal/sshsig"
 )
 
@@ -55,6 +56,7 @@ type buildRecord struct {
 
 type buildKey struct {
 	path string
+	box  *seal.Box
 	once sync.Once
 	key  ed25519.PrivateKey
 	err  error
@@ -63,7 +65,7 @@ type buildKey struct {
 // get is the gateway's signing key, made the first time it is needed.
 func (k *buildKey) get() (ed25519.PrivateKey, error) {
 	k.once.Do(func() {
-		raw, err := os.ReadFile(k.path)
+		raw, err := k.box.ReadFile(k.path, secretBuildKey)
 		if err == nil {
 			seed, derr := hex.DecodeString(string(raw))
 			if derr != nil || len(seed) != ed25519.SeedSize {
@@ -79,7 +81,7 @@ func (k *buildKey) get() (ed25519.PrivateKey, error) {
 		}
 		seed := make([]byte, ed25519.SeedSize)
 		_, _ = rand.Read(seed)
-		if k.err = fsutil.WriteFile(k.path, []byte(hex.EncodeToString(seed)), 0o600); k.err == nil {
+		if k.err = k.box.WriteFile(k.path, secretBuildKey, []byte(hex.EncodeToString(seed))); k.err == nil {
 			k.key = ed25519.NewKeyFromSeed(seed)
 		}
 	})

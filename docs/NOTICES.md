@@ -24,4 +24,4 @@ Nothing leaves the server until you save an address under **Send to your phone**
 - **ntfy** sends plain text with a title, as [ntfy](https://ntfy.sh) takes it. Install its app, make up a topic, and save `https://ntfy.sh/a-long-name-you-make-up`, or a topic on an ntfy of your own. Anyone who knows a topic on ntfy.sh can read it, so make the name long.
 - **JSON** posts `{"id", "time", "kind", "repo", "title", "text", "link"}` to any address that takes it. `kind` is `server`, `backup`, `app`, `disk`, `security`, `build`, `copy`, `pull` or `health`.
 
-The address is kept in the gateway's data folder (`notices.json`) and only its host is shown again. **Send a test** posts one notice to it. When a post fails, the page says so (`CG-532`) and the notice is still listed; it isn't sent again.
+The address is kept encrypted in the gateway's data folder (`notices.json`, [SECRETS.md](SECRETS.md)) and only its host is shown again. **Send a test** posts one notice to it. When a post fails, the page says so (`CG-532`) and the notice is still listed; it isn't sent again.

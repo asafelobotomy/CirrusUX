@@ -15,8 +15,8 @@ import (
 )
 
 // The servers this computer is signed in to, in cirrusux/config.json in
-// the person's own settings folder. It can hold the keys (keys.go), so
-// only they may read it.
+// the person's own settings folder. The keys are in the password store
+// (keys.go); earlier versions could leave one here.
 
 type server struct {
 	URL string `json:"url"`
@@ -93,6 +93,9 @@ func (t *tool) pick() (string, server, error) {
 	v, ok := s.Servers[name]
 	if !ok {
 		return "", server{}, errNoServer
+	}
+	if v.Key != "" {
+		t.fromFile(s, name)
 	}
 	v, err = t.withKey(v)
 	return name, v, err

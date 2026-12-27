@@ -48,7 +48,7 @@ func TestSealOpen(t *testing.T) {
 			t.Errorf("%q was opened", bad)
 		}
 	}
-	if s, err := b.Seal("a", ""); s != "" || err != nil {
+	if s, err := b.Seal("b", ""); s != "" || err != nil {
 		t.Errorf("nothing became %q, %v", s, err)
 	}
 	if s, err := b.Open("a", "from before"); s != "from before" || err != nil {
@@ -71,6 +71,10 @@ func TestNoKey(t *testing.T) {
 	text, _ := testBox(t).Seal("a", "x")
 	if _, err := b.Open("a", text); !errors.Is(err, ErrNoKey) {
 		t.Errorf("a locked one: %v", err)
+	}
+	// What can't be opened isn't lost when its file is written again.
+	if s, err := b.Seal("a", ""); s != text || err != nil || !slices.Equal(b.Lost(), []string{"a"}) {
+		t.Errorf("written back: %q, %v", s, err)
 	}
 	if err := b.WriteFile(filepath.Join(t.TempDir(), "f"), "a", []byte("new")); !errors.Is(err, ErrNoKey) {
 		t.Errorf("a file: %v", err)

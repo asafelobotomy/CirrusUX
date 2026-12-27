@@ -205,6 +205,21 @@ func (k *Keys) put(part, by string, b []byte) error {
 	return nil
 }
 
+// AsFile keeps a part's key as a file for root only, for a machine whose
+// systemd can't hand a credential to a service (some containers).
+func (k *Keys) AsFile(ctx context.Context, part string) error {
+	unlock, err := k.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	key, err := k.read(ctx, part)
+	if err != nil {
+		return err
+	}
+	return k.put(part, ByRoot, key)
+}
+
 // Export writes the keys there are to a folder in memory (/run), for an
 // encrypted backup to take along: this machine's chip and host key don't
 // exist on the machine a backup is brought back to.

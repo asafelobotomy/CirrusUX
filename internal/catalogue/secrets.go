@@ -34,6 +34,9 @@ var (
 	secretValueRe = regexp.MustCompile(`^[A-Za-z0-9]{16,128}$`)
 )
 
+// IsSecretValue reports whether v looks like what the server generates.
+func IsSecretValue(v string) bool { return secretValueRe.MatchString(v) }
+
 // checkPlaceholders checks every {{…}} in a value.
 func (a App) checkPlaceholders(value string) (bad string, ok bool) {
 	for _, m := range placeRe.FindAllStringSubmatch(value, -1) {

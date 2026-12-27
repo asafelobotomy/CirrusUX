@@ -15,7 +15,6 @@ import (
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/passwords"
-	"cirrusux/internal/seal"
 )
 
 func init() {
@@ -23,6 +22,8 @@ func init() {
 	argChecks[helperapi.CmdPasswordsSignin] = argChecks[helperapi.CmdPasswordsSet]
 	argChecks[helperapi.CmdPasswordsChoose] = func(a []string) bool { return len(a) == 1 && passwords.ChoiceRe.MatchString(a[0]) }
 }
+
+func passwordsBox() (passwords.Box, error) { return rootBox() }
 
 // passwordsCommand is the copy of a password manager (internal/passwords),
 // apart from the part that reads the passwords.
@@ -44,7 +45,7 @@ func passwordsCommand(ctx context.Context, sub string, args []string) (any, erro
 		if err != nil {
 			return nil, err
 		}
-		box, err := seal.ForRoot(ctx)
+		box, err := passwordsBox()
 		if err != nil {
 			return nil, err
 		}
@@ -70,8 +71,7 @@ func passwordsCommand(ctx context.Context, sub string, args []string) (any, erro
 	case helperapi.CmdPasswordsOpen:
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 12*time.Minute)
 		defer cancel()
-		unseal := func() (passwords.Box, error) { return seal.ForRoot(ctx) }
-		return said("ready"), st.Open(ctx, unseal, passwords.HTTPGet, passwords.RunDir)
+		return said("ready"), st.Open(ctx, passwordsBox, passwords.HTTPGet, passwords.RunDir)
 	}
 	return passwordsSignin(ctx, st, sub, args)
 }
@@ -118,7 +118,7 @@ func passwordsSignin(ctx context.Context, st passwords.Store, sub string, args [
 		return run(ctx, "systemctl", "stop", "--no-block", passwords.SetupUnit)
 	case helperapi.CmdPasswordsConnected:
 		_ = os.Remove(passwords.ExtraFile)
-		ok, err := st.Connected(func() (passwords.Box, error) { return seal.ForRoot(ctx) }, passwords.SetupRunDir)
+		ok, err := st.Connected(passwordsBox, passwords.SetupRunDir)
 		if err != nil || !ok {
 			return said("no new token"), err
 		}

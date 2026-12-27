@@ -2,11 +2,11 @@ package gateway
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"cirrusux/internal/build"
-	"cirrusux/internal/fsutil"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/seal"
 )
 
 // Copies to GitHub or another Git server (docs/GIT.md). A repository that
@@ -87,8 +87,17 @@ type mirrorFile struct {
 	State    map[string]*mirrorState `json:"state,omitempty"`
 }
 
+func (f *mirrorFile) each(do eachSecret) {
+	do("git/token", &f.Token)
+	for repo, o := range f.Own {
+		do("git/own/"+repo, &o.Token)
+		f.Own[repo] = o
+	}
+}
+
 type mirrorStore struct {
 	path string
+	box  *seal.Box
 	mu   sync.Mutex
 	f    mirrorFile
 	// run lets one copy go at a time.
@@ -104,14 +113,12 @@ type mirrorStore struct {
 	releasing sync.Mutex
 }
 
-func openMirror(path string) *mirrorStore {
-	st := &mirrorStore{path: path, gitHub: newGitHub()}
-	st.buildKey.path = filepath.Join(filepath.Dir(path), "build-signing-key")
-	if raw, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(raw, &st.f); err != nil {
-			slog.Error("copies to GitHub: settings not readable, starting empty; the file is left as it is", "err", err)
-			st.f = mirrorFile{}
-		}
+func openMirror(path string, box *seal.Box) *mirrorStore {
+	st := &mirrorStore{path: path, box: box, gitHub: newGitHub()}
+	st.buildKey.path, st.buildKey.box = filepath.Join(filepath.Dir(path), "build-signing-key"), box
+	if err := readSealed(box, path, &st.f, (*mirrorFile).each); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("copies to GitHub: settings not readable, starting empty; the file is left as it is", "err", err)
+		st.f = mirrorFile{}
 	}
 	if st.f.Default.Mode == "" {
 		st.f.Default.Mode = MirrorOff
@@ -119,7 +126,9 @@ func openMirror(path string) *mirrorStore {
 	return st
 }
 
-func (st *mirrorStore) save() error { return fsutil.WriteJSON(st.path, st.f, 0o600) }
+func (st *mirrorStore) save() error {
+	return writeSealed(st.box, st.path, st.f, (*mirrorFile).each)
+}
 
 // rule is how a repository is copied: its own way, or the server's.
 func (st *mirrorStore) rule(repo string) (MirrorRepo, MirrorRule) {
