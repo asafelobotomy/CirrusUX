@@ -310,6 +310,7 @@ The steps below do what the `cirrusux` module does, for a system where
 | Agent config | from `agent.env.example`, mode 600, owner cirrusux | `sudo rm /etc/cirrusux/agent.env` |
 | sudoers | `sudo install -m 440 sudoers-cirrusux /etc/sudoers.d/cirrusux && sudo visudo -c` | `sudo rm /etc/sudoers.d/cirrusux` |
 | Units | copy the three unit files from `deploy/server/` to `/etc/systemd/system/`, `sudo systemctl daemon-reload` | `sudo rm` them, daemon-reload |
+| Keys | `root` and `agent`, as under [The keys](#the-keys) | as there |
 | Start | `sudo systemctl enable --now cirrusux-dockerfilter.socket cirrusux-agent.service` | `sudo systemctl disable --now …` |
 
 Check: `sudo -u cirrusux cirrusux-agent -once | head -40` prints a snapshot.
@@ -332,7 +333,40 @@ On the server itself (single) or the always-on machine (split).
 | Binary | `sudo install -m 755 cirrusux-gateway /usr/local/bin/` | `sudo rm /usr/local/bin/cirrusux-gateway` |
 | Command line tool, if you want it | `sudo install -m 755 cirrusux /usr/local/bin/` ([CLI.md](CLI.md)) | `sudo rm /usr/local/bin/cirrusux` |
 | Config | from `gateway.env.example`, mode 600, owner cirrusux | `sudo rm /etc/cirrusux/gateway.env` |
+| Helper, if this is another machine | `sudo install -m 755 cirrusux-helper /usr/local/sbin/` | `sudo rm /usr/local/sbin/cirrusux-helper` |
+| Keys | `gateway`, as under [The keys](#the-keys) | as there |
 | Unit | copy `deploy/gateway/cirrusux-gateway.service`, daemon-reload, `sudo systemctl enable --now cirrusux-gateway` | disable, remove, daemon-reload |
+
+### The keys
+
+They encrypt the secrets CirrusUX stores ([SECRETS.md](SECRETS.md)). Without
+one, the gateway saves no new secret, and an app with a password of its own
+can't be installed. For each part you need (`root`, `gateway`, `agent`):
+
+1. `sudo cirrusux-helper keys make gateway`
+2. `sudo cirrusux-helper keys where gateway` prints the key's file.
+3. For `gateway` and `agent`, hand it to the service with
+   `sudo systemctl edit cirrusux-gateway`, naming that file:
+
+   ```
+   [Service]
+   LoadCredentialEncrypted=cirrusux-gateway-key:/var/lib/cirrusux-keys/gateway.cred
+   ```
+
+   If the file ends in `.key`, use these two lines instead:
+
+   ```
+   [Service]
+   StandardInput=file:/var/lib/cirrusux-keys/gateway.key
+   Environment=CIRRUS_KEY_FD=0
+   ```
+4. `sudo cirrusux-helper keys lock gateway /etc/cirrusux/gateway.env`
+   encrypts the secrets in its settings (`agent` and `agent.env` for the
+   agent), then restart the service.
+
+Undo: `sudo cirrusux-helper keys unlock gateway /etc/cirrusux/gateway.env`,
+`sudo systemctl revert cirrusux-gateway`. Keep the key as long as anything
+is encrypted with it.
 
 ## Sign-in
 
@@ -429,7 +463,9 @@ like this:
    `sudo ln -s cirrusux-router-check /usr/local/sbin/cirrusux-router-wake`
 2. Put `ROUTER_URL`, `ROUTER_USER`, `ROUTER_PASSWORD` and `SERVER_MAC` in
    `/etc/cirrusux/router.env` yourself (root:root 600). The panel never
-   handles the password. If the gateway reaches the router only through a
+   handles the password, and `sudo cirrusux-setup apply` encrypts it there.
+   By hand: `sudo cirrusux-helper keys make root`, then
+   `sudo cirrusux-helper keys lock root /etc/cirrusux/router.env`. If the gateway reaches the router only through a
    proxy (a userspace-mode Tailscale's SOCKS5 server, or a wireproxy
    tunnel), add `ROUTER_PROXY=socks5h://localhost:1055`.
 3. Add the sudoers rules, `sudoers-cirrusux-router-check` and

@@ -271,11 +271,12 @@ own database, or a key the app signs its sessions with.
   app's `db` is a different one.
 - The value stays the same through updates, changed settings and a rollback,
   so the data made with it still opens.
-- It is kept in `/var/lib/cirrusux/app-secrets/<id>.json`, which only root
-  reads and which the system backup takes. It stays when the app is
+- It is kept encrypted in `/var/lib/cirrusux/app-secrets/<id>.json`, for
+  root only, and the system backup takes it ([SECRETS.md](SECRETS.md)). It stays when the app is
   removed, because the archived folder is only usable with it.
 - The panel never gets it: the preview shows `********`. The compose file
-  or unit of an app with a secret is readable by root only. The owner can't
+  or unit has a placeholder in its place and gets the value when the app
+  starts, so start such an app from CirrusUX, not with `docker compose up`. The owner can't
   look a secret up in the panel, so don't use one for a password the owner
   has to type.
 - A definition that uses one must set `minVersion` to `0.16.0` or later;

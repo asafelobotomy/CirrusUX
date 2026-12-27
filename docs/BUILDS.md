@@ -127,8 +127,8 @@ characters to 8 KB. Up to 20 a step and 50 a repository.
   called or holds reaches the environment of anything running as root.
 - Output that holds a secret has it replaced with `***`. That's
   best-effort: a step that encodes or splits a value can still reveal it.
-- The gateway keeps secrets in plain text in its data folder (mode 0600),
-  so they're in backups of it. Treat the backup like the secrets.
+- The gateway keeps secrets encrypted in its data folder
+  ([SECRETS.md](SECRETS.md)).
 
 **Caches.** `cache:` gives every step `/cache`, a folder that stays between
 builds (set `GOCACHE` and `GOPATH`, `CARGO_HOME`, `npm_config_cache` and the like to point there;
@@ -634,10 +634,11 @@ sha256sum notes-1.4.0.tar.gz     # the sum must be the one in cirrus-build.json
 ```
 
 - The key is an Ed25519 key the gateway makes the first time it signs,
-  kept in its data folder as `build-signing-key` (mode 0600). Publish the
+  kept encrypted in its data folder as `build-signing-key`. Publish the
   **Show key** line where people who check your releases will find
-  it, such as the repository's README. Whoever has the gateway's data
-  folder can sign as it, so treat a backup of it like the key.
+  it, such as the repository's README. The key is in the encrypted
+  system backup too, for a server that has to be replaced
+  ([SECRETS.md](SECRETS.md)).
 - A record is only as good as the pipeline: it says what ran and what
   came out, not that the commit is one you approve of. Anyone who can
   push can get a record for what they pushed.
