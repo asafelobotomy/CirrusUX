@@ -7,7 +7,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
-## [0.16.0] - 2026-12-26
+## [0.16.0] - 2026-12-27
 
 ### Added
 
@@ -192,6 +192,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - `cirrusux updates` no longer offers a release older than the one a machine
   has.
 - The gateway's log no longer warns about every build record at each start.
+- Going back to an older release works when it lacks a module this one has,
+  and moves nothing when the older release's check fails. It used to stop
+  halfway, with the new programs still running.
 - Reloading the Terminal page left its session running out of sight for 30
   minutes. After four reloads no terminal could be opened.
 - Text pasted into the terminal could hide codes that make the shell run it
