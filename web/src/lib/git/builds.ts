@@ -44,6 +44,8 @@ export interface BuildRun {
   record?: boolean;
   /** How making its release went, when its pipeline asks for one: the release here and the files it got, and its copy on GitHub. */
   release?: { id?: string; kept?: number; url?: string; files?: number; error?: string };
+  /** How opening its pull request went, when its pipeline asks for one: the number, or none when nothing changed. */
+  pull?: { number?: number; error?: string };
   /** Its test results and coverage; lists have only the counts. */
   reports?: Reports;
   /** How those compare with earlier builds; only on the build's own page. */

@@ -90,6 +90,7 @@ func (s *Server) agentBuildArtifacts(w http.ResponseWriter, r *http.Request) {
 				kept.Record = true
 			}
 			s.publishRelease(kept)
+			s.proposePull(kept)
 		}()
 	}
 	writeJSON(w, map[string]any{"size": n})

@@ -496,6 +496,60 @@ can be undone, like builds on push.
 - These builds never get secrets.
 - A time that passes while the gateway is stopped is not made up later.
 
+## Pull requests a build opens
+
+A pipeline can propose the files it keeps as a change to the repository.
+With a schedule and a package manager's own update command, that keeps
+dependencies up to date, as Dependabot does on GitHub:
+
+```yaml
+# .cirrus/updates.yml
+schedule:
+  - weekly mon 05:00
+cache: true
+artifacts:
+  - package-lock.json
+pull_request:
+  title: Update dependencies   # this is the title if you leave it out
+  #files:                      # some of the kept files; all if left out
+  #  - package-lock.json
+steps:
+  - name: update
+    image: node:26
+    env:
+      npm_config_cache: /cache/npm
+    commands:
+      - npm update --package-lock-only --ignore-scripts
+```
+
+| Packages | Commands | Keep |
+|---|---|---|
+| npm | `npm update --package-lock-only --ignore-scripts` in `node:26` | `package-lock.json` |
+| Rust | `cargo update` in `rust:1`, with `CARGO_HOME: /cache/cargo` | `Cargo.lock` |
+| Go | `go get -u ./...` and `go mod tidy` in `golang:1.27`, with `GOPATH: /cache/go` | `go.mod`, `go.sum` |
+| Python, with pip-tools | `python -m venv /tmp/v`, `/tmp/v/bin/pip install pip-tools`, `/tmp/v/bin/pip-compile --upgrade requirements.in` in `python:3.14` | `requirements.txt` |
+
+These stay within the versions your project allows, so a new major version
+is still yours to pick. Turn the times on under **Settings**, **Automatic
+builds**, or press **Run build** and pick the pipeline.
+
+- When a build of the default branch passes and a file differs, the gateway
+  commits the files to the branch `cirrus/<pipeline>` and opens a pull
+  request. For the lock files the
+  [dependency check](GIT.md#dependency-check) reads, it lists each package's
+  old and new version. With builds on push, the branch is built like any other.
+- The next build that finds more brings the same pull request up to date. The
+  branch only moves forward. If somebody else committed to it, it is left as it
+  is, and the build's page says so.
+- Close the pull request to turn those versions down. The same files aren't
+  proposed again; newer ones are.
+- The gateway makes the commit, so the steps get nothing to push with. A change
+  under `.cirrus/` or `.github/` is refused, since the branch is built before
+  you have read it.
+- Up to 100 files, 16 MiB together. Files are changed or added, never deleted.
+- The pull request is on this server. [Copies to
+  GitHub](GIT.md#copying-to-github) take the branch there, not the pull request.
+
 ## Builds on push
 
 Off for every repository. To turn it on, open the repository's **Settings**
@@ -591,6 +645,15 @@ When a push changes that version on the default branch, the gateway tags
 the commit `v<version>`, and the tag builds like one you pushed: under
 every pipeline that lists it under `tags:`, if builds on push are on.
 The setting is confirmed and can be undone, and each tag made is in Activity.
+
+If the push started builds of that commit, the tag waits until they have
+passed, so a release never goes out from a commit whose own checks fail:
+
+- When one fails or is cancelled, Activity says the tag is held back. Run
+  the build again, or push a fix: the first commit on the default branch
+  that passes with the same version gets the tag.
+- A commit nothing builds is tagged at once.
+- To release anyway, make the tag yourself on the Tags tab.
 
 - Only a version such as `1.4.0` or `1.4.0-rc.1` is tagged.
 - A tag that exists is never moved. Delete it on the Branches tab first if
@@ -890,6 +953,7 @@ counterpart.
 | Required status checks | [Only tested commits on the default branch](#only-tested-commits-on-the-default-branch) |
 | Re-run jobs | **Run again** on the build's page |
 | `on: pull_request` | Push the branch, and it builds: a [pull request](GIT.md#pull-requests) shows the builds of its newest commit |
+| Dependabot, Renovate | [`pull_request:`](#pull-requests-a-build-opens) in a pipeline with a schedule |
 | Auto-merge, merge queues | [Merge when builds pass](GIT.md#merge-when-builds-pass) on a pull request: the merged result is built, then lands |
 | `jobs:` side by side, `needs:` | Steps, one after another, sharing `/workspace` |
 | `runs-on:` + `container:` | Each step's `image:` |

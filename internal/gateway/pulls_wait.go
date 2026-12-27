@@ -120,7 +120,7 @@ func (s *Server) landWait(ctx context.Context, repo string, p githost.Pull) erro
 	s.record(e)
 	s.syncPullsOnly(ctx, repo, p.Wait.Who) // others this one carried along
 	if after, err := s.git.Refs(ctx, repo); err == nil && before != nil {
-		s.tagRelease(ctx, repo, p.Wait.Who, before, after)
+		s.tagRelease(ctx, repo, p.Wait.Who, before, after, false)
 	}
 	return nil
 }

@@ -40,6 +40,15 @@ func (h *Host) Source(ctx context.Context, spec SourceSpec, w io.Writer) error {
 	if empty {
 		return Errf(CodeEmpty, "There's nothing to build yet")
 	}
+	// The .git folder is made before anything is written, so a history that
+	// can't be had is told as such, not as a source that ends too early.
+	gitDir := ""
+	if spec.Depth != 0 {
+		if gitDir, err = h.makeGitDir(ctx, spec.Repo, sha, spec.Depth); err != nil {
+			return err
+		}
+		defer os.RemoveAll(gitDir)
+	}
 	zw := gzip.NewWriter(w)
 	tw := tar.NewWriter(zw)
 	if err := h.addArchive(ctx, tw, spec.Repo, sha, ""); err != nil {
@@ -57,8 +66,8 @@ func (h *Host) Source(ctx context.Context, spec SourceSpec, w io.Writer) error {
 			return err
 		}
 	}
-	if spec.Depth != 0 {
-		if err := h.addGitDir(ctx, tw, spec.Repo, sha, spec.Depth); err != nil {
+	if gitDir != "" {
+		if err := addGitDir(tw, gitDir); err != nil {
 			return err
 		}
 	}
@@ -119,17 +128,20 @@ func copyTar(tw *tar.Writer, tr *tar.Reader) error {
 	}
 }
 
-// addGitDir adds a .git folder that makes the unpacked source a checkout
-// of sha: its history (depth commits, or all of it), and an index that
-// matches the files, so `git status` is clean and `git ls-files` lists
-// them. It is made in a scratch folder by fetching from the repository;
-// nothing from the repository runs.
-func (h *Host) addGitDir(ctx context.Context, tw *tar.Writer, name, sha string, depth int) error {
-	tmp, err := os.MkdirTemp(h.home, "source-*")
-	if err != nil {
-		return err
+// makeGitDir makes a scratch folder whose .git folder makes the unpacked
+// source a checkout of sha: its history (depth commits, or all of it), and
+// an index that matches the files, so `git status` is clean and `git
+// ls-files` lists them. It is made by fetching from the repository;
+// nothing from the repository runs. The caller removes the folder.
+func (h *Host) makeGitDir(ctx context.Context, name, sha string, depth int) (tmp string, err error) {
+	if tmp, err = os.MkdirTemp(h.home, "source-*"); err != nil {
+		return "", err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
 	git := func(args ...string) error {
 		b := box{write: []string{tmp}, read: []string{h.path(name)}}
 		return h.execBox(ctx, b, tmp, nil, &limitWriter{n: 1 << 20}, nil, args...)
@@ -139,7 +151,9 @@ func (h *Host) addGitDir(ctx context.Context, tw *tar.Writer, name, sha string, 
 	if depth > 0 {
 		fetch = append(fetch, "--depth="+strconv.Itoa(depth), "--no-tags", from, sha)
 	} else {
-		fetch = append(fetch, "--tags", from, "+refs/heads/*:refs/heads/*")
+		// sha by itself too: what a pull request would merge is on no
+		// branch while its builds run.
+		fetch = append(fetch, "--tags", from, "+refs/heads/*:refs/heads/*", sha)
 	}
 	for _, args := range [][]string{
 		{"init", "--quiet", "--initial-branch=build", "."},
@@ -148,9 +162,14 @@ func (h *Host) addGitDir(ctx context.Context, tw *tar.Writer, name, sha string, 
 		{"read-tree", sha},
 	} {
 		if err := git(args...); err != nil {
-			return err
+			return tmp, err
 		}
 	}
+	return tmp, nil
+}
+
+// addGitDir copies the .git folder in tmp into tw.
+func addGitDir(tw *tar.Writer, tmp string) error {
 	root := filepath.Join(tmp, ".git")
 	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {

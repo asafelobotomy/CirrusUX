@@ -7,7 +7,7 @@ export interface MirrorView {
   /** When the GitHub token was set; the token itself never comes back. */
   tokenSet: string | null;
   default: MirrorRule;
-  repo?: MirrorRule & { url: string; /** Hours between bring-ins; none is only when asked. */ pull?: number };
+  repo?: MirrorRule & { url: string; /** Hours between bring-ins; none is only when asked. */ pull?: number; /** The same in minutes, for less than an hour. */ pullMinutes?: number; /** Build results are shown on GitHub. */ report?: boolean };
   lastCopy?: string;
   error?: string;
   /** When this repository's own token was set, and the name it signs in with. */
@@ -17,6 +17,7 @@ export interface MirrorView {
   canCopy?: boolean;
   lastPull?: string;
   pullError?: string;
+  reportError?: string;
 }
 
 export const MODES: { value: MirrorMode; label: string }[] = [
@@ -56,8 +57,24 @@ export function ruleArgs(mode: string, hours: number): { mode: string; hours: st
   return { mode, hours: mode === 'timer' ? String(hours) : '' };
 }
 
+/** The choices for how often to bring in: git_mirror's pull. */
+export const PULLS: { value: string; label: string }[] = [
+  { value: '', label: 'Only when you ask' },
+  { value: '1m', label: 'Every minute' },
+  { value: '5m', label: 'Every 5 minutes' },
+  { value: '15m', label: 'Every 15 minutes' },
+  { value: '1', label: 'Every hour' },
+  { value: '6', label: 'Every 6 hours' },
+  { value: '24', label: 'Every day' },
+];
+/** What is set, as git_mirror's pull. */
+export const pullArg = (r: { pull?: number; pullMinutes?: number } | undefined): string =>
+  r?.pullMinutes ? `${r.pullMinutes}m` : r?.pull ? String(r.pull) : '';
+
 /** How often to bring in, for a confirmation: nothing when only by hand. */
 export const pullWords = (pull: string | undefined): string => {
-  const n = Number(pull);
-  return n > 0 ? ` It also brings in from there every ${n === 1 ? 'hour' : n + ' hours'}, only ever forwards.` : '';
+  const minutes = !!pull?.endsWith('m');
+  const n = Number(minutes ? pull!.slice(0, -1) : pull);
+  const unit = minutes ? 'minute' : 'hour';
+  return n > 0 ? ` It also brings in from there every ${n === 1 ? unit : `${n} ${unit}s`}. Nothing made here is overwritten.` : '';
 };

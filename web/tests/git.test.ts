@@ -6,7 +6,7 @@ import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, 
 import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../src/lib/git/results.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
 import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
-import { place, ruleArgs, ruleWords, validHours, validRemoteURL } from '../src/lib/git/mirror.ts';
+import { place, pullArg, pullWords, ruleArgs, ruleWords, validHours, validRemoteURL } from '../src/lib/git/mirror.ts';
 import { MAX_NOTE, MAX_TITLE, noteProblem, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
 test('a patch splits into numbered lines', () => {
@@ -290,4 +290,13 @@ test('a note has a size', () => {
   assert.equal(noteProblem('Checked on the server.'), '');
   assert.equal(noteProblem('x'.repeat(MAX_NOTE)), '');
   assert.match(noteProblem('é'.repeat(MAX_NOTE / 2 + 1)), /8 KB/);
+});
+
+test('bring-in times in hours and minutes', () => {
+  assert.equal(pullArg({ pullMinutes: 5 }), '5m');
+  assert.equal(pullArg({ pull: 6 }), '6');
+  assert.equal(pullArg({}), '');
+  assert.match(pullWords('5m'), /every 5 minutes/);
+  assert.match(pullWords('1'), /every hour\./);
+  assert.equal(pullWords(''), '');
 });

@@ -202,8 +202,8 @@ func (s *Server) newRelease(ctx context.Context, run BuildRun, notes []byte) git
 	return rel
 }
 
-// resumeReleases makes the releases that a restart of the gateway cut
-// short: of builds that passed in the last day and have no result yet.
+// resumeReleases makes the releases and pull requests that a restart of the
+// gateway cut short: of builds that passed in the last day and have no result yet.
 func (s *Server) resumeReleases() {
 	for _, id := range s.builds.unreleased(time.Now().Add(-24 * time.Hour)) {
 		if run, ok := s.builds.get(id); ok {
@@ -211,6 +211,7 @@ func (s *Server) resumeReleases() {
 				run.Record = true
 			}
 			s.publishRelease(run)
+			s.proposePull(run)
 		}
 	}
 }
@@ -219,7 +220,7 @@ func (b *buildStore) unreleased(since time.Time) (ids []string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for id, r := range b.runs {
-		if r.wantsRelease() && r.Finished != nil && r.Finished.After(since) {
+		if (r.wantsRelease() || r.wantsPull()) && r.Finished != nil && r.Finished.After(since) {
 			ids = append(ids, id)
 		}
 	}

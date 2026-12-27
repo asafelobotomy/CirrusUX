@@ -52,10 +52,16 @@ func TestReleaseTagFromAVersionChange(t *testing.T) {
 	there := fakeGitHub(t, p)
 	p.action(`{"action":"git_build_settings","args":{"name":"notes","on_push":"yes","wake":"no","tag_from":"VERSION"}}`)
 	p.push("main", map[string]string{build.File: testPipeline, ".cirrus/release.yml": releasePipeline, "VERSION": "1.2.0\n"})
-	waitFor(t, "the branch's build and the tag's", func() bool { return len(p.builds()) == 2 })
+	waitFor(t, "the branch's build", func() bool { return len(p.builds()) == 1 })
+	settle()
 	head := runGit(t, p.work, "rev-parse", "HEAD")
 	refs, _ := p.s.git.Refs(t.Context(), "notes")
-	if refs["refs/tags/v1.2.0"] != head {
+	if len(p.builds()) != 1 || refs["refs/tags/v1.2.0"] != "" {
+		t.Fatalf("tagged before the commit's build passed: %v", refs)
+	}
+	p.finish(p.builds()[0].ID, build.Passed)
+	refs, _ = p.s.git.Refs(t.Context(), "notes")
+	if refs["refs/tags/v1.2.0"] != head || len(p.builds()) != 2 {
 		t.Fatalf("refs: %v", refs)
 	}
 	var tagBuild, mainBuild BuildRun
@@ -77,6 +83,11 @@ func TestReleaseTagFromAVersionChange(t *testing.T) {
 	runGit(t, p.work, "push", "-q", "origin", "v1.3.0")
 	p.push("main", map[string]string{"VERSION": "1.3.0\n"})
 	settle()
+	for _, b := range p.builds() {
+		if !b.Tag {
+			p.finish(b.ID, build.Passed)
+		}
+	}
 	refs, _ = p.s.git.Refs(t.Context(), "notes")
 	if len(refs) != 3 || refs["refs/tags/v1.3.0"] != head {
 		t.Fatalf("refs afterwards: %v", refs)
@@ -86,11 +97,6 @@ func TestReleaseTagFromAVersionChange(t *testing.T) {
 	// has passed, though the build the tag started hasn't.
 	p.action(`{"action":"git_mirror","args":{"name":"notes","url":"https://github.com/me/notes","mode":"green"}}`)
 	do(p.h, "PUT", "/api/git/mirror/token", tokenBody, actor)
-	p.s.mirrorDue(t.Context(), time.Now())
-	if there("refs/tags/v1.2.0") != "" {
-		t.Fatal("the tag was copied before its commit's build passed")
-	}
-	p.s.builds.update(mainBuild.ID, func(b *BuildRun) error { b.State = build.Passed; return nil })
 	p.s.mirrorDue(t.Context(), time.Now())
 	if there("refs/tags/v1.2.0") != head {
 		t.Fatalf("the tag on GitHub: %q", there("refs/tags/v1.2.0"))

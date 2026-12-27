@@ -6,12 +6,16 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Bringing in what a repository's copy on GitHub has and this server
-// lacks: a pull request merged there, say. Only ever forwards: a branch
-// moves when GitHub's is ahead of it, a branch or tag that isn't here is
-// made, and nothing here is overwritten or deleted.
+// lacks: a pull request merged there, say. A branch moves when GitHub's is
+// ahead of it, a branch or tag that isn't here is made, and nothing made
+// here is overwritten or deleted. A branch rewritten there is followed only
+// if it is here exactly as it last was there, so all it held came from
+// there, and never the default branch or one of a repository that protects
+// them all.
 
 // Pulled is what PullIn did.
 type Pulled struct {
@@ -20,6 +24,8 @@ type Pulled struct {
 	// Held are the ones GitHub has differently and that were left alone:
 	// a branch whose history parted ways, a tag that names something else.
 	Held []string
+	// There are the branches and tags the other place has.
+	There map[string]string
 }
 
 // pullRefs is where GitHub's branches and tags land before they are
@@ -27,8 +33,9 @@ type Pulled struct {
 const pullRefs = "refs/cirrus/pull/"
 
 // PullIn fetches a repository's copy at url and moves this one forward to
-// it. token may be empty for a public repository.
-func (h *Host) PullIn(ctx context.Context, name, url, user, token string) (Pulled, error) {
+// it. token may be empty for a public repository. had is what the last
+// PullIn found there.
+func (h *Host) PullIn(ctx context.Context, name, url, user, token string, had map[string]string) (Pulled, error) {
 	var got Pulled
 	if err := h.need(name); err != nil {
 		return got, err
@@ -70,6 +77,11 @@ func (h *Host) PullIn(ctx context.Context, name, url, user, token string) (Pulle
 			here[f[0]] = f[1]
 		}
 	}
+	got.There = there
+	fixed := func(ref string) bool { // may not be rewritten
+		def, err := h.DefaultBranch(ctx, name)
+		return err != nil || ref == "refs/heads/"+def || h.protect(ctx, p) == ProtectAll
+	}
 	var script bytes.Buffer
 	for ref, sha := range there {
 		old, have := here[ref]
@@ -78,7 +90,7 @@ func (h *Host) PullIn(ctx context.Context, name, url, user, token string) (Pulle
 			script.WriteString("create " + ref + " " + sha + "\n")
 		case old == sha || strings.HasPrefix(ref, "refs/heads/") && h.isAncestor(ctx, p, sha, old):
 			continue // the same, or this server is ahead
-		case strings.HasPrefix(ref, "refs/heads/") && h.isAncestor(ctx, p, old, sha):
+		case strings.HasPrefix(ref, "refs/heads/") && (h.isAncestor(ctx, p, old, sha) || had[ref] == old && !fixed(ref)):
 			script.WriteString("update " + ref + " " + sha + " " + old + "\n")
 		default:
 			got.Held = append(got.Held, ref)
@@ -94,6 +106,33 @@ func (h *Host) PullIn(ctx context.Context, name, url, user, token string) (Pulle
 		}
 	}
 	return got, nil
+}
+
+// RemoteRefs asks what branches and tags the copy at url has, fetching
+// nothing.
+func (h *Host) RemoteRefs(ctx context.Context, name, url, user, token string) (map[string]string, error) {
+	if err := h.need(name); err != nil {
+		return nil, err
+	}
+	to, conf, env, err := h.remote(ctx, url, user, token)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	p := h.path(name)
+	out := &limitWriter{n: refsLimit}
+	env = append(env, "GIT_CONFIG_PARAMETERS="+configParams(append(conf, "http.followRedirects", "false")...))
+	if err := h.execBox(ctx, box{read: []string{p}}.reaching(to), p, nil, out, env, "ls-remote", "-q", "--refs", "--heads", "--tags", "--", to); err != nil {
+		return nil, pullError(err, Place(url))
+	}
+	refs := map[string]string{}
+	for _, line := range strings.Split(out.buf.String(), "\n") {
+		if sha, ref, ok := strings.Cut(line, "\t"); ok {
+			refs[ref] = sha
+		}
+	}
+	return refs, nil
 }
 
 func (h *Host) isAncestor(ctx context.Context, p, old, new string) bool {

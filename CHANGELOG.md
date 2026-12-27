@@ -9,6 +9,16 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Pull requests for newer dependencies.** A pipeline with `pull_request:`
+  proposes the files it kept as a pull request. With a schedule and
+  `npm update`, `cargo update` or `go get -u`, that keeps dependencies up to
+  date (docs/BUILDS.md "Pull requests a build opens").
+- **Build results on GitHub.** A repository can show how its builds ended as
+  status checks on GitHub, so pull requests there say whether they passed.
+  Off by default; the token needs write access to commit statuses.
+- **Bring in new commits every few minutes.** Timed bring-ins can run from
+  every minute, not only every hour. A branch rewritten on the other side is
+  followed when nothing was added to it here.
 - **Submit AUR packages from a release.** A pipeline names the folders that
   hold them with `aur:`, and they are kept with the release. On the Releases
   tab, **Check and submit** compares a package with the AUR's copy, checks its
@@ -33,8 +43,26 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Changed
 
+- **A new version is released only once its builds pass.** With a version
+  file set, the tag used to be made as soon as a push arrived, so a release
+  could go out from a commit whose tests failed. The tag now waits for the
+  commit's builds. If they fail, the first later commit that passes with the
+  same version gets it.
 - An app with a password of its own starts from CirrusUX only: its compose
   file has a placeholder, so `docker compose up` by hand refuses.
+
+### Fixed
+
+- **The dependency check reads npm's packages.** Any real `package-lock.json`
+  was taken as empty, so the check said nothing was known against it. Run it
+  again on repositories with npm packages.
+- **Merge when builds pass works with `git: full`.** Its build always
+  failed with "source: flate: corrupt input before offset 1". A source that
+  can't be made now also gives its real reason.
+- **A version merged with Merge when builds pass is released.** Its tag was
+  made, but the tag's own builds never started.
+- **Builds that start together on a new server no longer collide.** One
+  could fail with "couldn't create the cirrusux-build network".
 
 ### Removed
 

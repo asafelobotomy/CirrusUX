@@ -119,7 +119,7 @@ var actionAbouts = map[string]actionAbout{
 	"git_aur_submit":           {About: "Submit a release's AUR package to the Arch User Repository, for everyone. base is the AUR's commit it was compared with, as GET /api/git/repos/{name}/releases/{id}/aur/{package} gives it. It can't be taken back", Args: "name id tag package [base]", Final: argOf("package")},
 
 	"git_build_settings": {About: "Say when a repository's builds run by themselves, yes or no to each. What is left out is off", Args: "name on_push wake [on_schedule] [tag_from] [require]", Undo: true},
-	"git_mirror":         {About: "Copy a repository to GitHub or another Git server. mode is green, always, timer or off; pull is hours between bring-ins. No url stops it", Args: "name [url] [mode] [hours] [pull]", Undo: true},
+	"git_mirror":         {About: "Copy a repository to GitHub or another Git server. mode is green, always, timer or off; pull is hours between bring-ins, or minutes such as 5m; report yes shows build results on GitHub. No url stops it", Args: "name [url] [mode] [hours] [pull] [report]", Undo: true},
 	"git_mirror_default": {About: "Say when repositories are copied to GitHub, unless one says otherwise", Args: "mode [hours]", Undo: true},
 }
 

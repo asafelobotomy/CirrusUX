@@ -82,7 +82,8 @@ type Server struct {
 	builds *buildStore
 	// buildSettings are each repository's build choices (builds_auto.go).
 	buildSettings *buildSettingsStore
-	mirror        *mirrorStore // copies to GitHub (mirror.go)
+	tagWaits      *tagWaitStore // builds_tag_wait.go
+	mirror        *mirrorStore  // copies to GitHub (mirror.go)
 	// notices are what went wrong (notices.go), and downSince when the
 	// server was first seen not reporting (alerts.go, RunAlerts' own).
 	notices            *noticeStore
