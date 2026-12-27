@@ -95,16 +95,9 @@ func (s *Server) checkApp(ctx context.Context, a snapshot.App) AppUpdate {
 	if len(a.Services) > 0 {
 		return res // its containers move together, with a newer definition
 	}
-	tags, err := s.registry.Tags(ctx, image)
-	if err != nil {
+	var err error
+	if res.Latest, res.Digest, err = s.newerImage(ctx, image, a.Tag); err != nil {
 		res.Error = err.Error()
-		return res
-	}
-	if res.Latest = registry.Newest(a.Tag, tags); res.Latest == "" {
-		return res
-	}
-	if res.Digest, err = s.registry.Digest(ctx, image, res.Latest); err != nil {
-		res.Latest, res.Error = "", err.Error()
 	}
 	return res
 }

@@ -8,12 +8,10 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"regexp"
@@ -102,8 +100,12 @@ func main() {
 		os.Stdout.Write(out)
 		return
 	}
-	if os.Args[1] == helperapi.CmdMediaCheck {
+	switch os.Args[1] {
+	case helperapi.CmdMediaCheck:
 		mediaCheck(os.Args[2:])
+		return
+	case helperapi.CmdRegistry:
+		registryCommand(os.Args[2:])
 		return
 	}
 	c, err := loadAll(configPath, confDir)
@@ -193,6 +195,9 @@ func main() {
 	case helperapi.CmdAppMedia:
 		need(helperapi.ModApps)
 		out, err = appMedia(c, os.Args[2])
+	case helperapi.CmdImageLook:
+		need(helperapi.ModApps)
+		out, err = imageLook(ctx, os.Args[2])
 	case helperapi.CmdOSCheck, helperapi.CmdOSUpgrade:
 		need(helperapi.ModOS)
 		out, err = osJob(ctx, strings.TrimPrefix(sub, "os-"))
@@ -269,51 +274,6 @@ func timeoutFor(sub string) time.Duration {
 func fail(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "cirrusux-helper: "+format+"\n", a...)
 	os.Exit(1)
-}
-
-// tailFile is the last n lines of a log. A log that doesn't exist yet (the
-// first scan or check hasn't run) is empty, not an error.
-func tailFile(path string, n int) (helperapi.Lines, error) {
-	f, err := os.Open(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return helperapi.Lines{Lines: []string{}}, nil
-	}
-	if err != nil {
-		return helperapi.Lines{}, err
-	}
-	defer f.Close()
-	// Lines over 1 MB are skipped, not fatal: the rest of the log still reads.
-	ring := make([]string, 0, n)
-	r := bufio.NewReaderSize(f, 64*1024)
-	for {
-		line, err := r.ReadSlice('\n')
-		if errors.Is(err, bufio.ErrBufferFull) {
-			skipLine(r)
-			continue
-		}
-		if len(line) > 0 {
-			if len(ring) == n {
-				ring = ring[1:]
-			}
-			ring = append(ring, strings.TrimRight(string(line), "\r\n"))
-		}
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return helperapi.Lines{Lines: ring}, nil
-			}
-			return helperapi.Lines{Lines: ring}, err
-		}
-	}
-}
-
-// skipLine discards the rest of an over-long line.
-func skipLine(r *bufio.Reader) {
-	for {
-		_, err := r.ReadSlice('\n')
-		if !errors.Is(err, bufio.ErrBufferFull) {
-			return
-		}
-	}
 }
 
 func backupList(dir, prefix string) (helperapi.BackupList, error) {

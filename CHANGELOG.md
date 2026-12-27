@@ -26,6 +26,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   server makes for itself (docs/BUILDS.md "AUR packages"). Nothing is
   submitted by itself.
 
+- **Private images.** Root can give the server a sign-in to a registry with
+  `sudo cirrusux-helper registry add`, for one image or everything under a
+  name. Installing, updating and **Check for updates** then work as with
+  public images. The token is encrypted and never reaches the panel
+  (docs/APPS.md "Private images").
 - **Apps that need longer to stop get it.** A definition can say how many
   seconds an app may take to finish its work when it stops (`stopSeconds`,
   docs/APPS.md "Time to stop"). With Docker, run

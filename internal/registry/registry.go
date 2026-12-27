@@ -1,7 +1,8 @@
 // Package registry asks container registries what versions exist (docs/history/PHASES-4-6
 // §6a), only when the owner checks for updates. It speaks the standard
 // registry API (Docker Hub, GHCR, Quay, lscr.io…) with anonymous tokens:
-// no account, nothing sent but the image name.
+// no account, nothing sent but the image name. Only root's helper signs in,
+// for a private image (signin.go).
 package registry
 
 import (
@@ -27,6 +28,9 @@ type Client struct {
 	Base func(host string) string
 	// MaxPages caps tag-list pages (1000 tags each); 0 means 20.
 	MaxPages int
+	// SignIn is for an image that isn't public (signin.go); nil asks as
+	// anybody.
+	SignIn *SignIn
 }
 
 // split turns "docker.io/jellyfin/jellyfin" into the API host and repo.
@@ -46,6 +50,9 @@ func (c *Client) base(host string) string {
 }
 
 func (c *Client) http() *http.Client {
+	if c.SignIn != nil {
+		return c.careful()
+	}
 	if c.HTTP != nil {
 		return c.HTTP
 	}
@@ -105,8 +112,8 @@ func (c *Client) Digest(ctx context.Context, image, tag string) (string, error) 
 	return d, nil
 }
 
-// get does one request, fetching an anonymous token when the registry asks
-// for one. It returns the token so the next page can reuse it.
+// get does one request, fetching a token when the registry asks for one,
+// anonymous unless there is a sign-in. It returns the token so the next page can reuse it.
 func (c *Client) get(ctx context.Context, method, u, token, accept string) (*http.Response, string, error) {
 	for attempt := 0; attempt < 2; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, method, u, nil)
@@ -126,6 +133,9 @@ func (c *Client) get(ctx context.Context, method, u, token, accept string) (*htt
 		if resp.StatusCode == http.StatusUnauthorized && attempt == 0 {
 			challenge := resp.Header.Get("WWW-Authenticate")
 			resp.Body.Close()
+			if c.SignIn != nil && c.SignIn.Service == "" {
+				return c.basic(ctx, method, u, accept, challenge)
+			}
 			if token, err = c.token(ctx, challenge); err != nil {
 				return nil, "", err
 			}
@@ -133,7 +143,7 @@ func (c *Client) get(ctx context.Context, method, u, token, accept string) (*htt
 		}
 		if resp.StatusCode != http.StatusOK {
 			resp.Body.Close()
-			return nil, token, fmt.Errorf("registry: %s", resp.Status)
+			return nil, token, c.status("registry", resp)
 		}
 		return resp, token, nil
 	}
@@ -142,7 +152,7 @@ func (c *Client) get(ctx context.Context, method, u, token, accept string) (*htt
 
 var paramRe = regexp.MustCompile(`(\w+)="([^"]*)"`)
 
-// token asks the registry's token service for an anonymous pull token.
+// token asks the registry's token service for a pull token.
 func (c *Client) token(ctx context.Context, challenge string) (string, error) {
 	if !strings.HasPrefix(strings.ToLower(challenge), "bearer ") {
 		return "", fmt.Errorf("registry wants %q, not an anonymous token", challenge)
@@ -166,13 +176,19 @@ func (c *Client) token(ctx context.Context, challenge string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if c.SignIn != nil {
+		if serviceOf(realm) != c.SignIn.Service {
+			return "", fmt.Errorf("the registry now names another token service, %s: if that is right, add the sign-in again", serviceOf(realm))
+		}
+		req.SetBasicAuth(c.SignIn.User, c.SignIn.Token)
+	}
 	resp, err := c.http().Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("registry token: %s", resp.Status)
+		return "", c.status("registry token", resp)
 	}
 	var body struct {
 		Token       string `json:"token"`

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"cirrusux/internal/catalogue"
@@ -31,11 +32,41 @@ func (e *Env) download(ctx context.Context, st *Status, app catalogue.App) error
 			step += fmt.Sprintf(" (%d of %d)", i+1, len(refs))
 		}
 		e.step(st, step, "")
-		if err := e.Runtime.Pull(ctx, ref, func(line string) { e.step(st, st.Step, line) }); err != nil {
+		if err := e.pull(ctx, st, ref); err != nil {
 			return fmt.Errorf("download: %w", err)
 		}
 	}
 	return nil
+}
+
+// pull fetches one image, with root's sign-in for it if there is one.
+func (e *Env) pull(ctx context.Context, st *Status, ref string) error {
+	progress := func(line string) { e.step(st, st.Step, line) }
+	if e.SignIns == nil {
+		return e.Runtime.Pull(ctx, ref, "", progress)
+	}
+	image := imageName(ref)
+	auth, done, err := e.SignIns.PullFile(image)
+	if err != nil {
+		return err
+	}
+	defer done()
+	if err := e.Runtime.Pull(ctx, ref, auth, progress); err != nil {
+		return e.SignIns.PullFailed(image, auth != "", err)
+	}
+	if auth != "" {
+		e.SignIns.Note(image, "")
+	}
+	return nil
+}
+
+// imageName is image:tag@digest without the tag and digest.
+func imageName(ref string) string {
+	ref, _, _ = strings.Cut(ref, "@")
+	if i := strings.LastIndexByte(ref, ':'); i > strings.LastIndexByte(ref, '/') {
+		ref = ref[:i]
+	}
+	return ref
 }
 
 // images are the images an app runs, as image@digest. One whose digest

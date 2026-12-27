@@ -105,7 +105,10 @@ func (d Docker) compose(ctx context.Context, id, file string, secrets map[string
 
 func (Docker) Name() string { return "docker" }
 
-func (d Docker) Pull(ctx context.Context, ref string, progress func(string)) error {
+func (d Docker) Pull(ctx context.Context, ref, auth string, progress func(string)) error {
+	if auth != "" {
+		return d.Exec(ctx, progress, "docker", "--config", auth, "pull", ref)
+	}
 	return d.Exec(ctx, progress, "docker", "pull", ref)
 }
 

@@ -440,6 +440,35 @@ you confirm.
 - Turned off again, the ones installed keep running, and can be updated to
   a newer version and removed, but not edited.
 
+## Private images
+
+An image that isn't public needs a sign-in to its registry. Add it on the
+server; the panel can't, and never sees the token:
+
+```sh
+sudo cirrusux-helper registry add ghcr.io/owner/app USER
+sudo cirrusux-helper registry list
+sudo cirrusux-helper registry remove ghcr.io/owner/app
+```
+
+It asks for the token without showing it, or reads one line that is piped
+in, tries it with the registry, and keeps it only if it works.
+
+- The sign-in is for that image and the ones under it, no others:
+  `ghcr.io/owner` covers everything of that owner's. The closest one is used.
+- Give it a token that can only read packages. On GitHub that is a classic
+  token with `read:packages` and nothing else.
+- It is encrypted on the disk ([SECRETS.md](SECRETS.md)). While an image
+  downloads it is in a file for root in `/run`, which is memory. It only goes
+  to the registry and the token service that registry named when you added it.
+- The server looks up a private image's versions itself, so checking for
+  updates needs it awake. Other images are looked up without it.
+- When a token expires, CirrusStore's **Private images** says that the
+  registry refused it. Add a new one the same way. Apps that run already keep
+  running.
+- It works with every registry that takes a name and a token or password:
+  GitHub, GitLab, Docker Hub, Quay, or one of your own over HTTPS.
+
 ## Adding an app
 
 1. Write `<id>.json`, with the newest stable tag and its digest.

@@ -20,6 +20,7 @@ import (
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/regauth"
 	"cirrusux/internal/seal"
 	"cirrusux/internal/store"
 )
@@ -84,7 +85,9 @@ func ParseRequest(b []byte) (Request, error) {
 // Runtime starts and stops an app on Docker or Podman.
 type Runtime interface {
 	Name() string
-	Pull(ctx context.Context, ref string, progress func(string)) error
+	// Pull fetches an image. auth is a folder with a sign-in for it in
+	// config.json, "" for a public one.
+	Pull(ctx context.Context, ref, auth string, progress func(string)) error
 	Up(ctx context.Context, p catalogue.Plan, appDir string) error
 	Down(ctx context.Context, appID, appDir string) error
 	// Stop stops the app and keeps everything it needs to start again, so
@@ -103,7 +106,9 @@ type Env struct {
 	RecordsDir string         // installed apps
 	SecretsDir string         // apps' generated secrets (root only)
 	// Box opens root's box, which locks those secrets.
-	Box       func() (*seal.Box, error)
+	Box func() (*seal.Box, error)
+	// SignIns are root's, for private images; nil: none.
+	SignIns   *regauth.Store
 	StatusDir string // job status files (readable by the agent)
 	Catalogue []catalogue.App
 	// Sources are the CirrusStore sources root trusts, for signed apps.

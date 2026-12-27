@@ -147,7 +147,7 @@ var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_r
 	"self_upgrade", "self_rollback", "build_run", "build_cancel", "ssh_key_add", "ssh_key_remove", "account_lock", "account_unlock",
 	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
 	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_copy", "files_part", "files_thumb", "files_sizes",
-	"setup_apply", "tailscale_signin", "av_run", "backup_copy_set", "backup_copy_off", "backup_copy_now", "backup_check", "app_restore"}
+	"setup_apply", "tailscale_signin", "av_run", "backup_copy_set", "backup_copy_off", "backup_copy_now", "backup_check", "app_restore", "image_look"}
 
 // Actions is every action this agent runs, sorted. It goes in each snapshot.
 func Actions() []string {
@@ -241,6 +241,9 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		return a.netAction(ctx, c, helper)
 	case "files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_copy", "files_part", "files_thumb", "files_sizes":
 		return a.fileAction(ctx, c, helper)
+	case "image_look":
+		q := helperapi.ImageLook{Image: c.Args["image"], Tag: c.Args["tag"], Newest: c.Args["newest"] == "true"}
+		return a.withRequest(ctx, c.ID, q, helperapi.CmdImageLook, helper)
 	case "build_run":
 		return a.startBuild(ctx, c.Args["run"], helper)
 	case "build_cancel":

@@ -30,6 +30,12 @@ const (
 	// CmdAppMedia <container> fails when an app's media folder has become a
 	// link out of the media folders; the agent asks before starting one.
 	CmdAppMedia = "app-media"
+	// CmdImageLook <job> asks a registry about a private image, with root's
+	// sign-in for it; the request (ImageLook) is in RequestsDir.
+	CmdImageLook = "image-look"
+	// CmdRegistry adds, lists and removes those sign-ins, for root at a
+	// terminal only; never sudo from the agent.
+	CmdRegistry = "registry"
 	// CmdMediaCheck <folder>... asks the same of these folders, with
 	// catalogue.MediaRefused for no. Apps' units run it before each start,
 	// never sudo.
@@ -144,7 +150,7 @@ var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 func ValidKeyArg(s string) bool { return len(s) >= 16 && len(s) <= 4000 && keyArgRe.MatchString(s) }
 
 var Commands = []string{
-	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth, CmdAppMedia,
+	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth, CmdAppMedia, CmdImageLook,
 	CmdStayAwake, CmdAllowSleep, CmdNudgeAwake, CmdBackupRun, CmdEgressReport, CmdAppJob,
 	CmdOSCheck, CmdOSUpgrade, CmdJournal, CmdStorageScan, CmdArchiveDelete,
 	CmdSelfUpgrade, CmdSelfRollback, CmdBuildJob, CmdBuildCancel,
@@ -253,6 +259,8 @@ type AppsInfo struct {
 	OwnApps bool `json:"ownApps,omitempty"`
 	// Places are where apps' data and cache may go, AppsDir first.
 	Places []Place `json:"places,omitempty"`
+	// Registries are root's sign-ins for private images, without tokens.
+	Registries []Registry `json:"registries,omitempty"`
 }
 
 // Place is a folder for apps' own files.

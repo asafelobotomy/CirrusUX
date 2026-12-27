@@ -18,12 +18,13 @@ connected apps and the command line tool.
 | `/etc/cirrusux/gateway.env`, `agent.env` | `CIRRUS_AGENT_TOKEN`, `ASSISTANT_API_KEY`, and a proxy's address if it has a password in it |
 | `/etc/cirrusux/router.env` | `ROUTER_PASSWORD`, and `ROUTER_PROXY` if it has a password in it |
 | `/var/lib/cirrusux/app-secrets` | The passwords made for apps |
+| `/var/lib/cirrusux/registries.json` | The tokens for private images |
 | `/var/lib/cirrusux/backup-copy` | The SSH key or bucket key for backup copies |
 
 A locked value looks like `sealed:1:<name>:<letters>`. The compose files and
 units of apps have a placeholder where the password was. Build secrets on
-their way to a step, and an app's passwords while it starts, are in files in
-`/run`, which is memory, for root or the build's own user only.
+their way to a step, an app's passwords while it starts, and the token for a
+private image while it downloads are in files in `/run`, which is memory, for root or the build's own user only.
 
 You can still write a value into an env file as it is. The next
 `sudo cirrusux-setup apply` locks it, in the file and in its dated copies.

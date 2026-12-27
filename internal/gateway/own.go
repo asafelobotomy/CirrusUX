@@ -143,9 +143,9 @@ func (s *Server) pinImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "write an exact version, not latest", http.StatusBadRequest)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), privateWait)
 	defer cancel()
-	d, err := s.registry.Digest(ctx, image, body.Tag)
+	d, err := s.imageDigest(ctx, image, body.Tag)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("%s:%s: %v", image, body.Tag, err), http.StatusBadGateway)
 		return

@@ -57,6 +57,7 @@ var sampleArgs = map[string][]string{
 	helperapi.CmdAppJob:          {"0123456789abcdef"},
 	helperapi.CmdArchiveDelete:   {"navidrome-20261101-120000"},
 	helperapi.CmdAppMedia:        {"immich.db"},
+	helperapi.CmdImageLook:       {"0123456789abcdef"},
 	helperapi.CmdJournal:         {"cirrusux-agent.service"},
 	helperapi.CmdSelfUpgrade:     {"v0.9.0"},
 	helperapi.CmdSSHKeyAdd:       {"alice", "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUE"},
@@ -79,7 +80,7 @@ var sampleArgs = map[string][]string{
 }
 
 // internalCommands are started by systemd, never through sudo.
-var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun, helperapi.CmdKeys, helperapi.CmdAppEnv}
+var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun, helperapi.CmdKeys, helperapi.CmdAppEnv, helperapi.CmdRegistry}
 
 // agentLines is every command line the agent builds for the helper.
 func agentLines() [][]string {
