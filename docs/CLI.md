@@ -258,7 +258,7 @@ access tokens, because those would go on working after the key is removed.
   in to unlock it (a server, a scheduled script), make a key in the panel
   and give it in `CIRRUSUX_TOKEN`, with the panel's address in
   `CIRRUSUX_URL`. Let the script read it from wherever you keep secrets.
-- Version 0.16.0 could leave a key in its settings file. The tool moves it
+- Version 0.16 could leave a key in its settings file. The tool moves it
   to the password store the next time you use it, and warns if it can't.
 - If the computer is lost, remove its key in the panel.
 - With full access it can change the server as you can. Give scripts that

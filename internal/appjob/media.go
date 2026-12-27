@@ -1,15 +1,18 @@
 package appjob
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"cirrusux/internal/catalogue"
+	"cirrusux/internal/store"
 )
 
 // The owner's media folders. One that isn't there yet is made, inside a
@@ -60,7 +63,12 @@ func (e *Env) checkMedia(p, before catalogue.Plan, inJob bool) error {
 // staysInMedia refuses a folder that is, or is reached through, a link out
 // of the media folders. Apps can write there, so one could plant a link to
 // /etc and wait for the owner to pick its name for another app.
-func (e *Env) staysInMedia(folder string) error {
+func (e *Env) staysInMedia(folder string) error { return MediaStays(e.Host.MediaRoots, folder) }
+
+// MediaStays is staysInMedia for these media folders. An installed app may
+// have a folder in none of them, when the owner has since taken one off the
+// list: that one may hold no link at all.
+func MediaStays(roots []string, folder string) error {
 	real, err := filepath.EvalSymlinks(folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		if fi, err := os.Lstat(folder); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
@@ -71,14 +79,61 @@ func (e *Env) staysInMedia(folder string) error {
 	if err != nil {
 		return fmt.Errorf("%s can't be followed: %w", folder, err)
 	}
+	if real == folder && catalogue.MediaRoot(catalogue.Host{MediaRoots: roots}, folder) == "" {
+		return nil
+	}
 	inside := catalogue.Host{}
-	for _, r := range e.Host.MediaRoots {
+	for _, r := range roots {
 		if r, err := filepath.EvalSymlinks(r); err == nil {
 			inside.MediaRoots = append(inside.MediaRoots, r)
 		}
 	}
 	if catalogue.MediaRoot(inside, real) == "" {
 		return fmt.Errorf("%s leads out of the media folders, to %s. If you made that link, add the folder it leads to to APPS_MEDIA_ROOTS in host.env", folder, real)
+	}
+	return nil
+}
+
+// up starts an app, once its media folders have been looked at again: time
+// has passed since the job checked them, and going back to the previous
+// version or settings starts folders the job never checked.
+func (e *Env) up(ctx context.Context, p catalogue.Plan, appDir string) error {
+	for _, m := range p.Mounts {
+		if m.Media {
+			if err := e.staysInMedia(m.Host); err != nil {
+				return err
+			}
+		}
+	}
+	return e.Runtime.Up(ctx, p, appDir)
+}
+
+// CheckStart looks at an installed app's media folders before its container
+// is started or restarted outside a job. One that isn't an app's is the
+// owner's own business.
+func (e *Env) CheckStart(container string) error {
+	id, _, _ := strings.Cut(container, ".") // an app's service: id.service
+	if !store.ValidName(id) || !e.installed(id) {
+		return nil
+	}
+	rec, err := e.record(id)
+	if err != nil {
+		return err
+	}
+	folders := slices.Sorted(maps.Values(rec.Options.Media))
+	// The ones the owner left as suggested are only in the plan. When there
+	// is no plan any more, the app may still start with what it has.
+	if _, p, err := e.restorePlan(id, false); err == nil {
+		for _, m := range p.Mounts {
+			if m.Media {
+				folders = append(folders, m.Host)
+			}
+		}
+	}
+	for _, f := range folders {
+		if err := e.staysInMedia(f); err != nil {
+			return err
+		}
 	}
 	return nil
 }

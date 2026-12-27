@@ -184,3 +184,12 @@ keys_restore() {
 	done
 	die "there are no keys in $dir or in $dir/run/cirrusux-backup-keys"
 }
+
+# stop_unit UNIT: until it is started again, or the machine is.
+stop_unit() {
+	if is_runit; then
+		sv down "$ROOT$SV_LINKS/$(sv_name "$1")"
+		return
+	fi
+	systemctl stop "$1"
+}

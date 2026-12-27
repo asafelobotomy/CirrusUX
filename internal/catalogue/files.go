@@ -221,6 +221,9 @@ func (p Plan) unit(x Box) string {
 	}
 	w("")
 	w("[Service]")
+	if check := mediaCheck(x.Mounts); check != "" {
+		w("%s", check)
+	}
 	w("Restart=always")
 	if main {
 		w("")
@@ -229,6 +232,30 @@ func (p Plan) unit(x Box) string {
 	}
 	return b.String()
 }
+
+// mediaCheck is the unit's line that looks at the media folders again before
+// every start, at boot and after a crash too: apps can write in there, so
+// one of them may have become a link out since (appjob.MediaStays). Only the
+// helper's own "no" (MediaRefused) stops the app: an older helper, after a
+// rollback, doesn't know the command, and its apps must still start. The
+// folders hold no character a shell would act on (hostPathRe).
+// deploy/host/modules/apps.sh adds the same line to units from before it.
+func mediaCheck(mounts []Mount) string {
+	var folders []string
+	for _, m := range mounts {
+		if m.Media {
+			folders = append(folders, m.Host)
+		}
+	}
+	if len(folders) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(`ExecStartPre=/bin/sh -c "/usr/local/sbin/cirrusux-helper media-check %s || [ $$? -ne %d ]"`, strings.Join(folders, " "), MediaRefused)
+}
+
+// MediaRefused is the exit code of `cirrusux-helper media-check` for a
+// folder an app mustn't be given.
+const MediaRefused = 3
 
 func ro(readOnly bool) string {
 	if readOnly {

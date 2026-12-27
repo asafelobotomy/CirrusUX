@@ -152,7 +152,7 @@ At least one. Each:
 
 Ports are published on every address unless the server sets `APPS_BIND`.
 The firewall module keeps them closed to everything but the LAN and the
-tailnet.
+tailnet, and the containers' own addresses with them.
 
 ## Volumes
 
@@ -180,6 +180,23 @@ One that doesn't exist is made at the install, for the apps' user
 it, or can't write where the app has to, the install is refused and says so.
 A folder on a disk that isn't mounted is refused too, so an app never fills
 the system disk by mistake.
+
+A media folder that is a link, or is reached through one, must still end up
+inside `APPS_MEDIA_ROOTS`: another app that can write there could otherwise
+lead this one to any folder on the server. That is checked at each install,
+update and change of settings, and again whenever the app starts: from the
+panel, at boot and after a crash. An app that is refused stays off, and
+`journalctl -u cirrusux-<id>` says which folder. Put the folder back, or name
+where it leads in `APPS_MEDIA_ROOTS`, then start it at a terminal (the panel
+can't, as a refused app has no container):
+
+```sh
+sudo systemctl reset-failed cirrusux-<id>   # systemd may still be holding it back
+sudo systemctl start cirrusux-<id>
+```
+
+With `APPS_RUNTIME=docker`, Docker itself starts apps at boot and after a
+crash, and doesn't look: only the panel's own starts are checked.
 
 ### Names for media folders
 

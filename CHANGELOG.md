@@ -34,6 +34,24 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   `CIRRUSUX_URL` (docs/CLI.md "Keys"). A key an earlier version left in its
   settings file moves over the next time you use it.
 
+## [0.16.1] - 2026-12-27
+
+### Security
+
+- **The firewall closes containers' own addresses.** A device beside the
+  server that isn't in `FIREWALL_ALLOW` could reach containers directly, by
+  routing through the server to their addresses. Published ports were closed
+  already. On an existing server, the upgrade loads the new rules: run
+  `sudo cirrusux-setup firewall-confirm` within two minutes to keep them, or
+  later `sudo cirrusux-setup apply firewall` and then that.
+- **Apps' media folders are checked at every start.** A folder that has
+  become a link out of the media folders since the install now stops the app
+  from starting: from the panel, at boot, after a crash and when it is
+  restored from a backup. `sudo cirrusux-setup apply apps` adds this to
+  installed apps, without a restart, and names any app that would be refused.
+  With Docker, starts at boot and after a crash aren't checked
+  (docs/APPS.md "Volumes").
+
 ## [0.16.0] - 2026-12-27
 
 ### Added

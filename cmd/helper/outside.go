@@ -27,7 +27,7 @@ const outsideEnv = "CIRRUS_HELPER_OUTSIDE"
 var systemdDir = "/run/systemd/system"
 
 var (
-	// Reads keys in home folders, writes nothing.
+	// Reads in home folders, writes nothing.
 	opensHomesToRead = []string{"ProtectSystem=strict", "ProtectHome=read-only"}
 	// Writes ~/.ssh, as the account itself. A home can be anywhere.
 	opensHomes = []string{"ProtectSystem=full"}
@@ -40,6 +40,7 @@ var (
 // outside is the subcommands that run in their own unit, and what each opens.
 var outside = map[string][]string{
 	helperapi.CmdAccessStatus:  opensHomesToRead,
+	helperapi.CmdAppMedia:      opensHomesToRead, // media may be in a home folder
 	helperapi.CmdSSHKeyAdd:     opensHomes,
 	helperapi.CmdSSHKeyRemove:  opensHomes,
 	helperapi.CmdAccountLock:   opensEtcAndHomes, // reads other admins' keys

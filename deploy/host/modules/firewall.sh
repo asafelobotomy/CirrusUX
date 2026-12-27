@@ -9,13 +9,19 @@
 #
 # Everything lives in one table, inet cirrusux, which leaves Docker's own
 # rules alone. Its input chain drops what isn't allowed; its forward chain
-# drops connections to containers' published ports from anywhere else, so
-# a published port is never reachable from outside the allowed networks.
+# drops connections to containers from anywhere else: to their published
+# ports, and straight to their own addresses, which a device on the same
+# network can reach by routing through this machine. Containers are known by
+# the names Podman and Docker give their networks' interfaces; one you named
+# yourself is only covered for its published ports.
 #
 # Applying a changed ruleset starts a timer: unless `cirrusux-setup
 # firewall-confirm` runs in time, the previous ruleset comes back, so a bad
 # rule can't lock anyone out. Only a confirmed ruleset is loaded at boot.
 # Every ruleset is kept in /var/lib/cirrusux/firewall/, never deleted.
+
+# shellcheck source=addresses.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../addresses.sh"
 
 FW_TABLE="inet cirrusux"
 FW_RULES=/etc/cirrusux/firewall.nft
@@ -86,6 +92,16 @@ EOF
 	[ -z "$ports" ] || printf '\t\ttcp dport { %s } ct status dnat accept comment "public, containers"\n' "$ports"
 	cat <<EOF
 		ct status dnat drop comment "published ports, from anywhere else"
+		oifname "podman*" jump containers
+		oifname "docker*" jump containers
+		oifname "br-*" jump containers
+	}
+
+	chain containers {
+		iifname "podman*" return
+		iifname "docker*" return
+		iifname "br-*" return
+		drop comment "containers' own addresses, from anywhere else"
 	}
 }
 EOF
@@ -111,6 +127,8 @@ module_firewall() {
 	[ -n "${FIREWALL_ALLOW:-}" ] || [ "${FIREWALL_TAILSCALE:-yes}" = yes ] ||
 		die "FIREWALL_ALLOW is empty and the tailnet is off: nothing could reach this machine"
 
+	fw_name_check
+
 	local want
 	want=$(mktemp)
 	fw_ruleset >"$want"
@@ -135,6 +153,17 @@ module_firewall() {
 		sed 's/^/    | /' "$want"
 	fi
 	rm -f "$want"
+}
+
+# fw_name_check warns when this machine's own network has a name containers'
+# networks have: what comes in there would count as a container.
+fw_name_check() {
+	local dev
+	for dev in $({ ip -4 route show default && ip -6 route show default; } 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | sort -u); do
+		case "$dev" in
+		podman* | docker* | br-*) warn "the network interface $dev is named like a container network, so devices on it can reach containers' own addresses: rename it" ;;
+		esac
+	done
 }
 
 # fw_lockout_check refuses a ruleset that would cut off the SSH session
@@ -168,80 +197,6 @@ ssh_clients() {
 		done
 		who --ips 2>/dev/null | awk '$NF ~ /^[0-9a-fA-F.:]+$/ {print $NF}'
 	} | sort -u
-}
-
-# in_net ADDR CIDR: whether ADDR is inside CIDR. IPv4 and IPv6 are each
-# matched against networks of their own kind; a mixed pair never matches
-# (an IPv4-mapped IPv6 address, ::ffff:a.b.c.d, counts as IPv4).
-in_net() {
-	local a=${1%%\%*} net=${2%/*} bits=${2#*/}
-	a=${a#::ffff:}
-	if [[ $a == *:* || $net == *:* ]]; then
-		[[ $a == *:* && $net == *:* ]] || return 1
-		[ "$bits" = "$2" ] && bits=128
-		local ah nh
-		ah=$(ip6hex "$a") && nh=$(ip6hex "$net") || return 1
-		in_hex "$ah" "$nh" "$bits"
-		return
-	fi
-	[ "$bits" = "$2" ] && bits=32
-	local ai ni mask
-	ai=$(ip4int "$a")
-	ni=$(ip4int "$net")
-	mask=$(((0xffffffff << (32 - bits)) & 0xffffffff))
-	[ $((ai & mask)) -eq $((ni & mask)) ]
-}
-
-# ip6hex ADDR prints the 32 hex digits of an IPv6 address ("::" expanded);
-# it fails on anything it can't read (including a dotted tail).
-ip6hex() {
-	local a=${1,,} head tail h out="" n
-	[[ $a =~ ^[0-9a-f:]+$ && $a != *:::* ]] || return 1
-	if [[ $a == *::* ]]; then
-		[[ ${a#*::} != *::* ]] || return 1
-		head=${a%%::*}
-		tail=${a#*::}
-	else
-		head=$a
-		tail=""
-	fi
-	local hs=() ts=() IFS=:
-	# shellcheck disable=SC2206 # split on ":"
-	hs=($head)
-	# shellcheck disable=SC2206
-	ts=($tail)
-	n=$((${#hs[@]} + ${#ts[@]}))
-	if [[ $a == *::* ]]; then
-		[ "$n" -le 7 ] || return 1
-	else
-		[ "$n" -eq 8 ] || return 1
-	fi
-	for h in "${hs[@]}"; do [ ${#h} -le 4 ] || return 1; out+=$(printf '%04x' "0x$h"); done
-	if [[ $a == *::* ]]; then
-		for ((h = n; h < 8; h++)); do out+="0000"; done
-	fi
-	for h in "${ts[@]}"; do [ ${#h} -le 4 ] || return 1; out+=$(printf '%04x' "0x$h"); done
-	echo "$out"
-}
-
-# in_hex A B BITS: whether the first BITS bits of two 32-digit hex strings agree.
-in_hex() {
-	local a=$1 b=$2 bits=$3 i
-	[ "$bits" -le 128 ] 2>/dev/null || return 1
-	for ((i = 0; i + 4 <= bits; i += 4)); do
-		[ "${a:i/4:1}" = "${b:i/4:1}" ] || return 1
-	done
-	if [ $((bits % 4)) -ne 0 ]; then
-		local m=$(((0xf << (4 - bits % 4)) & 0xf))
-		[ $((0x${a:bits/4:1} & m)) -eq $((0x${b:bits/4:1} & m)) ] || return 1
-	fi
-}
-
-ip4int() {
-	local IFS=.
-	# shellcheck disable=SC2086 # split the dotted quad
-	set -- $1
-	echo $((($1 << 24) + ($2 << 16) + ($3 << 8) + $4))
 }
 
 # fw_try FILE: keep the live table, load FILE, and start the rollback timer.
@@ -294,11 +249,11 @@ firewall_confirm() {
 }
 
 # _fw_panel_checks tells the panel's Security page what to check: the
-# table's drop policy and the rule that closes published ports.
+# table's drop policy and the rules that close containers to others.
 _fw_panel_checks() {
 	helper_module firewall <<'EOF2'
 # Written by cirrusux-setup (firewall module), once the ruleset is confirmed.
-FIREWALL_CHECKS=inet/cirrusux/input:drop inet/cirrusux/forward:dnat
+FIREWALL_CHECKS=inet/cirrusux/input:drop inet/cirrusux/forward:dnat inet/cirrusux/containers:drop
 EOF2
 }
 
@@ -314,6 +269,7 @@ firewall_rollback() {
 	local prev=${1:-} manual=""
 	if [ -z "$prev" ]; then
 		manual=1
+		cancel_rollback "$FW_TIMER" "$ROOT$FW_DIR/rollback.pid" # it would come on top of this one
 		local all=("$ROOT$FW_DIR"/*-before.nft)
 		prev=${all[-1]}
 	fi

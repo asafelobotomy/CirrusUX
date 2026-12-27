@@ -3,7 +3,7 @@
 # namespace (and network namespace for the firewall), never as real root.
 set -eu
 cd "$(dirname "$0")/.."
-shellcheck -x -s bash cirrusux-setup lib.sh keys.sh init.sh init-next.sh settings.sh tailscale.sh pair.sh release.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
+shellcheck -x -s bash cirrusux-setup lib.sh keys.sh local.sh init.sh init-next.sh settings.sh tailscale.sh pair.sh release.sh addresses.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
 shellcheck ../gateway/cirrusux-router-check ../gateway/runit/run ../gateway/runit/log/run
 echo "shellcheck: ok"
 # Needs no namespace: it runs as you, with a scratch ssh-agent.

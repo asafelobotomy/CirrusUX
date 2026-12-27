@@ -92,7 +92,7 @@ page says when some can't be opened.
 
 ## Going back a version
 
-Releases up to 0.16.0 can't read locked secrets. `cirrusux-setup rollback` to
+Releases before 0.17.0 can't read locked secrets. `cirrusux-setup rollback` to
 one of them writes them back unencrypted first, and says so. The next upgrade
 locks them again.
 

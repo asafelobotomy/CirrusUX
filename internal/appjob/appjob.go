@@ -278,7 +278,7 @@ func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o cata
 	}
 
 	e.step(st, "Starting "+app.Name, "")
-	if err := e.Runtime.Up(ctx, p, appDir); err != nil {
+	if err := e.up(ctx, p, appDir); err != nil {
 		_ = e.Runtime.Down(context.WithoutCancel(ctx), app.ID, appDir)
 		return fmt.Errorf("start: %w", err)
 	}

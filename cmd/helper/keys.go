@@ -73,9 +73,17 @@ func appEnvFile(c conf, box string) (helperapi.Result, error) {
 	return helperapi.Result{Output: []string{}}, env.WriteUnitEnv(podmanUnits, appjob.RunDir, box)
 }
 
-// keysCommand runs one of keysOps. confErr is what reading root's config
+// keysCommand runs one of keysOps and prints plain text, for setup's shell
+// code.
+func keysCommand(c conf, confErr error, a []string) {
+	if err := keysOp(context.Background(), c, confErr, a); err != nil {
+		fail("keys: %v", err)
+	}
+}
+
+// keysOp does it. confErr is what reading root's config
 // said: only the commands about apps need it.
-func keysCommand(ctx context.Context, c conf, confErr error, a []string) error {
+func keysOp(ctx context.Context, c conf, confErr error, a []string) error {
 	// Setup's own tests work on a folder instead of /.
 	keys := seal.OpenKeys(os.Getenv("CIRRUS_KEYS_ROOT"))
 	arg := func(i int) string {

@@ -30,6 +30,8 @@ HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 . "$HERE/lib.sh"
 # shellcheck source=keys.sh
 . "$HERE/keys.sh"
+# shellcheck source=local.sh
+. "$HERE/local.sh"
 
 # Root runs this folder's code, now and later (the firewall's rollback, the
 # link in /usr/local/sbin): anyone who can change it could act as root.
