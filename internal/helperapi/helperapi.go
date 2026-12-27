@@ -123,6 +123,11 @@ const (
 	// key and starts backup-open-run, which systemd runs, never sudo.
 	CmdBackupOpen    = "backup-open"
 	CmdBackupOpenRun = "backup-open-run"
+	// CmdKeys is root's own tool for the keys that lock stored secrets
+	// (internal/seal, docs/SECRETS.md); setup and the backup run it, never
+	// sudo. CmdAppEnv <container> hands an app's secrets to its Podman unit.
+	CmdKeys   = "keys"
+	CmdAppEnv = "app-env"
 )
 
 var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)

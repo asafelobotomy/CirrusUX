@@ -3,7 +3,7 @@
 # namespace (and network namespace for the firewall), never as real root.
 set -eu
 cd "$(dirname "$0")/.."
-shellcheck -x -s bash cirrusux-setup lib.sh init.sh init-next.sh settings.sh tailscale.sh pair.sh release.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
+shellcheck -x -s bash cirrusux-setup lib.sh keys.sh init.sh init-next.sh settings.sh tailscale.sh pair.sh release.sh modules/*.sh files/cirrusux-backup ../../install.sh ../../scripts/bundle.sh ../../scripts/sign-release.sh ../../scripts/verify-release.sh tests/release-signing.sh
 shellcheck ../gateway/cirrusux-router-check ../gateway/runit/run ../gateway/runit/log/run
 echo "shellcheck: ok"
 # Needs no namespace: it runs as you, with a scratch ssh-agent.
@@ -22,6 +22,13 @@ for t in base cirrusux modules runit extras ssh-unit install pairing settings; d
 	echo "$t:"
 	unshare -r bash "tests/$t.sh" 2> >(grep -v 'sudo.conf' >&2) || failed "$t" $?
 done
+if command -v go >/dev/null; then
+	echo "keys:"
+	helper=$(mktemp -d)
+	CGO_ENABLED=0 go build -C ../.. -o "$helper/cirrusux-helper" ./cmd/helper
+	HELPER_BIN=$helper/cirrusux-helper unshare -r bash tests/keys.sh || failed keys $?
+	rm -rf "$helper"
+fi
 if command -v python3 >/dev/null && command -v curl >/dev/null; then
 	echo "router check:"
 	bash tests/router-check.sh || failed router-check $?

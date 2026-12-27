@@ -29,6 +29,12 @@ import (
 // buildsDir is helperapi.BuildsDir; tests point it elsewhere.
 var buildsDir = helperapi.BuildsDir
 
+// buildSecretsDir is where builds' secrets are while they are needed: in
+// memory, for root only, so they are never on a disk.
+var buildSecretsDir = "/run/cirrusux-builds"
+
+func secretsFile(job string) string { return filepath.Join(buildSecretsDir, job+".json") }
+
 // buildCacheDir is helperapi.BuildCacheDir; tests point it elsewhere.
 var buildCacheDir = helperapi.BuildCacheDir
 
@@ -79,11 +85,15 @@ func buildJob(ctx context.Context, c conf, job string) (helperapi.Result, error)
 		os.RemoveAll(dir)
 		return helperapi.Result{}, err
 	}
-	// The secrets go in a file of their own, which the build reads and
-	// removes before its first step; the request that stays for the week
-	// has none.
+	// The secrets go in a file of their own, in memory, which the build
+	// reads and removes before its first step; the request that stays for
+	// the week has none.
 	if len(req.Secrets) > 0 {
-		if err := fsutil.WriteJSON(filepath.Join(dir, "secrets.json"), req.Secrets, 0o600); err != nil {
+		err := os.MkdirAll(buildSecretsDir, 0o700)
+		if err == nil {
+			err = fsutil.WriteJSON(secretsFile(job), req.Secrets, 0o600)
+		}
+		if err != nil {
 			os.RemoveAll(dir)
 			return helperapi.Result{}, err
 		}
@@ -99,6 +109,7 @@ func buildJob(ctx context.Context, c conf, job string) (helperapi.Result, error)
 	props := []string{"RuntimeMaxSec=" + strconv.Itoa(req.Pipeline.Minutes+int(buildMaxWait.Minutes())+15) + "min", "KillMode=mixed", "TimeoutStopSec=60"}
 	unit, err := launchJob(ctx, job, props, helperapi.CmdBuildRun, job)
 	if err != nil {
+		os.Remove(secretsFile(job))
 		st := build.NewStatus(req, time.Now())
 		finishStatus(&st, build.Failed, err.Error())
 		saveBuildStatus(dir, st)

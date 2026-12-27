@@ -101,6 +101,13 @@ func main() {
 		return
 	}
 	c, err := loadAll(configPath, confDir)
+	if os.Args[1] == helperapi.CmdKeys {
+		// Prints plain text, for setup's shell code.
+		if err := keysCommand(context.Background(), c, err, os.Args[2:]); err != nil {
+			fail("keys: %v", err)
+		}
+		return
+	}
 	if err != nil {
 		fail("%v", err)
 	}
@@ -177,6 +184,9 @@ func main() {
 	case helperapi.CmdAppRun:
 		need(helperapi.ModApps)
 		out, err = appRun(c, os.Args[2])
+	case helperapi.CmdAppEnv:
+		need(helperapi.ModApps)
+		out, err = appEnvFile(c, os.Args[2])
 	case helperapi.CmdOSCheck, helperapi.CmdOSUpgrade:
 		need(helperapi.ModOS)
 		out, err = osJob(ctx, strings.TrimPrefix(sub, "os-"))

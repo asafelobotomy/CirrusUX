@@ -2,7 +2,9 @@ package appjob
 
 import (
 	"bufio"
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -56,7 +58,50 @@ func RunCommand(ctx context.Context, progress func(string), name string, args ..
 
 // Docker runs apps with docker compose; the compose file lives in the
 // app's folder, so the app is one `docker compose -p <id>` project.
-type Docker struct{ Exec Exec }
+type Docker struct {
+	Exec Exec
+	// RunDir is where the secrets are while the app starts, if not in RunDir.
+	RunDir string
+}
+
+// compose runs docker compose on the app's file, with a value for every
+// secret the file has a place for. Stopping needs no real ones.
+func (d Docker) compose(ctx context.Context, id, file string, secrets map[string]string, args ...string) error {
+	argv := []string{"compose", "-p", id, "-f", file}
+	text, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	if names := placesIn(string(text)); len(names) > 0 {
+		runDir := cmp.Or(d.RunDir, RunDir)
+		values := map[string]string{}
+		for n, v := range secrets {
+			values[placeName(n)] = v
+		}
+		var b strings.Builder
+		for _, n := range names {
+			v := values[n]
+			if v == "" && secrets != nil {
+				return fmt.Errorf("the secret for %s is missing", n)
+			}
+			fmt.Fprintf(&b, "%s=%s\n", n, cmp.Or(v, "-"))
+		}
+		if err := os.MkdirAll(runDir, 0o700); err != nil {
+			return err
+		}
+		f, err := os.CreateTemp(runDir, id+"-*.env") // 0600
+		if err != nil {
+			return err
+		}
+		defer os.Remove(f.Name())
+		_, err = f.WriteString(b.String())
+		if err := errors.Join(err, f.Close()); err != nil {
+			return err
+		}
+		argv = append(argv, "--env-file", f.Name())
+	}
+	return d.Exec(ctx, nil, "docker", append(argv, args...)...)
+}
 
 func (Docker) Name() string { return "docker" }
 
@@ -69,7 +114,7 @@ func (d Docker) Up(ctx context.Context, p catalogue.Plan, appDir string) error {
 	if err := os.MkdirAll(appDir, 0o750); err != nil {
 		return err
 	}
-	if err := writePlan(file, p.Compose(), planMode(p)); err != nil {
+	if err := writePlan(file, lockCompose(p.Compose(), p.SecretValues), planMode(p)); err != nil {
 		return err
 	}
 	if p.Network != "" {
@@ -80,7 +125,7 @@ func (d Docker) Up(ctx context.Context, p catalogue.Plan, appDir string) error {
 			}
 		}
 	}
-	return d.Exec(ctx, nil, "docker", "compose", "-p", p.Name, "-f", file, "up", "-d", "--remove-orphans")
+	return d.compose(ctx, p.Name, file, p.SecretValues, "up", "-d", "--remove-orphans")
 }
 
 func (d Docker) RemoveImage(ctx context.Context, ref string) error {
@@ -92,7 +137,7 @@ func (d Docker) Down(ctx context.Context, appID, appDir string) error {
 	if _, err := os.Stat(file); err != nil {
 		return nil // never got that far
 	}
-	return d.Exec(ctx, nil, "docker", "compose", "-p", appID, "-f", file, "down")
+	return d.compose(ctx, appID, file, nil, "down")
 }
 
 func (d Docker) Stop(ctx context.Context, appID, appDir string) error {
@@ -100,7 +145,7 @@ func (d Docker) Stop(ctx context.Context, appID, appDir string) error {
 	if _, err := os.Stat(file); err != nil {
 		return nil // never got that far
 	}
-	return d.Exec(ctx, nil, "docker", "compose", "-p", appID, "-f", file, "stop")
+	return d.compose(ctx, appID, file, nil, "stop")
 }
 
 // writePlan writes a compose file or a unit with exactly mode, also over a

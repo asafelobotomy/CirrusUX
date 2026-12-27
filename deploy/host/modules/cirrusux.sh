@@ -55,11 +55,18 @@ module_cirrusux() {
 	if [ -f "$rel/bin/cirrusux" ]; then
 		put_file /usr/local/bin/cirrusux 755 root:root <"$rel/bin/cirrusux"
 	fi
-	if [ "$role" = gateway ] && ! is_runit; then
-		_cx_gateway_upgrade "$rel"
+	if [ "$role" = gateway ]; then
+		# Also without the rule below: root's own scripts here (the router
+		# check, a backup) open stored secrets with it.
+		put_file /usr/local/sbin/cirrusux-helper 755 root:root <"$rel/bin/cirrusux-helper"
+		is_runit || _cx_gateway_upgrade "$rel"
 	fi
 	# So `sudo cirrusux-setup …`, as setup's own messages say, works anywhere.
 	put_link /usr/local/sbin/cirrusux-setup "$rel/deploy/host/cirrusux-setup"
+
+	keys_make root
+	[ "$role" = server ] || keys_make gateway
+	[ "$role" = gateway ] || keys_make agent
 
 	units_before=$CHANGES
 	local u
@@ -92,6 +99,7 @@ module_cirrusux() {
 	fi
 
 	_cx_configs "$role" "$rel" "$token"
+	_cx_keys "$role" "$binaries_changed"
 
 	if [ "$role" != gateway ]; then
 		_cx_service /etc/cirrusux/agent.env cirrusux-dockerfilter.socket cirrusux-agent.service
@@ -104,6 +112,27 @@ module_cirrusux() {
 	if [ "$binaries_changed" -gt 0 ]; then
 		_cx_restart "$role"
 	fi
+}
+
+# _cx_keys hands the services their keys and locks what is still stored in
+# the open. A service restarts for it, unless it will anyway because its
+# program is new.
+_cx_keys() {
+	local part before=$CHANGES
+	for part in gateway agent; do
+		case "$1/$part" in server/gateway | gateway/agent) continue ;; esac
+		before=$CHANGES
+		keys_service "$part"
+		if [ "$CHANGES" -ne "$before" ]; then
+			change "reload systemd units" "—" systemctl daemon-reload
+		fi
+		keys_lock_env "$part" "/etc/cirrusux/$part.env"
+		if [ "$CHANGES" -ne "$before" ] && [ "$2" -eq 0 ] && unit_active "cirrusux-$part.service"; then
+			change "restart cirrusux-$part.service (its key)" "—" restart_unit "cirrusux-$part.service"
+		fi
+	done
+	[ "$1" = server ] || keys_lock_router
+	[ "$1" = gateway ] || keys_lock_data
 }
 
 # _cx_sudoers checks the rule with visudo before it goes anywhere near
@@ -128,8 +157,8 @@ _cx_sudoers() {
 	rm -f "$tmp"
 }
 
-# _cx_gateway_upgrade: on a split setup's gateway machine, the root helper
-# and the one rule that lets the panel upgrade CirrusUX here or put the
+# _cx_gateway_upgrade: on a split setup's gateway machine, the one rule
+# that lets the panel upgrade CirrusUX here or put the
 # release before back (the helper runs `cirrusux-setup upgrade`/`rollback`
 # as a job). The server has both already. It needs systemd for the job, so
 # a runit gateway is upgraded at a terminal.
@@ -143,19 +172,19 @@ _cx_gateway_upgrade() {
 		fi
 		return 0
 	fi
-	put_file /usr/local/sbin/cirrusux-helper 755 root:root <"$rel/bin/cirrusux-helper"
 	_cx_sudoers "$rel/deploy/gateway/sudoers-cirrusux-upgrade" "$dest"
 }
 
 _cx_configs() {
-	local role=$1 rel=$2 token=$3 name text
+	local role=$1 rel=$2 token=$3 name text locked
 	name=${CIRRUS_SERVER_NAME:-$(short_host)}
 	if [ "$role" != gateway ]; then
 		put_once /etc/cirrusux/helper.env 644 root:root <"$rel/deploy/server/helper.env.example"
 		# The wake card from host.env, so the agent reports that card's MAC.
 		local ex=$rel/deploy/server/agent.env.example
+		locked=$(_cx_token agent "$token")
 		text=$(if [ -n "${NET_WOL_IFACE:-}" ]; then sed 's/^#CIRRUS_WAKE_IFACE=/CIRRUS_WAKE_IFACE=/' "$ex"; else cat "$ex"; fi |
-			fill_values "CIRRUS_AGENT_TOKEN=${token:-<set in env>}" "CIRRUS_WAKE_IFACE=${NET_WOL_IFACE:-}")
+			fill_values "CIRRUS_AGENT_TOKEN=$locked" "CIRRUS_WAKE_IFACE=${NET_WOL_IFACE:-}")
 		put_once /etc/cirrusux/agent.env 600 cirrusux:cirrusux <<<"$text"
 	fi
 	if [ "$role" != server ]; then
@@ -163,12 +192,17 @@ _cx_configs() {
 		[ "$role" = single ] && setup=single
 		# The local address's password is enough to sign in with: no logins needed.
 		[ "${CIRRUS_LOCAL:-no}" != yes ] || users=${CIRRUS_ALLOWED_USERS:-}
-		text=$(fill_values "CIRRUS_AGENT_TOKEN=${token:-<set in env>}" "CIRRUS_SERVER_NAME=$name" "CIRRUS_SETUP=$setup" \
+		locked=$(_cx_token gateway "$token")
+		text=$(fill_values "CIRRUS_AGENT_TOKEN=$locked" "CIRRUS_SERVER_NAME=$name" "CIRRUS_SETUP=$setup" \
 			"CIRRUS_ALLOWED_USERS=$users" <"$rel/deploy/gateway/gateway.env.example")
 		put_once /etc/cirrusux/gateway.env 600 cirrusux:cirrusux <<<"$text"
 		_cx_gateway_data
 	fi
 }
+
+# _cx_token PART TOKEN: the token both sides share, locked with the part's
+# own key.
+_cx_token() { if [ -n "$2" ]; then keys_seal "$1" CIRRUS_AGENT_TOKEN "$2"; else echo "<set in env>"; fi; }
 
 # _cx_gateway_data moves an older gateway's files out of /var/lib/cirrusux,
 # which belongs to root, into its own folder (CIRRUS_DATA_DIR's default).

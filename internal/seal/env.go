@@ -11,9 +11,10 @@ import (
 	"cirrusux/internal/fsutil"
 )
 
-// EnvNames are the settings that hold a secret, in gateway.env, agent.env
-// and router.env. A proxy's address holds one when it has a password in it.
-var EnvNames = []string{"CIRRUS_AGENT_TOKEN", "ASSISTANT_API_KEY", "ROUTER_PASSWORD", "HTTPS_PROXY", "HTTP_PROXY", "ROUTER_PROXY"}
+// EnvNames are the settings that hold a secret, in gateway.env and
+// agent.env. (router.env is read by a shell script, and setup locks it.) A
+// proxy's address holds one when it has a password in it.
+var EnvNames = []string{"CIRRUS_AGENT_TOKEN", "ASSISTANT_API_KEY", "HTTPS_PROXY", "HTTP_PROXY"}
 
 var (
 	envLine     = regexp.MustCompile(`^(\s*)([A-Z_]+)=(.*)$`)

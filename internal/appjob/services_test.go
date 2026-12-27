@@ -77,9 +77,10 @@ func TestOwnAppWithServices(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	secret, _ := os.ReadFile(filepath.Join(e.SecretsDir, "immich.json"))
-	var have map[string]string
-	json.Unmarshal(secret, &have)
+	have, err := e.secrets("immich")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if have["db"] == "" || !strings.Contains(got, `POSTGRES_PASSWORD: "`+have["db"]+`"`) || strings.Contains(got, catalogue.MaskedSecret) {
 		t.Error("the restored app doesn't have its password")
 	}

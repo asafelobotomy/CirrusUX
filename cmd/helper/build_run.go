@@ -59,7 +59,7 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 	if err != nil {
 		return helperapi.Result{}, err
 	}
-	if req.Secrets, err = takeSecrets(dir); err != nil {
+	if req.Secrets, err = takeSecrets(job); err != nil {
 		return helperapi.Result{}, err
 	}
 	if err := req.Validate(); err != nil {
@@ -143,7 +143,7 @@ func (b *builder) cmd(ctx context.Context, args ...string) (int, error) {
 }
 
 func (b *builder) secretsDir(i int) string {
-	return filepath.Join(b.dir, "secrets-"+strconv.Itoa(i+1))
+	return filepath.Join(buildSecretsDir, b.req.Job+"-"+strconv.Itoa(i+1))
 }
 
 func (b *builder) dropSecrets(i int) {
@@ -152,9 +152,8 @@ func (b *builder) dropSecrets(i int) {
 }
 
 // stepSecrets writes the secrets step i names as files only the build
-// user can read, in a folder of the build's own that the step mounts
-// read-only; "" when the step names none. The folder goes when the step
-// ends. Values are never on a command line or in root's environment.
+// user can read, in a folder in memory that the step mounts read-only; ""
+// when the step names none. The folder goes when the step ends. Values are never on a command line or in root's environment.
 func (b *builder) stepSecrets(i int) (string, error) {
 	names := b.req.Pipeline.Steps[i].Secrets
 	if len(names) == 0 {
@@ -162,7 +161,7 @@ func (b *builder) stepSecrets(i int) (string, error) {
 	}
 	dir := b.secretsDir(i)
 	b.dropSecrets(i)
-	if err := os.Mkdir(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	for _, n := range names {
@@ -180,9 +179,9 @@ func (b *builder) stepSecrets(i int) (string, error) {
 }
 
 // takeSecrets reads the build's secrets and removes their file, so they
-// are on disk only until the build starts.
-func takeSecrets(dir string) (map[string]string, error) {
-	p := filepath.Join(dir, "secrets.json")
+// are there only until the build starts.
+func takeSecrets(job string) (map[string]string, error) {
+	p := secretsFile(job)
 	raw, err := os.ReadFile(p)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil

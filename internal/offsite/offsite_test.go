@@ -1,6 +1,7 @@
 package offsite
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"cirrusux/internal/execx"
+	"cirrusux/internal/seal"
 )
 
 func sftpSettings() Settings {
@@ -67,6 +69,8 @@ func TestParseRequestNeverQuotesTheSecret(t *testing.T) {
 }
 
 // fake stands in for rclone and the ssh tools: the other place is a folder.
+func testBox() (*seal.Box, error) { return seal.New(bytes.Repeat([]byte{5}, seal.KeySize)) }
+
 type fake struct {
 	t      *testing.T
 	there  string
@@ -85,8 +89,8 @@ func (f *fake) run(_ context.Context, env []string, name string, args ...string)
 		if args[0] == "-l" {
 			return []byte("256 SHA256:abc nas.example.net (ED25519)\n"), nil
 		}
-		p := args[len(args)-1]
-		return nil, errors.Join(os.WriteFile(p, []byte("private"), 0o600), os.WriteFile(p+".pub", []byte("ssh-ed25519 AAAA cirrusux-backup-copy\n"), 0o600))
+		f.t.Errorf("unexpected: %s", line)
+		return nil, nil
 	case "ssh-keyscan":
 		return []byte("# hi\nnas.example.net ssh-rsa BBBB\nnas.example.net ssh-ed25519 AAAA\n"), nil
 	}
@@ -144,7 +148,7 @@ func day(n string) string { return "homeserver-system-2026-12-" + n + "_033000.t
 
 func setUp(t *testing.T, s Settings) (Store, *fake, string) {
 	f := &fake{t: t, there: t.TempDir()}
-	st := Store{Dir: filepath.Join(t.TempDir(), "copy"), Run: f.run, Now: time.Now}
+	st := Store{Dir: filepath.Join(t.TempDir(), "copy"), Run: f.run, Now: time.Now, Box: testBox}
 	q := Request{Settings: s}
 	if s.Kind == S3 {
 		q.Secret = "hush-hush"
@@ -203,7 +207,7 @@ func TestCopyThatFailsDeletesNothing(t *testing.T) {
 func TestSetAndOff(t *testing.T) {
 	st, _, dir := setUp(t, sftpSettings())
 	got := st.Status(context.Background())
-	if got.PublicKey != "ssh-ed25519 AAAA cirrusux-backup-copy" || got.HostKey != "SHA256:abc" || got.Where != "backups/home on nas.example.net" {
+	if !strings.HasSuffix(got.PublicKey, " cirrusux-backup-copy") || got.HostKey != "SHA256:abc" || got.Where != "backups/home on nas.example.net" {
 		t.Errorf("status %+v", got)
 	}
 	if b, _ := os.ReadFile(st.file(hostsFile)); string(b) != "nas.example.net ssh-ed25519 AAAA\nnas.example.net ssh-rsa BBBB\n" {
@@ -254,12 +258,13 @@ func TestCopyWithRclone(t *testing.T) {
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	there, keys := t.TempDir(), filepath.Join(t.TempDir(), "keys")
-	st := Store{Dir: filepath.Join(t.TempDir(), "copy"), Now: time.Now, Run: RunTool}
+	st := Store{Dir: filepath.Join(t.TempDir(), "copy"), Now: time.Now, Run: RunTool, Box: testBox}
 	// The key is made before the server starts, as the owner would add it.
 	os.MkdirAll(st.Dir, 0o700)
 	if out, err := execx.Run(context.Background(), execx.Options{Combined: true}, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", st.file(keyFile)); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
+	// As 0.16.0 left it: a file in the open, locked the first time it is read.
 	pub, _ := os.ReadFile(st.file(keyFile + ".pub"))
 	os.WriteFile(keys, pub, 0o600)
 	cmd := exec.Command("rclone", "serve", "sftp", there, "--addr", "127.0.0.1:"+strconv.Itoa(port), "--authorized-keys", keys)
@@ -290,6 +295,9 @@ func TestCopyWithRclone(t *testing.T) {
 	if got := names(t, filepath.Join(there, "home/backups")); !slices.Equal(got, []string{day("21")}) {
 		t.Errorf("there: %v", got)
 	}
+	if raw, _ := os.ReadFile(st.file(keyFile)); !seal.Sealed(string(raw)) {
+		t.Error("the key is still in the open")
+	}
 	if got := st.Status(context.Background()); !strings.HasPrefix(got.HostKey, "SHA256:") {
 		t.Errorf("host key %q", got.HostKey)
 	}
@@ -297,5 +305,36 @@ func TestCopyWithRclone(t *testing.T) {
 	os.WriteFile(st.file(hostsFile), []byte("[127.0.0.1]:"+strconv.Itoa(port)+" "+strings.Join(strings.Fields(string(pub))[:2], " ")+"\n"), 0o600)
 	if err := st.Copy(context.Background(), dir, "homeserver-system-", func(string) {}); err == nil {
 		t.Error("a changed host key was accepted")
+	}
+}
+
+// The key it makes, and a bucket's secret, are never files in the open; an
+// older release can still have them back.
+func TestSecretsAreLocked(t *testing.T) {
+	st, _, _ := setUp(t, Settings{Kind: SFTP, Host: "nas.example.net", Port: 22, User: "copy", Folder: "b"})
+	raw, _ := os.ReadFile(st.file(keyFile))
+	pub, _ := os.ReadFile(st.file(keyFile + ".pub"))
+	if !seal.Sealed(string(raw)) || !strings.HasPrefix(string(pub), "ssh-ed25519 ") || !strings.HasSuffix(string(pub), " cirrusux-backup-copy\n") {
+		t.Errorf("the key: %.30q %q", raw, pub)
+	}
+	env, err := st.environment(*st.Settings())
+	if err != nil || !strings.Contains(strings.Join(env, " "), `KEY_PEM=-----BEGIN OPENSSH PRIVATE KEY-----\n`) {
+		t.Errorf("rclone gets %v", err)
+	}
+	st, _, _ = setUp(t, Settings{Kind: S3, Endpoint: "https://s3.example.com", Bucket: "home-backups", AccessKey: "AK0001"})
+	if raw, _ := os.ReadFile(st.file(secretFile)); !seal.Sealed(string(raw)) {
+		t.Errorf("the secret: %q", raw)
+	}
+	if err := st.Unlock(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(st.file(secretFile)); string(raw) != "hush-hush" {
+		t.Errorf("opened: %q", raw)
+	}
+	if err := st.Lock(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(st.file(secretFile)); !seal.Sealed(string(raw)) {
+		t.Errorf("locked again: %q", raw)
 	}
 }

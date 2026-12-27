@@ -71,6 +71,9 @@ func TestSecretsStayTheSame(t *testing.T) {
 	if len(first) != 40 {
 		t.Fatalf("secret: %q", first)
 	}
+	if raw, _ := os.ReadFile(e.secretsFile("music-box")); strings.Contains(string(raw), first) {
+		t.Fatal("the secret is stored in the open")
+	}
 	if fi, err := os.Stat(e.secretsFile("music-box")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("secrets file: %v %v", fi, err)
 	}

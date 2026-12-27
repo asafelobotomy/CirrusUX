@@ -58,7 +58,7 @@ func TestCommands(t *testing.T) {
 		seen[c] = true
 	}
 	// Run by systemd, never through sudo: they must not be in the sudo list.
-	for _, c := range []string{CmdAppRun, CmdOSRun, CmdStorageRun} {
+	for _, c := range []string{CmdAppRun, CmdOSRun, CmdStorageRun, CmdKeys, CmdAppEnv} {
 		if seen[c] {
 			t.Errorf("%q is started by systemd and must not be in Commands", c)
 		}

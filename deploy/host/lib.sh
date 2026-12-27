@@ -204,6 +204,15 @@ restart_unit() {
 	systemctl restart "$1"
 }
 
+# stop_unit UNIT: until it is started again, or the machine is.
+stop_unit() {
+	if is_runit; then
+		sv down "$ROOT$SV_LINKS/$(sv_name "$1")"
+		return
+	fi
+	systemctl stop "$1"
+}
+
 # release_dir: the folder holding CirrusUX's bin/ and deploy/
 # (CIRRUS_RELEASE, or this checkout).
 release_dir() { echo "${CIRRUS_RELEASE:-$(cd "$HERE/../.." && pwd)}"; }

@@ -78,7 +78,7 @@ var sampleArgs = map[string][]string{
 }
 
 // internalCommands are started by systemd, never through sudo.
-var internalCommands = []string{helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun}
+var internalCommands = []string{helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun, helperapi.CmdKeys, helperapi.CmdAppEnv}
 
 // agentLines is every command line the agent builds for the helper.
 func agentLines() [][]string {

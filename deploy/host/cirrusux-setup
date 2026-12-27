@@ -18,6 +18,7 @@
 #   cirrusux-setup settings KEY=VALUE...   change a few settings and apply them (what the panel runs)
 #   cirrusux-setup upgrade [VERSION] [-y]   download a release, check it, apply it
 #   cirrusux-setup rollback [-y]       go back to the release before
+#   cirrusux-setup restore-keys FOLDER   put back the keys from an unpacked backup
 #
 # Without MODULE it runs the modules in HOST_MODULES. Changes are logged to
 # /var/lib/cirrusux/setup.log; replaced files keep a .bak-YYYYMMDD-HHMM copy
@@ -27,6 +28,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 # shellcheck source=lib.sh
 . "$HERE/lib.sh"
+# shellcheck source=keys.sh
+. "$HERE/keys.sh"
 
 # Root runs this folder's code, now and later (the firewall's rollback, the
 # link in /usr/local/sbin): anyone who can change it could act as root.
@@ -59,7 +62,7 @@ list)
 	;;
 check | apply) MODE=$cmd ;;
 firewall-confirm | firewall-rollback | ssh-confirm | ssh-rollback | ftps-passwd | panel-passwd) ;;
-init | tailscale | pair | join | upgrade | rollback | settings | panel-setup) ;;
+init | tailscale | pair | join | upgrade | rollback | settings | panel-setup | restore-keys) ;;
 -h | --help | help | "")
 	usage
 	exit 0
@@ -109,6 +112,12 @@ settings | panel-setup)
 	# shellcheck source=settings.sh
 	. "$HERE/settings.sh"
 	"setup_${cmd//-/_}" "$@"
+	exit 0
+	;;
+restore-keys)
+	MODULE=$cmd
+	MODE=apply
+	keys_restore "$@"
 	exit 0
 	;;
 upgrade | rollback)

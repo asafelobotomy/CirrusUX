@@ -10,6 +10,7 @@ ln -s /usr/share/zoneinfo $T/root/usr/share/zoneinfo
 ln -s /usr/share/zoneinfo/UTC $T/root/etc/localtime
 ln -s "$H/.." $T/rel/deploy
 echo "binary gateway v1" > $T/rel/bin/cirrusux-gateway
+echo "binary helper v1" > $T/rel/bin/cirrusux-helper # every release has it
 for c in systemctl timedatectl; do
 	printf '#!/bin/sh\necho "%s $*" >> "$STUBDIR/forbidden"\nexit 1\n' $c > $T/stub/$c
 done
