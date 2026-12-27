@@ -97,7 +97,6 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 			err = errors.New(low)
 		}
 	}
-	defer masked.Flush()
 	switch {
 	case stopped.Err() != nil:
 		b.logf("\nCancelled.\n")
@@ -112,7 +111,9 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 	default:
 		finishStatus(&b.st, build.Passed, "")
 	}
-	b.save()
+	masked.Flush()
+	b.cleanup() // first: on a full disk it makes the room the result needs
+	saveResult(b.dir, b.st)
 	return helperapi.Result{Output: []string{"build " + job + ": " + b.st.State}}, nil
 }
 
@@ -274,7 +275,12 @@ func (b *builder) prepare(ctx context.Context) error {
 	if err := os.Mkdir(b.closed(), 0o700); err != nil {
 		return err
 	}
-	if err := os.Mkdir(ws, 0o700); err != nil {
+	// Open to a step's other accounts, such as the one a root step makes to
+	// run makepkg. On this machine the folder around it stays closed.
+	if err := os.Mkdir(ws, 0o755); err != nil {
+		return err
+	}
+	if err := os.Chmod(ws, 0o755); err != nil { // whatever the umask
 		return err
 	}
 	f, err := os.Open(filepath.Join(b.dir, "source.tar.gz"))

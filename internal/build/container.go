@@ -95,7 +95,7 @@ func RunArgs(r Request, i int, workspace, cache, secrets string, lim Limits) []s
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		args = append(args, "--env", k+"="+env[k])
 	}
-	return append(args, "--entrypoint", "/bin/sh", s.Image, "-c", Script(s.Commands, s.Secrets...))
+	return append(args, "--entrypoint", "/bin/sh", s.Image, "-c", stepScript(s))
 }
 
 // rootCaps are what a step that runs as root (root: true) may do: own and
@@ -117,7 +117,7 @@ func userArgs(s Step, modules string) []string {
 		// A container runtime inside needs storage that isn't the image's
 		// own layered files; modprobe needs the host's modules, and the
 		// host's /dev shows the devices a module makes once it is loaded.
-		args := []string{"--privileged", "--user", "0:0", "--volume", "/dev:/dev",
+		args := []string{"--privileged", "--cgroupns", "private", "--user", "0:0", "--volume", "/dev:/dev",
 			"--volume", "/var/lib/docker", "--volume", "/var/lib/containers"}
 		if modules != "" {
 			args = append(args, "--mount", "type=bind,src="+modules+",dst=/lib/modules,readonly")
@@ -132,6 +132,28 @@ func userArgs(s Step, modules string) []string {
 	}
 	return []string{"--cap-drop", "ALL", "--security-opt", "no-new-privileges",
 		"--user", fmt.Sprintf("%d:%d", UID, UID), "--read-only"}
+}
+
+// memoryNote says when a step that failed had a program killed for memory:
+// the program that started it often says only "Killed".
+const memoryNote = `trap 'cirrus_code=$?; if [ "$cirrus_code" != 0 ] && [ -r /sys/fs/cgroup/memory.events ]; then while read -r k n; do if [ "$k" = oom_kill ] && [ "$n" != 0 ]; then echo "A program in this step was stopped because the step used all its memory (BUILD_MEMORY_MB)."; fi; done < /sys/fs/cgroup/memory.events; fi' EXIT
+`
+
+// ownCgroup moves a privileged step's shell out of the top of its cgroups
+// (v2), which must hold no process before a container inside, such as one
+// with systemd, can have groups of its own. Docker's own image does the same.
+const ownCgroup = `if [ -f /sys/fs/cgroup/cgroup.controllers ] && mkdir -p /sys/fs/cgroup/cirrus-step 2>/dev/null; then
+{ echo $$ > /sys/fs/cgroup/cirrus-step/cgroup.procs; } 2>/dev/null || :
+for c in $(cat /sys/fs/cgroup/cgroup.controllers); do { echo "+$c" > /sys/fs/cgroup/cgroup.subtree_control; } 2>/dev/null || :; done
+fi
+`
+
+func stepScript(s Step) string {
+	pre := memoryNote
+	if s.Privileged {
+		pre += ownCgroup
+	}
+	return pre + Script(s.Commands, s.Secrets...)
 }
 
 // Script runs commands in order and stops at the first that fails, showing

@@ -81,6 +81,15 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **Builds that switch user.** A root step can now run `makepkg` or tests as
+  another account. `/workspace` was closed to every account but its own.
+- **systemd in a privileged step.** A container with systemd can start inside
+  one, as docs/BUILDS.md shows.
+- **Builds that run out of memory** say so. A step gets up to 4 GB when
+  `BUILD_MEMORY_MB` isn't set: half the server's memory, and at least 2 GB.
+- **Builds that stay "running".** A result is saved on a full disk too, and
+  Cancel ends a build whose job is gone.
+- **Capital letters in `BUILD_PRIVILEGED`** no longer turn builds off.
 - **The dependency check reads npm's packages.** Any real `package-lock.json`
   was taken as empty, so the check said nothing was known against it. Run it
   again on repositories with npm packages.

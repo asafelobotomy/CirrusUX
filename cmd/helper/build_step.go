@@ -112,6 +112,8 @@ func (b *builder) runStep(ctx context.Context, i int, s build.Step) *stepError {
 	switch {
 	case err != nil:
 		return failedStep("Step %s: %v", s.Name, err)
+	case code == 137:
+		return &stepError{code, fmt.Sprintf("Step %s was killed, most likely for using more than its %d MB of memory (BUILD_MEMORY_MB)", s.Name, b.c.Build.limits().MemoryMB)}
 	case code != 0:
 		if len(s.Services) > 0 {
 			b.serviceLogs(i, s, len(s.Services))

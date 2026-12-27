@@ -27,7 +27,7 @@ nftables (`nft`) for the firewall rules below. In the server's
 ```sh
 BUILDS=yes
 # Optional, with their defaults:
-#BUILD_MEMORY_MB=2048     # each step's memory, swap included
+#BUILD_MEMORY_MB=4096     # each step's memory, swap included; unset, half the server's, from 2048 to 4096
 #BUILD_CPUS=2             # each step's CPUs
 #BUILD_MAX_MINUTES=60     # the longest timeout a pipeline may ask for
 #BUILD_MAX_PARALLEL=2     # builds running at once; the rest wait their turn
@@ -877,6 +877,9 @@ signalling each other: `kill` fails with `Permission denied`, so run a
 server a test needs as a [service](#databases-and-other-services). Podman
 also wants some images' full names on a step, such as
 `docker.io/library/postgres:18`.
+
+A step that fails after a program was stopped for using too much memory
+says so in its log. Raise `BUILD_MEMORY_MB` if that happens.
 
 So a step can download packages and run tests. Installing system packages
 takes a [root step](#steps-that-install-packages), and building container
