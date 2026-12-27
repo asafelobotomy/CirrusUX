@@ -27,14 +27,20 @@ func (st Store) environment(s Settings) ([]string, error) {
 	set := map[string]string{}
 	switch s.Kind {
 	case SFTP:
+		key, err := st.readSecret(keyFile)
+		if err != nil {
+			return nil, fmt.Errorf("the copy's SSH key can't be used: %w", err)
+		}
+		// rclone wants it on one line, each line's end written as \n.
+		pem := strings.ReplaceAll(strings.TrimSpace(string(key)), "\n", `\n`)
 		set = map[string]string{"TYPE": "sftp", "HOST": s.Host, "PORT": strconv.Itoa(s.Port), "USER": s.User,
-			"KEY_FILE": st.file(keyFile), "KNOWN_HOSTS_FILE": st.file(hostsFile),
+			"KEY_PEM": pem, "KNOWN_HOSTS_FILE": st.file(hostsFile),
 			// No commands are run there: the account may be SFTP only.
 			"DISABLE_HASHCHECK": "true", "SHELL_TYPE": "none"}
 	case S3:
-		secret, err := os.ReadFile(st.file(secretFile))
+		secret, err := st.readSecret(secretFile)
 		if err != nil {
-			return nil, errors.New("the secret access key is missing: fill in the copy's settings again")
+			return nil, fmt.Errorf("the secret access key can't be used (fill in the copy's settings again): %w", err)
 		}
 		set = map[string]string{"TYPE": "s3", "PROVIDER": "Other", "ENV_AUTH": "false", "ENDPOINT": s.Endpoint, "REGION": s.Region,
 			"ACCESS_KEY_ID": s.AccessKey, "SECRET_ACCESS_KEY": string(secret), "NO_CHECK_BUCKET": "true"}

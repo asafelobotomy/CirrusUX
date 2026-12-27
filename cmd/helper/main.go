@@ -107,6 +107,10 @@ func main() {
 		return
 	}
 	c, err := loadAll(configPath, confDir)
+	if os.Args[1] == helperapi.CmdKeys {
+		keysCommand(c, err, os.Args[2:])
+		return
+	}
 	if err != nil {
 		fail("%v", err)
 	}
@@ -183,6 +187,9 @@ func main() {
 	case helperapi.CmdAppRun:
 		need(helperapi.ModApps)
 		out, err = appRun(c, os.Args[2])
+	case helperapi.CmdAppEnv:
+		need(helperapi.ModApps)
+		out, err = appEnvFile(c, os.Args[2])
 	case helperapi.CmdAppMedia:
 		need(helperapi.ModApps)
 		out, err = appMedia(c, os.Args[2])

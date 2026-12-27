@@ -47,6 +47,8 @@ func fakeBuild(t *testing.T, exit func(args []string) int) (dir string, calls *[
 	t.Helper()
 	buildsDir = t.TempDir()
 	t.Cleanup(func() { buildsDir = "/var/lib/cirrusux/builds" })
+	buildSecretsDir = t.TempDir()
+	t.Cleanup(func() { buildSecretsDir = "/run/cirrusux-builds" })
 	oldLocks := buildLocksDir
 	buildLocksDir = t.TempDir()
 	t.Cleanup(func() { buildLocksDir = oldLocks })
@@ -227,7 +229,7 @@ func secretBuild(t *testing.T, exit func([]string) int) (dir string, calls *[]st
 	if err := fsutil.WriteJSON(filepath.Join(dir, "request.json"), req, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := fsutil.WriteJSON(filepath.Join(dir, "secrets.json"), map[string]string{"DEPLOY_TOKEN": "tok-abcdef123456"}, 0o600); err != nil {
+	if err := fsutil.WriteJSON(secretsFile(testJob), map[string]string{"DEPLOY_TOKEN": "tok-abcdef123456"}, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return dir, calls
@@ -244,7 +246,7 @@ func TestBuildSecretsAreForTheirStepOnly(t *testing.T) {
 	// secret as a real one would, from the folder mounted for it, and
 	// echoes it.
 	old := buildCmd
-	secrets := filepath.Join(dir, "secrets-2")
+	secrets := filepath.Join(buildSecretsDir, testJob+"-2")
 	var modes []string
 	buildCmd = func(ctx context.Context, out io.Writer, name string, args ...string) (int, error) {
 		if slices.Contains(args, "type=bind,src="+secrets+",dst=/run/cirrus-secrets,readonly") {
@@ -276,8 +278,8 @@ func TestBuildSecretsAreForTheirStepOnly(t *testing.T) {
 	if !slices.Equal(modes, []string{"-r-x------ -r--------"}) {
 		t.Errorf("the secrets folder and file modes: %v", modes)
 	}
-	if left, _ := filepath.Glob(filepath.Join(dir, "secrets-*")); len(left) != 0 {
-		t.Errorf("secrets left on disk after the build: %v", left)
+	if left, _ := filepath.Glob(filepath.Join(buildSecretsDir, "*")); len(left) != 0 {
+		t.Errorf("secrets left after the build: %v", left)
 	}
 	if !slices.Equal(env, os.Environ()) {
 		t.Error("the build changed the helper's own environment")
@@ -286,8 +288,8 @@ func TestBuildSecretsAreForTheirStepOnly(t *testing.T) {
 	if strings.Contains(string(log), "tok-abcdef123456") || !strings.Contains(string(log), "deploying with ***") {
 		t.Errorf("log:\n%s", log)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "secrets.json")); !os.IsNotExist(err) {
-		t.Error("secrets.json is still there")
+	if _, err := os.Stat(secretsFile(testJob)); !os.IsNotExist(err) {
+		t.Error("the secrets file is still there")
 	}
 	if raw, _ := os.ReadFile(filepath.Join(dir, "request.json")); strings.Contains(string(raw), "tok-abcdef123456") {
 		t.Error("the stored request has the secret")
@@ -333,8 +335,8 @@ func TestPruneCaches(t *testing.T) {
 }
 
 func TestBuildRefusesSecretsThatDontMatch(t *testing.T) {
-	dir, calls := secretBuild(t, func([]string) int { return 0 })
-	os.WriteFile(filepath.Join(dir, "secrets.json"), []byte(`{"OTHER":"abcdefghij"}`), 0o600)
+	_, calls := secretBuild(t, func([]string) int { return 0 })
+	os.WriteFile(secretsFile(testJob), []byte(`{"OTHER":"abcdefghij"}`), 0o600)
 	if _, err := buildRun(testConf, testJob); err == nil {
 		t.Fatal("ran with the wrong secrets")
 	}

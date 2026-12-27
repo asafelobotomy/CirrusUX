@@ -20,6 +20,7 @@ import (
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/seal"
 	"cirrusux/internal/store"
 )
 
@@ -101,8 +102,10 @@ type Env struct {
 	ArchiveDir string         // removed apps' folders go here
 	RecordsDir string         // installed apps
 	SecretsDir string         // apps' generated secrets (root only)
-	StatusDir  string         // job status files (readable by the agent)
-	Catalogue  []catalogue.App
+	// Box opens root's box, which locks those secrets.
+	Box       func() (*seal.Box, error)
+	StatusDir string // job status files (readable by the agent)
+	Catalogue []catalogue.App
 	// Sources are the CirrusStore sources root trusts, for signed apps.
 	Sources []store.Source
 	// OwnApps: root allows apps the owner described themselves (APPS_OWN).

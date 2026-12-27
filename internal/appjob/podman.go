@@ -79,6 +79,9 @@ func (p Podman) Up(ctx context.Context, plan catalogue.Plan, appDir string) erro
 		_ = os.Remove(filepath.Join(appDir, filepath.Base(f)))
 	}
 	for _, u := range units {
+		if box, ok := strings.CutSuffix(strings.TrimPrefix(u.Name, "cirrusux-"), ".container"); ok {
+			u.Text = lockUnit(box, u.Text, plan.SecretValues)
+		}
 		if err := writePlan(filepath.Join(p.UnitDir, u.Name), u.Text, planMode(plan)); err != nil {
 			return err
 		}

@@ -19,7 +19,7 @@ Backups on the server's own disks don't survive a fire, a theft or a dying disk.
 
 **Copies to keep** is how many of the newest stay there; older ones are deleted there once the new one has arrived whole. 0 keeps all. Only this server's own encrypted backups are ever sent or deleted; anything else in the folder is left alone. A server that is taken over could delete the copies too, so use a bucket with versioning or object lock if you want to be safe from that.
 
-What was made before is sent as well, up to the number to keep. A copy that fails is retried after the next backup, and you get a [notice](NOTICES.md). The settings and keys are in `/var/lib/cirrusux/backup-copy`, for root only. The copy runs as `cirrusux-backup-copy.service`, with [rclone](https://rclone.org), and keeps a sleeping server awake until it's done.
+What was made before is sent as well, up to the number to keep. A copy that fails is retried after the next backup, and you get a [notice](NOTICES.md). The settings and keys are in `/var/lib/cirrusux/backup-copy`, for root only, the keys encrypted ([SECRETS.md](SECRETS.md)). The copy runs as `cirrusux-backup-copy.service`, with [rclone](https://rclone.org), and keeps a sleeping server awake until it's done.
 
 ## Checking and restoring
 
@@ -38,4 +38,6 @@ On any machine with your key, `age`, `zstd` and `tar`:
 age -d -i identity.txt FILE.tar.zst.age | tar --zstd -xf - -C /restore/here
 ```
 
-To get a lost server back, install the system and CirrusUX again ([INSTALL.md](INSTALL.md)), fetch the newest archive from the second place, unpack it into an empty folder, and copy back what you need: `/etc/cirrusux`, `/var/lib/cirrusux`, `/var/lib/cirrusux-gateway` and `/srv/cirrusux` with their owners (`cp -a`).
+To get a lost server back, install the system and CirrusUX again ([INSTALL.md](INSTALL.md)), fetch the newest archive from the second place, unpack it into an empty folder, and copy back what you need: `/etc/cirrusux`, `/var/lib/cirrusux`, `/var/lib/cirrusux-gateway` and `/srv/cirrusux` with their owners (`cp -a`). Then put back the keys that open the stored secrets, with `sudo cirrusux-setup restore-keys /restore/here` ([SECRETS.md](SECRETS.md#backups-and-a-new-server)).
+
+Those keys are in the archive as they are, so whoever has your private key and an archive can open every secret in it. Delete the unpacked folder when you're done.

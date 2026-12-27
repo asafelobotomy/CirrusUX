@@ -2,11 +2,14 @@ package gateway
 
 import (
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"cirrusux/internal/seal"
 	"cirrusux/internal/sshsig"
@@ -162,8 +165,66 @@ func TestTerminalKeyThroughAgent(t *testing.T) {
 	if again := s.keyOptions(); again[len(again)-1] != opts[len(opts)-1] {
 		t.Error("a second agent for the same key")
 	}
+	sshWithKey(t, line, opts)
 	s.Close()
 	if _, err := os.Stat(sock); err == nil {
 		t.Error("the agent's socket is still there")
+	}
+}
+
+// Secrets of what is switched off are locked too.
+func TestSecretsLockedWithGitOff(t *testing.T) {
+	dir := t.TempDir()
+	oldSecrets(t, dir)
+	cfg := testConfig()
+	cfg.DataDir, cfg.Git, cfg.Box = dir, false, testBox()
+	store, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	NewServer(cfg, store, NewPower(PowerOptions{}), nil).Close()
+	for _, f := range []string{"build-secrets.json", "git-mirror.json", "git-webhooks.json"} {
+		if raw, _ := os.ReadFile(filepath.Join(dir, f)); strings.Contains(string(raw), "PLAIN") || !strings.Contains(string(raw), "sealed:1:") {
+			t.Errorf("%s: %s", f, raw)
+		}
+	}
+}
+
+// sshWithKey signs in to a real SSH server with the terminal's options.
+func sshWithKey(t *testing.T, public string, opts []string) {
+	t.Helper()
+	sshd, err := exec.LookPath("sshd")
+	if err != nil || os.Getuid() != 0 {
+		t.Log("no real sign-in: that needs sshd, and root to run it")
+		return
+	}
+	dir := t.TempDir()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, port, _ := net.SplitHostPort(l.Addr().String())
+	l.Close()
+	host := filepath.Join(dir, "host")
+	key, _ := sshsig.NewPrivateKey()
+	os.WriteFile(host, sshsig.MarshalPrivateKey(key, "host"), 0o600)
+	os.WriteFile(filepath.Join(dir, "keys"), []byte(public+"\n"), 0o600)
+	os.MkdirAll("/run/sshd", 0o755)
+	server := exec.CommandContext(t.Context(), sshd, "-D", "-e", "-f", "/dev/null", "-h", host, "-p", port, "-o", "ListenAddress=127.0.0.1",
+		"-o", "AuthorizedKeysFile="+filepath.Join(dir, "keys"), "-o", "StrictModes=no", "-o", "PermitRootLogin=yes", "-o", "PidFile=none")
+	if err := server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { server.Process.Kill(); server.Wait() }()
+	args := append(slices.Clone(opts), "-F", "/dev/null", "-p", port, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "root@127.0.0.1", "echo signed in")
+	var out []byte
+	for range 30 {
+		if out, err = exec.Command("ssh", args...).CombinedOutput(); err == nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil || !strings.Contains(string(out), "signed in") {
+		t.Errorf("ssh with the terminal's key: %v %s", err, out)
 	}
 }
