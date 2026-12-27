@@ -50,6 +50,9 @@ type App struct {
 	// instead of the image's default.
 	RunAsUser bool   `json:"runAsUser,omitempty"`
 	Check     *Check `json:"check,omitempty"`
+	// StopSeconds is how long its containers may take to stop before they
+	// are killed, if the runtime's 10 seconds are too few (stop.go).
+	StopSeconds int `json:"stopSeconds,omitempty"`
 	// Network is a private network the app shares with others that name the
 	// same one, e.g. "media": there they reach each other by id (network.go).
 	Network string `json:"network,omitempty"`
@@ -100,7 +103,7 @@ type Device struct {
 }
 
 // Env is one environment variable: a fixed Value, which may use {{tz}},
-// {{uid}}, {{gid}}, {{port:name}} and {{secret:name}} (secrets.go), or a choice from Choices.
+// {{uid}}, {{gid}}, {{port:name}}, {{url:name}} and {{secret:name}} (secrets.go), or a choice from Choices.
 type Env struct {
 	Name    string   `json:"name"`
 	Value   string   `json:"value,omitempty"`
@@ -268,6 +271,9 @@ func (a App) Validate() error {
 	if err := a.checkNetwork(); err != nil {
 		return bad("%v", err)
 	}
+	if err := a.checkStop(); err != nil {
+		return bad("%v", err)
+	}
 
 	for _, d := range a.Devices {
 		if !allowedDevice(d.Path) {
@@ -296,9 +302,12 @@ func (a App) Validate() error {
 			return bad("env %s: one line only", e.Name)
 		}
 		if p, ok := a.checkPlaceholders(e.Value); !ok {
-			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}}, {{port:name}} or {{secret:name}}", e.Name, p)
+			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}}, {{port:name}}, {{url:name}} (the main port) or {{secret:name}}", e.Name, p)
 		}
 		names[e.Name] = true
+	}
+	if err := a.checkAddress(); err != nil {
+		return bad("%v", err)
 	}
 	if !a.secretsNeedVersion() {
 		return bad("it uses a generated secret: set minVersion to %s or later", SecretsSince)

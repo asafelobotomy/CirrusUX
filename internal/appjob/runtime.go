@@ -105,7 +105,10 @@ func (d Docker) compose(ctx context.Context, id, file string, secrets map[string
 
 func (Docker) Name() string { return "docker" }
 
-func (d Docker) Pull(ctx context.Context, ref string, progress func(string)) error {
+func (d Docker) Pull(ctx context.Context, ref, auth string, progress func(string)) error {
+	if auth != "" {
+		return d.Exec(ctx, progress, "docker", "--config", auth, "pull", ref)
+	}
 	return d.Exec(ctx, progress, "docker", "pull", ref)
 }
 
@@ -158,8 +161,8 @@ func writePlan(path, content string, mode os.FileMode) error {
 }
 
 // CopyTree copies a folder, keeping owners, modes and times (cp -a).
-func CopyTree(src, dst string) error {
-	if out, err := exec.Command("cp", "-a", "--", src, dst).CombinedOutput(); err != nil {
+func CopyTree(ctx context.Context, src, dst string) error {
+	if out, err := exec.CommandContext(ctx, "cp", "-a", "--", src, dst).CombinedOutput(); err != nil {
 		return fmt.Errorf("cp: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil

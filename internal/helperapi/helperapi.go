@@ -11,9 +11,6 @@ package helperapi
 import (
 	"regexp"
 	"time"
-
-	"cirrusux/internal/catalogue"
-	"cirrusux/internal/store"
 )
 
 // Read-only subcommands (Phase 1).
@@ -30,6 +27,12 @@ const (
 	// CmdAppMedia <container> fails when an app's media folder has become a
 	// link out of the media folders; the agent asks before starting one.
 	CmdAppMedia = "app-media"
+	// CmdImageLook <job> asks a registry about a private image, with root's
+	// sign-in for it; the request (ImageLook) is in RequestsDir.
+	CmdImageLook = "image-look"
+	// CmdRegistry adds, lists and removes those sign-ins, for root at a
+	// terminal only; never sudo from the agent.
+	CmdRegistry = "registry"
 	// CmdMediaCheck <folder>... asks the same of these folders, with
 	// catalogue.MediaRefused for no. Apps' units run it before each start,
 	// never sudo.
@@ -164,7 +167,7 @@ var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 func ValidKeyArg(s string) bool { return len(s) >= 16 && len(s) <= 4000 && keyArgRe.MatchString(s) }
 
 var Commands = []string{
-	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth, CmdAppMedia,
+	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth, CmdAppMedia, CmdImageLook,
 	CmdStayAwake, CmdAllowSleep, CmdNudgeAwake, CmdBackupRun, CmdEgressReport, CmdAppJob,
 	CmdOSCheck, CmdOSUpgrade, CmdJournal, CmdStorageScan, CmdArchiveDelete,
 	CmdSelfUpgrade, CmdSelfRollback, CmdBuildJob, CmdBuildCancel,
@@ -255,48 +258,6 @@ type BuildLimits struct {
 	CacheMB     int  `json:"cacheMB"`
 	ArtifactsMB int  `json:"artifactsMB"`
 	Root        bool `json:"root"`
-}
-
-// AppsInfo is what an install will use on this server: the same facts the
-// helper's jobs resolve apps with, so the panel's preview matches.
-type AppsInfo struct {
-	Runtime    string         `json:"runtime"`
-	AppsDir    string         `json:"appsDir"`
-	MediaRoots []string       `json:"mediaRoots"`
-	Bind       string         `json:"bind,omitempty"`
-	TZ         string         `json:"tz"`
-	UID        int            `json:"uid"`
-	GID        int            `json:"gid"`
-	Groups     map[string]int `json:"groups"`
-	// Sources are the CirrusStore catalogues the helper trusts, with their
-	// keys: the gateway checks what it fetches against them, and the
-	// helper checks every install again.
-	Sources []store.Info `json:"sources"`
-	// OwnApps: root allows apps the owner described themselves.
-	OwnApps bool `json:"ownApps,omitempty"`
-	// Places are where apps' data and cache may go, AppsDir first.
-	Places []Place `json:"places,omitempty"`
-}
-
-// Place is a folder for apps' own files.
-type Place struct {
-	Path string `json:"path"`
-	Free uint64 `json:"free"` // bytes left on its disk
-	// BackedUp: the nightly backup takes it.
-	BackedUp bool `json:"backedUp,omitempty"`
-	// Problem is why it can't be used now.
-	Problem string `json:"problem,omitempty"`
-}
-
-// Host is what these facts say an install resolves an app with.
-func (i AppsInfo) Host() catalogue.Host {
-	h := catalogue.Host{AppsDir: i.AppsDir, TZ: i.TZ, UID: i.UID, GID: i.GID, Groups: i.Groups, MediaRoots: i.MediaRoots, BindAddress: i.Bind}
-	for _, p := range i.Places {
-		if p.Path != i.AppsDir {
-			h.Places = append(h.Places, p.Path)
-		}
-	}
-	return h
 }
 
 // BackupLast is the backup unit's recent journal.

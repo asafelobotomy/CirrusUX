@@ -54,7 +54,7 @@ var actionAbouts = map[string]actionAbout{
 	"app_restore":        {About: "Put an app's files back from a backup. The key is asked for in the panel only", Args: "app file"},
 	"av_run":             {About: "Start a virus scan. It can take an hour or more, and only reports"},
 	"app_install":        {About: "Install an app from CirrusStore. options is JSON", Args: "app [store] [options]", Undo: true},
-	"app_update":         {About: "Move an installed app to another version, as GET /api/updates gives it. Its data is backed up first", Args: "app tag digest [store]", Undo: true},
+	"app_update":         {About: "Move an installed app to another version, as GET /api/updates gives it. Its data is backed up first. For the previous version, data=before also puts back its data from before the update", Args: "app tag digest [store] [data]", Undo: true},
 	"app_own":            {About: "Run an image of your own, or change that app. definition is JSON (docs/APPS.md). Root must allow it on the server", Args: "app definition [options]", Undo: true},
 	"app_configure":      {About: "Change an installed app's settings and restart it. options is JSON, all of them", Args: "app options", Undo: true},
 	"app_remove":         {About: "Remove an app. Its folder is kept in the archive", Args: "app"},

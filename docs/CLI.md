@@ -120,12 +120,13 @@ cirrusux api /api/git/trash
 | `files folder PATH`, `files move PATH TO`, `files delete PATH` | Make a folder, move or rename, delete |
 | `files deleted`, `files restore ID` | What was deleted, and put it back |
 | `store`, `store show APP` | CirrusStore's apps, or one and its choices |
-| `store install APP [NAME=VALUE…] [--wait]`, `store remove APP [--wait]` | Install or remove an app. Folders you leave out are your defaults for new apps; `data=/mnt/big/cirrusux-apps` picks the disk for that folder of the app |
+| `store install APP [NAME=VALUE…] [--wait]`, `store remove APP [--wait]` | Install or remove an app. Folders you leave out are your defaults for new apps; `data=/mnt/big/cirrusux-apps` picks the disk for that folder of the app. `tailnet-https=8444` gives it an HTTPS address on your tailnet, `server-only=on` closes its port to the network |
 | `store change APP NAME=VALUE… [--wait]` | Change an installed app's choices. It restarts |
 | `store sources`, `store check` | Where the apps come from, and look there for new ones |
 | `updates`, `updates check` | The updates known, or look for new ones |
 | `updates install APP… [--wait]` | Update these apps. `all` is every app, `system` the operating system, `cirrusux` the server's CirrusUX and `gateway` a separate gateway's |
 | `updates back APP [--wait]` | Go back to the version before; also `cirrusux` and `gateway` |
+| `updates back APP --old-data` | The same, with the app's data from before the update. What was added since goes to the archive |
 | `network` | Addresses, DNS and Tailscale's settings |
 | `network dns SERVER… [--search DOMAINS]`, `network dns off` | Set the DNS servers, or use the system's own |
 | `network tailscale [dns=on\|off] [routes=on\|off]` | What the server takes from the tailnet |

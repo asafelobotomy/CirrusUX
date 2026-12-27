@@ -57,21 +57,11 @@ func (a *Agent) commandLoop(ctx context.Context) {
 		if cmd == nil {
 			continue // the gateway's poll window ended with no work
 		}
-		quiet := quietActions[cmd.Action]
-		level := slog.LevelInfo
-		if quiet {
-			level = slog.LevelDebug
+		if slow(*cmd) {
+			go a.handle(ctx, *cmd)
+			continue
 		}
-		slog.Log(ctx, level, "running action", "action", cmd.Action, "args", cmd.Args)
-		res := a.run(ctx, *cmd)
-		a.report(ctx, res)
-		if quiet {
-			continue // nothing on the server changed
-		}
-		select {
-		case a.pushNow <- struct{}{}:
-		default:
-		}
+		a.handle(ctx, *cmd)
 	}
 }
 
@@ -158,7 +148,7 @@ var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_r
 	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
 	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_copy", "files_part", "files_thumb", "files_sizes",
 	"setup_apply", "tailscale_signin", "av_run", "backup_copy_set", "backup_copy_off", "backup_copy_now", "backup_check", "app_restore", "passwords_set", "passwords_off", "passwords_now",
-	"passwords_signin", "passwords_progress", "passwords_choose", "passwords_cancel"}
+	"passwords_signin", "passwords_progress", "passwords_choose", "passwords_cancel", "image_look"}
 
 // Actions is every action this agent runs, sorted. It goes in each snapshot.
 func Actions() []string {
@@ -253,6 +243,9 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		return a.netAction(ctx, c, helper)
 	case "files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_copy", "files_part", "files_thumb", "files_sizes":
 		return a.fileAction(ctx, c, helper)
+	case "image_look":
+		q := helperapi.ImageLook{Image: c.Args["image"], Tag: c.Args["tag"], Newest: c.Args["newest"] == "true"}
+		return a.withRequest(ctx, c.ID, q, helperapi.CmdImageLook, helper)
 	case "build_run":
 		return a.startBuild(ctx, c.Args["run"], helper)
 	case "build_cancel":
@@ -299,7 +292,7 @@ var requestsDir = helperapi.RequestsDir
 func writeRequest(c command) error {
 	req := appjob.Request{Job: c.ID, Action: strings.TrimPrefix(c.Action, "app_"), App: c.Args["app"]}
 	if req.Action == "update" {
-		req.Tag, req.Digest = c.Args["tag"], c.Args["digest"]
+		req.Tag, req.Digest, req.WithData = c.Args["tag"], c.Args["digest"], c.Args["data"] == "before"
 	}
 	// The source and its signed definition go on as they came; the helper
 	// verifies the signature itself.
@@ -356,7 +349,7 @@ func (c *Collector) containerAction(ctx context.Context, name, verb string) ([]s
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, stopTime(name))
 	defer cancel()
 	req = req.WithContext(ctx)
 	resp, err := c.docker().Do(req)

@@ -62,6 +62,16 @@ EOF2
 	else
 		if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
 			ok "docker with compose"
+			# An app may take up to 600 seconds to stop (stopSeconds,
+			# docs/APPS.md). At shutdown Docker waits for it, but systemd
+			# would kill Docker after its own 90.
+			local before=$CHANGES
+			put_file /etc/systemd/system/docker.service.d/cirrusux-stop.conf 644 root:root <<'EOF2'
+# Written by cirrusux-setup (apps module): time for apps to stop at shutdown.
+[Service]
+TimeoutStopSec=660
+EOF2
+			[ "$CHANGES" -eq "$before" ] || change "reload systemd units" "—" systemctl daemon-reload
 		else
 			warn "APPS_RUNTIME=docker needs Docker with its compose plugin: see https://docs.docker.com/engine/install/debian/"
 		fi

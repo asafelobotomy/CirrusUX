@@ -97,6 +97,10 @@ code,.codes{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
 <h1>Passwords work at home only</h1>
 <p>Away from home, open the panel with Tailscale.</p>
 
+{{else if eq .Page "sharedname"}}
+<h1>Passwords don't work at this name</h1>
+<p>Your apps have HTTPS addresses under the same name, and your browser would send them your sign-in. Open the panel with Tailscale, or at the server's own address on your network.</p>
+
 {{else if eq .Page "nolink"}}
 <h1>This link doesn't work any more</h1>
 <p>It was used, or is older than 48 hours. Ask for a new one.</p>

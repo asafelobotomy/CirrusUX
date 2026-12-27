@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/store"
@@ -94,6 +95,10 @@ func MediaStays(roots []string, folder string) error {
 	return nil
 }
 
+// startTime is how long the runtime may take to start an app, or to stop
+// the one that runs and start it anew: longer than any stopSeconds.
+const startTime = 25 * time.Minute
+
 // up starts an app, once its media folders have been looked at again: time
 // has passed since the job checked them, and going back to the previous
 // version or settings starts folders the job never checked.
@@ -105,6 +110,8 @@ func (e *Env) up(ctx context.Context, p catalogue.Plan, appDir string) error {
 			}
 		}
 	}
+	ctx, cancel := context.WithTimeout(ctx, startTime)
+	defer cancel()
 	return e.Runtime.Up(ctx, p, appDir)
 }
 

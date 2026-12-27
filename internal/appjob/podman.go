@@ -31,7 +31,10 @@ func (p Podman) systemctl(ctx context.Context, args ...string) error {
 
 func (Podman) Name() string { return "podman" }
 
-func (p Podman) Pull(ctx context.Context, ref string, progress func(string)) error {
+func (p Podman) Pull(ctx context.Context, ref, auth string, progress func(string)) error {
+	if auth != "" {
+		return p.Exec(ctx, progress, "podman", "pull", "--authfile", filepath.Join(auth, "config.json"), ref)
+	}
 	return p.Exec(ctx, progress, "podman", "pull", ref)
 }
 

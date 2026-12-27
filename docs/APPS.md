@@ -94,6 +94,7 @@ are plain too, as the tables below say.
 | `notes` | no | Shown on the app's page before installing: the first steps after it starts |
 | `minMemoryMB` | no | Shown before installing; not enforced |
 | `minVersion` | no | The oldest CirrusUX that can install the app, as `X.Y.Z` (see below) |
+| `stopSeconds` | no | How long the app may take to stop, 1 to 600 seconds (see [Time to stop](#time-to-stop)) |
 
 ### Needing a newer CirrusUX
 
@@ -114,6 +115,25 @@ definition. The tool can only sign a definition for its own version or
 older: use a `cirrusstore` at least as new as the `minVersion` you set. The
 check on the signature, the source, the expiry and the serial is the same
 either way and always comes first.
+
+### Time to stop
+
+A container is asked to stop, and ended by force if it is still running
+after 10 seconds. An app that has to finish a write or close a database
+first can ask for more:
+
+```json
+"minVersion": "0.17.0",
+"stopSeconds": 60
+```
+
+- It counts for every container of the app, and whenever CirrusUX, the
+  server's shutdown or an update stops it. It is a limit, not a wait: an app
+  that stops sooner is done sooner.
+- `stopSeconds` needs `minVersion` 0.17.0 or later.
+- With Docker, a server set up before 0.17.0 needs
+  `sudo cirrusux-setup apply apps` once. Without it, a shutdown may cut a
+  long stop short.
 
 ## The image
 
@@ -153,6 +173,43 @@ At least one. Each:
 Ports are published on every address unless the server sets `APPS_BIND`.
 The firewall module keeps them closed to everything but the LAN and the
 tailnet, and the containers' own addresses with them.
+
+### An HTTPS address on the tailnet
+
+The owner can give an app an address such as
+`https://homeserver.example.ts.net:8444`, when installing it or later under
+**Settings**. Tailscale on the server (`tailscale serve`) holds the
+certificate and passes requests on to the app's main port. A definition
+needs nothing for it. An app that must know its own address gets it with
+`{{url:name}}`, with the name of its main port:
+
+```json
+"minVersion": "0.17.0",
+"env": [{ "name": "PUBLIC_URL", "value": "{{url:web}}" }]
+```
+
+- The value has no slash at the end, and is empty while the app has no
+  HTTPS address. The app restarts with the new value when that changes.
+- `{{url:name}}` needs `minVersion` 0.17.0 or later.
+- The app gets plain HTTP with the original `Host`, and `X-Forwarded-Proto`,
+  `X-Forwarded-For` and `X-Forwarded-Host`. WebSockets work.
+- The server needs Tailscale with MagicDNS and HTTPS certificates switched on
+  for the tailnet. Certificates put the server's full name in public
+  certificate logs.
+- Only the tailnet reaches it. CirrusUX never uses Tailscale Funnel, and
+  leaves alone any port that something else already serves.
+- All apps and the panel share the server's name, and browsers send cookies
+  to every port of a name. Apps can therefore see each other's HTTPS
+  cookies. The panel protects its own: while an app has such an address, a
+  password isn't accepted at that name. Signing in with Tailscale, or at the
+  server's address on your network, works as before.
+
+### Closing the port to the network
+
+With **Close its port to the network**, the main port is published on
+`127.0.0.1` only. With an HTTPS address, that is then the one way in. Without
+one, only the server itself and apps on the same private network reach the
+app. Its other ports stay as they are.
 
 ## Volumes
 
@@ -262,7 +319,7 @@ Each variable has either a fixed `value` or a list of `choices`, not both.
 | Field | What it is |
 |---|---|
 | `name` | A unique `UPPER_CASE` name |
-| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user), `{{secret:name}}` (below), and `{{port:name}}`: the port of that name as the owner picked it |
+| `value` | A fixed value, one line. May use `{{tz}}` (the server's time zone), `{{uid}}` and `{{gid}}` (the apps' own user), `{{secret:name}}` (below), and `{{port:name}}`: the port of that name as the owner picked it, and `{{url:name}}`: the app's HTTPS address (below) |
 | `choices` | The values the owner can pick from |
 | `default` | With `choices`: which one is picked first; must be one of them |
 | `label` | With `choices`: what the owner is asked |
@@ -420,6 +477,35 @@ you confirm.
 - Turned off again, the ones installed keep running, and can be updated to
   a newer version and removed, but not edited.
 
+## Private images
+
+An image that isn't public needs a sign-in to its registry. Add it on the
+server; the panel can't, and never sees the token:
+
+```sh
+sudo cirrusux-helper registry add ghcr.io/owner/app USER
+sudo cirrusux-helper registry list
+sudo cirrusux-helper registry remove ghcr.io/owner/app
+```
+
+It asks for the token without showing it, or reads one line that is piped
+in, tries it with the registry, and keeps it only if it works.
+
+- The sign-in is for that image and the ones under it, no others:
+  `ghcr.io/owner` covers everything of that owner's. The closest one is used.
+- Give it a token that can only read packages. On GitHub that is a classic
+  token with `read:packages` and nothing else.
+- It is encrypted on the disk ([SECRETS.md](SECRETS.md)). While an image
+  downloads it is in a file for root in `/run`, which is memory. It only goes
+  to the registry and the token service that registry named when you added it.
+- The server looks up a private image's versions itself, so checking for
+  updates needs it awake. Other images are looked up without it.
+- When a token expires, CirrusStore's **Private images** says that the
+  registry refused it. Add a new one the same way. Apps that run already keep
+  running.
+- It works with every registry that takes a name and a token or password:
+  GitHub, GitLab, Docker Hub, Quay, or one of your own over HTTPS.
+
 ## Adding an app
 
 1. Write `<id>.json`, with the newest stable tag and its digest.
@@ -492,6 +578,13 @@ apps refuse to start on data from two major versions back.
 An update stops the app, copies its settings and data aside, and starts
 the new version. It is refused beforehand if the disk has no room for the
 copy.
+
+**Back to** the version before keeps today's data. If the new version changed
+its data so the old one can't read it, use **Back with old data** instead: it
+puts back the copy from just before the update. What was added since goes to
+the archive, and undoing it brings that back. The copy holds the app's
+settings and data, not its cache or your media folders. The choice is there
+until the next update, or until you delete the copy from the archive.
 
 The index has its own serial, one up each time it's rebuilt.
 

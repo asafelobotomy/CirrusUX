@@ -47,8 +47,16 @@ type AppUpdate struct {
 
 var (
 	errBadPin     = errors.New("an update needs an exact tag (never latest) and a sha256 digest")
+	errNoOldData  = errors.New("the server has no copy of the app's data from before the update")
 	errNotOffered = errors.New("that version wasn't offered: check for updates first")
 )
+
+func updateLabel(a map[string]string) string {
+	if a["data"] != "" {
+		return "Started putting " + appName(a["app"]) + " back to " + a["tag"] + " with its data from then"
+	}
+	return "Started updating " + appName(a["app"]) + " to " + a["tag"]
+}
 
 // checkUpdates asks the registries about every installed app.
 func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request) {
@@ -95,16 +103,9 @@ func (s *Server) checkApp(ctx context.Context, a snapshot.App) AppUpdate {
 	if len(a.Services) > 0 {
 		return res // its containers move together, with a newer definition
 	}
-	tags, err := s.registry.Tags(ctx, image)
-	if err != nil {
+	var err error
+	if res.Latest, res.Digest, err = s.newerImage(ctx, image, a.Tag); err != nil {
 		res.Error = err.Error()
-		return res
-	}
-	if res.Latest = registry.Newest(a.Tag, tags); res.Latest == "" {
-		return res
-	}
-	if res.Digest, err = s.registry.Digest(ctx, image, res.Latest); err != nil {
-		res.Latest, res.Error = "", err.Error()
 	}
 	return res
 }
@@ -158,8 +159,14 @@ func (s *Server) checkUpdate(a map[string]string, snap *snapshot.Snapshot) error
 	}
 	for _, x := range snap.Apps {
 		if x.ID == a["app"] && x.PreviousTag == a["tag"] && x.PreviousDigest == a["digest"] {
+			if a["data"] != "" && x.PreviousData == nil {
+				return errNoOldData
+			}
 			return nil // rolling back
 		}
+	}
+	if a["data"] != "" {
+		return errors.New("only going back to the previous version takes the data from before the update")
 	}
 	if a["store"] == "" && a["options"] != "" {
 		return errors.New("an update takes options only with a newer definition")

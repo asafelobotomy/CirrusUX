@@ -6,9 +6,8 @@
   import { loadCatalogue, store } from '../state/store.svelte';
   import { live } from '../state/live.svelte';
   import { power } from '../state/power.svelte';
-  import { confirmWake } from '../state/actions';
-  import { toast } from '../state/ui.svelte';
-  import { has, mode } from '../api.svelte';
+  import { openApp, tileLink } from '../installed/open';
+  import { has } from '../api.svelte';
 
   let { config }: { config?: Record<string, string> } = $props();
   const tiles = $derived(tilesFor(live.containers, store.installed, store.catalogue));
@@ -26,19 +25,6 @@
     if (c.health === 'starting') return { tone: 'warn' as const, word: 'starting' };
     return { tone: 'ok' as const, word: 'up' };
   }
-
-  function open(e: MouseEvent, name: string) {
-    if (power.state === 'asleep') {
-      e.preventDefault();
-      if (mode.wake) return confirmWake();
-      return toast(`${mode.server} is asleep, and waking isn't set up`, 'warn');
-    }
-    // Demo mode has no server to open.
-    if (!mode.live) {
-      e.preventDefault();
-      toast(`Would open ${name} on ${mode.serverHost} (demo)`, 'info');
-    }
-  }
 </script>
 
 {#if !shown.length}
@@ -50,8 +36,8 @@
     {@const s = status(a)}
     <li>
       <a
-        href="{a.https ? 'https' : 'http'}://{mode.serverHost}:{a.port}/"
-        class="tile" style="--tile: {a.color}" onclick={(e) => open(e, a.name)} target="_blank" rel="noopener noreferrer"
+        {...tileLink(a)}
+        class="tile" style="--tile: {a.color}" onclick={(e) => openApp(e, a.name)}
         aria-label="{a.name}, {s.word}"
       >
         <span class="icon"><Icon size={22} /></span>

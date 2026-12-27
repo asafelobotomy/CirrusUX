@@ -10,6 +10,7 @@
   import Button from '../components/Button.svelte';
   import Badge from '../components/Badge.svelte';
   import Toggle from '../components/Toggle.svelte';
+  import AddressFields from './AddressFields.svelte';
   import JobList from './JobList.svelte';
   import * as Icons from '../icons';
   import { api, can, mode } from '../api.svelte';
@@ -17,6 +18,7 @@
   import { movable, ownFolders, placeLabel } from '../catalogue';
   import { defaults, loadDefaults } from '../state/appDefaults.svelte';
   import { fmtBytes } from '../format';
+  import { appUrl } from '../installed/open';
   import { findApp, isInstalled, runningJob, store } from '../state/store.svelte';
   import { agentCan, needsAgent, UPDATE_HINT } from '../state/live.svelte';
   import { power } from '../state/power.svelte';
@@ -99,7 +101,7 @@
     return '';
   });
 
-  const openUrl = $derived(rec ? `${rec.https ? 'https' : 'http'}://${mode.serverHost}:${rec.mainPort}/` : '');
+  const openUrl = $derived(rec ? appUrl({ https: !!rec.https, port: rec.mainPort, url: rec.url, local: rec.options?.local }) : '');
   const memory = $derived(!app?.minMemoryMB ? '' : app.minMemoryMB >= 1024 ? `${app.minMemoryMB / 1024} GB` : `${app.minMemoryMB} MB`);
   const media = $derived(app?.volumes.filter((v) => v.kind === 'media') ?? []);
   const places = $derived((defaults.now?.places.length ?? 0) > 1 && app ? movable(app) : []);
@@ -108,6 +110,9 @@
   const fixedDevices = $derived((app?.devices ?? []).filter((d) => !d.optional || ((installed && running ? running : options).devices?.[d.path] ?? false)));
   // An installed app's list shows what it runs with, not what is being typed.
   const shown = $derived(installed && running ? running : options);
+  const web = $derived(!!app && (app.ports.find((p) => p.main) ?? app.ports[0])?.protocol !== 'udp');
+  const https = $derived(!shown.tailnet ? '' : (installed && rec?.url) || `https://${store.host?.tailnet?.name ?? mode.serverHost}:${shown.tailnet}`);
+  const closed = (p: { main?: boolean }) => !!shown.local && (p.main || app?.ports.length === 1);
   // Without recorded choices, never the disk a new app would get.
   const own = $derived(app ? ownFolders(app, installed ? (running ?? {}) : options, appsDir) : []);
   const port = (p: { name: string; host: number }) => shown.ports?.[p.name] ?? p.host;
@@ -134,8 +139,9 @@
               <li><div class="c-item"><span>{installed ? 'Uses' : 'Gives it'} the {(v.label ?? v.name).toLowerCase()}, {v.writable ? 'to read and change' : 'read-only'}</span><span>{#if !installed || running}<code>{shown.media?.[v.name]}</code>.{' '}{/if}{v.writable ? 'It can add, change and delete files there.' : "It can't change or delete them."}</span></div></li>
             {/each}
             {#each app.ports as p}
-              <li><div class="c-item"><span>{installed ? 'Its port' : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && !running && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. Not open to the internet.</span></div></li>
+              <li><div class="c-item"><span>{installed ? 'Its port' : closed(p) ? `Opens a port only ${mode.server} can reach` : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && !running && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. {closed(p) ? 'Closed to your network.' : 'Not open to the internet.'}</span></div></li>
             {/each}
+            {#if https}<li><div class="c-item"><span>{installed ? 'Its HTTPS address' : 'Gets an HTTPS address'}</span><span><code>{https}</code>. Only devices on your tailnet can open it.</span></div></li>{/if}
             {#if app.network}<li><div class="c-item"><span>{installed ? 'Shares' : 'Joins'} a private network, {app.network}</span><span>Apps on it reach {app.name} at <code>{app.id}:{app.ports.find((p) => p.main)?.same ? port(app.ports.find((p) => p.main) ?? app.ports[0]) : (app.ports.find((p) => p.main) ?? app.ports[0]).container}</code>.</span></div></li>{/if}
             {#each fixedDevices as d}<li><div class="c-item"><span>{d.why}</span><span><code>{d.path}</code>{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}</span></div></li>{/each}
           </ol>
@@ -150,6 +156,7 @@
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
             {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}
+            {#if web}<AddressFields bind:options app={app.id} />{/if}
             {#if !mode.live}<p class="c-small faint">Sample data. The real panel shows the exact file here.</p>
             {:else if preview?.error}<p class="c-note c-bad" role="alert"><Icons.TriangleAlert />{preview.error}</p>
             {:else if preview?.file}
@@ -167,6 +174,7 @@
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
             {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}
+            {#if web}<AddressFields bind:options app={app.id} />{/if}
             <div><Button disabled={!!cantChange} title={cantChange} onclick={() => confirmConfigure(app, $state.snapshot(options))}>{#snippet icon()}<Icons.Settings />{/snippet}Change settings…</Button></div>
           </Card>
         {/if}
@@ -185,7 +193,7 @@
           <div class="who"><IconTile color={app.color} size={52}><Icon /></IconTile><div class="c-item"><strong>{app.name}</strong><span>{app.group}</span></div></div>
           {#if app.needsVersion}<Badge tone="warn">Needs CirrusUX {app.needsVersion}</Badge>{/if}
           {#if installed}
-            {#if openUrl}<a class="big" href={openUrl} target="_blank" rel="noopener noreferrer"><Icons.ArrowUpRight size={17} />Open</a>{/if}
+            {#if openUrl}<a class="big" href={openUrl} target="_blank" rel="noopener noreferrer"><Icons.ArrowUpRight size={17} />Open</a>{:else}<p class="c-small faint">Only {mode.server} itself can open it: its port is closed to the network.</p>{/if}
             {#if app.source === OWN && store.host?.ownApps}<Button onclick={() => go('apps', `new/${app.id}`)}>{#snippet icon()}<Icons.Pencil />{/snippet}Edit</Button>{/if}
             <Button variant="danger" disabled={!!job || (mode.live && !awake) || !agentCan('app_remove')} title={needsAgent('app_remove')} onclick={() => confirmRemove(app)}>{#snippet icon()}<Icons.Trash2 />{/snippet}Remove…</Button>
             <p class="c-small faint">Its folder is kept in the archive.</p>

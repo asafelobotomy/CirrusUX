@@ -277,7 +277,8 @@ machine, and through conntrack to containers' published ports), logins,
 busy units (backups, scans, app jobs) and stay-awake holds count as
 activity; outbound connections never do. Someone reaching an app through
 a proxy on the server itself (`tailscale serve`) shows as Podman's bridge
-gateway, and counts. The sleep module turns on per-connection byte counts
+gateway, and counts. With Docker it shows as the server itself, and counts
+for apps with an HTTPS address of their own (APPS.md). The sleep module turns on per-connection byte counts
 (`net.netfilter.nf_conntrack_acct=1`) for `SLEEP_IGNORE_CLIENTS_PLAY_MB`.
 It suspends after the quiet time,
 and timers with `WakeSystem=yes` wake it. `cirrusux-idle status` shows what

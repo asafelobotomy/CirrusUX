@@ -34,14 +34,19 @@ type Record struct {
 	Tag    string `json:"tag"`
 	Digest string `json:"digest,omitempty"`
 	// The version before the last update, for rolling back.
-	PreviousTag    string            `json:"previousTag,omitempty"`
-	PreviousDigest string            `json:"previousDigest,omitempty"`
-	Updated        time.Time         `json:"updated,omitempty"`
-	Runtime        string            `json:"runtime"`
-	MainPort       int               `json:"mainPort"`
-	HTTPS          bool              `json:"https,omitempty"`
-	Options        catalogue.Options `json:"options"`
-	Installed      time.Time         `json:"installed"`
+	PreviousTag    string `json:"previousTag,omitempty"`
+	PreviousDigest string `json:"previousDigest,omitempty"`
+	// PreviousCopy is the archive entry with its settings and data from
+	// just before that update; "" if there is none or it was deleted.
+	PreviousCopy string            `json:"previousCopy,omitempty"`
+	Updated      time.Time         `json:"updated,omitempty"`
+	Runtime      string            `json:"runtime"`
+	MainPort     int               `json:"mainPort"`
+	HTTPS        bool              `json:"https,omitempty"`
+	Options      catalogue.Options `json:"options"`
+	Installed    time.Time         `json:"installed"`
+	// URL is its HTTPS address on the tailnet, if it has one.
+	URL string `json:"url,omitempty"`
 	// Where the definition came from: Source "" is the built-in catalogue;
 	// otherwise Definition is the exact signed envelope installed, which
 	// updates, rollbacks and removal use from then on.

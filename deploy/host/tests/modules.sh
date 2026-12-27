@@ -234,6 +234,9 @@ grep -q "CONTAINER_RUNTIME=podman" $ROOT/etc/cirrusux/helper.d/apps.env && grep 
 [ -d $ROOT/srv/cirrusux/apps ] && [ -d $ROOT/var/lib/cirrusux/apps ] || fail "folders"
 grep -q "media folder /srv/media doesn't exist yet" $T/out || fail "no warning for a missing media folder"
 $H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 0 ] || { cat $T/out; fail "apps re-check"; }
+printf 'APPS_RUNTIME=docker\n' > $CONFIG
+$H/cirrusux-setup check apps > $T/out 2>&1 || true
+grep -q "docker.service.d/cirrusux-stop.conf" $T/out || { cat $T/out; fail "Docker gets no time to stop apps at shutdown"; }
 printf 'APPS_MEDIA_ROOTS="/srv/My Media"\n' > $CONFIG
 $H/cirrusux-setup check apps > /dev/null 2>&1 && fail "a path with a space accepted"
 # Values the helper would refuse must be refused here, or the panel loses every module.

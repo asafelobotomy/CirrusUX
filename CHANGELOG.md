@@ -33,6 +33,27 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   server makes for itself (docs/BUILDS.md "AUR packages"). Nothing is
   submitted by itself.
 
+- **Private images.** Root can give the server a sign-in to a registry with
+  `sudo cirrusux-helper registry add`, for one image or everything under a
+  name. Installing, updating and **Check for updates** then work as with
+  public images. The token is encrypted and never reaches the panel
+  (docs/APPS.md "Private images").
+- **Go back with the old data.** After an update, an app can go back to the
+  version before together with its data from before the update. What was added
+  since is kept in the archive. It works for updates made from this version on.
+- **An HTTPS address for an app.** On a server with Tailscale, an app can get
+  an address such as `https://homeserver.example.ts.net:8444`, with a
+  certificate and for your tailnet only. A definition can pass it to the app
+  with `{{url:name}}` (docs/APPS.md "An HTTPS address on the tailnet").
+  While an app has one, the panel's password sign-in is refused at that same
+  name, so apps never receive it.
+- **Close an app's port to the network.** An app can be reachable at its
+  HTTPS address only, or by nothing but the server itself.
+- **Apps that need longer to stop get it.** A definition can say how many
+  seconds an app may take to finish its work when it stops (`stopSeconds`,
+  docs/APPS.md "Time to stop"). With Docker, run
+  `sudo cirrusux-setup apply apps` once, so a shutdown waits as well.
+
 ### Security
 
 - **Stored secrets are encrypted.** Tokens, keys and passwords that CirrusUX
@@ -70,6 +91,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   made, but the tag's own builds never started.
 - **Builds that start together on a new server no longer collide.** One
   could fail with "couldn't create the cirrusux-build network".
+- **A long update no longer leaves an app stopped.** Copying a large app's
+  data could run into the job's 45 minutes, which ended it with the app
+  stopped. The copy now has hours, and one that still doesn't finish starts
+  the app again as it was.
 
 ### Removed
 

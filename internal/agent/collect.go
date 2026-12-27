@@ -186,6 +186,11 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 			errf("apps info: %v", err)
 		} else {
 			s.AppsHost = &info
+			for i, a := range s.Apps { // under the name the server has now
+				if a.Options != nil && info.Tailnet != nil && info.Tailnet.URL(a.Options.Tailnet) != "" {
+					s.Apps[i].URL = info.Tailnet.URL(a.Options.Tailnet)
+				}
+			}
 		}
 	}
 	if has(helperapi.ModAV) {
@@ -276,7 +281,10 @@ func installedApps() []snapshot.App {
 	for _, r := range appjob.Records(helperapi.AppRecordsDir) {
 		opts := r.Options
 		def, known := r.Def(builtIn)
-		a := snapshot.App{Image: def.Image, Options: &opts, ID: r.App, Name: r.Name, Tag: r.Tag, Digest: r.Digest, PreviousTag: r.PreviousTag, PreviousDigest: r.PreviousDigest, Runtime: r.Runtime, MainPort: r.MainPort, HTTPS: r.HTTPS, Installed: r.Installed, Source: r.Source, Serial: r.Serial}
+		a := snapshot.App{Image: def.Image, Options: &opts, ID: r.App, Name: r.Name, Tag: r.Tag, Digest: r.Digest, PreviousTag: r.PreviousTag, PreviousDigest: r.PreviousDigest, Runtime: r.Runtime, MainPort: r.MainPort, HTTPS: r.HTTPS, Installed: r.Installed, Source: r.Source, Serial: r.Serial, URL: r.URL}
+		if r.PreviousCopy != "" {
+			a.PreviousData = &r.Updated
+		}
 		for _, s := range def.Services {
 			a.Services = append(a.Services, s.Name)
 		}

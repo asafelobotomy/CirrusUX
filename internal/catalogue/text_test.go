@@ -13,7 +13,7 @@ const everyField = `{"id":"demo","name":"Demo","description":"d","group":"Apps",
 "volumes":[{"name":"data","path":"/data","kind":"data"},{"name":"media","path":"/media","kind":"media","label":"Films"}],
 "devices":[{"path":"/dev/dri","why":"Video","hostGroups":["render"],"optional":true}],
 "env":[{"name":"A","value":"x"},{"name":"B","choices":["one","two"],"default":"one","label":"Pick"}],
-"check":{"port":"web","path":"/health"},"minVersion":"0.16.0","network":"media",
+"check":{"port":"web","path":"/health"},"minVersion":"0.17.0","stopSeconds":60,"network":"media",
 	"services":[{"name":"db","image":"docker.io/library/db","tag":"1.0.0","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		"command":["serve"],"env":[{"name":"A","value":"b"}],"volumes":[{"name":"db","path":"/var/db","kind":"data","label":"Database"}]}]}`
 
@@ -103,7 +103,7 @@ func TestRenderersKeepToOneLine(t *testing.T) {
 		services := 0
 		for _, line := range strings.Split(out, "\n") {
 			l := strings.TrimSpace(line)
-			if strings.HasPrefix(l, "PodmanArgs") && !strings.HasPrefix(l, "PodmanArgs=--network-alias=") || strings.HasPrefix(l, "ExecStartPre") && l != mediaCheck(p.Mounts) {
+			if strings.HasPrefix(l, "PodmanArgs") && !strings.HasPrefix(l, "PodmanArgs=--network-alias=") && l != "PodmanArgs=--stop-timeout=60" || strings.HasPrefix(l, "ExecStartPre") && l != mediaCheck(p.Mounts) {
 				t.Errorf("%s: a definition added the line %q", name, l)
 			}
 			if l == "[Service]" {

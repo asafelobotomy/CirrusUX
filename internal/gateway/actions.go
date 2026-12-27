@@ -98,13 +98,16 @@ var actionSpecs = map[string]actionSpec{
 		},
 	},
 	"app_update": {
-		label: func(a map[string]string) string { return "Started updating " + appName(a["app"]) + " to " + a["tag"] },
+		label: updateLabel,
 		check: func(a map[string]string, snap *snapshot.Snapshot) error {
 			if err := checkInstalled(a, snap); err != nil {
 				return err
 			}
 			if !catalogue.ValidPin(a["tag"], a["digest"]) {
 				return errBadPin
+			}
+			if a["data"] != "" && (a["data"] != "before" || a["store"] != "") {
+				return errors.New("data is before, and only for going back to the previous version")
 			}
 			return checkOptions(a)
 		},
@@ -206,7 +209,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	// "signed" is never taken from the panel: postAction adds it from the
 	// verified cache.
 	for _, k := range []string{"minutes", "name", "app", "definition", "store", "options", "tag", "digest", "source", "lines", "confirm",
-		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "report", "secrets", "max_file", "blocked", "copy", "links", "region", "bucket", "port", "keep", "package", "base"} {
+		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "report", "secrets", "max_file", "blocked", "copy", "links", "region", "bucket", "port", "keep", "package", "base", "data"} {
 		if v, ok := q.Args[k]; ok {
 			if clean.Args == nil {
 				clean.Args = map[string]string{}
@@ -334,6 +337,9 @@ func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapsh
 			// A definition update on the same version can't be undone this way.
 			if x.ID == clean.Args["app"] && catalogue.ValidPin(x.Tag, x.Digest) && (x.Tag != clean.Args["tag"] || x.Digest != clean.Args["digest"]) {
 				c.Undo = &ActionReq{Action: "app_update", Args: map[string]string{"app": x.ID, "tag": x.Tag, "digest": x.Digest}}
+				if clean.Args["data"] != "" {
+					c.Undo.Args["data"] = clean.Args["data"] // today's data comes back too
+				}
 			}
 		}
 	}

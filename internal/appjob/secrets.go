@@ -141,6 +141,9 @@ func (e *Env) plan(app catalogue.App, o catalogue.Options, create bool) (catalog
 	if err != nil {
 		return catalogue.Plan{}, err
 	}
+	if o.Tailnet != 0 {
+		h.TailnetName = e.tailnetName(app.ID)
+	}
 	return catalogue.Resolve(app, o, h)
 }
 

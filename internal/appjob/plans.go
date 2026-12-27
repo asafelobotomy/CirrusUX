@@ -30,7 +30,7 @@ func (e *Env) running(rec Record, fallback catalogue.App) catalogue.App {
 // a newer one may have dropped a port, a folder, a choice or a device, and
 // an update mustn't fail on what the owner chose for the older one.
 func fitOptions(a catalogue.App, o catalogue.Options) catalogue.Options {
-	out := catalogue.Options{Ports: map[string]int{}, Media: map[string]string{}, Env: map[string]string{}, Devices: map[string]bool{}, Places: map[string]string{}}
+	out := catalogue.Options{Ports: map[string]int{}, Media: map[string]string{}, Env: map[string]string{}, Devices: map[string]bool{}, Places: map[string]string{}, Tailnet: o.Tailnet, Local: o.Local}
 	for k, v := range o.Ports {
 		if slices.ContainsFunc(a.Ports, func(p catalogue.Port) bool { return p.Name == k }) {
 			out.Ports[k] = v

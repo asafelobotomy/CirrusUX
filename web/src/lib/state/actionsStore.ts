@@ -1,12 +1,12 @@
 // Confirmations for CirrusStore apps, storage and the archive, and OS updates.
 import { ask } from './ui.svelte';
-import { now } from '../time.svelte';
+import { fmtDayTime, now } from '../time.svelte';
 import { mode } from '../api.svelte';
 import { refreshSoon } from '../sync.svelte';
 import { BUILT_IN, cleanOptions, newFolders, sourceLabel, type AppOptions, type CatalogueApp } from '../catalogue';
 import { defaults } from './appDefaults.svelte';
 import { definitionOf } from '../store/own';
-import { demoConfigure, demoJob, demoOwn, store, type ArchiveEntry } from './store.svelte';
+import { demoConfigure, demoJob, demoOwn, store, type ArchiveEntry, type InstalledApp } from './store.svelte';
 import { d3, offline, sendAction } from './send';
 
 
@@ -122,6 +122,27 @@ export function confirmUpdate(app: CatalogueApp, from: string, tag: string, dige
       if (definition) args.store = definition.source;
       if (Object.keys(folders).length) args.options = JSON.stringify({ media: folders });
       void sendAction({ action: 'app_update', args }, `Started updating ${app.name} to ${tag}`).then(() => refreshSoon());
+    },
+  });
+}
+
+/** Going back to the version before with the data from then, for an app
+ *  whose new version changed its data. */
+export function confirmBackWithData(app: CatalogueApp, a: InstalledApp): void {
+  if (offline() || !a.previousTag || !a.previousDigest || !a.previousData) return;
+  const [tag, digest] = [a.previousTag, a.previousDigest];
+  ask({
+    title: `Put ${app.name} back to ${tag} with its old data?`,
+    body:
+      `Everything added or changed in ${app.name} since ${fmtDayTime(a.previousData)} is gone from the app. ` +
+      `It is kept in the archive. Your media folders stay as they are now. If ${tag} doesn't start, ${a.tag} comes back with today's data.${d3()}`,
+    command: `cirrusux-helper app-job (update ${app.id}: ${a.tag} → ${tag}, with its data from before)`,
+    undo: `Update ${app.name} back to ${a.tag}, with today's data`,
+    confirmLabel: 'Go back',
+    changelog: `Started putting ${app.name} back to ${tag} with its data from then`,
+    run: () => {
+      if (!mode.live) return demoJob('update', app, tag);
+      void sendAction({ action: 'app_update', args: { app: app.id, tag, digest, data: 'before' } }, `Started putting ${app.name} back to ${tag}`).then(() => refreshSoon());
     },
   });
 }

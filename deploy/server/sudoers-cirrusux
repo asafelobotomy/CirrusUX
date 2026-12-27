@@ -3,7 +3,7 @@
 # written. The wildcards are checked again by the helper: journal's unit
 # against cirrusux-<name>.service, app-media's container, archive-delete's name against the archive,
 # self-upgrade's release against vX.Y.Z, and the job IDs that build-job,
-# build-cancel, copy-set, passwords-set, passwords-signin and backup-open take. The vaults
+# build-cancel, image-look, copy-set, passwords-set, passwords-signin and backup-open take. The vaults
 # passwords-choose takes are numbers.
 
 Defaults:cirrusux !lecture, env_reset
@@ -15,6 +15,7 @@ Defaults:cirrusux secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 Cmnd_Alias CIRRUS_READ = /usr/local/sbin/cirrusux-helper features, \
                          /usr/local/sbin/cirrusux-helper apps-info, \
                          /usr/local/sbin/cirrusux-helper app-media *, \
+                         /usr/local/sbin/cirrusux-helper image-look *, \
                          /usr/local/sbin/cirrusux-helper journal *, \
                          /usr/local/sbin/cirrusux-helper idle-status, \
                          /usr/local/sbin/cirrusux-helper idle-log, \

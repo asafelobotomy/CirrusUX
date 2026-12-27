@@ -177,7 +177,10 @@ type App struct {
 	// The version before the last update, for rolling back.
 	PreviousTag    string `json:"previousTag,omitempty"`
 	PreviousDigest string `json:"previousDigest,omitempty"`
-	Runtime        string `json:"runtime"`
+	// PreviousData is when the copy of its data from before that update was
+	// made; nil without one.
+	PreviousData *time.Time `json:"previousData,omitempty"`
+	Runtime      string     `json:"runtime"`
 	// Source is the CirrusStore source it came from ("" for the built-in
 	// catalogue), and Serial its definition's.
 	Source    string    `json:"source,omitempty"`
@@ -185,6 +188,8 @@ type App struct {
 	MainPort  int       `json:"mainPort"`
 	HTTPS     bool      `json:"https,omitempty"`
 	Installed time.Time `json:"installed"`
+	// URL is its HTTPS address on the tailnet, if the owner gave it one.
+	URL string `json:"url,omitempty"`
 	// Image is the image its recorded definition names, so updates can be
 	// looked for when no catalogue lists the app any more.
 	Image string `json:"image,omitempty"`

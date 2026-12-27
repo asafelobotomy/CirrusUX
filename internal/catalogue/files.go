@@ -29,6 +29,9 @@ func (p Plan) Compose() string {
 		w("    image: %s", q(x.Image))
 		w("    container_name: %s", q(x.Name))
 		w("    restart: unless-stopped")
+		if p.App.StopSeconds > 0 {
+			w("    stop_grace_period: %ds", p.App.StopSeconds)
+		}
 		if x.Name == p.Name && len(p.Services) > 0 {
 			w("    depends_on:")
 			for _, s := range p.Services {
@@ -201,6 +204,10 @@ func (p Plan) unit(x Box) string {
 	if x.ShmMB > 0 {
 		w("PodmanArgs=--shm-size=%dm", x.ShmMB)
 	}
+	if p.App.StopSeconds > 0 {
+		// Podman before 5 makes no service of a unit with StopTimeout=.
+		w("PodmanArgs=--stop-timeout=%d", p.App.StopSeconds)
+	}
 	for _, e := range x.Env {
 		w("Environment=%s", unitQuote(e[0]+"="+e[1]))
 	}
@@ -225,6 +232,9 @@ func (p Plan) unit(x Box) string {
 		w("%s", check)
 	}
 	w("Restart=always")
+	if p.App.StopSeconds > 0 {
+		w("TimeoutStopSec=%d", p.App.StopSeconds+stopSpare)
+	}
 	if main {
 		w("")
 		w("[Install]")

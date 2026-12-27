@@ -77,6 +77,10 @@ func (s *Server) signedIn(r *http.Request) (people.Access, bool) {
 	if err != nil || s.wrongNetwork(r) {
 		return people.Access{}, false
 	}
+	if s.sharesName(r) {
+		s.local.signOut(c.Value) // an app may have it by now
+		return people.Access{}, false
+	}
 	id := s.local.session(c.Value)
 	if id == "" {
 		return people.Access{}, false

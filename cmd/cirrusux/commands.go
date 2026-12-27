@@ -31,7 +31,7 @@ func init() {
 		{"activity", "", "Show what was changed lately", "", []string{"limit"}, activity},
 		{"files", "[PATH|get PATH|put FILE… PATH|folder PATH|move PATH TO|delete PATH|deleted|restore ID]", "The server's drives, folders and files", "get put folder move delete deleted restore", []string{"output"}, filesCmd},
 		{"store", "[show APP|install APP [NAME=VALUE…]|change APP NAME=VALUE…|remove APP|check|sources]", "The apps in CirrusStore", "show install change remove check sources", []string{"wait"}, storeCmd},
-		{"updates", "[check|install WHAT…|back WHAT]", "Updates for apps, the system and CirrusUX", "check install back", []string{"wait"}, updates},
+		{"updates", "[check|install WHAT…|back WHAT]", "Updates for apps, the system and CirrusUX", "check install back", []string{"wait", "old-data"}, updates},
 		{"network", "[dns SERVER…|dns off|tailscale NAME=on|off…|keep|undo]", "The server's network, and its DNS", "dns tailscale keep undo", []string{"search"}, network},
 		{"models", "[find|add KIND [ADDRESS]|remove NAME|test NAME|use MODEL|download MODEL]", "The language models that Chat can use", "find add remove test use download", []string{"name", "key", "model", "from", "mine"}, models},
 		{"ask", "TEXT|-", "Ask a language model, or send it what is on standard input", "", []string{"model", "from", "chat"}, ask},

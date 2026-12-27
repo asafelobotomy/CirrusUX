@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"cirrusux/internal/execx"
+	"cirrusux/internal/helperapi"
 	"cirrusux/internal/idle"
 	"cirrusux/internal/sysinfo"
 	"cirrusux/internal/version"
@@ -81,7 +82,7 @@ func run(args []string, sys idle.System, out io.Writer, cfgFile, dir, log string
 	}
 	err = nil // a missing config was fine
 	c := &idle.Checker{
-		Cfg: cfg, Sys: sys, Now: time.Now, Dir: dir, Log: log,
+		Cfg: cfg, Sys: sys, Now: time.Now, Dir: dir, Log: log, Records: helperapi.AppRecordsDir,
 		Out: func(s string) { fmt.Fprintln(out, s) },
 	}
 

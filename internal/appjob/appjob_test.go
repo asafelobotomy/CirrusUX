@@ -22,7 +22,7 @@ type fakeRuntime struct {
 }
 
 func (f *fakeRuntime) Name() string { return "fake" }
-func (f *fakeRuntime) Pull(_ context.Context, ref string, progress func(string)) error {
+func (f *fakeRuntime) Pull(_ context.Context, ref, _ string, progress func(string)) error {
 	f.calls = append(f.calls, "pull "+ref)
 	progress("50% downloaded")
 	return f.pull

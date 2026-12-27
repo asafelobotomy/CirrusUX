@@ -36,7 +36,7 @@ func TestStore(t *testing.T) {
 		if action == "app_remove" {
 			end = `"state":"failed","error":"it is in use"`
 		}
-		jobs = `,"jobs":[{"id":"` + id + `","action":"` + strings.TrimPrefix(action, "app_") + `","app":"` + a["app"] + `",` + end + `}],"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","options":{"ports":{"web":5001},"media":{"books":"/srv/media/books"}}}]`
+		jobs = `,"jobs":[{"id":"` + id + `","action":"` + strings.TrimPrefix(action, "app_") + `","app":"` + a["app"] + `",` + end + `}],"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","options":{"ports":{"web":5001},"media":{"books":"/srv/media/books"},"tailnet":8443,"local":true}}]`
 		r.report()
 		return "started", true
 	}
@@ -65,6 +65,16 @@ func TestStore(t *testing.T) {
 	if a := <-asked; !strings.Contains(a["options"], `"web":5002`) || !strings.Contains(a["options"], `"books":"/srv/media/books"`) {
 		t.Errorf("asked: %v", a)
 	}
+	r.want(r.run("", "store", "show", "kavita"), 0, "tailnet-https=8443", "")
+	r.want(r.run("", "store", "change", "kavita", "tailnet-https=no", "-y"), exitUsage, "", "or off")
+	r.want(r.run("", "store", "change", "kavita", "web=5003", "-y", "--wait"), 0, "", "Finished.")
+	if a := <-asked; !strings.Contains(a["options"], `"tailnet":8443,"local":true`) {
+		t.Errorf("another change lost its address: %v", a)
+	}
+	r.want(r.run("", "store", "change", "kavita", "tailnet-https=off", "server-only=off", "-y", "--wait"), 0, "", "Finished.")
+	if a := <-asked; strings.Contains(a["options"], "tailnet") || strings.Contains(a["options"], "local") {
+		t.Errorf("asked: %v", a)
+	}
 	r.want(r.run("", "store", "remove", "kavita", "-y", "--wait"), exitFailed, "", "it failed: it is in use")
 	r.want(r.run("", "store", "--wait"), exitUsage, "", "goes with")
 	r.want(r.run("", "store", "install"), exitUsage, "", "use it as")
@@ -76,7 +86,7 @@ func TestUpdates(t *testing.T) {
 	r.login()
 	r.more = func(s *snapshot.Snapshot) {
 		if err := fill(s, `{`+appsHost+`,"install":{"managed":true,"current":"v0.15.0","previous":"v0.14.0"},"osUpdates":{"checked":"2026-12-26T12:00:00Z","packages":[{"name":"curl"}]},
-			"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","digest":"sha256:`+strings.Repeat("a", 64)+`","previousTag":"0.7.0","previousDigest":"sha256:`+strings.Repeat("b", 64)+`"}]}`); err != nil {
+			"apps":[{"id":"kavita","name":"Kavita","tag":"0.8.0","digest":"sha256:`+strings.Repeat("a", 64)+`","previousTag":"0.7.0","previousDigest":"sha256:`+strings.Repeat("b", 64)+`","previousData":"2026-12-20T12:00:00Z"}]}`); err != nil {
 			t.Error(err)
 		}
 	}
@@ -95,8 +105,10 @@ func TestUpdates(t *testing.T) {
 	r.want(r.run("", "updates", "install", "system"), exitUsage, "", "needs --yes")
 	r.want(r.run("", "updates", "install", "system", "-y"), 0, "started", "")
 	r.want(r.run("", "updates", "back", "kavita", "-y"), 0, "started", "")
+	r.want(r.run("", "updates", "back", "kavita", "--old-data", "-y"), 0, "started", "")
+	r.want(r.run("", "updates", "back", "cirrusux", "--old-data", "-y"), exitUsage, "", "--old-data goes with")
 	r.want(r.run("", "updates", "back", "cirrusux", "-y"), 0, "started", "")
-	for _, want := range []string{"os_upgrade  ", "app_update kavita 0.7.0", "self_rollback  "} {
+	for _, want := range []string{"os_upgrade  ", "app_update kavita 0.7.0", "app_update kavita 0.7.0", "self_rollback  "} {
 		if got := <-asked; got != want {
 			t.Errorf("asked %q, want %q", got, want)
 		}

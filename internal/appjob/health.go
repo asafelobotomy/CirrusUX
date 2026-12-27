@@ -3,9 +3,7 @@ package appjob
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/netip"
-	"strconv"
 	"time"
 
 	"cirrusux/internal/catalogue"
@@ -14,7 +12,7 @@ import (
 // healthURL is where an app's check is asked, or "" if it has none. The
 // port is the one the check names, else the app's main port; the address
 // is the one ports are published on, since with APPS_BIND set nothing
-// listens on loopback.
+// listens on loopback, except for an app that is only for the server.
 func (e *Env) healthURL(app catalogue.App, p catalogue.Plan) string {
 	if app.Check == nil {
 		return ""
@@ -29,8 +27,7 @@ func (e *Env) healthURL(app catalogue.App, p catalogue.Plan) string {
 	if port.HTTPS {
 		scheme = "https"
 	}
-	addr := net.JoinHostPort(probeHost(e.Host.BindAddress), strconv.Itoa(hostPortOf(p, port)))
-	return fmt.Sprintf("%s://%s%s", scheme, addr, app.Check.Path)
+	return fmt.Sprintf("%s://%s%s", scheme, e.hostAddr(p, port), app.Check.Path)
 }
 
 // probeHost is the address to reach a port published on bind: that

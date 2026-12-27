@@ -1,7 +1,7 @@
 // Opening an app from its tile or row: asleep, it asks to wake the server
 // first; in the demo there is no server to open.
 import { mode } from '../api.svelte';
-import type { AppTile } from '../apps';
+import { addressOf, type AppTile } from '../apps';
 import { confirmWake } from '../state/actions';
 import { live } from '../state/live.svelte';
 import { power } from '../state/power.svelte';
@@ -22,9 +22,14 @@ export function appState(id: string): { tone: Tone; word: string } {
   return c.health === 'starting' ? { tone: 'warn', word: 'Starting' } : { tone: 'ok', word: 'Running' };
 }
 
-export const appUrl = (a: Pick<AppTile, 'https' | 'port'>): string => `${a.https ? 'https' : 'http'}://${mode.serverHost}:${a.port}/`;
+export const appUrl = (a: Pick<AppTile, 'https' | 'port' | 'url' | 'local'>): string => addressOf(a, mode.serverHost);
+
+/** A tile's link: the app, or its page here when only the server can open it. */
+export const tileLink = (a: AppTile): { href: string; target?: string; rel?: string } =>
+  appUrl(a) ? { href: appUrl(a), target: '_blank', rel: 'noopener noreferrer' } : { href: `#/apps/${a.id}` };
 
 export function openApp(e: MouseEvent, name: string): void {
+  if ((e.currentTarget as HTMLElement).getAttribute('href')?.startsWith('#')) return;
   if (power.state === 'asleep') {
     e.preventDefault();
     if (mode.wake) return confirmWake();
