@@ -106,10 +106,10 @@
       <h2 tabindex="-1" bind:this={heading}>Choose the vaults to copy</h2>
       <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
         <fieldset disabled={sending}><legend class="muted c-small">{mode.server} can read only the ones you choose.{again ? " A vault you don't tick is no longer copied. The copies already made stay." : ''}</legend>
-          {#each p.vaults ?? [] as v, i (i)}<label class="check"><input type="checkbox" bind:checked={picked[i]} /><span class="c-wrap">{v}{#if p.copied?.includes(i)}<span class="c-small {picked[i] ? 'muted' : 'bad'}"> {picked[i] ? 'Copied now' : 'Will no longer be copied'}</span>{/if}</span></label>{/each}
+          {#each p.vaults ?? [] as v, i (i)}<label class="check"><input type="checkbox" bind:checked={picked[i]} /><span class="c-wrap">{v}{#if p.copied?.includes(i)}{' · '}<span class="c-small {picked[i] ? 'muted' : 'bad'}">{picked[i] ? 'Copied now' : 'Will no longer be copied'}</span>{/if}</span></label>{/each}
         </fieldset>
         {#if p.error}<p class="bad c-small" role="alert">{p.error}</p>{/if}
-        <p class="muted c-small">The first copy starts right after this.</p>
+        <p class="muted c-small">A copy starts right after this.</p>
         <div class="end"><Button onclick={() => (open = false)}>Cancel</Button><Button type="submit" variant="primary" disabled={!places.length || sending}>{places.length ? `Copy ${places.length} ${places.length === 1 ? 'vault' : 'vaults'}` : 'Copy'}</Button></div>
       </form>
     {:else if p.step === 'saving'}
