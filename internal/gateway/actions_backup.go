@@ -64,14 +64,36 @@ func init() {
 
 func init() {
 	actionSpecs["passwords_set"] = actionSpec{
-		label: func(map[string]string) string { return "Set Proton Pass to be copied to the server" },
-		check: func(_ map[string]string, snap *snapshot.Snapshot) error {
-			if snap == nil || snap.Backups.Passwords == nil {
-				return errors.New("the server can't copy a password manager yet: run cirrusux-setup apply backup on it")
-			}
-			return nil
-		},
+		label:  func(map[string]string) string { return "Set Proton Pass to be copied to the server" },
+		check:  canCopyPasswords,
 		secret: func(_ map[string]string, token string) (string, error) { return passwords.Token(token) },
+	}
+	actionSpecs["passwords_signin"] = actionSpec{
+		label:  func(map[string]string) string { return "Started signing {server} in to Proton Pass" },
+		check:  canCopyPasswords,
+		secret: func(_ map[string]string, extra string) (string, error) { return passwords.Extra(extra) },
+	}
+	// Its answer has the link to sign in at and the vaults' names. It stays
+	// in memory: what is only read is never saved or logged.
+	actionSpecs["passwords_progress"] = actionSpec{
+		label:    func(map[string]string) string { return "Asked how the sign-in to Proton Pass is getting on" },
+		check:    canCopyPasswords,
+		readOnly: true,
+	}
+	actionSpecs["passwords_choose"] = actionSpec{
+		label: func(a map[string]string) string {
+			return "Chose " + count(strings.Count(a["options"], ",")+1, "Proton Pass vault", "Proton Pass vaults") + " to copy to the server"
+		},
+		check: func(a map[string]string, snap *snapshot.Snapshot) error {
+			if !passwords.ChoiceRe.MatchString(a["options"]) {
+				return errors.New("choose at least one vault")
+			}
+			return canCopyPasswords(a, snap)
+		},
+	}
+	actionSpecs["passwords_cancel"] = actionSpec{
+		label: func(map[string]string) string { return "Stopped signing in to Proton Pass" },
+		check: canCopyPasswords,
 	}
 	actionSpecs["passwords_off"] = actionSpec{
 		label: func(map[string]string) string { return "Stopped copying Proton Pass" },
@@ -81,6 +103,13 @@ func init() {
 		label: func(map[string]string) string { return "Started copying Proton Pass" },
 		check: checkPasswords,
 	}
+}
+
+func canCopyPasswords(_ map[string]string, snap *snapshot.Snapshot) error {
+	if snap == nil || snap.Backups.Passwords == nil {
+		return errors.New("the server can't copy a password manager yet: run cirrusux-setup apply backup on it")
+	}
+	return nil
 }
 
 func checkPasswords(_ map[string]string, snap *snapshot.Snapshot) error {

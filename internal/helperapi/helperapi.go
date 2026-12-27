@@ -140,6 +140,16 @@ const (
 	CmdPasswordsOpen   = "passwords-open"
 	CmdPasswordsFetch  = "passwords-fetch"
 	CmdPasswordsKeep   = "passwords-keep"
+	// Signing in to one from the panel, which makes that token:
+	// passwords-signin takes a job whose request may hold an extra password,
+	// passwords-choose the vaults. Again systemd starts the last three.
+	CmdPasswordsSignin    = "passwords-signin"
+	CmdPasswordsProgress  = "passwords-progress"
+	CmdPasswordsChoose    = "passwords-choose"
+	CmdPasswordsCancel    = "passwords-cancel"
+	CmdPasswordsPrepare   = "passwords-prepare"
+	CmdPasswordsConnect   = "passwords-connect"
+	CmdPasswordsConnected = "passwords-connected"
 )
 
 var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -159,6 +169,7 @@ var Commands = []string{
 	CmdSetupStatus, CmdSetupApply, CmdTailscaleSignin, CmdAVRun,
 	CmdCopyStatus, CmdCopySet, CmdCopyOff, CmdCopyNow, CmdBackupOpen,
 	CmdPasswordsStatus, CmdPasswordsSet, CmdPasswordsOff, CmdPasswordsNow,
+	CmdPasswordsSignin, CmdPasswordsProgress, CmdPasswordsChoose, CmdPasswordsCancel,
 }
 
 // GatewayCommands are the only ones the gateway's machine allows in a split

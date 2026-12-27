@@ -102,13 +102,40 @@ TimeoutStartSec=24h
 Nice=10
 IOSchedulingClass=idle
 EOF
-	# The password manager's copy is made first, so the backup takes it along;
-	# if that fails, the backup runs all the same. Off until a token is
-	# saved. Root opens the token and files the copy ("+"); in between, an
-	# account that exists only for the run, and can write only to its own
-	# folder in memory, reads the passwords and encrypts them. No swap and no
-	# core dump, so what it holds can't reach a disk that way either.
-	put_file /etc/systemd/system/cirrusux-passwords.service 644 root:root <<EOF
+	put_file /etc/systemd/system/cirrusux-passwords.service 644 root:root < <(_passwords_unit "$rcpt")
+	put_file /etc/systemd/system/cirrusux-passwords-setup.service 644 root:root < <(_passwords_setup_unit)
+	put_file /etc/systemd/system/cirrusux-backup.timer 644 root:root <<EOF
+# Written by cirrusux-setup (backup module).
+[Unit]
+Description=CirrusUX system backup, on a schedule
+
+[Timer]
+${when%$'\n'}
+Persistent=yes
+WakeSystem=yes
+
+[Install]
+WantedBy=timers.target
+EOF
+	[ $((CHANGES - units_before)) -eq 0 ] || change "reload systemd units" "—" systemctl daemon-reload
+	_restart_timer cirrusux-backup.timer "$units_before"
+
+	# Tell the panel's helper where to look.
+	helper_module backup <<EOF
+# Written by cirrusux-setup (backup module).
+BACKUP_UNIT=cirrusux-backup.service
+BACKUP_DIR=$dir
+BACKUP_PREFIX=$prefix
+EOF
+}
+
+# _passwords_unit RECIPIENT: the password manager's copy. It is made before
+# the backup, which takes it along; if it fails, the backup runs all the
+# same. Off until a token is saved. Root opens the token and files the copy
+# ("+"); in between, an account that exists only for the run reads the
+# passwords and encrypts them.
+_passwords_unit() {
+	cat <<EOF
 # Written by cirrusux-setup (backup module).
 [Unit]
 Description=CirrusUX encrypted copy of a password manager
@@ -121,11 +148,45 @@ Type=oneshot
 ExecStartPre=+/usr/local/sbin/cirrusux-helper passwords-open
 ExecStart=/usr/local/sbin/cirrusux-helper passwords-fetch
 ExecStopPost=+/usr/local/sbin/cirrusux-helper passwords-keep
-Environment="PASSWORDS_AGE_RECIPIENT=$rcpt"
+Environment="PASSWORDS_AGE_RECIPIENT=$1"
 TimeoutStartSec=20min
 Nice=10
-DynamicUser=yes
 RuntimeDirectory=cirrusux-passwords
+EOF
+	_passwords_sandbox
+}
+
+# _passwords_setup_unit: signing in to the password manager from the panel,
+# which starts it. Meanwhile the server is signed in to the whole account,
+# so stopping it gives it time to sign out (KillMode=mixed asks only the
+# helper to stop, which then signs out).
+_passwords_setup_unit() {
+	cat <<'EOF'
+# Written by cirrusux-setup (backup module).
+[Unit]
+Description=CirrusUX sign-in to a password manager
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStartPre=+/usr/local/sbin/cirrusux-helper passwords-prepare
+ExecStart=/usr/local/sbin/cirrusux-helper passwords-connect
+ExecStopPost=+/usr/local/sbin/cirrusux-helper passwords-connected
+TimeoutStartSec=25min
+TimeoutStopSec=90
+KillMode=mixed
+RuntimeDirectory=cirrusux-passwords-setup
+EOF
+	_passwords_sandbox
+}
+
+# _passwords_sandbox: what both may do. They can write only to their own
+# folder in memory. No swap and no core dump, so what they hold can't reach a
+# disk that way either.
+_passwords_sandbox() {
+	cat <<'EOF'
+DynamicUser=yes
 RuntimeDirectoryMode=0700
 UMask=0077
 MemorySwapMax=0
@@ -152,28 +213,5 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
 InaccessiblePaths=-/etc/cirrusux -/run/docker.sock -/run/podman
-EOF
-	put_file /etc/systemd/system/cirrusux-backup.timer 644 root:root <<EOF
-# Written by cirrusux-setup (backup module).
-[Unit]
-Description=CirrusUX system backup, on a schedule
-
-[Timer]
-${when%$'\n'}
-Persistent=yes
-WakeSystem=yes
-
-[Install]
-WantedBy=timers.target
-EOF
-	[ $((CHANGES - units_before)) -eq 0 ] || change "reload systemd units" "—" systemctl daemon-reload
-	_restart_timer cirrusux-backup.timer "$units_before"
-
-	# Tell the panel's helper where to look.
-	helper_module backup <<EOF
-# Written by cirrusux-setup (backup module).
-BACKUP_UNIT=cirrusux-backup.service
-BACKUP_DIR=$dir
-BACKUP_PREFIX=$prefix
 EOF
 }

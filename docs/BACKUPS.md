@@ -25,29 +25,38 @@ What was made before is sent as well, up to the number to keep. A copy that fail
 
 Under **Password manager** the server keeps encrypted copies of Proton Pass, for the day you lose your account there. It only reads: nothing in Proton Pass is changed, and what is deleted there stays in the copies made before. A copy is made just before each system backup, which takes it along, so it reaches your second place as well.
 
-A server that was set up before this existed needs `sudo cirrusux-setup apply backup` once.
-
 ### Setting it up
 
-On a computer where Proton's [`pass-cli`](https://protonpass.github.io/pass-cli/) is signed in, make an access token that can only read, and give it each vault you want copied:
+Press **Set up** under **Password manager**. No terminal is needed:
+
+1. **Backup key.** Paste it to check that you still have the right one. That happens in your browser; the key isn't sent or saved. A server without a backup key has no backups yet, and this card isn't shown there: see [INSTALL.md](INSTALL.md).
+2. **Sign in.** The server gets Proton's own tool ready, and you sign in on Proton's own page. Two-factor codes and security keys work there. CirrusUX never sees your Proton password. If your Proton Pass has an extra password, type it in the wizard first.
+3. **Vaults.** Choose the ones to copy. The server makes a token that can only read those, saves it encrypted, and signs out. The first copy starts at once.
+
+Proton's tool needs a paid Proton plan.
+
+- **A vault you add later isn't copied** until you press **Change**, sign in again and choose it. The page shows how many vaults were read.
+- **The token ends** after a year. The copies then fail, and you get a [notice](NOTICES.md). Press **Change** and sign in again. The token before is deleted in Proton, or the wizard asks you to.
+- The last 30 copies are kept, and always the one with the most items. A copy with far fewer items than the one before is a notice too.
+
+### With a token of your own
+
+If you don't want the server signed in to your whole account, not even for those minutes, make the token yourself. On a computer where Proton's [`pass-cli`](https://protonpass.github.io/pass-cli/) is signed in:
 
 ```
 pass-cli pat create --name cirrusux --expiration 1y
 pass-cli pat access grant --pat-name cirrusux --role viewer --vault-name "Personal"
 ```
 
-Paste the token under **Set up**. The first copy starts at once and shows whether it works. The command line tool needs a paid Proton plan.
-
-- **A vault you add later isn't copied** until you give the token access to it. The page shows how many vaults were read.
-- **The token ends** after a year at most. The copies then fail, and you get a [notice](NOTICES.md). Make a new one and press **Change token**.
-- The last 30 copies are kept, and always the one with the most items. A copy with far fewer items than the one before is a notice too.
+Repeat the second line for each vault. Then choose **Paste a token instead** in the wizard.
 
 ### How it is protected
 
+- **The sign-in** reaches your whole Proton Pass until you have chosen. It is kept in memory only, by an account that exists only for it, and the server signs out as soon as it has the token. It also signs out if you close the wizard, if something fails, or after 10 minutes without an answer. If it can't, the wizard tells you to end the session in your Proton account.
 - **The token** is saved encrypted, with the server's own key. It is decrypted only for the copy, in memory.
 - **Your passwords** are never written to a disk in readable form. An account that exists only for those minutes reads them and encrypts them with [age](https://age-encryption.org) to your backup key's public half. It can write only to a folder in memory, which is never swapped out. Root only ever handles the encrypted copy.
-- **Proton's tool** is downloaded from proton.me the first time, and again with each new token. It is kept only if it has the checksum Proton lists. It never runs as root.
-- The panel gets counts and times, never the name of a vault or an item.
+- **Proton's tool** is downloaded from proton.me the first time, and again with each sign-in or new token. It is kept only if it has the checksum Proton lists. It never runs as root.
+- The panel gets counts and times. Only while you choose does it get the names of your vaults, which it shows and saves nowhere.
 
 What this can't do: a server that makes copies by itself has to be able to read what it copies. Someone who takes over the whole server can use the token to read the vaults it reaches, or watch a copy being made. Give it only the vaults you need, and delete the token in Proton Pass if you ever suspect that.
 

@@ -81,6 +81,8 @@ type state struct {
 	Last  *Last     `json:"last,omitempty"`
 	// Good is the last run that made a copy.
 	Good *Last `json:"good,omitempty"`
+	// TokenName is the token's name in Proton, when a sign-in made it.
+	TokenName string `json:"tokenName,omitempty"`
 }
 
 // Status is what the panel shows: counts and times, never a name.
@@ -90,6 +92,9 @@ type Status struct {
 	// Copies are the ones on the server, also when it is off.
 	Copies  int  `json:"copies"`
 	Running bool `json:"running,omitempty"`
+	// Keys are the public keys copies are locked to, so the panel can check
+	// that the owner still has the other half.
+	Keys []string `json:"keys,omitempty"`
 }
 
 // Request is what the agent leaves for the helper.
@@ -156,26 +161,30 @@ func (st Store) Status() Status {
 // Set seals a token and switches copying on. The tool is fetched anew by
 // the next run, so a new token also brings Proton's newest tool.
 func (st Store) Set(box Box, q Request) error {
+	if err := os.RemoveAll(st.ToolDir); err != nil {
+		return err
+	}
+	return st.set(box, q.Token, "")
+}
+
+func (st Store) set(box Box, token, name string) error {
 	if err := os.MkdirAll(st.Dir, 0o700); err != nil {
 		return err
 	}
-	if err := box.WriteFile(st.file(tokenFile), tokenName, []byte(q.Token)); err != nil {
+	if err := box.WriteFile(st.file(tokenFile), tokenName, []byte(token)); err != nil {
 		return fmt.Errorf("sealing the token: %v", err)
-	}
-	if err := os.RemoveAll(st.ToolDir); err != nil {
-		return err
 	}
 	s := st.state()
 	if s == nil {
 		s = &state{Since: st.Now()}
 	}
-	s.Last = nil // it was about the old token
+	s.Last, s.TokenName = nil, name // the last run was with the old token
 	return fsutil.WriteJSON(st.file(stateFile), s, 0o600)
 }
 
 // Off forgets the token and the tool. The copies stay.
 func (st Store) Off() error {
-	for _, f := range []string{st.file(tokenFile), st.file(stateFile), st.ToolDir} {
+	for _, f := range []string{st.file(tokenFile), st.file(stateFile), st.file(signinFile), st.ToolDir} {
 		if err := os.RemoveAll(f); err != nil {
 			return err
 		}

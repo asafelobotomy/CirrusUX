@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Encrypted copies of Proton Pass: off until an access token is entered.
-  // The token leaves the page as soon as it is sent.
+  // Encrypted copies of Proton Pass: off until the owner signs in through the
+  // wizard, or pastes a token of their own, which leaves the page as it is sent.
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
   import CodeLine from '../components/CodeLine.svelte';
@@ -9,15 +9,19 @@
   import { power } from '../state/power.svelte';
   import { fmtAgo } from '../time.svelte';
   import { confirmPasswordsNow, confirmPasswordsOff, confirmPasswordsSet } from './passwords';
+  import PasswordsWizard from './PasswordsWizard.svelte';
   import { countLine, tokenProblem } from './passwordsWire';
 
   const p = $derived(live.passwords);
+  const newer = $derived(needsAgent('passwords_signin')); // an older agent takes only a token
   const why = $derived(needsAgent('passwords_set') ?? (power.state === 'awake' ? undefined : `Wake ${mode.server} first`));
+  let wizard = $state(false);
   let editing = $state(false);
   let token = $state('');
   let tried = $state(false);
   const problem = $derived(tokenProblem(token));
 
+  const setUp = () => (newer ? open() : (wizard = true));
   function open() { token = ''; tried = false; editing = true; }
   function close() { token = ''; editing = false; }
   function save() {
@@ -39,10 +43,10 @@
         {#if p.last?.missing}<span class="bad c-wrap">Missing from it: {p.last.missing}</span>{/if}
       </div>
       <Button disabled={!!why || p.running} title={why} onclick={confirmPasswordsNow}>Copy now…</Button>
-      <Button variant="ghost" disabled={!!why} title={why} onclick={open}>Change token…</Button>
+      <Button variant="ghost" disabled={!!why} title={why} onclick={setUp}>Change…</Button>
       <Button variant="ghost" disabled={!!why} title={why} onclick={confirmPasswordsOff}>Stop…</Button>
     </div>
-    <p class="muted c-small">A vault you add later isn't copied until you give the token access to it.</p>
+    <p class="muted c-small">A vault you add later isn't copied until you press Change and choose it.</p>
   {:else if editing}
     <form onsubmit={(e) => { e.preventDefault(); save(); }}>
       <p>Make a token that can only read, on a computer where Proton's <code>pass-cli</code> is signed in. Repeat the second line for each vault.</p>
@@ -56,9 +60,11 @@
     </form>
   {:else}
     {#if p?.copies}<p class="muted">{p.copies} {p.copies === 1 ? 'copy' : 'copies'} from before {p.copies === 1 ? 'is' : 'are'} kept.</p>{/if}
-    <div><Button disabled={!!why} title={why} onclick={open}>Set up…</Button></div>
+    <div><Button disabled={!!why} title={why} onclick={setUp}>Set up…</Button></div>
   {/if}
 </Card>
+
+{#if wizard}<PasswordsWizard bind:open={wizard} token={open} />{/if}
 
 <style>
   form { display: flex; flex-direction: column; gap: 12px; }

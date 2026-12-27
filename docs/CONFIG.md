@@ -143,7 +143,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | stay-awake | `STAY_AWAKE_FILE`, `STAY_AWAKE_BIN`, `ALLOW_SLEEP_BIN` | Stay awake / Allow sleep; actions keep the server up 10 minutes (D3) |
 | backup | `BACKUP_UNIT`, `BACKUP_DIR`, `BACKUP_PREFIX` | Backups page and widget, Back up now |
 | backup-copy, restore | none: on with the backup module when `rclone` and `age` are installed | Copies in a second place, and checking and restoring backups ([BACKUPS.md](BACKUPS.md)) |
-| passwords | none: on once `apply backup` has installed `cirrusux-passwords.service` | Encrypted copies of Proton Pass ([BACKUPS.md](BACKUPS.md#a-copy-of-your-password-manager)) |
+| passwords | none: on once `apply backup` has installed `cirrusux-passwords.service`, as each upgrade does | Encrypted copies of Proton Pass ([BACKUPS.md](BACKUPS.md#a-copy-of-your-password-manager)) |
 | av | `AV_LOG` | Virus-scan result |
 | security | `FAIL2BAN_JAIL`, `FIREWALL_CHECKS` | fail2ban bans; firewall rule checks: `CHAIN:pattern` passes when `iptables -S CHAIN` contains the pattern, `family/table/chain:pattern` when `nft list chain …` does (e.g. `inet/cirrusux/input:drop` for the firewall module) |
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |

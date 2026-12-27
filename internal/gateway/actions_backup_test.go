@@ -95,6 +95,28 @@ func TestFailedCopyIsATrouble(t *testing.T) {
 	}
 }
 
+func TestSigningInToAPasswordManager(t *testing.T) {
+	var snap snapshot.Snapshot
+	if _, _, err := (ActionReq{Action: "passwords_signin"}).Validate(&snap); err == nil {
+		t.Error("a server that can't took it")
+	}
+	snap.Backups.Passwords = &passwords.Status{}
+	for _, ok := range []ActionReq{{Action: "passwords_signin"}, {Action: "passwords_signin", secret: "hush hush"}, {Action: "passwords_progress"}, {Action: "passwords_cancel"},
+		{Action: "passwords_choose", Args: map[string]string{"options": "0,2"}}} {
+		if _, _, err := ok.Validate(&snap); err != nil {
+			t.Errorf("%s: %v", ok.Action, err)
+		}
+	}
+	for _, bad := range []ActionReq{{Action: "passwords_signin", secret: "hush\nhush"}, {Action: "passwords_choose"}, {Action: "passwords_choose", Args: map[string]string{"options": "0 2"}}} {
+		if _, _, err := bad.Validate(&snap); err == nil || strings.Contains(err.Error(), "hush") {
+			t.Errorf("%s: %v", bad.Action, err)
+		}
+	}
+	if !actionSpecs["passwords_progress"].readOnly {
+		t.Error("its answer, with the vaults' names, would be logged")
+	}
+}
+
 func TestPasswordActionsAndTroubles(t *testing.T) {
 	snap := awakeSnap()
 	set := ActionReq{Action: "passwords_set", secret: "pst_hush-hush-0123456789"}

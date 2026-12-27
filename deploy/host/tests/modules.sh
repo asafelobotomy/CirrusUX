@@ -110,7 +110,9 @@ grep -q "^ConditionPathExists=.*backup-copy/settings.json" $ROOT/etc/systemd/sys
 pw=$ROOT/etc/systemd/system/cirrusux-passwords.service
 grep -q "^After=.*cirrusux-passwords.service" $ROOT/etc/systemd/system/cirrusux-backup.service && grep -qx "Wants=cirrusux-passwords.service" $ROOT/etc/systemd/system/cirrusux-backup.service || fail "the password copy isn't made before the backup"
 grep -q "^ConditionPathExists=.*passwords/state.json" $pw || fail "password copies aren't off until set up"
-for l in DynamicUser=yes MemorySwapMax=0 LimitCORE=0 ProtectSystem=strict NoNewPrivileges=yes; do grep -qx "$l" $pw || fail "password copy without $l"; done
+for l in DynamicUser=yes RuntimeDirectoryMode=0700 MemorySwapMax=0 LimitCORE=0 ProtectSystem=strict NoNewPrivileges=yes; do
+	for u in $pw ${pw%.service}-setup.service; do grep -qx "$l" "$u" || fail "$u without $l"; done
+done
 grep -q "^ExecStart=/" $pw && grep -q 'PASSWORDS_AGE_RECIPIENT=age1' $pw || fail "password copy: root reads it, or no key to encrypt to"
 export PAUSED=$T/paused
 CONF=$ROOT/etc/cirrusux/backup.env $ROOT/usr/local/sbin/cirrusux-backup > $T/run.out 2>&1 || { cat $T/run.out; fail "backup with apps"; }

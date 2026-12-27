@@ -2,11 +2,17 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
+	"cirrusux/internal/envfile"
+	"cirrusux/internal/execx"
+	"cirrusux/internal/fsutil"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/passwords"
 	"cirrusux/internal/seal"
@@ -14,6 +20,8 @@ import (
 
 func init() {
 	argChecks[helperapi.CmdPasswordsSet] = func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) }
+	argChecks[helperapi.CmdPasswordsSignin] = argChecks[helperapi.CmdPasswordsSet]
+	argChecks[helperapi.CmdPasswordsChoose] = func(a []string) bool { return len(a) == 1 && passwords.ChoiceRe.MatchString(a[0]) }
 }
 
 // passwordsCommand is the copy of a password manager (internal/passwords),
@@ -25,6 +33,7 @@ func passwordsCommand(ctx context.Context, sub string, args []string) (any, erro
 	case helperapi.CmdPasswordsStatus:
 		s := st.Status()
 		s.Running = unitRunning(ctx, passwords.Unit)
+		s.Keys = backupKeys()
 		return s, nil
 	case helperapi.CmdPasswordsSet:
 		raw, err := readRequest(helperapi.RequestsDir, args[0])
@@ -58,24 +67,105 @@ func passwordsCommand(ctx context.Context, sub string, args []string) (any, erro
 		return run(ctx, "systemctl", "start", "--no-block", passwords.Unit)
 	case helperapi.CmdPasswordsKeep:
 		return said("done"), st.Keep(passwords.RunDir)
+	case helperapi.CmdPasswordsOpen:
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 12*time.Minute)
+		defer cancel()
+		unseal := func() (passwords.Box, error) { return seal.ForRoot(ctx) }
+		return said("ready"), st.Open(ctx, unseal, passwords.HTTPGet, passwords.RunDir)
+	}
+	return passwordsSignin(ctx, st, sub, args)
+}
+
+// passwordsSignin is signing in to the password manager from the panel.
+func passwordsSignin(ctx context.Context, st passwords.Store, sub string, args []string) (any, error) {
+	said := func(s string) helperapi.Result { return helperapi.Result{Output: []string{s}} }
+	switch sub {
+	case helperapi.CmdPasswordsSignin:
+		raw, err := readRequest(helperapi.RequestsDir, args[0])
+		if err != nil {
+			return nil, err
+		}
+		var q passwords.Signin
+		if json.Unmarshal(raw, &q) != nil {
+			return nil, errors.New("the request can't be read") // never quote it
+		}
+		extra, err := passwords.Extra(q.Extra)
+		if err != nil {
+			return nil, err
+		}
+		if signingIn(ctx) {
+			return nil, errors.New("a sign-in is going on already")
+		}
+		if err := st.Forget(); err != nil {
+			return nil, err
+		}
+		if err := os.Remove(passwords.ExtraFile); err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		if extra != "" {
+			if err := fsutil.WriteFile(passwords.ExtraFile, []byte(extra), 0o600); err != nil {
+				return nil, err
+			}
+		}
+		return run(ctx, "systemctl", "start", "--no-block", passwords.SetupUnit)
+	case helperapi.CmdPasswordsProgress:
+		b, err := json.Marshal(st.Progress(signingIn(ctx), passwords.SetupRunDir))
+		return said(string(b)), err
+	case helperapi.CmdPasswordsChoose:
+		return said("chosen"), st.Choose(args[0], passwords.SetupRunDir)
+	case helperapi.CmdPasswordsCancel:
+		// It signs out first, which can take longer than the panel waits.
+		return run(ctx, "systemctl", "stop", "--no-block", passwords.SetupUnit)
+	case helperapi.CmdPasswordsConnected:
+		_ = os.Remove(passwords.ExtraFile)
+		ok, err := st.Connected(func() (passwords.Box, error) { return seal.ForRoot(ctx) }, passwords.SetupRunDir)
+		if err != nil || !ok {
+			return said("no new token"), err
+		}
+		return run(ctx, "systemctl", "restart", "--no-block", passwords.Unit)
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 12*time.Minute)
 	defer cancel()
-	unseal := func() (passwords.Box, error) { return seal.ForRoot(ctx) }
-	return said("ready"), st.Open(ctx, unseal, passwords.HTTPGet, passwords.RunDir)
+	return said("ready"), st.Prepare(ctx, passwords.HTTPGet, passwords.ExtraFile, passwords.SetupRunDir)
 }
 
-// passwordsFetch reads the password manager and encrypts what it holds. It
-// refuses to do so as root: the unit gives it an account of its own.
-func passwordsFetch() {
-	if os.Geteuid() == 0 {
-		fail("passwords-fetch doesn't run as root")
+// signingIn also counts the end, when the token is being sealed.
+func signingIn(ctx context.Context) bool {
+	out, _ := execx.Run(ctx, execx.Options{}, "systemctl", "show", "-P", "ActiveState", passwords.SetupUnit)
+	s := strings.TrimSpace(string(out))
+	return s != "" && s != "inactive" && s != "failed"
+}
+
+// backupConfig is where the backup module keeps its settings.
+var backupConfig = "/etc/cirrusux/backup.env"
+
+// backupKeys are the public keys backups are encrypted to.
+func backupKeys() []string {
+	b, err := os.ReadFile(backupConfig)
+	if err != nil {
+		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 19*time.Minute)
-	defer cancel()
+	return strings.Fields(envfile.Map(string(b))["BACKUP_AGE_RECIPIENT"])
+}
+
+// passwordsReader is the part that reaches the password manager: a copy, or
+// a sign-in. It refuses to run as root: the unit gives it an account of its
+// own. When the unit is stopped it still signs out.
+func passwordsReader(sub string) {
+	if os.Geteuid() == 0 {
+		fail("%s doesn't run as root", sub)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer stop()
 	f := passwords.Fetcher{Tool: passwords.Store{ToolDir: passwords.ToolDir}.Tool(), Run: passwords.RunDir,
 		Recipients: strings.Fields(os.Getenv("PASSWORDS_AGE_RECIPIENT")), Now: time.Now}
-	if err := f.Fetch(ctx); err != nil {
+	do := f.Fetch
+	if sub == helperapi.CmdPasswordsConnect {
+		f.Run, do = passwords.SetupRunDir, f.Connect
+	}
+	ctx, cancel := context.WithTimeout(ctx, 24*time.Minute)
+	defer cancel()
+	if err := do(ctx); err != nil {
 		fail("%v", err)
 	}
 }

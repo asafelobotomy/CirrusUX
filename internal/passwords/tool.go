@@ -45,6 +45,11 @@ func (st Store) installTool(ctx context.Context, get Get) error {
 	if fi, err := os.Stat(st.Tool()); err == nil && fi.Mode().IsRegular() && fi.Size() > 0 {
 		return nil
 	}
+	return st.fetchTool(ctx, get)
+}
+
+// fetchTool fetches it also if it is here: Proton's current one.
+func (st Store) fetchTool(ctx context.Context, get Get) error {
 	arch := toolArch[runtime.GOARCH]
 	if arch == "" {
 		return errors.New("Proton has no tool for this kind of processor")
@@ -73,6 +78,10 @@ func (st Store) installTool(ctx context.Context, get Get) error {
 		return errors.New("Proton's tool didn't arrive as Proton lists it, so it wasn't kept")
 	}
 	if err := os.MkdirAll(st.ToolDir, 0o755); err != nil {
+		return err
+	}
+	// The unit's umask closes a new folder to the account that runs the tool.
+	if err := os.Chmod(st.ToolDir, 0o755); err != nil {
 		return err
 	}
 	return fsutil.WriteFile(st.Tool(), tool, 0o755)

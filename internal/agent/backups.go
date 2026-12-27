@@ -73,6 +73,22 @@ func (a *Agent) backupAction(ctx context.Context, c command, helper func(string,
 	case "passwords_now":
 		a.nudgeAwake(ctx)
 		return helper(helperapi.CmdPasswordsNow)
+	case "passwords_signin":
+		extra, err := passwords.Extra(c.Secret)
+		if err != nil {
+			return nil, err
+		}
+		a.nudgeAwake(ctx)
+		return a.withRequest(ctx, c.ID, passwords.Signin{Extra: extra}, helperapi.CmdPasswordsSignin, helper)
+	case "passwords_progress":
+		return helper(helperapi.CmdPasswordsProgress)
+	case "passwords_choose":
+		if !passwords.ChoiceRe.MatchString(c.Args["options"]) {
+			return nil, errors.New("choose at least one vault")
+		}
+		return helper(helperapi.CmdPasswordsChoose, c.Args["options"])
+	case "passwords_cancel":
+		return helper(helperapi.CmdPasswordsCancel)
 	case "passwords_set":
 		token, err := passwords.Token(c.Secret)
 		if err != nil {

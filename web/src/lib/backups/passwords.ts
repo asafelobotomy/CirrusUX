@@ -1,6 +1,6 @@
 // The encrypted copies of a password manager (internal/passwords): what the
-// server says about them, and the actions. Counts and times only; no name
-// of a vault or an item ever reaches the panel.
+// server says about them, and the actions. Counts and times only; the vaults'
+// names come just while they are chosen (signin.svelte.ts).
 import { live } from '../state/live.svelte';
 import { ask } from '../state/ui.svelte';
 import { offline, sendAction } from '../state/send';
@@ -36,7 +36,7 @@ export function confirmPasswordsOff(): void {
     title: 'Stop copying Proton Pass?',
     body: `${mode.server} deletes its token. The copies it has stay. Delete the token in Proton Pass too.`,
     command: 'cirrusux-helper passwords-off',
-    undoNote: 'Enter a token again to go on.',
+    undoNote: 'Set it up again to go on.',
     confirmLabel: 'Stop copying',
     changelog: 'Stopped copying Proton Pass',
     run: () => {

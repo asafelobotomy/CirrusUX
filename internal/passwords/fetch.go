@@ -30,8 +30,10 @@ type Fetcher struct {
 	Recipients []string
 	Now        func() time.Time
 
-	token string
-	env   []string
+	// hide is what must never be in what is shown.
+	hide     []string
+	env      []string
+	signedIn bool // set by Connect
 }
 
 const (
@@ -64,7 +66,8 @@ func (f *Fetcher) fetch(ctx context.Context, last *Last) error {
 	if rerr := os.Remove(handed); err != nil || rerr != nil {
 		return errors.New("the token wasn't handed over")
 	}
-	f.token = string(b)
+	token := string(b)
+	f.hide = []string{token}
 	if len(f.Recipients) == 0 {
 		return errors.New("there is no public key to encrypt to")
 	}
@@ -73,15 +76,8 @@ func (f *Fetcher) fetch(ctx context.Context, last *Last) error {
 			return errors.New("the key to encrypt to isn't an age public key")
 		}
 	}
-	// The tool gets this and nothing of ours. What it keeps between
-	// commands is in memory, encrypted with a key only this run knows, and
-	// gone after it.
-	f.env = []string{"PATH=/usr/bin:/bin", "HOME=" + f.Run, "TMPDIR=" + f.Run, "LANG=C.UTF-8",
-		"PROTON_PASS_SESSION_DIR=" + filepath.Join(f.Run, "session"),
-		"PROTON_PASS_KEY_PROVIDER=env", "PROTON_PASS_ENCRYPTION_KEY=" + rand.Text(),
-		// Only a token made for an AI agent needs to say why.
-		"PROTON_PASS_AGENT_REASON=Nightly backup by CirrusUX"}
-	if _, _, err := f.tool(ctx, []string{"PROTON_PASS_PERSONAL_ACCESS_TOKEN=" + f.token}, "login"); err != nil {
+	f.setEnv()
+	if _, _, err := f.tool(ctx, []string{"PROTON_PASS_PERSONAL_ACCESS_TOKEN=" + token}, "login"); err != nil {
 		return fmt.Errorf("signing in to Proton Pass: %v", err)
 	}
 	defer func() {
@@ -122,12 +118,23 @@ func (f *Fetcher) fetch(ctx context.Context, last *Last) error {
 	return f.encrypt(ctx, vaults, lists, page, password)
 }
 
+// setEnv is what the tool gets, and nothing of ours. What it keeps between
+// commands is in memory, encrypted with a key only this run knows, and gone
+// after it.
+func (f *Fetcher) setEnv() {
+	f.env = []string{"PATH=/usr/bin:/bin", "HOME=" + f.Run, "TMPDIR=" + f.Run, "LANG=C.UTF-8",
+		"PROTON_PASS_SESSION_DIR=" + filepath.Join(f.Run, "session"),
+		"PROTON_PASS_KEY_PROVIDER=env", "PROTON_PASS_ENCRYPTION_KEY=" + rand.Text(),
+		// Only a token made for an AI agent needs to say why.
+		"PROTON_PASS_AGENT_REASON=Nightly backup by CirrusUX"}
+}
+
 var skippedRe = regexp.MustCompile(`(?i)(attachment.*(skip|fail)|(skip|fail).*attachment)`)
 
 // vault is one line of the tool's list, with all it said.
 type vault struct {
-	raw  json.RawMessage
-	args string
+	raw        json.RawMessage
+	args, name string
 }
 
 var shareRe = regexp.MustCompile(`^[A-Za-z0-9_=-]{8,200}$`)
@@ -163,7 +170,7 @@ func (f *Fetcher) vaults(ctx context.Context) ([]vault, error) {
 			names[v.Name] = true
 			arg = "--vault-name=" + v.Name
 		}
-		vs = append(vs, vault{raw, arg})
+		vs = append(vs, vault{raw, arg, v.Name})
 	}
 	return vs, nil
 }
@@ -282,8 +289,8 @@ func (f *Fetcher) tool(ctx context.Context, env []string, args ...string) (out [
 
 // clean is the last line of what a tool said, fit to show.
 func (f *Fetcher) clean(s string) string {
-	if f.token != "" {
-		s = strings.ReplaceAll(s, f.token, "…")
+	for _, h := range f.hide {
+		s = strings.ReplaceAll(s, h, "…")
 	}
 	lines := strings.Split(strings.TrimSpace(s), "\n")
 	return oneLine(lines[len(lines)-1])

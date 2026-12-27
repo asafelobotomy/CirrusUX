@@ -102,9 +102,9 @@ func main() {
 		os.Stdout.Write(out)
 		return
 	}
-	if os.Args[1] == helperapi.CmdPasswordsFetch {
+	if os.Args[1] == helperapi.CmdPasswordsFetch || os.Args[1] == helperapi.CmdPasswordsConnect {
 		// Runs as an account that exists only for it, which can't either.
-		passwordsFetch()
+		passwordsReader(os.Args[1])
 		return
 	}
 	if os.Args[1] == helperapi.CmdMediaCheck {
@@ -180,7 +180,8 @@ func main() {
 		need(helperapi.ModRestore)
 		out, err = openCommand(ctx, c, sub, os.Args[2])
 	case helperapi.CmdPasswordsStatus, helperapi.CmdPasswordsSet, helperapi.CmdPasswordsOff, helperapi.CmdPasswordsNow,
-		helperapi.CmdPasswordsOpen, helperapi.CmdPasswordsKeep:
+		helperapi.CmdPasswordsOpen, helperapi.CmdPasswordsKeep, helperapi.CmdPasswordsSignin, helperapi.CmdPasswordsProgress,
+		helperapi.CmdPasswordsChoose, helperapi.CmdPasswordsCancel, helperapi.CmdPasswordsPrepare, helperapi.CmdPasswordsConnected:
 		need(helperapi.ModPasswords)
 		out, err = passwordsCommand(ctx, sub, os.Args[2:])
 	case helperapi.CmdAppsInfo:
