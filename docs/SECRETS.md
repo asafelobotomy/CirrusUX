@@ -85,6 +85,19 @@ sudo cirrusux-setup restore-keys /restore/here
 sudo systemctl start cirrusux-gateway cirrusux-agent
 ```
 
+Your apps need their files and, with Podman, their units as well. Then start
+the server again, and they start with it:
+
+```
+sudo mkdir -p /srv/cirrusux /etc/containers/systemd
+sudo cp -a /restore/here/srv/cirrusux/. /srv/cirrusux/
+sudo cp -a /restore/here/etc/containers/systemd/cirrusux-* /etc/containers/systemd/
+sudo reboot
+```
+
+Media folders and apps' data on other disks aren't in the backup unless you
+added them to `BACKUP_PATHS`.
+
 Do the same with `restore-keys` alone if a new mainboard or a cleared chip
 means a key no longer opens: the services then don't start, and their log says
 which key it is. Delete the unpacked backup afterwards.
