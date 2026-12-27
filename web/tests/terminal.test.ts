@@ -161,6 +161,18 @@ test('a lost connection carries on where it stopped', async () => {
   assert.equal(g.gaps, 0);
 });
 
+test('a page being closed does not ask for the session again', async () => {
+  let asked = 0;
+  const stream: Stream = new Stream({
+    // Firefox cuts the requests of a page it closes.
+    get: () => (asked++, Promise.reject(new TypeError('NetworkError'))),
+    wait: async () => stream.stop(),
+    state: () => undefined, gap: () => undefined, data: async () => undefined,
+  });
+  assert.deepEqual(await stream.run(), { why: 'stopped' });
+  assert.equal(asked, 1);
+});
+
 test('what came out before is told from what is new', async () => {
   const g = gateway('oldnew', { end: 3 });
   await g.stream.run();

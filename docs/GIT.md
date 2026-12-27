@@ -16,7 +16,7 @@ one means and what to do.
 
 To build and test a repository on the server, see [BUILDS.md](BUILDS.md).
 
-Not there yet: SSH access, issues, editing files in the browser. The panel
+Not there yet: SSH access and issues. The panel
 has one user, its owner ([PEOPLE.md](PEOPLE.md)), who can change every repository. An access token
 can be limited to one repository, or to reading.
 
@@ -687,8 +687,9 @@ These changes run on the gateway, so they work while the server sleeps.
   names and `.gitmodules` tricks that attack whoever clones, are refused.
   A few old faults that harm nothing (a mode written with a leading zero,
   an odd time zone) are let through with a warning.
-- Of the options sent with `git push -o`, only `ci.skip` means something
-  here: the push starts no builds ([BUILDS.md](BUILDS.md#builds-on-push)).
+- Three options sent with `git push -o` mean something here: `ci.skip`
+  starts no builds ([BUILDS.md](BUILDS.md#builds-on-push)), `pr` opens a
+  pull request and `allow-secrets` lets a refused key or token through.
   Others are accepted and ignored. Signed pushes (`--signed`) and Git LFS
   are not supported.
 - Protection reads the list of changes at the start of a push. If that

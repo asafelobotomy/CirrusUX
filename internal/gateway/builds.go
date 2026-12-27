@@ -98,6 +98,9 @@ func openBuilds(dir string) *buildStore {
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	for _, f := range files {
+		if strings.HasSuffix(f, ".record.json") {
+			continue // the build's signed record (recordPath), beside it
+		}
 		raw, err := os.ReadFile(f)
 		var r BuildRun
 		if err != nil || json.Unmarshal(raw, &r) != nil || !buildIDRe.MatchString(r.ID) {

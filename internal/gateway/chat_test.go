@@ -318,6 +318,45 @@ func TestChatStopped(t *testing.T) {
 	}
 }
 
+// TestChatFreeWhenDone: by the time the page hears the answer is done, the
+// conversation takes the next message.
+func TestChatFreeWhenDone(t *testing.T) {
+	f := newFakeModel(t)
+	s, h := newTestServer(t)
+	id := addConn(t, h, `{"kind":"compatible","name":"Near","base":"`+f.URL+`/v1","models":["small"],"ownNetwork":true}`)
+	w := do(h, "POST", "/api/chat", `{"model":{"conn":"`+id+`","model":"small"}}`, ownerPost)
+	var c Chat
+	_ = json.Unmarshal(w.Body.Bytes(), &c)
+	r := httptest.NewRequest("POST", "/api/chat/"+c.ID+"/messages", strings.NewReader(`{"text":"hi"}`))
+	for k, v := range ownerPost {
+		r.Header.Set(k, v)
+	}
+	heard, free := false, false
+	h.ServeHTTP(&onWrite{httptest.NewRecorder(), func(b []byte) {
+		if !heard && strings.Contains(string(b), `"messages"`) {
+			heard, free = true, s.chats.begin("owner@example.com", c.ID)
+		}
+	}}, r)
+	if !heard || !free {
+		t.Errorf("done heard: %v, free by then: %v", heard, free)
+	}
+	// The end of that answer must not clear the next one's mark.
+	if s.chats.begin("owner@example.com", c.ID) {
+		t.Error("the next answer lost its mark")
+	}
+}
+
+// onWrite is a response that shows what is written to it.
+type onWrite struct {
+	*httptest.ResponseRecorder
+	do func([]byte)
+}
+
+func (w *onWrite) Write(b []byte) (int, error) {
+	w.do(b)
+	return w.ResponseRecorder.Write(b)
+}
+
 // watched is a response that says when some words have been written to it.
 type watched struct {
 	*httptest.ResponseRecorder

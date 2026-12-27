@@ -236,7 +236,7 @@ func TestAppsConfig(t *testing.T) {
 }
 
 func TestPlaces(t *testing.T) {
-	c, err := loadConf(writeConf(t, "APPS_DIR=/srv/cirrusux/apps\nMEDIA_ROOTS=/srv/media\nBACKUP_UNIT=b.service\nBACKUP_DIR=/srv/backups\nBACKUP_PREFIX=atlas-system-\nSTORAGE_ROOTS=/home\n"))
+	c, err := loadConf(writeConf(t, "APPS_DIR=/srv/cirrusux/apps\nMEDIA_ROOTS=/srv/media\nBACKUP_UNIT=b.service\nBACKUP_DIR=/srv/backups\nBACKUP_PREFIX=atlas-system-\nSTORAGE_ROOTS=/home /srv/media\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

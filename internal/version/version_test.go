@@ -34,3 +34,17 @@ func TestNumber(t *testing.T) {
 		}
 	}
 }
+
+func TestNewer(t *testing.T) {
+	for _, tc := range []struct {
+		tag, have string
+		want      bool
+	}{
+		{"v0.9.0", "v0.8.1", true}, {"v0.9.0", "0.8.1", true}, {"v0.8.1", "v0.8.1", false},
+		{"v0.8.0", "v0.8.1", false}, {"v0.10.0", "v0.9.9", true}, {"v0.9.0", "dev", false}, {"v0.9.0", "", false},
+	} {
+		if got := Newer(tc.tag, tc.have); got != tc.want {
+			t.Errorf("Newer(%q, %q) = %v", tc.tag, tc.have, got)
+		}
+	}
+}

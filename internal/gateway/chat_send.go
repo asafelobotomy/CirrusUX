@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"cirrusux/internal/assistant"
@@ -48,7 +49,9 @@ func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this conversation is still being answered", http.StatusConflict)
 		return
 	}
-	defer s.chats.end(user, id)
+	// Once only: a second end could clear the mark of the next message.
+	end := sync.OnceFunc(func() { s.chats.end(user, id) })
+	defer end()
 	chat, err := s.chats.get(user, id)
 	if err != nil {
 		chatError(w, err)
@@ -141,6 +144,7 @@ func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request) {
 	if err := s.chats.save(user, &chat); err != nil {
 		slog.Error("chat: save", "err", err)
 	}
+	end() // before "done": the next message can follow it at once
 	out.send("done", map[string]any{"messages": chat.Messages, "budget": map[string]int{"used": s.store.AssistantUsage(0), "limit": s.cfg.AssistantDailyTokens}})
 }
 

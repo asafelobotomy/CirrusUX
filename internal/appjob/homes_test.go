@@ -82,6 +82,53 @@ func TestInstallNeedsAFolderAppsCanUse(t *testing.T) {
 	}
 }
 
+// A link an app could have planted in a media folder never leads another app
+// out of them; one that stays inside, or a media folder that is a link
+// itself, is fine.
+func TestMediaLinksStayInside(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.Mkdir(filepath.Join(outside, "cirrusux"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	try := func(name, target, pick, want string) {
+		t.Helper()
+		e, rt, media := testEnv(t)
+		if target == "inside" {
+			target = filepath.Join(media, "real")
+			if err := os.Mkdir(target, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Symlink(target, filepath.Join(media, "link")); err != nil {
+			t.Fatal(err)
+		}
+		req := navidrome(media)
+		req.Options.Media["music"] = filepath.Join(media, pick)
+		err := e.Run(context.Background(), req)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want) || len(rt.calls) != 0) {
+			t.Errorf("%s: %v, calls %v", name, err, rt.calls)
+		}
+	}
+	try("a link out", outside, "link", "leads out of the media folders, to "+outside)
+	try("through a link out", outside, "link/cirrusux", "leads out of the media folders")
+	try("made through a link out", outside, "link/new", "making the folder")
+	try("a link to nothing", filepath.Join(outside, "none"), "link", "doesn't exist")
+	try("a link inside", "inside", "link", "")
+	if _, err := os.Lstat(filepath.Join(outside, "new")); err == nil {
+		t.Error("made a folder outside the media folders")
+	}
+
+	e, _, media := testEnv(t)
+	linked := filepath.Join(t.TempDir(), "media")
+	if err := os.Symlink(media, linked); err != nil {
+		t.Fatal(err)
+	}
+	e.Host.MediaRoots = []string{linked}
+	if err := e.Run(context.Background(), navidrome(linked)); err != nil {
+		t.Errorf("a media folder that is a link: %v", err)
+	}
+}
+
 func TestPlaceMustBeReady(t *testing.T) {
 	e, rt, big, req := bigDisk(t)
 	try := func(want string) {

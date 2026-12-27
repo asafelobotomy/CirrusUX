@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-27
+
 ### Added
 
 - **Storage for new apps.** CirrusStore has one place to set where apps keep
@@ -146,6 +148,12 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   own to the file the container runtime reads. Only someone holding a
   signing key the server trusts could have used this. The official
   catalogue never did.
+- An app's media folder can no longer be a link that leads out of the media
+  folders. An app that writes there could have planted one, to `/etc` for
+  example, which the next app given that folder would have reached. If you
+  made such a link yourself, add the folder it leads to to `APPS_MEDIA_ROOTS`
+  in host.env and run `sudo cirrusux-setup apply apps`, or the app's next
+  update is refused.
 
 ### Changed
 
@@ -186,6 +194,15 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- A message sent the moment a chat answer ends is no longer refused with "still being answered".
+- `cirrusux updates` no longer offers a release older than the one a machine
+  has.
+- The file manager opens when `STORAGE_ROOTS` names a folder that is a media
+  folder too. It stayed on "Loading…".
+- The gateway's log no longer warns about every build record at each start.
+- Going back to an older release works when it lacks a module this one has,
+  and moves nothing when the older release's check fails. It used to stop
+  halfway, with the new programs still running.
 - Reloading the Terminal page left its session running out of sight for 30
   minutes. After four reloads no terminal could be opened.
 - Text pasted into the terminal could hide codes that make the shell run it

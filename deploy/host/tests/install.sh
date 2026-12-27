@@ -94,6 +94,23 @@ $ROOT/usr/local/sbin/cirrusux-setup rollback -y > $T/out 2>&1 || { cat $T/out; f
 grep -q "binary agent 0.1.0" $ROOT/usr/local/bin/cirrusux-agent || fail "rollback didn't put the old binary back"
 echo "4 rollback goes back to the release before, and can be undone"
 
+# A module the older release lacks is left out; a check that fails moves nothing.
+$ROOT/usr/local/sbin/cirrusux-setup rollback -y > $T/out 2>&1 || { cat $T/out; fail "rollback forward"; }
+rm $T/opt/releases/v0.1.0/deploy/host/modules/disks.sh
+cp $CONFIG $T/host.env; echo 'HOST_MODULES="cirrusux disks"' >> $CONFIG
+mv $T/opt/releases/v0.1.0/bin $T/bin.away
+$ROOT/usr/local/sbin/cirrusux-setup rollback -y > $T/out 2>&1 && fail "a rollback whose check fails should stop"
+[ "$(readlink $T/opt/current)" = releases/v0.2.0 ] && [ "$(readlink $T/opt/previous)" = releases/v0.1.0 ] || fail "a failed check moved the links"
+grep -q "binary agent 0.2.0" $ROOT/usr/local/bin/cirrusux-agent || fail "a failed check changed the binaries"
+mv $T/bin.away $T/opt/releases/v0.1.0/bin
+$ROOT/usr/local/sbin/cirrusux-setup rollback < /dev/null > $T/out 2>&1 && fail "rollback without -y or a terminal should stop"
+[ "$(readlink $T/opt/current)" = releases/v0.2.0 ] || fail "rollback moved the links before asking"
+$ROOT/usr/local/sbin/cirrusux-setup rollback -y > $T/out 2>&1 || { cat $T/out; fail "rollback past a missing module"; }
+[ "$(readlink $T/opt/current)" = releases/v0.1.0 ] && grep -q "binary agent 0.1.0" $ROOT/usr/local/bin/cirrusux-agent || fail "rollback past a missing module: $(cat $T/out)"
+grep -q "v0.1.0 doesn't have: disks" $T/out || fail "the missing module isn't named: $(cat $T/out)"
+cp $T/host.env $CONFIG
+echo "4b rollback skips a module the older release lacks, and moves nothing when its check fails"
+
 bundle 0.3.0
 CIRRUS_UPGRADE_FROM=$T/r0.3.0 $ROOT/usr/local/sbin/cirrusux-setup upgrade < /dev/null > $T/out 2>&1
 grep -q "not applied: run it again with -y" $T/out || fail "upgrade without a terminal or -y should stop before apply: $(cat $T/out)"

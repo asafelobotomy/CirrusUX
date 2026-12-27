@@ -378,6 +378,9 @@ why. A root step:
 - can't install for later steps: each step starts from its image again.
   Install and use in the same step. What it writes in `/workspace` and
   `/cache` stays, and is handed back to the ordinary user afterwards.
+  Because that user owns `/workspace`, git refuses to work there as root
+  ("dubious ownership") until the step runs
+  `git config --global --add safe.directory /workspace`.
 
 What changes is how much stands between a pipeline and the server. An
 ordinary step is an unprivileged user in a container; a root step is the

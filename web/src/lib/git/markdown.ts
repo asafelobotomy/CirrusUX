@@ -16,7 +16,9 @@ export type Block =
   | { kind: 'table'; head: Inline[][]; rows: Inline[][][] }
   | { kind: 'rule' };
 
-const INLINE = /(`+)(.+?)\1(?!`)|!\[([^\]]*)\]\([^)\s]*(?:\s+"[^"]*")?\)|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^\s<>]+)>|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s](?:[^*]*[^*\s])?)\*(?![\w*])|(?<!\w)_([^_\s](?:[^_]*[^_\s])?)_(?!\w)/g;
+// A link's words are at most 1000 characters, so that a file full of "["
+// isn't read to its end from each one.
+const INLINE = /(`+)(.+?)\1(?!`)|!\[([^\]]{0,1000})\]\([^)\s]*(?:\s+"[^"]*")?\)|\[([^\]]{1,1000})\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^\s<>]+)>|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s](?:[^*]*[^*\s])?)\*(?![\w*])|(?<!\w)_([^_\s](?:[^_]*[^_\s])?)_(?!\w)/g;
 
 /** A link's file in the repository, from the folder the README is in; null for one that leaves it. */
 export function filePath(link: string, folder: string): string | null {

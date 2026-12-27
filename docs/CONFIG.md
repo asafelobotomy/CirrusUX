@@ -248,7 +248,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `APPS_RUNTIME` | `podman` | apps: `podman` (Quadlet units) or `docker` (compose) |
 | `APPS_DIR` | `/srv/cirrusux/apps` | apps: each app's own folders |
 | `APPS_ARCHIVE` | `/srv/cirrusux/archive` | apps: removed apps' folders, kept |
-| `APPS_MEDIA_ROOTS` | `/srv/media` | apps: folders media may be chosen from |
+| `APPS_MEDIA_ROOTS` | `/srv/media` | apps: folders media may be chosen from. A link in one that leads elsewhere is refused, so name the folder it leads to here |
 | `APPS_PLACES` | — | apps: more folders, on other disks, where an app's data and cache may go, e.g. `/mnt/big/cirrusux-apps`. Each is root's alone and outside the media folders; one that isn't there is made, if its disk is mounted. You pick one in the panel. See APPS.md, "Data and cache on another disk". An older CirrusUX doesn't know it: take it out before going back to one |
 | `APPS_BIND` | — (all) | apps: publish apps' ports on this address only |
 | `APPS_OWN` | `no` | apps: `yes` lets the panel run images of your own, which no catalogue signed, within the same limits. See APPS.md, "Your own images" |

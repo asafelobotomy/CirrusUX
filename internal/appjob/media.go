@@ -31,6 +31,9 @@ func (e *Env) checkMedia(p, before catalogue.Plan, inJob bool) error {
 		if err := e.mounted(m.Host); err != nil {
 			return err
 		}
+		if err := e.staysInMedia(m.Host); err != nil {
+			return err
+		}
 		fi, err := os.Stat(m.Host)
 		if errors.Is(err, fs.ErrNotExist) {
 			root := catalogue.MediaRoot(e.Host, m.Host)
@@ -54,6 +57,32 @@ func (e *Env) checkMedia(p, before catalogue.Plan, inJob bool) error {
 	return nil
 }
 
+// staysInMedia refuses a folder that is, or is reached through, a link out
+// of the media folders. Apps can write there, so one could plant a link to
+// /etc and wait for the owner to pick its name for another app.
+func (e *Env) staysInMedia(folder string) error {
+	real, err := filepath.EvalSymlinks(folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		if fi, err := os.Lstat(folder); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("%s is a link to something that doesn't exist", folder)
+		}
+		return nil // not there yet: makeMedia's steps can't leave the media folder
+	}
+	if err != nil {
+		return fmt.Errorf("%s can't be followed: %w", folder, err)
+	}
+	inside := catalogue.Host{}
+	for _, r := range e.Host.MediaRoots {
+		if r, err := filepath.EvalSymlinks(r); err == nil {
+			inside.MediaRoots = append(inside.MediaRoots, r)
+		}
+	}
+	if catalogue.MediaRoot(inside, real) == "" {
+		return fmt.Errorf("%s leads out of the media folders, to %s. If you made that link, add the folder it leads to to APPS_MEDIA_ROOTS in host.env", folder, real)
+	}
+	return nil
+}
+
 // makeMedia makes the media folders that aren't there, for the apps' user,
 // open to its group. Apps can write in a media folder, so every step stays
 // inside it: a link planted there can't lead root anywhere else.
@@ -69,6 +98,10 @@ func (e *Env) makeMedia(st *Status, p catalogue.Plan) error {
 		top := catalogue.MediaRoot(e.Host, m.Host)
 		if err := e.makeInside(top, strings.TrimPrefix(m.Host, strings.TrimSuffix(top, "/")+"/")); err != nil {
 			return fmt.Errorf("making the folder %s: %w", m.Host, err)
+		}
+		// An app that writes there may have been quicker, with a link.
+		if err := e.staysInMedia(m.Host); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -24,21 +24,24 @@ _rel_need_prefix() {
 	die "this copy ($(release_dir)) wasn't installed from a release: update the checkout (git pull && make build), then run cirrusux-setup apply"
 }
 
-# _rel_switch_apply NEWDIR YES: show the check from the new release's own
-# setup, ask, and apply. NEWDIR's setup runs, so its modules do the work.
-_rel_switch_apply() {
-	local new=$1 yes=$2 rc=0
+# _rel_check NEWDIR [MODULE...]: show the check from another release's own
+# setup. 0: something to change; 1: nothing; it stops if the check fails.
+_rel_check() {
+	local new=$1 rc=0
+	shift
 	[ -z "${CIRRUS_RELEASE:-}" ] || warn "CIRRUS_RELEASE is set in host.env, so apply installs from $CIRRUS_RELEASE, not $new: remove that line"
-	"$new/deploy/host/cirrusux-setup" check || rc=$?
-	[ "$rc" = 0 ] && { say "Nothing to change."; return 0; }
+	"$new/deploy/host/cirrusux-setup" check "$@" || rc=$?
+	[ "$rc" = 0 ] && return 1
 	[ "$rc" = 2 ] || die "the check failed; nothing applied"
-	if [ "$yes" != yes ]; then
-		[ -t 0 ] || die "not applied: run it again with -y, or from a terminal"
-		local a
-		read -r -p "Apply these changes? [y/N] " a
-		case "$a" in y | Y | yes) ;; *) say "Not applied. Apply later with: sudo cirrusux-setup apply"; return 0 ;; esac
-	fi
-	"$new/deploy/host/cirrusux-setup" apply
+}
+
+# _rel_agree YES: ask before applying, unless YES is yes.
+_rel_agree() {
+	[ "$1" != yes ] || return 0
+	[ -t 0 ] || die "not applied: run it again with -y, or from a terminal"
+	local a
+	read -r -p "Apply these changes? [y/N] " a
+	case "$a" in y | Y | yes) return 0 ;; *) return 1 ;; esac
 }
 
 setup_upgrade() {
@@ -64,7 +67,9 @@ setup_upgrade() {
 		say "Switched from ${was#releases/} to ${now#releases/}. Undo: sudo cirrusux-setup rollback"
 		log_line "upgrade: ${was#releases/} → ${now#releases/} — undo: cirrusux-setup rollback"
 	fi
-	_rel_switch_apply "$PREFIX/$now" "$yes"
+	_rel_check "$PREFIX/$now" || { say "Nothing to change."; return 0; }
+	_rel_agree "$yes" || { say "Not applied. Apply later with: sudo $PREFIX/current/deploy/host/cirrusux-setup apply"; return 0; }
+	"$PREFIX/$now/deploy/host/cirrusux-setup" apply
 }
 
 setup_rollback() {
@@ -79,10 +84,22 @@ setup_rollback() {
 	if [ -z "$prev" ] || [ ! -d "$PREFIX/$prev" ]; then
 		die "there's no earlier release to go back to"
 	fi
+	# The older release may not have every module this one has. Those are left
+	# out, and its check runs before anything moves, so a rollback happens
+	# whole or not at all.
+	local mods=() lacks=() m
+	for m in $HOST_MODULES; do
+		if [ -f "$PREFIX/$prev/deploy/host/modules/$m.sh" ]; then mods+=("$m"); else lacks+=("$m"); fi
+	done
+	[ ${#mods[@]} -gt 0 ] || die "${prev#releases/} has none of the modules in HOST_MODULES; nothing applied"
+	if _rel_check "$PREFIX/$prev" "${mods[@]}"; then
+		_rel_agree "$yes" || { say "Not rolled back."; return 0; }
+	fi
 	ln -sfn "$cur" "$PREFIX/previous"
 	ln -sfn "$prev" "$PREFIX/current.new"
 	mv -T "$PREFIX/current.new" "$PREFIX/current"
 	say "Switched from ${cur#releases/} back to ${prev#releases/}. Undo: sudo cirrusux-setup rollback"
 	log_line "rollback: ${cur#releases/} → ${prev#releases/} — undo: cirrusux-setup rollback"
-	_rel_switch_apply "$PREFIX/$prev" "$yes"
+	"$PREFIX/$prev/deploy/host/cirrusux-setup" apply "${mods[@]}"
+	[ ${#lacks[@]} = 0 ] || warn "${prev#releases/} doesn't have: ${lacks[*]}. What they set up stays. While you stay on ${prev#releases/}, take them out of HOST_MODULES in $CONFIG, or its cirrusux-setup apply stops at them"
 }
