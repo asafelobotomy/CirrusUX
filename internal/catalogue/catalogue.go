@@ -50,6 +50,9 @@ type App struct {
 	// instead of the image's default.
 	RunAsUser bool   `json:"runAsUser,omitempty"`
 	Check     *Check `json:"check,omitempty"`
+	// StopSeconds is how long its containers may take to stop before they
+	// are killed, if the runtime's 10 seconds are too few (stop.go).
+	StopSeconds int `json:"stopSeconds,omitempty"`
 	// Network is a private network the app shares with others that name the
 	// same one, e.g. "media": there they reach each other by id (network.go).
 	Network string `json:"network,omitempty"`
@@ -266,6 +269,9 @@ func (a App) Validate() error {
 		return bad("%v", err)
 	}
 	if err := a.checkNetwork(); err != nil {
+		return bad("%v", err)
+	}
+	if err := a.checkStop(); err != nil {
 		return bad("%v", err)
 	}
 

@@ -65,7 +65,7 @@ export function definitionFrom(f: OwnForm, image: string, digest: string, base?:
     env,
     runAsUser: f.runAsUser,
   };
-  if (env.some((e) => e.value.includes('{{secret:'))) app.minVersion = SINCE;
+  if (env.some((e) => e.value.includes('{{secret:')) && (app.minVersion ?? '').localeCompare(SINCE, undefined, { numeric: true }) < 0) app.minVersion = SINCE;
   return app;
 }
 

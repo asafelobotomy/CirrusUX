@@ -108,6 +108,14 @@ func (q *Queue) unlock() {
 
 // expire gives up on commands that took too long. An answer that comes
 // after all still counts, for a while. The caller holds q.mu.
+// answerTime is how long the agent may take to say how a command went.
+func (c *Command) answerTime() time.Duration {
+	if c.Action == "container_stop" || c.Action == "container_restart" {
+		return stopMax
+	}
+	return sentMax
+}
+
 func (q *Queue) expire(now time.Time) {
 	changed := false
 	for _, c := range q.cmds {
@@ -115,7 +123,7 @@ func (q *Queue) expire(now time.Time) {
 		case c.State == "pending" && now.Sub(c.Created) > pendingMax:
 			c.secret = ""
 			c.State, c.Error = "failed", "the server didn't pick it up (asleep, or the agent isn't running)"
-		case c.State == "sent" && !c.local && now.Sub(c.sent) > sentMax:
+		case c.State == "sent" && !c.local && now.Sub(c.sent) > c.answerTime():
 			c.State, c.Error = "failed", "the server took it but didn't report back"
 			c.late, c.end = true, endNoAnswer
 		case c.late && now.Sub(c.sent) > lateMax:

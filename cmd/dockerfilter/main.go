@@ -124,8 +124,9 @@ func main() {
 		proxy.ServeHTTP(w, r)
 	})
 	// IdleTimeout closes keep-alive connections a client stopped using;
-	// WriteTimeout is over the agent's own 90 s wait for a stop.
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 2 * time.Minute,
+	// WriteTimeout is over the agent's longest wait for an app to stop
+	// (catalogue.MaxStopSeconds and some spare).
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 12 * time.Minute,
 		IdleTimeout: 60 * time.Second, MaxHeaderBytes: 64 << 10}
 	if err := srv.Serve(ln); err != nil {
 		slog.Error("serve", "err", err)

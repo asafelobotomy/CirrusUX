@@ -34,6 +34,8 @@ export interface CatalogueApp {
   needsVersion?: string;
   /** The oldest CirrusUX that can install it (from the definition). */
   minVersion?: string;
+  /** How long its containers may take to stop. */
+  stopSeconds?: number;
 }
 
 /** What the person sees when an app needs a newer CirrusUX. */

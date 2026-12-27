@@ -26,6 +26,11 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   server makes for itself (docs/BUILDS.md "AUR packages"). Nothing is
   submitted by itself.
 
+- **Apps that need longer to stop get it.** A definition can say how many
+  seconds an app may take to finish its work when it stops (`stopSeconds`,
+  docs/APPS.md "Time to stop"). With Docker, run
+  `sudo cirrusux-setup apply apps` once, so a shutdown waits as well.
+
 ### Security
 
 - **Stored secrets are encrypted.** Tokens, keys and passwords that CirrusUX

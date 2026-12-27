@@ -10,9 +10,10 @@ import (
 
 const (
 	pollWait    = 25 * time.Second
-	pendingMax  = 2 * time.Minute // agent never asked: server asleep or agent down
-	sentMax     = 4 * time.Minute // agent took it but didn't report (egress report: up to 3 min)
-	lateMax     = time.Hour       // how long a late answer is still taken
+	pendingMax  = 2 * time.Minute  // agent never asked: server asleep or agent down
+	sentMax     = 4 * time.Minute  // agent took it but didn't report (egress report: up to 3 min)
+	stopMax     = 12 * time.Minute // an app may take 10 to stop (catalogue.MaxStopSeconds)
+	lateMax     = time.Hour        // how long a late answer is still taken
 	keepHistory = 50
 )
 

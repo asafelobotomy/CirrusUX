@@ -57,21 +57,11 @@ func (a *Agent) commandLoop(ctx context.Context) {
 		if cmd == nil {
 			continue // the gateway's poll window ended with no work
 		}
-		quiet := quietActions[cmd.Action]
-		level := slog.LevelInfo
-		if quiet {
-			level = slog.LevelDebug
+		if slow(*cmd) {
+			go a.handle(ctx, *cmd)
+			continue
 		}
-		slog.Log(ctx, level, "running action", "action", cmd.Action, "args", cmd.Args)
-		res := a.run(ctx, *cmd)
-		a.report(ctx, res)
-		if quiet {
-			continue // nothing on the server changed
-		}
-		select {
-		case a.pushNow <- struct{}{}:
-		default:
-		}
+		a.handle(ctx, *cmd)
 	}
 }
 
@@ -354,7 +344,7 @@ func (c *Collector) containerAction(ctx context.Context, name, verb string) ([]s
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, stopTime(name))
 	defer cancel()
 	req = req.WithContext(ctx)
 	resp, err := c.docker().Do(req)

@@ -94,6 +94,7 @@ are plain too, as the tables below say.
 | `notes` | no | Shown on the app's page before installing: the first steps after it starts |
 | `minMemoryMB` | no | Shown before installing; not enforced |
 | `minVersion` | no | The oldest CirrusUX that can install the app, as `X.Y.Z` (see below) |
+| `stopSeconds` | no | How long the app may take to stop, 1 to 600 seconds (see [Time to stop](#time-to-stop)) |
 
 ### Needing a newer CirrusUX
 
@@ -114,6 +115,25 @@ definition. The tool can only sign a definition for its own version or
 older: use a `cirrusstore` at least as new as the `minVersion` you set. The
 check on the signature, the source, the expiry and the serial is the same
 either way and always comes first.
+
+### Time to stop
+
+A container is asked to stop, and ended by force if it is still running
+after 10 seconds. An app that has to finish a write or close a database
+first can ask for more:
+
+```json
+"minVersion": "0.17.0",
+"stopSeconds": 60
+```
+
+- It counts for every container of the app, and whenever CirrusUX, the
+  server's shutdown or an update stops it. It is a limit, not a wait: an app
+  that stops sooner is done sooner.
+- `stopSeconds` needs `minVersion` 0.17.0 or later.
+- With Docker, a server set up before 0.17.0 needs
+  `sudo cirrusux-setup apply apps` once. Without it, a shutdown may cut a
+  long stop short.
 
 ## The image
 
