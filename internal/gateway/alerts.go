@@ -140,7 +140,9 @@ func passwordTroubles(snap *snapshot.Snapshot) []trouble {
 		case !l.OK:
 			return tell(at, "Copying Proton Pass failed", l.Error+". The copies made before are still there.")
 		case l.Before > 0:
-			return tell(at, "Proton Pass has far fewer items than before", fmt.Sprintf("It had %d and now has %d. The fullest copy is kept.", l.Before, l.Items))
+			return tell(at, "Proton Pass has far fewer items than before", fmt.Sprintf("It had %d and now has %d. The copy from before is kept.", l.Before, l.Items))
+		case l.Shrunk > 0:
+			return tell(at, "A vault in Proton Pass has far fewer items than before", fmt.Sprintf("Vaults affected: %d. Look in Proton Pass. The copy from before is kept.", l.Shrunk))
 		case l.Missing != "":
 			// The same every night, so told once.
 			return tell("missing", "The copy of Proton Pass is missing something", l.Missing)

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -310,6 +311,57 @@ func TestTheFullestCopyIsNeverDeleted(t *testing.T) {
 	}
 	if _, err := os.Stat(r.file(tokenFile)); err == nil {
 		t.Error("the token is still there")
+	}
+}
+
+// A total hides a vault that was emptied while another grew.
+func TestAnEmptiedVaultIsNoticedAndItsLastCopyKept(t *testing.T) {
+	r := newRig(t)
+	if err := r.set(box{}, made{Token: token, Shares: []string{"SHARE-ONE==", "SHARE-TWO=="}}); err != nil {
+		t.Fatal(err)
+	}
+	leave := func(counts map[string]int) Status {
+		os.RemoveAll(r.run)
+		os.MkdirAll(r.run, 0o700)
+		items := 0
+		for _, n := range counts {
+			items += n
+		}
+		if err := writeResult(r.run, result{Last{OK: true, Items: items}, counts}); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(r.run, copyFile), []byte(ageHeader+"x"), 0o600)
+		if err := r.Keep(r.run); err != nil {
+			t.Fatal(err)
+		}
+		r.at = r.at.Add(24 * time.Hour)
+		return r.Status()
+	}
+	if s := leave(map[string]int{"SHARE-ONE==": 1, "SHARE-TWO==": 2}); s.Last.Shrunk != 0 {
+		t.Errorf("%+v", s.Last)
+	}
+	full := r.copies()[0]
+	s := leave(map[string]int{"SHARE-ONE==": 0, "SHARE-TWO==": 9, "bad id": 4})
+	if s.Last.Shrunk != 1 || s.Last.Before != 0 || s.Shares != nil || s.Counts != nil || s.Held != nil {
+		t.Errorf("%+v %+v", s, s.Last)
+	}
+	// One that is gone though chosen is told; one no longer chosen isn't,
+	// but its last copy stays as well.
+	if s := leave(map[string]int{"SHARE-ONE==": 5}); s.Last.Shrunk != 1 {
+		t.Errorf("%+v", s.Last)
+	}
+	if err := r.set(box{}, made{Token: token, Shares: []string{"SHARE-TWO=="}}); err != nil {
+		t.Fatal(err)
+	}
+	dropped := r.copies()[0]
+	if s := leave(map[string]int{"SHARE-TWO==": 9}); s.Last.Shrunk != 0 {
+		t.Errorf("%+v", s.Last)
+	}
+	for range KeepCopies + 5 {
+		leave(map[string]int{"SHARE-TWO==": 9})
+	}
+	if all := r.copies(); !slices.Contains(all, full) || !slices.Contains(all, dropped) || len(all) > KeepCopies+keepHeld+1 {
+		t.Errorf("kept %q", all)
 	}
 }
 

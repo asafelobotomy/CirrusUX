@@ -143,6 +143,7 @@ func TestPasswordActionsAndTroubles(t *testing.T) {
 	for want, st := range map[string]passwords.Last{
 		"failed":     {End: now, Error: "bad token"},
 		"far fewer":  {End: now, OK: true, Items: 3, Before: 200},
+		"A vault in": {End: now, OK: true, Items: 3, Shrunk: 1},
 		"is missing": {End: now, OK: true, Items: 3, Missing: "attachments"},
 	} {
 		p.Last, p.Good = &st, good

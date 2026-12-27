@@ -39,7 +39,8 @@
         {#if p.last?.ok}<span>{countLine(p.last)}. {p.copies} {p.copies === 1 ? 'copy' : 'copies'} kept.</span>
         {:else if p.last?.error}<span class="bad c-wrap">{p.last.error}</span>{/if}
         {#if p.last && !p.last.ok}<span>{p.good ? `The last good copy is from ${fmtAgo(p.good.end)}.` : 'There is no good copy yet.'}</span>{/if}
-        {#if p.last?.before}<span class="bad">The copy before had {p.last.before} items. The fullest copy is kept.</span>{/if}
+        {#if p.last?.before}<span class="bad">The copy before had {p.last.before} items. The copy from before is kept.</span>
+        {:else if p.last?.shrunk}<span class="bad">{p.last.shrunk === 1 ? 'One vault has' : `${p.last.shrunk} vaults have`} far fewer items than before. Look in Proton Pass. The copy from before is kept.</span>{/if}
         {#if p.last?.missing}<span class="bad c-wrap">Missing from it: {p.last.missing}</span>{/if}
       </div>
       <Button disabled={!!why || p.running} title={why} onclick={confirmPasswordsNow}>Copy now…</Button>

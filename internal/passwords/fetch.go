@@ -46,21 +46,28 @@ var recipientRe = regexp.MustCompile(`^age1[0-9a-z]{50,}$`)
 
 // Fetch makes the encrypted copy and says how it went, for Keep.
 func (f *Fetcher) Fetch(ctx context.Context) error {
-	last := Last{}
+	last := result{}
 	err := f.fetch(ctx, &last)
 	last.OK = err == nil
 	if err != nil {
 		os.Remove(filepath.Join(f.Run, copyFile))
-		last = Last{Error: err.Error()}
+		last = result{Last: Last{Error: err.Error()}}
 	}
 	return errors.Join(err, writeResult(f.Run, last))
 }
 
-func writeResult(run string, l Last) error {
-	return fsutil.WriteJSON(filepath.Join(run, resultFile), l, 0o600)
+// result is what a run leaves for Keep.
+type result struct {
+	Last
+	// Counts are the items in each vault, by its ID.
+	Counts map[string]int `json:"counts,omitempty"`
 }
 
-func (f *Fetcher) fetch(ctx context.Context, last *Last) error {
+func writeResult(run string, r result) error {
+	return fsutil.WriteJSON(filepath.Join(run, resultFile), r, 0o600)
+}
+
+func (f *Fetcher) fetch(ctx context.Context, last *result) error {
 	handed := filepath.Join(f.Run, handedFile)
 	b, err := os.ReadFile(handed)
 	if rerr := os.Remove(handed); err != nil || rerr != nil {
@@ -90,7 +97,7 @@ func (f *Fetcher) fetch(ctx context.Context, last *Last) error {
 	if err != nil {
 		return err
 	}
-	last.Vaults = len(vaults)
+	last.Vaults, last.Counts = len(vaults), map[string]int{}
 	lists := make([][]byte, len(vaults))
 	for i, v := range vaults {
 		out, n, err := f.items(ctx, v)
@@ -98,6 +105,9 @@ func (f *Fetcher) fetch(ctx context.Context, last *Last) error {
 			return fmt.Errorf("reading vault %d of %d: %v", i+1, len(vaults), err)
 		}
 		lists[i], last.Items = out, last.Items+n
+		if v.share != "" {
+			last.Counts[v.share] = n
+		}
 	}
 	if last.Items == 0 {
 		return errors.New("the vaults this token may read are empty")

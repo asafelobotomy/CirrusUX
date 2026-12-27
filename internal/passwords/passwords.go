@@ -72,7 +72,10 @@ type Last struct {
 	Missing string `json:"missing,omitempty"`
 	// Before is how many items the copy before had, when this one has far
 	// fewer.
-	Before int    `json:"before,omitempty"`
+	Before int `json:"before,omitempty"`
+	// Shrunk is how many vaults have far fewer items than in the copy
+	// before, or are gone though they were chosen.
+	Shrunk int    `json:"shrunk,omitempty"`
 	Error  string `json:"error,omitempty"`
 }
 
@@ -85,6 +88,10 @@ type state struct {
 	TokenName string `json:"tokenName,omitempty"`
 	// Shares are the IDs of the vaults chosen then, never their names.
 	Shares []string `json:"shares,omitempty"`
+	// Counts are the items in each vault of the last good copy, by its ID.
+	Counts map[string]int `json:"counts,omitempty"`
+	// Held are the copies from just before a vault shrank or was dropped.
+	Held []string `json:"held,omitempty"`
 }
 
 // Status is what the panel shows: counts and times, never a name.
@@ -156,6 +163,7 @@ func (st Store) Status() Status {
 	out := Status{Copies: len(st.copies())}
 	if s := st.state(); s != nil {
 		out.On, out.state = true, *s
+		out.Shares, out.Counts, out.Held = nil, nil, nil // for the server only
 	}
 	return out
 }
@@ -200,7 +208,7 @@ func (st Store) Off() error {
 func (st Store) Open(ctx context.Context, unseal func() (Box, error), get Get, run string) error {
 	err := st.open(ctx, unseal, get, run)
 	if err != nil {
-		_ = writeResult(run, Last{Error: err.Error()})
+		_ = writeResult(run, result{Last: Last{Error: err.Error()}})
 	}
 	return err
 }

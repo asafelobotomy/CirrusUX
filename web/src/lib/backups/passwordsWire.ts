@@ -1,6 +1,6 @@
 // The password manager's copies as the agent reports them.
 
-export interface PasswordRun { end: Date; ok: boolean; items?: number; vaults?: number; bytes?: number; missing?: string; before?: number; error?: string }
+export interface PasswordRun { end: Date; ok: boolean; items?: number; vaults?: number; bytes?: number; missing?: string; before?: number; /** Vaults with far fewer items than in the copy before. */ shrunk?: number; error?: string }
 export interface PasswordCopies { on: boolean; copies: number; running?: boolean; /** The public keys copies are locked to. */ keys?: string[]; last: PasswordRun | null; good: PasswordRun | null }
 
 type WireRun = Omit<PasswordRun, 'end'> & { end: string };
