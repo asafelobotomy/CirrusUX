@@ -12,6 +12,12 @@ import (
 
 // WriteFile replaces path with b, mode applied, creating its folder.
 func WriteFile(path string, b []byte, mode os.FileMode) error {
+	return WriteFileAs(path, b, mode, func(*os.File) error { return nil })
+}
+
+// WriteFileAs is WriteFile, with own called on the new file before anything
+// is in it, to give it to somebody.
+func WriteFileAs(path string, b []byte, mode os.FileMode, own func(*os.File) error) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -20,6 +26,10 @@ func WriteFile(path string, b []byte, mode os.FileMode) error {
 		return err
 	}
 	defer os.Remove(tmp.Name()) // gone already once renamed
+	if err := own(tmp); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Chmod(mode); err != nil {
 		tmp.Close()
 		return err
