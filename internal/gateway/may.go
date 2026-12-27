@@ -235,6 +235,8 @@ var actionNeeds = map[string]actionNeed{
 	"container_start": act(runApps), "container_stop": act(runApps), "container_restart": act(runApps),
 	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps), "app_own": act(allApps),
 	"backup_run": allFiles, "backup_check": allFiles, "backup_copy_now": allFiles, "backup_copy_set": act(allServer), "backup_copy_off": act(allServer),
+	"passwords_set": act(allServer), "passwords_off": act(allServer), "passwords_now": act(allServer),
+	"passwords_signin": act(allServer), "passwords_progress": act(allServer), "passwords_choose": act(allServer), "passwords_cancel": act(allServer),
 	"app_restore": act(allApps), "av_run": act(allServer), "storage_scan": allFiles, "archive_delete": allFiles,
 	"os_check": act(allServer), "os_upgrade": act(allServer),
 	// Logs can hold a password an app printed, so looking isn't enough.

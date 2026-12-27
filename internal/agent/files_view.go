@@ -18,7 +18,8 @@ import (
 // What the file manager shows without a download: parts of a film or a
 // picture, thumbnails and folder sizes. They come many at a time and change
 // nothing, so they aren't in the agent's log and don't send a new snapshot.
-var quietActions = map[string]bool{"files_part": true, "files_thumb": true, "files_sizes": true}
+// Neither does asking how a password manager's sign-in is getting on.
+var quietActions = map[string]bool{"passwords_progress": true, "files_part": true, "files_thumb": true, "files_sizes": true}
 
 // maxPart is how long one of them may take. A part of a film is a few MB
 // (the gateway asks for the next one), so this is a very slow connection.

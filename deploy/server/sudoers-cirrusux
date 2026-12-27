@@ -3,7 +3,8 @@
 # written. The wildcards are checked again by the helper: journal's unit
 # against cirrusux-<name>.service, app-media's container, archive-delete's name against the archive,
 # self-upgrade's release against vX.Y.Z, and the job IDs that build-job,
-# build-cancel, copy-set and backup-open take.
+# build-cancel, copy-set, passwords-set, passwords-signin and backup-open take. The vaults
+# passwords-choose takes are numbers.
 
 Defaults:cirrusux !lecture, env_reset
 # The helper runs system tools by name, so root's PATH is set here rather
@@ -23,6 +24,8 @@ Cmnd_Alias CIRRUS_READ = /usr/local/sbin/cirrusux-helper features, \
                          /usr/local/sbin/cirrusux-helper security-status, \
                          /usr/local/sbin/cirrusux-helper disk-health, \
                          /usr/local/sbin/cirrusux-helper copy-status, \
+                         /usr/local/sbin/cirrusux-helper passwords-status, \
+                         /usr/local/sbin/cirrusux-helper passwords-progress, \
                          /usr/local/sbin/cirrusux-helper egress-report, \
                          /usr/local/sbin/cirrusux-helper access-status, \
                          /usr/local/sbin/cirrusux-helper net-status, \
@@ -41,6 +44,12 @@ Cmnd_Alias CIRRUS_ACT = /usr/local/sbin/cirrusux-helper stay-awake 30, \
                         /usr/local/sbin/cirrusux-helper copy-set *, \
                         /usr/local/sbin/cirrusux-helper copy-off, \
                         /usr/local/sbin/cirrusux-helper copy-now, \
+                        /usr/local/sbin/cirrusux-helper passwords-set *, \
+                        /usr/local/sbin/cirrusux-helper passwords-off, \
+                        /usr/local/sbin/cirrusux-helper passwords-now, \
+                        /usr/local/sbin/cirrusux-helper passwords-signin *, \
+                        /usr/local/sbin/cirrusux-helper passwords-choose *, \
+                        /usr/local/sbin/cirrusux-helper passwords-cancel, \
                         /usr/local/sbin/cirrusux-helper backup-open *, \
                         /usr/local/sbin/cirrusux-helper av-run, \
                         /usr/local/sbin/cirrusux-helper app-job *, \

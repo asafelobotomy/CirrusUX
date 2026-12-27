@@ -20,7 +20,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"cirrusux/internal/execx"
 	"cirrusux/internal/helperapi"
@@ -102,6 +101,11 @@ func main() {
 		os.Stdout.Write(out)
 		return
 	}
+	if os.Args[1] == helperapi.CmdPasswordsFetch || os.Args[1] == helperapi.CmdPasswordsConnect {
+		// Runs as an account that exists only for it, which can't either.
+		passwordsReader(os.Args[1])
+		return
+	}
 	if os.Args[1] == helperapi.CmdMediaCheck {
 		mediaCheck(os.Args[2:])
 		return
@@ -178,6 +182,11 @@ func main() {
 	case helperapi.CmdBackupOpen, helperapi.CmdBackupOpenRun:
 		need(helperapi.ModRestore)
 		out, err = openCommand(ctx, c, sub, os.Args[2])
+	case helperapi.CmdPasswordsStatus, helperapi.CmdPasswordsSet, helperapi.CmdPasswordsOff, helperapi.CmdPasswordsNow,
+		helperapi.CmdPasswordsOpen, helperapi.CmdPasswordsKeep, helperapi.CmdPasswordsSignin, helperapi.CmdPasswordsProgress,
+		helperapi.CmdPasswordsChoose, helperapi.CmdPasswordsCancel, helperapi.CmdPasswordsPrepare, helperapi.CmdPasswordsConnected:
+		need(helperapi.ModPasswords)
+		out, err = passwordsCommand(ctx, sub, os.Args[2:])
 	case helperapi.CmdAppsInfo:
 		need(helperapi.ModApps)
 		out, err = appsInfo(c)
@@ -255,15 +264,6 @@ func main() {
 	if err := json.NewEncoder(os.Stdout).Encode(out); err != nil {
 		fail("encode: %v", err)
 	}
-}
-
-// timeoutFor gives the slow egress report longer than everything else. The
-// agent waits a little longer than this for each subcommand.
-func timeoutFor(sub string) time.Duration {
-	if sub == helperapi.CmdEgressReport {
-		return 150 * time.Second
-	}
-	return 30 * time.Second
 }
 
 func fail(format string, a ...any) {
@@ -390,11 +390,4 @@ func run(ctx context.Context, name string, args ...string) (helperapi.Result, er
 		return helperapi.Result{Output: lines}, fmt.Errorf("%v: %s", err, strings.Join(lines, " / "))
 	}
 	return helperapi.Result{Output: lines}, nil
-}
-
-func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
 }

@@ -130,6 +130,26 @@ const (
 	// key and starts backup-open-run, which systemd runs, never sudo.
 	CmdBackupOpen    = "backup-open"
 	CmdBackupOpenRun = "backup-open-run"
+	// Copies of a password manager (internal/passwords). passwords-set takes
+	// a job whose request holds the access token. The last three are the
+	// parts of a run, which systemd starts, never sudo.
+	CmdPasswordsStatus = "passwords-status"
+	CmdPasswordsSet    = "passwords-set"
+	CmdPasswordsOff    = "passwords-off"
+	CmdPasswordsNow    = "passwords-now"
+	CmdPasswordsOpen   = "passwords-open"
+	CmdPasswordsFetch  = "passwords-fetch"
+	CmdPasswordsKeep   = "passwords-keep"
+	// Signing in to one from the panel, which makes that token:
+	// passwords-signin takes a job whose request may hold an extra password,
+	// passwords-choose the vaults. Again systemd starts the last three.
+	CmdPasswordsSignin    = "passwords-signin"
+	CmdPasswordsProgress  = "passwords-progress"
+	CmdPasswordsChoose    = "passwords-choose"
+	CmdPasswordsCancel    = "passwords-cancel"
+	CmdPasswordsPrepare   = "passwords-prepare"
+	CmdPasswordsConnect   = "passwords-connect"
+	CmdPasswordsConnected = "passwords-connected"
 	// CmdKeys is root's own tool for the keys that lock stored secrets
 	// (internal/seal, docs/SECRETS.md); setup and the backup run it, never
 	// sudo. CmdAppEnv <container> hands an app's secrets to its Podman unit.
@@ -153,6 +173,8 @@ var Commands = []string{
 	CmdSleepNow, CmdTransfers, CmdFilesDo, CmdFilesGet, CmdFilesPut,
 	CmdSetupStatus, CmdSetupApply, CmdTailscaleSignin, CmdAVRun,
 	CmdCopyStatus, CmdCopySet, CmdCopyOff, CmdCopyNow, CmdBackupOpen,
+	CmdPasswordsStatus, CmdPasswordsSet, CmdPasswordsOff, CmdPasswordsNow,
+	CmdPasswordsSignin, CmdPasswordsProgress, CmdPasswordsChoose, CmdPasswordsCancel,
 }
 
 // GatewayCommands are the only ones the gateway's machine allows in a split
@@ -213,6 +235,7 @@ const (
 	ModDisks     = "disks"        // disk health: smartctl is installed
 	ModCopy      = "backup-copy"  // backups can be copied to a second place: rclone is installed
 	ModRestore   = "restore"      // backups can be opened here: age is installed
+	ModPasswords = "passwords"    // password managers can be copied: the unit for it is installed
 	ModFiles     = "files"        // the file manager, over the folders the other modules name
 )
 

@@ -124,3 +124,12 @@ func runOutside(args []string) (int, error) {
 	}
 	return 0, nil
 }
+
+// timeoutFor gives the slow egress report longer than everything else. The
+// agent waits a little longer than this for each subcommand.
+func timeoutFor(sub string) time.Duration {
+	if sub == helperapi.CmdEgressReport {
+		return 150 * time.Second
+	}
+	return 30 * time.Second
+}

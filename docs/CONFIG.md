@@ -146,6 +146,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | stay-awake | `STAY_AWAKE_FILE`, `STAY_AWAKE_BIN`, `ALLOW_SLEEP_BIN` | Stay awake / Allow sleep; actions keep the server up 10 minutes (D3) |
 | backup | `BACKUP_UNIT`, `BACKUP_DIR`, `BACKUP_PREFIX` | Backups page and widget, Back up now |
 | backup-copy, restore | none: on with the backup module when `rclone` and `age` are installed | Copies in a second place, and checking and restoring backups ([BACKUPS.md](BACKUPS.md)) |
+| passwords | none: on once `apply backup` has installed `cirrusux-passwords.service`, as each upgrade does | Encrypted copies of Proton Pass ([BACKUPS.md](BACKUPS.md#a-copy-of-your-password-manager)) |
 | av | `AV_LOG` | Virus-scan result |
 | security | `FAIL2BAN_JAIL`, `FIREWALL_CHECKS` | fail2ban bans; firewall rule checks: `CHAIN:pattern` passes when `iptables -S CHAIN` contains the pattern, `family/table/chain:pattern` when `nft list chain …` does (e.g. `inet/cirrusux/input:drop` for the firewall module) |
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |
@@ -301,7 +302,7 @@ settings above. `cirrusux-idle` reads it every minute, and the agent reads
 | `IGNORE_CLIENTS` | — | Addresses or networks whose connections don't count |
 | `IGNORE_CLIENTS_PLAY_MB` | `0` (off) | An ignored client that was sent more than this many MB (millions of bytes) a minute counts as "playback by ignored client" |
 | `IGNORE_WAKE_GRACE_MIN` | `0` (off) | When an ignored client was connected since the last wake and nothing else counted, it sleeps this many minutes after the wake, instead of waiting for `IDLE_MIN` and `GRACE_MIN` |
-| `BUSY_UNITS` | `cirrusux-backup.service cirrusux-backup-copy.service cirrusux-av-scan.service cirrusux-job-*` | Units that keep it awake while active; globs allowed. The module doesn't set it, and the next `apply sleep` replaces a hand edit, so the default is what runs |
+| `BUSY_UNITS` | `cirrusux-backup.service cirrusux-backup-copy.service cirrusux-passwords.service cirrusux-av-scan.service cirrusux-job-*` | Units that keep it awake while active; globs allowed. The module doesn't set it, and the next `apply sleep` replaces a hand edit, so the default is what runs |
 | `MAX_LOAD` | `0` (off) | A 5-minute load above this counts as activity |
 | `COUNT_LOGINS` | `yes` | `no`: logged-in sessions don't count |
 | `WAKE_TIMERS` | `cirrusux-backup.timer cirrusux-av-scan.timer` | Timers that wake it, shown as the next wake |

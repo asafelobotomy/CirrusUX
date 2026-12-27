@@ -9,6 +9,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **An encrypted copy of Proton Pass on the server.** Each night before the
+  system backup the server copies the vaults you chose. Nothing readable is
+  written to a disk, and the copies open only with your backup key. A copy
+  that fails, or has far fewer items than the one before, is a notice. Off
+  until you set it up on the Backups page: sign in on Proton's own page and
+  choose the vaults, and the server makes itself a token that can only read
+  those (docs/BACKUPS.md "A copy of your password manager").
 - **Pull requests for newer dependencies.** A pipeline with `pull_request:`
   proposes the files it kept as a pull request. With a schedule and
   `npm update`, `cargo update` or `go get -u`, that keeps dependencies up to
