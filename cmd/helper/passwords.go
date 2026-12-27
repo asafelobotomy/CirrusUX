@@ -67,13 +67,15 @@ func passwordsCommand(ctx context.Context, sub string, args []string) (any, erro
 
 // passwordsFetch reads the password manager and encrypts what it holds. It
 // refuses to do so as root: the unit gives it an account of its own.
-func passwordsFetch() error {
+func passwordsFetch() {
 	if os.Geteuid() == 0 {
-		return errors.New("passwords-fetch doesn't run as root")
+		fail("passwords-fetch doesn't run as root")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 19*time.Minute)
 	defer cancel()
 	f := passwords.Fetcher{Tool: passwords.Store{ToolDir: passwords.ToolDir}.Tool(), Run: passwords.RunDir,
 		Recipients: strings.Fields(os.Getenv("PASSWORDS_AGE_RECIPIENT")), Now: time.Now}
-	return f.Fetch(ctx)
+	if err := f.Fetch(ctx); err != nil {
+		fail("%v", err)
+	}
 }

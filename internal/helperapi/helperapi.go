@@ -27,6 +27,13 @@ const (
 	CmdAVLast         = "av-last"
 	CmdSecurityStatus = "security-status"
 	CmdDiskHealth     = "disk-health" // SMART (internal/disks); asks the disks every few hours
+	// CmdAppMedia <container> fails when an app's media folder has become a
+	// link out of the media folders; the agent asks before starting one.
+	CmdAppMedia = "app-media"
+	// CmdMediaCheck <folder>... asks the same of these folders, with
+	// catalogue.MediaRefused for no. Apps' units run it before each start,
+	// never sudo.
+	CmdMediaCheck = "media-check"
 )
 
 // Phase 2 subcommands that change state. Each takes a fixed argument list,
@@ -142,7 +149,7 @@ var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 func ValidKeyArg(s string) bool { return len(s) >= 16 && len(s) <= 4000 && keyArgRe.MatchString(s) }
 
 var Commands = []string{
-	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth,
+	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth, CmdAppMedia,
 	CmdStayAwake, CmdAllowSleep, CmdNudgeAwake, CmdBackupRun, CmdEgressReport, CmdAppJob,
 	CmdOSCheck, CmdOSUpgrade, CmdJournal, CmdStorageScan, CmdArchiveDelete,
 	CmdSelfUpgrade, CmdSelfRollback, CmdBuildJob, CmdBuildCancel,
