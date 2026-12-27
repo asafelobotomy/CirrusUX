@@ -191,7 +191,7 @@ const COPY: Record<string, (a: Args) => Copy> = {
   git_mirror: (a) => ({
     title: a.url ? `Copy ${a.name} to ${place(a.url)}?` : `Stop copying ${a.name}?`,
     body: a.url
-      ? `Pushes to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. Nothing there is overwritten or deleted.${pullWords(a.pull)}`
+      ? `Pushes to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}, without asking again. Nothing there is overwritten or deleted.${pullWords(a.pull)}${a.report === 'yes' ? ' How its builds end shows on GitHub, to everyone who can see the repository there.' : ''}`
       : "What's there stays there. This repository's own token, if set, is deleted.",
     confirmLabel: 'Save',
     changelog: a.url ? `Copy ${a.name} to ${a.url} ${ruleWords(a.mode ?? '', Number(a.hours))}` : `Stopped copying ${a.name} elsewhere`,

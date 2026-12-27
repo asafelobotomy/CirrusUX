@@ -7,6 +7,15 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- **Build results on GitHub.** A repository can show how its builds ended as
+  status checks on GitHub, so pull requests there say whether they passed.
+  Off by default; the token needs write access to commit statuses.
+- **Bring in new commits every few minutes.** Timed bring-ins can run from
+  every minute, not only every hour. A branch rewritten on the other side is
+  followed when nothing was added to it here.
+
 ### Changed
 
 - **A new version is released only once its builds pass.** With a version

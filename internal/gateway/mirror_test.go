@@ -88,6 +88,8 @@ func TestMirrorCopiesWhatPassed(t *testing.T) {
 	for _, body := range []string{
 		`{"action":"git_mirror","args":{"name":"notes","url":"http://example.com/me/notes","mode":"green"}}`,
 		`{"action":"git_mirror","args":{"name":"notes","url":"https://github.com/me/notes","mode":"off","pull":"-2"}}`,
+		`{"action":"git_mirror","args":{"name":"notes","url":"https://github.com/me/notes","mode":"off","pull":"60m"}}`,
+		`{"action":"git_mirror","args":{"name":"notes","url":"https://git.example.org/me/notes","mode":"off","report":"yes"}}`,
 		`{"action":"git_mirror","args":{"name":"notes","url":"https://github.com/me/notes","mode":"timer"}}`,
 		`{"action":"git_mirror","args":{"name":"notes","url":"","mode":"green"}}`,
 		`{"action":"git_mirror_default","args":{"mode":""}}`,

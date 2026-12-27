@@ -30,6 +30,8 @@ type MirrorView struct {
 	CanCopy   bool       `json:"canCopy,omitempty"`
 	LastPull  *time.Time `json:"lastPull,omitempty"`
 	PullError string     `json:"pullError,omitempty"`
+	// ReportError is how telling GitHub of a build last went wrong.
+	ReportError string `json:"reportError,omitempty"`
 }
 
 func (st *mirrorStore) view(repo string) MirrorView {
@@ -41,7 +43,7 @@ func (st *mirrorStore) view(repo string) MirrorView {
 		v.Repo = &r
 		if s := st.f.State[repo]; s != nil {
 			v.LastCopy, v.Error = s.LastCopy, s.Error
-			v.LastPull, v.PullError = s.LastPull, s.PullError
+			v.LastPull, v.PullError, v.ReportError = s.LastPull, s.PullError, s.ReportError
 		}
 		if o, ok := st.f.Own[repo]; ok {
 			v.OwnSet, v.User = &o.Set, o.User
@@ -153,25 +155,36 @@ func mirrorHours(a gitArgs) int {
 	return n
 }
 
-// mirrorPullHours reads how often to bring in: nothing or 0 is never by
-// the clock, and -1 stands for a number that can't be used.
-func mirrorPullHours(a gitArgs) int {
+// mirrorPullEvery reads how often to bring in: a number of hours, or of
+// minutes such as 5m. Nothing or 0 is never by the clock.
+func mirrorPullEvery(a gitArgs) (hours, minutes int, err error) {
 	if a["pull"] == "" {
-		return 0
+		return 0, 0, nil
 	}
-	n, err := strconv.Atoi(a["pull"])
-	if err != nil || n < 0 || n > mirrorMaxHours {
-		return -1
+	num, inMinutes := strings.CutSuffix(a["pull"], "m")
+	n, err := strconv.Atoi(num)
+	switch {
+	case err == nil && inMinutes && n >= 1 && n < 60:
+		return 0, n, nil
+	case err == nil && !inMinutes && n >= 0 && n <= mirrorMaxHours:
+		return n, 0, nil
 	}
-	return n
+	return 0, 0, githost.Errf(githost.CodeCopyRule, "pull: a whole number of hours from 0 to %d, or minutes from 1m to 59m", mirrorMaxHours)
 }
 
 func checkMirror(a gitArgs, snap *snapshot.Snapshot) error {
 	if err := checkGitName(a, snap); err != nil {
 		return err
 	}
+	hours, minutes, err := mirrorPullEvery(a)
+	if err != nil {
+		return err
+	}
+	if v := a["report"]; v != "" && v != "yes" && v != "no" {
+		return githost.Errf(githost.CodeCopyRule, "report: yes or no")
+	}
 	if a["url"] == "" {
-		if a["mode"] != "" && a["mode"] != MirrorOff || mirrorPullHours(a) != 0 {
+		if a["mode"] != "" && a["mode"] != MirrorOff || hours+minutes != 0 || a["report"] == "yes" {
 			return githost.Errf(githost.CodeCopyAddress, "Give the repository's address first")
 		}
 		return nil
@@ -179,8 +192,8 @@ func checkMirror(a gitArgs, snap *snapshot.Snapshot) error {
 	if err := githost.CheckRemoteURL(a["url"]); err != nil {
 		return err
 	}
-	if mirrorPullHours(a) < 0 {
-		return githost.Errf(githost.CodeCopyRule, "pull: a whole number of hours from 0 to %d", mirrorMaxHours)
+	if a["report"] == "yes" && !githost.IsGitHub(a["url"]) {
+		return githost.Errf(githost.CodeCopyRule, "Build results can be shown on GitHub only")
 	}
 	return checkMirrorRule(a["mode"], mirrorHours(a), true)
 }
@@ -220,7 +233,12 @@ func mirrorAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string
 		if st.f.Repos == nil {
 			st.f.Repos = map[string]MirrorRepo{}
 		}
-		st.f.Repos[a["name"]] = MirrorRepo{URL: a["url"], MirrorRule: ruleOf(a), Pull: mirrorPullHours(a)}
+		r := MirrorRepo{URL: a["url"], MirrorRule: ruleOf(a)}
+		r.Pull, r.PullMinutes, _ = mirrorPullEvery(a)
+		// A request that doesn't say keeps what is set, as from a panel left
+		// open from before an upgrade.
+		r.Report = a["report"] == "yes" || a["report"] == "" && old.Report && githost.IsGitHub(a["url"])
+		st.f.Repos[a["name"]] = r
 		if old.URL != a["url"] {
 			delete(st.f.State, a["name"]) // another place: nothing is there yet
 		}
@@ -233,7 +251,10 @@ func mirrorAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string
 	if old.Pull > 0 {
 		pull = strconv.Itoa(old.Pull)
 	}
-	return gitUndo("git_mirror", gitArgs{"name": a["name"], "url": old.URL, "mode": mode, "hours": hours, "pull": pull}), nil, st.save()
+	if old.PullMinutes > 0 {
+		pull = strconv.Itoa(old.PullMinutes) + "m"
+	}
+	return gitUndo("git_mirror", gitArgs{"name": a["name"], "url": old.URL, "mode": mode, "hours": hours, "pull": pull, "report": yesNo(old.Report)}), nil, st.save()
 }
 
 func mirrorDefaultAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string, error) {
@@ -267,11 +288,18 @@ func mirrorLabel(a gitArgs) string {
 		return "Stopped copying " + a["name"] + " elsewhere"
 	}
 	label := "Copy " + a["name"] + " to " + a["url"] + " " + ruleWords(a["mode"], mirrorHours(a))
-	switch n := mirrorPullHours(a); {
+	switch n, m, _ := mirrorPullEvery(a); {
+	case m == 1:
+		label += ", and bring in from there every minute"
+	case m > 1:
+		label += fmt.Sprintf(", and bring in from there every %d minutes", m)
 	case n == 1:
 		label += ", and bring in from there every hour"
 	case n > 1:
 		label += fmt.Sprintf(", and bring in from there every %d hours", n)
+	}
+	if a["report"] == "yes" {
+		label += ", and show build results on GitHub"
 	}
 	return label
 }

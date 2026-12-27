@@ -537,9 +537,10 @@ forced onto it.
 confirm: the gateway fetches the repository's GitHub address, moves
 forward the branches GitHub is ahead on, and adds the branches and tags
 only GitHub has. That is how a pull request merged on GitHub (one of
-Dependabot's, say) gets here without a clone in between. It only ever
-moves forward: a branch whose history differs here, and a tag that names
-something else here, are left as they are and named in the answer.
+Dependabot's, say) gets here without a clone in between. A branch whose
+history differs here, and a tag that names something else here, are left
+as they are and named in the answer (a branch rewritten there is the one
+exception: [below](#bringing-in-by-the-clock)).
 Nothing is deleted. What comes in is checked like a push, builds start
 for it as for a push if the repository builds on push, and it is written
 to Activity. It has no undo, but the commits a branch had before
@@ -555,6 +556,16 @@ This is the second thing the gateway does by itself that reaches outside
 your network (the first is the daily check for a new CirrusUX release),
 and it only happens for repositories you set it for.
 
+### Build results on GitHub
+
+With **Show build results on GitHub** on (Settings, **Copy elsewhere**), the builds of a commit show there as its status checks, named `CirrusUX / build`, or after the pipeline's file. A pull request on GitHub then says whether its branch passed here. Off unless you turn it on, for each repository.
+
+- The token also needs read and write access to **Commit statuses**.
+- For pull requests made on GitHub, set **Bring in new commits** to every few minutes and turn on builds on push, so their branches come here and are built. The branch itself is built, not its merge with the target.
+- GitHub is told when a build waits, runs, passes, fails or is cancelled, within about a minute. Builds of tags aren't sent.
+- Only the pipeline's name and how it ended are sent: no log, and no address of this server. On a public repository, anyone can see them.
+- A build is sent for a day after it was made. A commit that isn't on GitHub yet is tried again until then.
+
 ### Another Git server
 
 The address doesn't have to be on GitHub. Any Git server reached over HTTPS works: GitLab, Codeberg, a Forgejo or Gitea of your own, a second CirrusUX. Write it as `https://host/owner/repository`, with no name or password in it.
@@ -567,7 +578,9 @@ The address doesn't have to be on GitHub. Any Git server reached over HTTPS work
 
 ### Bringing in by the clock
 
-**Hours between bring-ins** makes the gateway look at the other place every so many hours and bring in what it has and this server lacks, just as **Bring in** does when pressed: only forwards, nothing here overwritten or deleted. Set it to 0 to bring in only when you ask. Builds start for what comes in, as for a push. Activity gets a line when something came in, and one when it starts failing (not one every round); the repository's Settings show the last failure.
+**Bring in new commits** makes the gateway look at the other place by itself, from every minute to once a day, and bring in what it has and this server lacks. (`cirrusux` and the API take any number of hours, or minutes such as `5m`: the `pull` of `git_mirror`.) It first asks only what branches and tags are there, and fetches when that changed. Nothing made here is overwritten or deleted. Builds start for what comes in, as for a push. Activity gets a line when something came in, and one when it starts failing (not one every round); it is then tried again after 15 minutes at the soonest, and the repository's Settings show the failure.
+
+A branch that was **rewritten there** (a rebase, or a branch started over after its pull request was merged) is followed, if the branch here is exactly what was last brought in. If something was added to it here, it is left alone. The default branch is never rewritten, nor is any branch when the repository protects them all.
 
 With this and a copy rule, a repository can follow one that lives elsewhere, or be the place two machines both push to while GitHub keeps a copy.
 

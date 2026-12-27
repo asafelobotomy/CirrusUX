@@ -27,13 +27,20 @@ func (s *Server) RunTimers(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	prev := time.Now()
+	var copying sync.Mutex
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
 			s.scheduledBuilds(ctx, prev, now)
-			s.mirrorDue(ctx, now)
+			// By itself, so a slow answer from GitHub holds nothing up.
+			if copying.TryLock() {
+				go func() {
+					defer copying.Unlock()
+					s.mirrorDue(ctx, now)
+				}()
+			}
 			s.noticeBuilds()
 			s.hookBuilds()
 			s.pullWaitsDue(ctx, false)
