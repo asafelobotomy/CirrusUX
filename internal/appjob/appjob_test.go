@@ -1,6 +1,7 @@
 package appjob
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"cirrusux/internal/catalogue"
+	"cirrusux/internal/seal"
 )
 
 type fakeRuntime struct {
@@ -60,6 +62,7 @@ func testEnv(t *testing.T) (*Env, *fakeRuntime, string) {
 		Runtime: rt, Catalogue: cat, Now: func() time.Time { return now },
 		Host:       catalogue.Host{AppsDir: filepath.Join(root, "apps"), TZ: "UTC", UID: 990, GID: 990, MediaRoots: []string{media}},
 		ArchiveDir: filepath.Join(root, "archive"), RecordsDir: filepath.Join(root, "records"), SecretsDir: filepath.Join(root, "secrets"), StatusDir: filepath.Join(root, "jobs"),
+		Box:           func() (*seal.Box, error) { return seal.New(bytes.Repeat([]byte{3}, seal.KeySize)) },
 		PortFree:      func(int, string) bool { return true },
 		Healthy:       func(context.Context, string) error { return nil },
 		HealthTimeout: 3 * time.Second,

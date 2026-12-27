@@ -148,7 +148,7 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 func TestSecondLoginOpensNothing(t *testing.T) {
 	cfg := testConfig()
 	cfg.DataDir, cfg.AllowedUsers = t.TempDir(), []string{"ana@example.com", "bo@example.com"}
-	st := people.Load(filepath.Join(cfg.DataDir, "people.json"), cfg.AllowedUsers, false) // as 0.14.0 left it
+	st := people.Load(filepath.Join(cfg.DataDir, "people.json"), noBox(), cfg.AllowedUsers, false) // as 0.14.0 left it
 	hash, err := HashLocalPassword(samPassword)
 	if err != nil {
 		t.Fatal(err)

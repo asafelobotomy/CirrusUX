@@ -40,6 +40,9 @@ func login(t *tool, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := t.canKeep(); err != nil {
+		return err
+	}
 	in := bufio.NewReader(t.in)
 	if err := t.probe(&s, in); err != nil {
 		return err
@@ -66,9 +69,10 @@ func login(t *tool, args []string) error {
 		}
 	}
 	s.Git = old.Git
-	kept := t.keep(s)
-	if kept.Keep == "" {
-		t.drop(old)
+	kept, err := t.keep(s)
+	if err != nil {
+		_ = newClient(s).call(context.Background(), "DELETE", "/key", nil, nil) // it has nowhere to go
+		return err
 	}
 	set.Servers[addr.Host], set.Use = kept, addr.Host
 	if err := t.save(set); err != nil {

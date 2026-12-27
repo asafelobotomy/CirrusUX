@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -9,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -64,7 +64,6 @@ const (
 	terminalIdle     = 30 * time.Minute
 	terminalMaxAge   = 12 * time.Hour
 	terminalSessions = 4
-	terminalKeyName  = "cirrusux-terminal"
 )
 
 type termSession struct {
@@ -83,8 +82,12 @@ type termSession struct {
 type terminals struct {
 	mu       sync.Mutex
 	sessions map[string]*termSession
-	keyOnce  sync.Once
-	keyErr   error
+	// key is the terminal's, and agent the socket ssh signs with it at
+	// (terminal_key.go).
+	keyMu    sync.Mutex
+	key      ed25519.PrivateKey
+	agent    string
+	agentEnd func()
 }
 
 // termDir holds the gateway's terminal key and the server's host key.
@@ -97,31 +100,6 @@ func (s *Server) termDir() string {
 	return d
 }
 
-// terminalKey makes the gateway's key the first time it's needed.
-func (s *Server) terminalKey() (string, error) {
-	t := &s.terms
-	t.keyOnce.Do(func() {
-		dir := s.termDir()
-		key := filepath.Join(dir, "id_ed25519")
-		if _, err := os.Stat(key); err == nil {
-			return
-		}
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.keyErr = err
-			return
-		}
-		out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", terminalKeyName+"@"+s.cfg.GatewayName, "-f", key).CombinedOutput()
-		if err != nil {
-			t.keyErr = fmt.Errorf("ssh-keygen: %v %s", err, strings.TrimSpace(string(out)))
-		}
-	})
-	if t.keyErr != nil {
-		return "", t.keyErr
-	}
-	b, err := os.ReadFile(filepath.Join(s.termDir(), "id_ed25519.pub"))
-	return strings.TrimSpace(string(b)), err
-}
-
 // terminalArgv is the command a session runs: OpenSSH with no config but
 // ours, the gateway's key, and the server's host key kept in our folder.
 // A first connection asks about the host key in the terminal itself.
@@ -130,11 +108,11 @@ func (s *Server) terminalArgv(kind, user string) []string {
 		return s.termCmd(kind, user)
 	}
 	dir := s.termDir()
-	opts := []string{"-F", "/dev/null", "-i", filepath.Join(dir, "id_ed25519"), "-o", "IdentitiesOnly=yes",
-		"-o", "UserKnownHostsFile=" + filepath.Join(dir, "known_hosts"), "-o", "StrictHostKeyChecking=ask",
+	opts := append([]string{"-F", "/dev/null"}, s.keyOptions()...)
+	opts = append(opts, "-o", "UserKnownHostsFile="+filepath.Join(dir, "known_hosts"), "-o", "StrictHostKeyChecking=ask",
 		"-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4",
 		// Says the page shows every color; sshd passes it on if AcceptEnv lists it.
-		"-o", "SendEnv=COLORTERM"}
+		"-o", "SendEnv=COLORTERM")
 	port := strconv.Itoa(s.cfg.Terminal.Port)
 	if kind == "sftp" {
 		return append(append([]string{"sftp"}, opts...), "-P", port, "--", user+"@"+s.cfg.Terminal.Host)

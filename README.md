@@ -14,6 +14,7 @@ sudo bash install.sh  # checks the release, then asks a few questions
 ```
 
 - `docs/INSTALL.md` — installing, in either setup (start here)
+- `docs/SECRETS.md` — how stored keys and tokens are encrypted, and the limits
 - `docs/SETUP.md` — the setup in the panel, and what it may change
 - `docs/CONFIG.md` — every setting and module
 - `docs/APPS.md` — writing and publishing apps for CirrusStore

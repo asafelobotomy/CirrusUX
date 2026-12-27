@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"cirrusux/internal/agent"
+	"cirrusux/internal/seal"
 	"cirrusux/internal/version"
 )
 
@@ -54,6 +55,14 @@ func main() {
 		return
 	}
 
+	box, err := seal.FromService(seal.Agent)
+	if err == nil {
+		err = box.OpenEnviron()
+	}
+	if err != nil {
+		slog.Error("stored secrets", "err", err)
+		os.Exit(2)
+	}
 	token := os.Getenv("CIRRUS_AGENT_TOKEN")
 	if *gateway == "" || token == "" {
 		slog.Error("CIRRUS_GATEWAY_URL and CIRRUS_AGENT_TOKEN are required")

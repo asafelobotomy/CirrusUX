@@ -18,7 +18,7 @@ var commands []command
 
 func init() {
 	commands = []command{
-		{"login", "ADDRESS", "Sign in to a server through the browser", "", []string{"name", "key", "fingerprint", "in-file"}, login},
+		{"login", "ADDRESS", "Sign in to a server through the browser", "", []string{"name", "key", "fingerprint"}, login},
 		{"logout", "", "Sign out, and remove this computer's key", "", nil, logout},
 		{"servers", "[use NAME]", "List your servers, or choose the usual one", "use", nil, servers},
 		{"status", "", "Show how the server is doing", "", nil, status},

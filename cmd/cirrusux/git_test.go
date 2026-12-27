@@ -24,6 +24,7 @@ func TestMain(m *testing.M) {
 		os.Exit(githost.RunHook(hook))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "git-credential" {
+		ownKeys = func() keyStore { return fileKeys(os.Getenv("XDG_CONFIG_HOME")) }
 		main()
 		return
 	}

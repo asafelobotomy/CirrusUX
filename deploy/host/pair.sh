@@ -29,11 +29,12 @@ setup_pair() {
 	fi
 	[[ $url =~ $PAIR_URL_RE ]] || die "CIRRUS_PAIR_URL must end in /agent/snapshot: $url"
 
-	local token sets=()
-	token=$(_env_get "$env" CIRRUS_AGENT_TOKEN)
+	local token locked sets=()
+	token=$(keys_open gateway "$env" CIRRUS_AGENT_TOKEN)
 	if ! [[ $token =~ ^[A-Za-z0-9_-]{32,}$ ]]; then
 		token=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
-		sets+=("CIRRUS_AGENT_TOKEN=$token")
+		locked=$(keys_seal gateway CIRRUS_AGENT_TOKEN "$token")
+		sets+=("CIRRUS_AGENT_TOKEN=$locked")
 	fi
 	if [ -z "$(_env_get "$env" CIRRUS_WAKE)" ]; then
 		sets+=("CIRRUS_WAKE=wol")
@@ -65,7 +66,7 @@ setup_join() {
 	local env=$ROOT/etc/cirrusux/agent.env
 	[ -f "$env" ] || die "no $env yet: run sudo cirrusux-setup apply first"
 
-	local code="" b64 plain url token
+	local code="" b64 plain url token locked
 	if [ -t 0 ]; then
 		read -r -s -p "Join code (from cirrusux-setup pair on the gateway): " code
 		echo
@@ -82,11 +83,12 @@ setup_join() {
 	[[ $url =~ $PAIR_URL_RE ]] || die "the join code is damaged: copy it again"
 	[[ $token =~ ^[A-Za-z0-9_-]{32,}$ ]] || die "the join code is damaged: copy it again"
 
-	if [ "$(_env_get "$env" CIRRUS_GATEWAY_URL)" = "$url" ] && [ "$(_env_get "$env" CIRRUS_AGENT_TOKEN)" = "$token" ]; then
+	if [ "$(_env_get "$env" CIRRUS_GATEWAY_URL)" = "$url" ] && [ "$(keys_open agent "$env" CIRRUS_AGENT_TOKEN)" = "$token" ]; then
 		ok "agent.env already reports to $url"
 	else
+		locked=$(keys_seal agent CIRRUS_AGENT_TOKEN "$token")
 		_env_change "$env" "set in agent.env: CIRRUS_GATEWAY_URL=$url, CIRRUS_AGENT_TOKEN" \
-			"CIRRUS_GATEWAY_URL=$url" "CIRRUS_AGENT_TOKEN=$token"
+			"CIRRUS_GATEWAY_URL=$url" "CIRRUS_AGENT_TOKEN=$locked"
 		[ -n "${NO_CHOWN:-}" ] || chown cirrusux:cirrusux "$env"
 		_restart_or_start cirrusux-agent.service
 	fi

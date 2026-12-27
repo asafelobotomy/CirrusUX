@@ -187,7 +187,7 @@ func TestMirrorTimerAndNoOverwrite(t *testing.T) {
 		t.Fatal("the failure isn't shown")
 	}
 	raw, _ := os.ReadFile(p.s.mirror.path)
-	if fi, _ := os.Stat(p.s.mirror.path); fi.Mode().Perm() != 0o600 || !strings.Contains(string(raw), "github_pat") {
+	if fi, _ := os.Stat(p.s.mirror.path); fi.Mode().Perm() != 0o600 || strings.Contains(string(raw), "github_pat") || !strings.Contains(string(raw), "sealed:1:") {
 		t.Fatalf("the settings file: %v", fi.Mode())
 	}
 }

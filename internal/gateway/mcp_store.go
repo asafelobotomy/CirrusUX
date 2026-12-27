@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cirrusux/internal/fsutil"
+	"cirrusux/internal/seal"
 )
 
 // Connected apps (docs/MCP.md): programs on somebody's computer whose
@@ -73,8 +73,11 @@ const (
 	maxMCPApps    = 50
 )
 
+func (d *mcpDoc) each(f eachSecret) { f("mcp/secret", &d.Secret) }
+
 type mcpStore struct {
 	path string
+	box  *seal.Box
 	now  func() time.Time
 	mu   sync.Mutex
 	doc  mcpDoc
@@ -84,9 +87,9 @@ type mcpStore struct {
 	broken error
 }
 
-func openMCP(path string) *mcpStore {
-	st := &mcpStore{path: path, now: time.Now, calls: map[string]int{}}
-	if err := readFileJSON(path, &st.doc); err != nil && !errors.Is(err, fs.ErrNotExist) {
+func openMCP(path string, box *seal.Box) *mcpStore {
+	st := &mcpStore{path: path, box: box, now: time.Now, calls: map[string]int{}}
+	if err := readSealed(box, path, &st.doc, (*mcpDoc).each); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Error("connected apps: not readable, so none can connect; the file is left as it is", "err", err)
 		st.doc, st.broken = mcpDoc{}, err
 	}
@@ -116,7 +119,7 @@ func (st *mcpStore) changeLocked(f func(*mcpDoc) error) error {
 	if err := f(&next); err != nil {
 		return err
 	}
-	if err := fsutil.WriteJSON(st.path, next, 0o600); err != nil {
+	if err := writeSealed(st.box, st.path, next, (*mcpDoc).each); err != nil {
 		return err
 	}
 	st.doc = next
