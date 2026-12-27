@@ -592,6 +592,15 @@ the commit `v<version>`, and the tag builds like one you pushed: under
 every pipeline that lists it under `tags:`, if builds on push are on.
 The setting is confirmed and can be undone, and each tag made is in Activity.
 
+If the push started builds of that commit, the tag waits until they have
+passed, so a release never goes out from a commit whose own checks fail:
+
+- When one fails or is cancelled, Activity says the tag is held back. Run
+  the build again, or push a fix: the first commit on the default branch
+  that passes with the same version gets the tag.
+- A commit nothing builds is tagged at once.
+- To release anyway, make the tag yourself on the Tags tab.
+
 - Only a version such as `1.4.0` or `1.4.0-rc.1` is tagged.
 - A tag that exists is never moved. Delete it on the Branches tab first if
   you mean to tag again.

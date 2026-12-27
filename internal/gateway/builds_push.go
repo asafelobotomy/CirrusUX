@@ -59,7 +59,8 @@ func (s *Server) afterPush(repo, who string, before map[string]string, skip bool
 		return
 	}
 	s.hookPushed(repo, who, before, after)
-	s.tagRelease(ctx, repo, who, before, after)
+	// The tag of a new version waits for the builds made here.
+	defer s.tagRelease(ctx, repo, who, before, after, skip)
 	if !s.buildSettings.get(repo).OnPush {
 		return
 	}

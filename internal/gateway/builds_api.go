@@ -360,7 +360,8 @@ func (s *Server) agentBuildProgress(w http.ResponseWriter, r *http.Request) {
 			Label: fmt.Sprintf("Cancelled the build of %s at %s", b.Repo, b.Commit[:8]), Who: b.Who})
 	}
 	if build.Finished(b.State) {
-		go s.pullWaitsSoon(b.Repo) // a pull request may be waiting for it
+		go s.pullWaitsSoon(b.Repo)                 // a pull request may be waiting for it
+		go s.tagWaitsSoon(s.baseContext(), b.Repo) // and so may a release's tag
 		s.noticeBuilds()
 		s.hookBuilds()
 	}

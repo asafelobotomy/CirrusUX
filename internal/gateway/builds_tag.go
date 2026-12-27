@@ -15,8 +15,9 @@ import (
 // Release tags (docs/BUILDS.md). A repository can name the file that
 // holds its version. A push that changes that version on the default
 // branch then tags the commit v<version>, unless the tag is there
-// already, and the tag builds like one a person pushed. A tag is never
-// moved.
+// already, and the tag builds like one a person pushed. If the commit is
+// being built, the tag waits for that (builds_tag_wait.go). A tag is
+// never moved.
 
 var (
 	tagFromRe = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._][A-Za-z0-9._-]*){0,7}$`)
@@ -73,37 +74,59 @@ func (s *Server) versionAt(ctx context.Context, repo, sha, file string) string {
 }
 
 // tagRelease tags the default branch's new commit when a push changed the
-// version there, and adds the tag to after so it builds.
-func (s *Server) tagRelease(ctx context.Context, repo, who string, before, after map[string]string) {
+// version there, once the commit's builds pass. The push's own builds have
+// to be made before it is called. With quiet set, the tag starts none.
+func (s *Server) tagRelease(ctx context.Context, repo, who string, before, after map[string]string, quiet bool) {
 	file := s.buildSettings.get(repo).TagFrom
 	if file == "" {
 		return
 	}
-	branch, err := s.git.DefaultBranch(ctx, repo)
-	if err != nil {
-		return
+	s.tagWaits.run.Lock()
+	defer s.tagWaits.run.Unlock()
+	if branch, err := s.git.DefaultBranch(ctx, repo); err == nil {
+		ref := headsPrefix + branch
+		old, sha := before[ref], after[ref]
+		if sha != "" && old != sha {
+			v := s.versionAt(ctx, repo, sha, file)
+			_, taken := after[tagsPrefix+"v"+v]
+			if v != "" && !taken && v != s.versionAt(ctx, repo, old, file) {
+				w := tagWait{Tag: "v" + v, SHA: sha, File: file, Who: who, Quiet: quiet}
+				if _, state := s.commitBuilds(repo, sha); state == commitUnbuilt {
+					s.tagNow(ctx, repo, w)
+				} else {
+					s.tagWaits.put(repo, w)
+				}
+			}
+		}
 	}
-	ref := headsPrefix + branch
-	old, sha := before[ref], after[ref]
-	if sha == "" || old == sha {
-		return
-	}
-	v := s.versionAt(ctx, repo, sha, file)
-	if v == "" || v == s.versionAt(ctx, repo, old, file) {
-		return
-	}
-	tag := "v" + v
-	if _, taken := after[tagsPrefix+tag]; taken {
-		return
-	}
-	if err := s.git.Tag(ctx, repo, tag, sha); err != nil {
+	s.moveTagWaits(ctx, repo)
+}
+
+// tagNow makes a release's tag, and the builds it asks for.
+func (s *Server) tagNow(ctx context.Context, repo string, w tagWait) {
+	if err := s.git.Tag(ctx, repo, w.Tag, w.SHA); err != nil {
 		var gerr *githost.Error
 		if !errors.As(err, &gerr) || gerr.Kind != githost.Exists {
-			slog.Warn("release tags", "repo", repo, "tag", tag, "err", err)
-			s.record(AuditEntry{Who: who, What: "Tag " + tag + " in " + repo + " (failed)", Result: err.Error()})
+			slog.Warn("release tags", "repo", repo, "tag", w.Tag, "err", err)
+			s.record(AuditEntry{Who: w.Who, What: "Tag " + w.Tag + " in " + repo + " (failed)", Result: err.Error()})
 		}
 		return
 	}
-	after[tagsPrefix+tag] = sha
-	s.record(AuditEntry{Who: who, What: "Tagged " + sha[:12] + " in " + repo + " as " + tag + ", the version its push put in " + file})
+	s.record(AuditEntry{Who: w.Who, What: "Tagged " + w.SHA[:12] + " in " + repo + " as " + w.Tag + ", the version its push put in " + w.File})
+	if w.Quiet || !s.buildSettings.get(repo).OnPush {
+		return
+	}
+	started := 0
+	for _, pipeline := range s.pushPipelines(ctx, repo, w.SHA) {
+		if started < maxPushBuilds && s.pushBuild(ctx, repo, tagsPrefix+w.Tag, w.SHA, pipeline, w.Who, false) {
+			started++
+		}
+	}
+	if started == 0 {
+		return
+	}
+	s.dispatchBuilds()
+	if len(s.builds.waiting()) > 0 {
+		s.wakeForBuilds(repo, w.Who)
+	}
 }

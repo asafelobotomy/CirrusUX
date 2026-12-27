@@ -7,6 +7,24 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Changed
+
+- **A new version is released only once its builds pass.** With a version
+  file set, the tag used to be made as soon as a push arrived, so a release
+  could go out from a commit whose tests failed. The tag now waits for the
+  commit's builds. If they fail, the first later commit that passes with the
+  same version gets it.
+
+### Fixed
+
+- **Merge when builds pass works with `git: full`.** Its build always
+  failed with "source: flate: corrupt input before offset 1". A source that
+  can't be made now also gives its real reason.
+- **A version merged with Merge when builds pass is released.** Its tag was
+  made, but the tag's own builds never started.
+- **Builds that start together on a new server no longer collide.** One
+  could fail with "couldn't create the cirrusux-build network".
+
 ## [0.16.1] - 2026-12-27
 
 ### Security

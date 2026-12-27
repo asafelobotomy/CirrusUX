@@ -37,6 +37,7 @@ func (s *Server) RunTimers(ctx context.Context) {
 			s.noticeBuilds()
 			s.hookBuilds()
 			s.pullWaitsDue(ctx, false)
+			s.tagWaitsDue(ctx)
 			prev = now
 		}
 	}

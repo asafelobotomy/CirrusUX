@@ -231,6 +231,30 @@ func (b *builder) run(ctx context.Context) error {
 	return failed
 }
 
+// network makes the builds' network if it isn't there. One build does so
+// at a time: of two that start together on a new server, the second would
+// find the name taken by the first.
+func (b *builder) network(ctx context.Context) error {
+	if err := os.MkdirAll(buildLocksDir, 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(filepath.Join(buildLocksDir, "network"), os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close() // and with it the lock
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		return err
+	}
+	if code, _ := buildCmd(ctx, io.Discard, b.rt(), "network", "inspect", build.Network); code == 0 {
+		return nil
+	}
+	if code, err := b.cmd(ctx, build.NetworkArgs(b.rt(), b.c.Build.subnet())...); err != nil || code != 0 {
+		return fmt.Errorf("couldn't create the %s network", build.Network)
+	}
+	return nil
+}
+
 // prepare sets up the network and its firewall, then unpacks the source
 // for the build user.
 func (b *builder) prepare(ctx context.Context) error {
@@ -244,10 +268,8 @@ func (b *builder) prepare(ctx context.Context) error {
 	if code, err := buildCmd(ctx, b.log, "nft", "-f", rules); err != nil || code != 0 {
 		return errors.New("couldn't load the firewall rules that keep builds off your network (is nftables installed?), so nothing ran")
 	}
-	if code, _ := buildCmd(ctx, io.Discard, b.rt(), "network", "inspect", build.Network); code != 0 {
-		if code, err := b.cmd(ctx, build.NetworkArgs(b.rt(), b.c.Build.subnet())...); err != nil || code != 0 {
-			return fmt.Errorf("couldn't create the %s network", build.Network)
-		}
+	if err := b.network(ctx); err != nil {
+		return err
 	}
 	ws := b.workspace()
 	if err := os.Mkdir(b.closed(), 0o700); err != nil {
