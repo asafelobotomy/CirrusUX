@@ -12,7 +12,9 @@ import (
 	"cirrusux/internal/fsutil"
 )
 
-// The stand-in for signing in: $MODE in its folder makes it misbehave.
+// The stand-in for signing in: $MODE in its folder makes it misbehave. As
+// with the real one, a vault's share ID is another than a token sees, and
+// its vault ID the same.
 const loginTool = `#!/bin/sh
 here=$(dirname "$0")
 d=$(cat "$here/mode" 2>/dev/null)
@@ -26,7 +28,7 @@ case "$1 $2" in
 	[ "$d" = waits ] && exec sleep 60
 	exit 0 ;;
 "logout ") [ "$d" = stuck ] && exit 1; exit 0 ;;
-"vault list") echo '{"vaults":[{"name":"Personal","share_id":"SHARE-ONE=="},{"name":"--Work"},{"name":"Bank"}]}' ;;
+"vault list") echo '{"vaults":[{"name":"Personal","share_id":"SHARE-OWNER==","vault_id":"VAULT-ONE=="},{"name":"--Work"},{"name":"Bank"}]}' ;;
 "pat create") echo "Created. PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abcdefghijklmnop::hush-hush"; touch "$here/made" ;;
 "pat access") [ "$d" = nogrant ] && { echo "no pst_abcdefghijklmnop::hush-hush" >&2; exit 1; }; exit 0 ;;
 "pat list") n=$(sed -n 's/^pat create --name \(cirrusux-[0-9-]*\) .*/\1/p' "$here/calls" | tail -1)
@@ -107,7 +109,7 @@ func TestSigningInMakesATokenForTheChosenVaults(t *testing.T) {
 		t.Errorf("%q %v", got, err)
 	}
 	c := r.calls()
-	for _, want := range []string{"--role viewer --share-id=SHARE-ONE==\n", "--role viewer --vault-name=--Work\n", "--expiration 1y\n"} {
+	for _, want := range []string{"--role viewer --share-id=SHARE-OWNER==\n", "--role viewer --vault-name=--Work\n", "--expiration 1y\n"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("no %q in %s", want, c)
 		}
@@ -121,8 +123,8 @@ func TestSigningInMakesATokenForTheChosenVaults(t *testing.T) {
 	// The next one replaces that token, and says so if it can't. It knows
 	// which vaults were chosen, by their IDs only.
 	s := r.state()
-	if strings.Join(s.Shares, "|") != "SHARE-ONE==" {
-		t.Errorf("shares %q", s.Shares)
+	if strings.Join(s.Chosen, "|") != "VAULT-ONE==" {
+		t.Errorf("chosen %q", s.Chosen)
 	}
 	r.copied = "[0]"
 	r.at = r.at.Add(time.Hour)
@@ -195,5 +197,42 @@ func writeState(t *testing.T, r *rig, s *state) {
 	t.Helper()
 	if err := fsutil.WriteJSON(r.file(stateFile), s, 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// What the sign-in chose is what the token's copies are measured against,
+// though the two see other share IDs.
+func TestAChosenVaultThatIsGoneIsTold(t *testing.T) {
+	r := newRig(t)
+	if _, ok := r.signin("", "", "0", ""); !ok {
+		t.Fatal("no token")
+	}
+	os.RemoveAll(r.ToolDir) // back to the stand-in for copying
+	if s := r.once(""); !s.Last.OK || s.Last.Shrunk != 0 {
+		t.Fatalf("%+v", s.Last)
+	}
+	s := r.state()
+	if n, _ := s.shrunk(map[string]int{}); n != 1 {
+		t.Errorf("chosen %q, counted %v: %d told", s.Chosen, s.Counts, n)
+	}
+}
+
+func TestCancellingAChangeKeepsTheToken(t *testing.T) {
+	r := newRig(t)
+	if _, ok := r.signin("", "", "0", ""); !ok {
+		t.Fatal("no token")
+	}
+	read := func() string {
+		a, _ := os.ReadFile(r.file(tokenFile))
+		b, _ := os.ReadFile(r.file(stateFile))
+		return string(a) + string(b)
+	}
+	before := read()
+	r.at = r.at.Add(time.Hour)
+	if p, ok := r.signin("", "", "1", StepChoose); ok || !strings.Contains(p.Error, "cancelled") || strings.Contains(r.calls(), "pat ") {
+		t.Errorf("%+v %s", p, r.calls())
+	}
+	if read() != before {
+		t.Error("the token or its state changed")
 	}
 }

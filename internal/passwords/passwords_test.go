@@ -70,7 +70,7 @@ case "$1 $2" in
 "vault list")
 	[ "$d" = novault ] && { echo '{"vaults":[]}'; exit; }
 	[ "$d" = odd ] && { echo 'Vaults: 2'; exit; }
-	echo '{"vaults":[{"name":"Personal","share_id":"SHARE-ONE=="},{"name":"--Work"}]}' ;;
+	echo '{"vaults":[{"name":"Personal","share_id":"SHARE-ONE==","vault_id":"VAULT-ONE=="},{"name":"--Work"}]}' ;;
 "item list")
 	case "$3" in
 	--share-id=SHARE-ONE==) echo '{"items":[{"content":{"title":"bank","password":"correct horse"}},{"content":{}}],"folders":[]}' ;;
@@ -317,7 +317,7 @@ func TestTheFullestCopyIsNeverDeleted(t *testing.T) {
 // A total hides a vault that was emptied while another grew.
 func TestAnEmptiedVaultIsNoticedAndItsLastCopyKept(t *testing.T) {
 	r := newRig(t)
-	if err := r.set(box{}, made{Token: token, Shares: []string{"SHARE-ONE==", "SHARE-TWO=="}}); err != nil {
+	if err := r.set(box{}, made{Token: token, Chosen: []string{"VAULT-ONE==", "VAULT-TWO=="}}); err != nil {
 		t.Fatal(err)
 	}
 	leave := func(counts map[string]int) Status {
@@ -337,28 +337,28 @@ func TestAnEmptiedVaultIsNoticedAndItsLastCopyKept(t *testing.T) {
 		r.at = r.at.Add(24 * time.Hour)
 		return r.Status()
 	}
-	if s := leave(map[string]int{"SHARE-ONE==": 1, "SHARE-TWO==": 2}); s.Last.Shrunk != 0 {
+	if s := leave(map[string]int{"VAULT-ONE==": 1, "VAULT-TWO==": 2}); s.Last.Shrunk != 0 {
 		t.Errorf("%+v", s.Last)
 	}
 	full := r.copies()[0]
-	s := leave(map[string]int{"SHARE-ONE==": 0, "SHARE-TWO==": 9, "bad id": 4})
-	if s.Last.Shrunk != 1 || s.Last.Before != 0 || s.Shares != nil || s.Counts != nil || s.Held != nil {
+	s := leave(map[string]int{"VAULT-ONE==": 0, "VAULT-TWO==": 9, "bad id": 4})
+	if s.Last.Shrunk != 1 || s.Last.Before != 0 || s.Chosen != nil || s.Counts != nil || s.Held != nil {
 		t.Errorf("%+v %+v", s, s.Last)
 	}
 	// One that is gone though chosen is told; one no longer chosen isn't,
 	// but its last copy stays as well.
-	if s := leave(map[string]int{"SHARE-ONE==": 5}); s.Last.Shrunk != 1 {
+	if s := leave(map[string]int{"VAULT-ONE==": 5}); s.Last.Shrunk != 1 {
 		t.Errorf("%+v", s.Last)
 	}
-	if err := r.set(box{}, made{Token: token, Shares: []string{"SHARE-TWO=="}}); err != nil {
+	if err := r.set(box{}, made{Token: token, Chosen: []string{"VAULT-TWO=="}}); err != nil {
 		t.Fatal(err)
 	}
 	dropped := r.copies()[0]
-	if s := leave(map[string]int{"SHARE-TWO==": 9}); s.Last.Shrunk != 0 {
+	if s := leave(map[string]int{"VAULT-TWO==": 9}); s.Last.Shrunk != 0 {
 		t.Errorf("%+v", s.Last)
 	}
 	for range KeepCopies + 5 {
-		leave(map[string]int{"SHARE-TWO==": 9})
+		leave(map[string]int{"VAULT-TWO==": 9})
 	}
 	if all := r.copies(); !slices.Contains(all, full) || !slices.Contains(all, dropped) || len(all) > KeepCopies+keepHeld+1 {
 		t.Errorf("kept %q", all)

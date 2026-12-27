@@ -90,7 +90,7 @@ func (s *state) shrunk(counts map[string]int) (n int, less bool) {
 			continue
 		}
 		less = true
-		if there || len(s.Shares) == 0 || slices.Contains(s.Shares, id) {
+		if there || len(s.Chosen) == 0 || slices.Contains(s.Chosen, id) {
 			n++
 		}
 	}
@@ -109,7 +109,7 @@ func (st Store) keep(run string) (Last, map[string]int, error) {
 		return last, nil, errors.New("it didn't say how it ended")
 	}
 	last = Last{OK: r.OK, Items: r.Items, Vaults: r.Vaults, Missing: oneLine(r.Missing), Error: oneLine(r.Error)}
-	maps.DeleteFunc(r.Counts, func(id string, n int) bool { return !shareRe.MatchString(id) || n < 0 || n > 1e9 })
+	maps.DeleteFunc(r.Counts, func(id string, n int) bool { return !idRe.MatchString(id) || n < 0 || n > 1e9 })
 	if !last.OK {
 		return last, nil, nil
 	}

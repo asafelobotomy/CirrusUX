@@ -119,7 +119,7 @@ func (f *Fetcher) connect(ctx context.Context) (note string, err error) {
 	ask := Progress{Step: StepChoose}
 	for i, v := range vaults {
 		ask.Vaults = append(ask.Vaults, oneLine(v.name))
-		if v.share != "" && slices.Contains(old.Shares, v.share) {
+		if v.id != "" && slices.Contains(old.Chosen, v.id) {
 			ask.Copied = append(ask.Copied, i)
 		}
 	}
@@ -241,8 +241,8 @@ func (f *Fetcher) makeToken(ctx context.Context, chosen []vault, old string) (no
 	}
 	m := made{Token: token, Name: name}
 	for _, v := range chosen {
-		if v.share != "" {
-			m.Shares = append(m.Shares, v.share)
+		if v.id != "" {
+			m.Chosen = append(m.Chosen, v.id)
 		}
 	}
 	b, err := json.Marshal(m)
@@ -266,7 +266,7 @@ func (f *Fetcher) makeToken(ctx context.Context, chosen []vault, old string) (no
 type made struct {
 	Token  string   `json:"token,omitempty"`
 	Name   string   `json:"name"`
-	Shares []string `json:"shares,omitempty"`
+	Chosen []string `json:"chosen,omitempty"`
 }
 
 var tokenNameRe = regexp.MustCompile(`^cirrusux-[0-9]{8}-[0-9]{6}$`)
@@ -279,7 +279,7 @@ func (f *Fetcher) deleteToken(ctx context.Context, name string) bool {
 		return false
 	}
 	id := idOf(list, name)
-	if !shareRe.MatchString(id) {
+	if !idRe.MatchString(id) {
 		return false
 	}
 	_, _, err = f.tool(ctx, nil, "pat", "delete", "--personal-access-token-id="+id)

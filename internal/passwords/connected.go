@@ -42,7 +42,7 @@ func (st Store) prepare(ctx context.Context, get Get, extraAt, run string) error
 	if s == nil || !tokenNameRe.MatchString(s.TokenName) {
 		return nil
 	}
-	old, err := json.Marshal(made{Name: s.TokenName, Shares: s.Shares})
+	old, err := json.Marshal(made{Name: s.TokenName, Chosen: s.Chosen})
 	if err != nil {
 		return err
 	}
@@ -82,7 +82,7 @@ func (st Store) sealMade(unseal func() (Box, error), m made) error {
 		return err
 	}
 	m.Token = token
-	m.Shares = slices.DeleteFunc(m.Shares, func(id string) bool { return !shareRe.MatchString(id) })
+	m.Chosen = slices.DeleteFunc(m.Chosen, func(id string) bool { return !idRe.MatchString(id) })
 	return st.set(box, m)
 }
 

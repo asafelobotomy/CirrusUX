@@ -60,7 +60,7 @@ func (f *Fetcher) Fetch(ctx context.Context) error {
 type result struct {
 	Last
 	// Counts are the items in each vault, by its ID.
-	Counts map[string]int `json:"counts,omitempty"`
+	Counts map[string]int `json:"perVault,omitempty"`
 }
 
 func writeResult(run string, r result) error {
@@ -105,8 +105,8 @@ func (f *Fetcher) fetch(ctx context.Context, last *result) error {
 			return fmt.Errorf("reading vault %d of %d: %v", i+1, len(vaults), err)
 		}
 		lists[i], last.Items = out, last.Items+n
-		if v.share != "" {
-			last.Counts[v.share] = n
+		if v.id != "" {
+			last.Counts[v.id] = n
 		}
 	}
 	if last.Items == 0 {
@@ -145,10 +145,12 @@ var skippedRe = regexp.MustCompile(`(?i)(attachment.*(skip|fail)|(skip|fail).*at
 type vault struct {
 	raw        json.RawMessage
 	args, name string
-	share      string // its ID, if it has a proper one
+	// id is the vault's own, if the tool gives a proper one. The share ID
+	// is no use for telling vaults apart: each token has another.
+	id string
 }
 
-var shareRe = regexp.MustCompile(`^[A-Za-z0-9_=-]{8,200}$`)
+var idRe = regexp.MustCompile(`^[A-Za-z0-9_=-]{8,200}$`)
 
 func (f *Fetcher) vaults(ctx context.Context) ([]vault, error) {
 	out, _, err := f.tool(ctx, nil, "vault", "list", "--output=json")
@@ -168,20 +170,24 @@ func (f *Fetcher) vaults(ctx context.Context) ([]vault, error) {
 		var v struct {
 			Name    string
 			ShareID string `json:"share_id"`
+			VaultID string `json:"vault_id"`
 		}
 		if json.Unmarshal(raw, &v) != nil {
 			return nil, errors.New("Proton's tool listed a vault in a way CirrusUX doesn't know")
 		}
 		arg := "--share-id=" + v.ShareID
-		if !shareRe.MatchString(v.ShareID) {
+		if !idRe.MatchString(v.ShareID) {
 			// By name, then, which must say which one.
 			if v.Name == "" || names[v.Name] {
 				return nil, errors.New("two vaults have the same name. Rename one in Proton Pass")
 			}
 			names[v.Name] = true
-			arg, v.ShareID = "--vault-name="+v.Name, ""
+			arg = "--vault-name=" + v.Name
 		}
-		vs = append(vs, vault{raw, arg, v.Name, v.ShareID})
+		if !idRe.MatchString(v.VaultID) {
+			v.VaultID = ""
+		}
+		vs = append(vs, vault{raw, arg, v.Name, v.VaultID})
 	}
 	return vs, nil
 }

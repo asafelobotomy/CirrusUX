@@ -86,10 +86,10 @@ type state struct {
 	Good *Last `json:"good,omitempty"`
 	// TokenName is the token's name in Proton, when a sign-in made it.
 	TokenName string `json:"tokenName,omitempty"`
-	// Shares are the IDs of the vaults chosen then, never their names.
-	Shares []string `json:"shares,omitempty"`
+	// Chosen are the IDs of the vaults chosen then, never their names.
+	Chosen []string `json:"chosen,omitempty"`
 	// Counts are the items in each vault of the last good copy, by its ID.
-	Counts map[string]int `json:"counts,omitempty"`
+	Counts map[string]int `json:"perVault,omitempty"`
 	// Held are the copies from just before a vault shrank or was dropped.
 	Held []string `json:"held,omitempty"`
 }
@@ -163,7 +163,7 @@ func (st Store) Status() Status {
 	out := Status{Copies: len(st.copies())}
 	if s := st.state(); s != nil {
 		out.On, out.state = true, *s
-		out.Shares, out.Counts, out.Held = nil, nil, nil // for the server only
+		out.Chosen, out.Counts, out.Held = nil, nil, nil // for the server only
 	}
 	return out
 }
@@ -188,7 +188,7 @@ func (st Store) set(box Box, m made) error {
 	if s == nil {
 		s = &state{Since: st.Now()}
 	}
-	s.Last, s.TokenName, s.Shares = nil, m.Name, m.Shares // the last run was with the old token
+	s.Last, s.TokenName, s.Chosen = nil, m.Name, m.Chosen // the last run was with the old token
 	return fsutil.WriteJSON(st.file(stateFile), s, 0o600)
 }
 
