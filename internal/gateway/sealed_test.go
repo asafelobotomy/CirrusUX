@@ -1,0 +1,169 @@
+package gateway
+
+import (
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"cirrusux/internal/seal"
+	"cirrusux/internal/sshsig"
+)
+
+// oldSecrets fills a data folder the way 0.16.0 left one, with each secret
+// saying PLAIN, and returns the terminal's key.
+func oldSecrets(t *testing.T, dir string) string {
+	t.Helper()
+	key, err := sshsig.NewPrivateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	private := string(sshsig.MarshalPrivateKey(key, "PLAIN"))
+	for name, text := range map[string]string{
+		"build-secrets.json": `{"site":{"DEPLOY":{"value":"PLAIN-build"}}}`,
+		"git-mirror.json":    `{"token":"PLAIN-git","default":{"mode":"off"},"own":{"site":{"token":"PLAIN-own"}},"repos":{"site":{"url":"https://example.com/x"}}}`,
+		"models.json":        `{"connections":[{"id":"m1","kind":"openai","base":"https://api.openai.com/v1","key":"PLAIN-model"}]}`,
+		"git-webhooks.json":  `{"repos":{"site":[{"id":"h1","url":"https://example.com/PLAIN-hook","secret":"PLAIN-sign"}]}}`,
+		"notices.json":       `{"url":"https://ntfy.example/PLAIN-topic","format":"ntfy"}`,
+		"mcp.json":           `{"on":true,"secret":"PLAIN-mcp"}`,
+		"people.json": `{"people":[{"id":"me@example.com","name":"Me","role":"owner","tailscale":"me@example.com","totp":{"secret":"PLAINPLAINPLAINPLAINPLAINPLAINPL"}}],` +
+			`"rules":{},"owner":"me@example.com","imported":["me@example.com"]}`,
+		"build-signing-key":       strings.Repeat("ab", 32),
+		"terminal/id_ed25519":     private,
+		"terminal/id_ed25519.pub": "ssh-ed25519 AAAA x\n",
+	} {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return private
+}
+
+func sealedServer(t *testing.T, dir string, box *seal.Box) *Server {
+	t.Helper()
+	cfg := testConfig()
+	cfg.DataDir, cfg.GitDir, cfg.Git, cfg.Box = dir, filepath.Join(dir, "git"), true, box
+	store, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewServer(cfg, store, NewPower(PowerOptions{}), nil)
+	t.Cleanup(s.Close)
+	return s
+}
+
+func checkOpened(t *testing.T, s *Server) {
+	t.Helper()
+	if v, missing := s.secrets.values("site", []string{"DEPLOY"}); v["DEPLOY"] != "PLAIN-build" || missing != nil {
+		t.Errorf("build secret: %v", v)
+	}
+	if m := s.mirror.f; m.Token != "PLAIN-git" || m.Own["site"].Token != "PLAIN-own" {
+		t.Errorf("GitHub tokens: %+v", m)
+	}
+	if k := s.models.read().Conns[0].Key; k != "PLAIN-model" {
+		t.Errorf("model key: %q", k)
+	}
+	if h := s.webhooks.f.Repos["site"][0]; h.URL != "https://example.com/PLAIN-hook" || h.Secret != "PLAIN-sign" {
+		t.Errorf("webhook: %+v", h)
+	}
+	if s.notices.f.URL != "https://ntfy.example/PLAIN-topic" || s.mcp.read().Secret != "PLAIN-mcp" {
+		t.Errorf("notices %q, apps %q", s.notices.f.URL, s.mcp.read().Secret)
+	}
+	if err := s.people.Broken(); err != nil {
+		t.Error(err)
+	}
+	if _, err := s.mirror.buildKey.get(); err != nil {
+		t.Error(err)
+	}
+	if _, err := s.terminalKey(); err != nil {
+		t.Error(err)
+	}
+}
+
+// Every secret an older gateway left plain is locked at the first start,
+// and all of them still work, then and after a restart.
+func TestOldSecretsAreLocked(t *testing.T) {
+	dir := t.TempDir()
+	private := oldSecrets(t, dir)
+	checkOpened(t, sealedServer(t, dir, testBox()))
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := os.ReadFile(p)
+		for _, plain := range []string{"PLAIN", strings.Repeat("ab", 32), "PRIVATE KEY", strings.Split(private, "\n")[2]} {
+			if strings.Contains(string(raw), plain) {
+				t.Errorf("%s still has a plain secret", p)
+			}
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkOpened(t, sealedServer(t, dir, testBox()))
+}
+
+// Started without its key, the gateway says so and saves nothing new plain;
+// with the key back everything is as it was, also what was saved meanwhile.
+func TestKeyMissingForAWhile(t *testing.T) {
+	dir := t.TempDir()
+	oldSecrets(t, dir)
+	sealedServer(t, dir, testBox())
+
+	s := sealedServer(t, dir, &seal.Box{})
+	if s.people.Broken() == nil {
+		t.Error("the accounts opened without the second step's secret")
+	}
+	if l := s.notices.view().List; len(l) == 0 || l[0].Kind != NoticeSecurity {
+		t.Errorf("no notice: %+v", l)
+	}
+	if _, missing := s.secrets.values("site", []string{"DEPLOY"}); len(missing) != 1 {
+		t.Error("a secret that can't be opened went to a build")
+	}
+	if _, err := s.secrets.set("site", "NEW", "NEW-plain"); err == nil {
+		t.Error("a new secret was saved without a key")
+	}
+	s.mirrorSave("site", func(m *mirrorState) { m.Error = "x" })
+	if raw, _ := os.ReadFile(filepath.Join(dir, "git-mirror.json")); !strings.Contains(string(raw), `"error": "x"`) {
+		t.Errorf("the rest of a store can't be saved: %s", raw)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(dir, "build-secrets.json")); strings.Contains(string(raw), "NEW-plain") {
+		t.Error("the new secret is on disk")
+	}
+	checkOpened(t, sealedServer(t, dir, testBox()))
+}
+
+// ssh gets at the terminal's key through the agent, never as a file.
+func TestTerminalKeyThroughAgent(t *testing.T) {
+	s := sealedServer(t, t.TempDir(), testBox())
+	line, err := s.terminalKey()
+	if err != nil || !strings.HasPrefix(line, "ssh-ed25519 ") || !strings.Contains(line, terminalKeyName) {
+		t.Fatalf("%q, %v", line, err)
+	}
+	opts := s.keyOptions()
+	sock := strings.TrimPrefix(opts[len(opts)-1], "IdentityAgent=")
+	add, err := exec.LookPath("ssh-add")
+	if err != nil {
+		t.Skip("no ssh-add")
+	}
+	cmd := exec.Command(add, "-L")
+	cmd.Env = []string{"SSH_AUTH_SOCK=" + sock}
+	out, err := cmd.CombinedOutput()
+	if f := strings.Fields(line); err != nil || !strings.Contains(string(out), f[1]) {
+		t.Errorf("ssh-add: %v %s", err, out)
+	}
+	if again := s.keyOptions(); again[len(again)-1] != opts[len(opts)-1] {
+		t.Error("a second agent for the same key")
+	}
+	s.Close()
+	if _, err := os.Stat(sock); err == nil {
+		t.Error("the agent's socket is still there")
+	}
+}

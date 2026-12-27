@@ -15,6 +15,7 @@ import (
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/githost"
 	"cirrusux/internal/people"
+	"cirrusux/internal/seal"
 	"cirrusux/internal/sshsig"
 )
 
@@ -38,18 +39,11 @@ const (
 	aurKeyName = "aur-key"
 )
 
-// sealer writes and opens files that are encrypted with a key kept
-// elsewhere (internal/seal). A file is bound to its name.
-type sealer interface {
-	WriteFile(path, name string, plain []byte) error
-	ReadFile(path, name string) ([]byte, error)
-}
-
 type aurKeyStore struct {
 	dir string
-	// box seals the private half. Without one no key is made: it is
-	// never written plain.
-	box sealer
+	// box seals the private half. Where it has no key, none is made here
+	// either: it is never written plain.
+	box *seal.Box
 	mu  sync.Mutex
 }
 
@@ -76,9 +70,6 @@ func (st *aurKeyStore) there() bool { return st.view() != nil }
 func (st *aurKeyStore) open() (ed25519.PrivateKey, bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if st.box == nil {
-		return nil, false
-	}
 	seed, err := st.box.ReadFile(st.path(aurSeed), aurKeyName)
 	if err != nil || len(seed) != ed25519.SeedSize {
 		slog.Warn("the AUR key can't be opened", "err", err)
@@ -89,8 +80,8 @@ func (st *aurKeyStore) open() (ed25519.PrivateKey, bool) {
 
 // create makes a new key in place of the one there is.
 func (st *aurKeyStore) create() (*AurKey, error) {
-	if st.box == nil {
-		return nil, githost.Errf(githost.CodeAurNoKey, "This server can't encrypt a key yet, so none was made")
+	if !st.box.Ready() {
+		return nil, githost.Errf(githost.CodeAurNoKey, "No AUR key was made: %v", seal.ErrNoKey)
 	}
 	pub, key, err := ed25519.GenerateKey(nil)
 	if err != nil {

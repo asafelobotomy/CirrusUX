@@ -4,19 +4,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"cirrusux/internal/build"
-	"cirrusux/internal/fsutil"
 	"cirrusux/internal/githost"
 	"cirrusux/internal/people"
+	"cirrusux/internal/seal"
 )
 
 // Notices (docs/NOTICES.md): what went wrong while nobody was looking.
@@ -76,8 +77,11 @@ type noticeFile struct {
 	Alerts alertState `json:"alerts"`
 }
 
+func (f *noticeFile) each(do eachSecret) { do("notices/url", &f.URL) }
+
 type noticeStore struct {
 	path string
+	box  *seal.Box
 	mu   sync.Mutex
 	f    noticeFile
 	// sweep lets one look at the builds go at a time.
@@ -85,14 +89,12 @@ type noticeStore struct {
 	client *http.Client
 }
 
-func openNotices(path string) *noticeStore {
-	st := &noticeStore{path: path, client: &http.Client{Timeout: 10 * time.Second,
+func openNotices(path string, box *seal.Box) *noticeStore {
+	st := &noticeStore{path: path, box: box, client: &http.Client{Timeout: 10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	if raw, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(raw, &st.f); err != nil {
-			slog.Error("notices: file not readable, starting empty; it is left as it is", "err", err)
-			st.f = noticeFile{}
-		}
+	if err := readSealed(box, path, &st.f, (*noticeFile).each); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("notices: file not readable, starting empty; it is left as it is", "err", err)
+		st.f = noticeFile{}
 	}
 	if st.f.BuildsSeen.IsZero() {
 		st.f.BuildsSeen = time.Now() // old failures aren't news
@@ -101,7 +103,7 @@ func openNotices(path string) *noticeStore {
 }
 
 func (st *noticeStore) save() {
-	if err := fsutil.WriteJSON(st.path, st.f, 0o600); err != nil {
+	if err := writeSealed(st.box, st.path, st.f, (*noticeFile).each); err != nil {
 		slog.Error("notices: saving", "err", err)
 	}
 }

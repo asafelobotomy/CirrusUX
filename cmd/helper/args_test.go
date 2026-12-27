@@ -16,6 +16,7 @@ func TestValidArgs(t *testing.T) {
 		"storage-run scan aaaa1111 -", "storage-run delete aaaa1111 old-photos",
 		"archive-delete old-photos",
 		"journal cirrusux-agent.service",
+		"app-media jellyfin", "app-media immich.db", "media-check /srv/media", "media-check /srv/media /mnt/a/b",
 		"self-upgrade v0.9.0", "self-rollback",
 		"self-run upgrade aaaa1111 v0.9.0", "self-run rollback aaaa1111 -",
 	}
@@ -27,6 +28,8 @@ func TestValidArgs(t *testing.T) {
 		"storage-run", "storage-run scan aaaa1111", "storage-run wipe aaaa1111 -",
 		"archive-delete", "archive-delete ../etc",
 		"journal", "journal sshd.service",
+		"app-media", "app-media ../x", "app-media -x", "app-media a b",
+		"media-check", "media-check films", "media-check /srv/../etc", "media-check /srv/media --",
 		"self-upgrade", "self-upgrade latest", "self-upgrade 0.9.0", "self-upgrade v0.9.0 -y", "self-upgrade --from=/tmp",
 		"self-rollback v0.8.1", "self-rollback -y",
 		"self-run", "self-run upgrade aaaa1111", "self-run upgrade aaaa1111 -", "self-run rollback aaaa1111 v0.9.0",

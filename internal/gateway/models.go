@@ -15,13 +15,13 @@ import (
 	"time"
 
 	"cirrusux/internal/assistant"
-	"cirrusux/internal/fsutil"
+	"cirrusux/internal/seal"
 )
 
 // Model connections (docs/CHAT.md): where the chat's models are, set up by
 // an owner on the Models page. They are kept in models.json in the
-// gateway's data folder, readable by its user only, because a hosted
-// service's key is in there. A key is never sent back to a browser.
+// gateway's data folder, with the keys of hosted services locked
+// (sealed.go). A key is never sent back to a browser.
 //
 // A model set in gateway.env (ASSISTANT_PROVIDER and the rest) still works:
 // it shows as a connection that can't be changed in the panel.
@@ -90,17 +90,24 @@ type modelDoc struct {
 	Default ModelRef    `json:"default"`
 }
 
+func (d *modelDoc) each(f eachSecret) {
+	for i := range d.Conns {
+		f("model/"+d.Conns[i].ID, &d.Conns[i].Key)
+	}
+}
+
 type modelStore struct {
 	path string
+	box  *seal.Box
 	mu   sync.Mutex
 	doc  modelDoc
 }
 
 const envConn = "env" // the connection from gateway.env
 
-func openModels(path string) *modelStore {
-	st := &modelStore{path: path}
-	if err := readFileJSON(path, &st.doc); err != nil && !errors.Is(err, fs.ErrNotExist) {
+func openModels(path string, box *seal.Box) *modelStore {
+	st := &modelStore{path: path, box: box}
+	if err := readSealed(box, path, &st.doc, (*modelDoc).each); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Error("model connections: not readable, starting with none; the file is left as it is", "err", err)
 		st.doc = modelDoc{}
 	}
@@ -125,7 +132,7 @@ func (st *modelStore) change(f func(*modelDoc) error) error {
 	if err := f(&next); err != nil {
 		return err
 	}
-	if err := fsutil.WriteJSON(st.path, next, 0o600); err != nil {
+	if err := writeSealed(st.box, st.path, next, (*modelDoc).each); err != nil {
 		return err
 	}
 	st.doc = next

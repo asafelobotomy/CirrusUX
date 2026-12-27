@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -13,6 +15,8 @@ import (
 
 	"cirrusux/internal/build"
 	"cirrusux/internal/githost"
+	"cirrusux/internal/seal"
+	"cirrusux/internal/sshsig"
 )
 
 const aurPipeline = "tags:\n  - v*\nartifacts:\n  - dist\nrelease: true\naur:\n  - dist/aur/notes\n  - dist/aur/notes-bin\n" + testPipeline
@@ -24,29 +28,6 @@ func aurKept(ver, url, sum string) map[string]string {
 		files["dist/aur/"+pkg+"/.SRCINFO"] = "pkgbase = " + pkg + "\n\tpkgver = " + ver + "\n\tpkgrel = 1\n\tsource = " + url + "\n\tsha256sums = " + sum + "\n\npkgname = " + pkg + "\n"
 	}
 	return files
-}
-
-// testBox stands in for internal/seal: it turns every bit over.
-type testBox struct{}
-
-func (testBox) turn(name string, b []byte) []byte {
-	out := []byte(name)
-	for _, c := range b {
-		out = append(out, ^c)
-	}
-	return out
-}
-
-func (x testBox) WriteFile(path, name string, plain []byte) error {
-	return os.WriteFile(path, x.turn(name, plain), 0o600)
-}
-
-func (x testBox) ReadFile(path, name string) ([]byte, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	return x.turn("", b[len(name):]), nil
 }
 
 func TestSubmitToTheAUR(t *testing.T) {
@@ -111,10 +92,12 @@ func TestSubmitToTheAUR(t *testing.T) {
 	if c := submit("notes", ""); c.State != "failed" || !strings.Contains(c.Error, "CG-564") {
 		t.Fatalf("without a key: %+v", c)
 	}
+	box := p.s.aurKey.box
+	p.s.aurKey.box = &seal.Box{}
 	if w := do(p.h, "POST", "/api/git/aur-key", "", actor); w.Code < 400 || p.s.aurKey.there() {
 		t.Fatalf("a key was made that can't be sealed: %d %s", w.Code, w.Body)
 	}
-	p.s.aurKey.box = testBox{}
+	p.s.aurKey.box = box
 	made := do(p.h, "POST", "/api/git/aur-key", "", actor)
 	private := filepath.Join(p.s.cfg.DataDir, "aur", aurSeed)
 	fi, err := os.Stat(private)
@@ -122,6 +105,10 @@ func TestSubmitToTheAUR(t *testing.T) {
 		t.Fatalf("the key: %d %s %v %v", made.Code, made.Body, fi, err)
 	}
 
+	key, ok := p.s.aurKey.open()
+	if raw, err := os.ReadFile(private); !ok || err != nil || bytes.Contains(raw, key.Seed()) || !strings.Contains(made.Body.String(), sshsig.PublicKey(key.Public().(ed25519.PublicKey))) {
+		t.Fatalf("the key isn't sealed, or doesn't open: %v %v", ok, err)
+	}
 	if c := submit("notes-bin", ""); c.State != "failed" || !strings.Contains(c.Error, "CG-563") {
 		t.Errorf("a package with a problem: %+v", c)
 	}

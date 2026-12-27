@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"cirrusux/internal/gateway"
+	"cirrusux/internal/seal"
 	"cirrusux/internal/snapshot"
 )
 
@@ -42,7 +43,12 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	box, err := seal.New(bytes.Repeat([]byte{1}, seal.KeySize))
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := gateway.Config{
+		Box:          box,
 		AllowedUsers: []string{"owner@example.com"}, AgentToken: agentToken, ServerName: "atlas", ServerHost: "atlas", GatewayName: "gw", Setup: "split",
 		TZ: time.UTC, TZName: "UTC", Auth: "tailscale", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}, Wake: "none",
 		Hosts: []string{"127.0.0.1"}, DataDir: t.TempDir(), Git: true, GitDir: t.TempDir(), GitMaxPush: 1 << 20,
