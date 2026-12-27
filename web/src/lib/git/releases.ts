@@ -2,6 +2,7 @@
 // gateway beside the repository (docs/GIT.md). Demo mode shows samples.
 import { api, ApiError, mode } from '../api.svelte';
 import * as demo from '../demo/releases';
+import type { AurPackage } from './aur';
 
 export interface ReleaseFile { id: string; name: string; size: number; sha256: string; added: string; who: string }
 export interface Release {
@@ -24,6 +25,8 @@ export interface Release {
   files: ReleaseFile[];
   /** Its copy on GitHub: whether one is wanted, and how it went. */
   github?: { want: boolean; url?: string; error?: string; at?: string };
+  /** AUR packages of this version, to submit (aur.ts). */
+  aur?: AurPackage[];
   latest?: boolean;
   tagGone?: boolean;
   tagMoved?: boolean;

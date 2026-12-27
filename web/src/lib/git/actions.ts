@@ -129,6 +129,10 @@ const COPY: Record<string, (a: Args) => Copy> = {
     title: `Put back ${a.file}?`, body: `It comes back to the release ${a.tag}.`, confirmLabel: 'Put back',
     changelog: `Put back ${a.file} in the release ${a.tag} of ${a.name}`, undo: 'Delete it again',
   }),
+  git_aur_submit: (a) => ({
+    title: `Submit ${a.package} to the AUR?`, body: `Pushes one commit to aur.archlinux.org, for everyone to install. It can't be taken back, only followed by another version.`,
+    confirmLabel: 'Submit', danger: true, changelog: `Submitted ${a.package} to the AUR, from the release ${a.tag} of ${a.name}`,
+  }),
   git_ref_restore: (a) => ({
     title: `Restore ${short(a.ref)} in ${a.name}?`, body: `Points ${short(a.ref)} at the commit it had before it was deleted.`,
     confirmLabel: 'Restore', changelog: `Restored ${short(a.ref)} in ${a.name}`, undo: 'Delete it again',
@@ -222,7 +226,7 @@ export function confirmGit(req: ActionReq, onDone?: () => void, o: { source?: 'a
         return;
       }
       const full = c.typed ? { ...req, args: { ...args, confirm: c.typed } } : req;
-      const wait = req.action === 'git_import' || req.action === 'git_check' ? 31 * 60_000 : 3 * 60_000;
+      const wait = req.action === 'git_import' || req.action === 'git_check' ? 31 * 60_000 : req.action === 'git_aur_submit' ? 12 * 60_000 : 3 * 60_000;
       void sendAction(full, c.changelog, false, { where: 'the gateway', waitMs: wait }).then((cmd) => {
         if (cmd?.state === 'done') onDone?.();
       });

@@ -16,6 +16,12 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   until you set it up on the Backups page: sign in on Proton's own page and
   choose the vaults, and the server makes itself a token that can only read
   those (docs/BACKUPS.md "A copy of your password manager").
+- **Submit AUR packages from a release.** A pipeline names the folders that
+  hold them with `aur:`, and they are kept with the release. On the Releases
+  tab, **Check and submit** compares a package with the AUR's copy, checks its
+  version and every checksum, and after you confirm pushes it with a key the
+  server makes for itself (docs/BUILDS.md "AUR packages"). Nothing is
+  submitted by itself.
 
 ### Security
 

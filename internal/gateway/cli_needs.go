@@ -29,7 +29,8 @@ var cliNeeds = func() map[string]int {
 		"GET /api/setup", "PUT /api/setup/draft", "POST /api/setup/leave", "POST /api/setup/apply", "POST /api/setup/retry",
 		"GET /api/setup/tailscale", "POST /api/setup/tailscale",
 		// An access token would outlive the key that made it.
-		"POST /api/git/tokens")
+		"POST /api/git/tokens",
+		"GET /api/git/aur-key", "POST /api/git/aur-key", "DELETE /api/git/aur-key")
 	add(cliLook,
 		"GET /api/me", "GET /api/state", "GET /api/ui", "GET /api/wallpaper", "GET /api/changelog", "GET /api/digest", "GET /api/catalogue", "GET /api/apps/defaults", "GET /api/store",
 		"GET /api/updates", "GET /api/release", "GET /api/models",
@@ -53,7 +54,7 @@ var cliNeeds = func() map[string]int {
 		"DELETE /api/terminal/{id}", "GET /api/git/repos/{name}/tree", "GET /api/git/repos/{name}/blob", "GET /api/git/repos/{name}/commit/{sha}",
 		"GET /api/git/repos/{name}/archive", "GET /api/git/repos/{name}/compare", "POST /api/git/repos/{name}/pulls",
 		"PUT /api/git/repos/{name}/pulls/{number}", "POST /api/git/repos/{name}/pulls/{number}/notes",
-		"DELETE /api/git/repos/{name}/pulls/{number}/notes/{id}", "GET /api/git/repos/{name}/releases/{id}/files/{file}",
+		"DELETE /api/git/repos/{name}/pulls/{number}/notes/{id}", "GET /api/git/repos/{name}/releases/{id}/files/{file}", "GET /api/git/repos/{name}/releases/{id}/aur/{package}",
 		"POST /api/git/repos/{name}/releases", "PUT /api/git/repos/{name}/releases/{id}", "POST /api/git/repos/{name}/releases/{id}/github",
 		"PUT /api/git/repos/{name}/releases/{id}/files/{file}", "PUT /api/git/me", "DELETE /api/git/tokens/{id}", "PUT /api/git/mirror/token",
 		"PUT /api/git/repos/{name}/mirror/token", "DELETE /api/git/repos/{name}/mirror/token", "PUT /api/git/repos/{name}/file", "GET /api/git/search", "GET /api/git/repos/{name}/blame", "GET /api/git/github/repos",

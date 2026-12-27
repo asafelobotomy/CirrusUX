@@ -18,6 +18,7 @@ export const listReleases = async (repo: string): Promise<Release[]> => repo !==
       { id: 'f2', name: 'cirrus-build-release.json', size: 612, sha256: sha(78).repeat(2).slice(0, 64), added: ago(40), who: 'Builds' },
       { id: 'f3', name: 'cirrus-build-release.json.sig', size: 310, sha256: sha(79).repeat(2).slice(0, 64), added: ago(40), who: 'Builds' },
     ],
+    aur: [{ name: 'website-tools', version: '1.0-1' }],
     github: { want: true, url: 'https://github.com/example/website/releases/tag/v1.0', at: ago(40) },
   },
 ];
