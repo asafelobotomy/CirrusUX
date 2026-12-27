@@ -51,7 +51,7 @@
     <form onsubmit={(e) => { e.preventDefault(); save(); }}>
       <p>Make a token that can only read, on a computer where Proton's <code>pass-cli</code> is signed in. Repeat the second line for each vault.</p>
       <CodeLine text="pass-cli pat create --name cirrusux --expiration 1y" label="Copy command" wrap />
-      <CodeLine text={'pass-cli pat access grant --pat-name cirrusux --role viewer --vault-name "Personal"'} label="Copy command" wrap />
+      <CodeLine text={'pass-cli pat access grant --personal-access-token-name cirrusux --role viewer --vault-name "Personal"'} label="Copy command" wrap />
       <label class="c-field">Access token
         <input class="c-input mono" type="password" bind:value={token} autocomplete="off" spellcheck="false" /></label>
       {#if tried && problem}<p class="bad c-small" role="alert">{problem}</p>{/if}

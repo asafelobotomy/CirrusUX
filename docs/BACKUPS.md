@@ -45,7 +45,7 @@ If you don't want the server signed in to your whole account, not even for those
 
 ```
 pass-cli pat create --name cirrusux --expiration 1y
-pass-cli pat access grant --pat-name cirrusux --role viewer --vault-name "Personal"
+pass-cli pat access grant --personal-access-token-name cirrusux --role viewer --vault-name "Personal"
 ```
 
 Repeat the second line for each vault. Then choose **Paste a token instead** in the wizard.

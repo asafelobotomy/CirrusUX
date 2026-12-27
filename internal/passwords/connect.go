@@ -227,7 +227,7 @@ func (f *Fetcher) makeToken(ctx context.Context, chosen []vault, old string) (no
 		return "", errors.New("Proton's tool gave the token in a way CirrusUX doesn't know")
 	}
 	for i, v := range chosen {
-		if _, _, err := f.tool(ctx, nil, "pat", "access", "grant", "--pat-name", name, "--role", "viewer", v.args); err != nil {
+		if _, _, err := f.tool(ctx, nil, "pat", "access", "grant", "--personal-access-token-name", name, "--role", "viewer", v.args); err != nil {
 			return "", fmt.Errorf("letting the token read vault %d of %d: %v", i+1, len(chosen), err)
 		}
 	}
