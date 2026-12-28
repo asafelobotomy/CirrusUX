@@ -36,7 +36,7 @@ printf 'Iface\tDestination\tGateway\nlo\t0000FEA9\t00000000\nenp3s0\t00000000\t0
 export STUBDIR=$T PATH=$T/stub:$PATH NO_CHOWN=1 CIRRUS_RELEASE=$T/rel PROC_NET_ROUTE=$T/route
 fail() { echo "FAIL: $*"; exit 1; }
 # use NAME: point setup at the scratch machine NAME.
-use() { export ROOT=$T/$1 CONFIG=$T/$1/etc/cirrusux/host.env; mkdir -p $ROOT/etc/cirrusux $ROOT/usr/share/zoneinfo/Europe; touch $ROOT/usr/share/zoneinfo/Europe/Paris; }
+use() { export ROOT=$T/$1 CONFIG=$T/$1/etc/cirrusux/host.env; mkdir -p $ROOT/etc/cirrusux $ROOT/usr/share/zoneinfo/Europe; touch $ROOT/usr/share/zoneinfo/Europe/Paris; printf 'ID=debian\nVERSION_ID="13"\n' > $ROOT/etc/os-release; }
 
 # The gateway of a split setup: role 3, the detected login, serve on, no
 # local address, a server name, no optional pages; then no to applying (it's applied below, a

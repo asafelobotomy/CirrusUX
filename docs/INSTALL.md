@@ -19,8 +19,14 @@ fetches actions over its own outbound connection.
 
 ## Before you start
 
-- **The server:** Debian or Ubuntu, with systemd. `cirrusux-setup` uses
-  apt; the manual steps work on any systemd Linux.
+- **The server:** Debian 13 (recommended), or Ubuntu 24.04 or 26.04 LTS,
+  with systemd. Newer releases are allowed too. Older ones don't work: apps
+  need Podman 4.4 or newer, and Debian 12 and Ubuntu 22.04 have older ones.
+  A gateway on its own machine needs the same. Setup stops at the start on
+  any other system and changes nothing but the unpacked release in
+  `/opt/cirrusux`. `cirrusux-setup init --any-system` goes on anyway,
+  without support. A machine that is already set up keeps working and gets
+  a warning.
 - **Split setup:** an always-on Linux machine for the gateway, on the same
   LAN as the server if it should wake it with a magic packet, and
   Wake-on-LAN switched on in the server's BIOS.

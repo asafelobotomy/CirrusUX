@@ -7,6 +7,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Changed
+
+- **CirrusUX says which systems it needs:** Debian 13 (recommended), or
+  Ubuntu 24.04 or 26.04. A new setup stops at the start on older or other
+  systems and says why, because apps can't run there. `cirrusux-setup init
+  --any-system` goes on anyway. A server that is already set up only gets a
+  warning.
+
 ### Fixed
 
 - **Restart gives an app time to stop with Podman.** It was killed at once,
