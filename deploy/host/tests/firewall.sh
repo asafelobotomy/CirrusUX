@@ -25,6 +25,8 @@ $H/cirrusux-setup check firewall > $T/out; rc=$?
 grep -q 'tcp dport { 80, 443 } ct status dnat accept' $T/out || fail "public ports not accepted for containers (forward chain)"
 awk '/chain forward/{f=1} f&&/dnat accept/{a=NR} f&&/dnat drop/{d=NR} END{exit !(a&&d&&a<d)}' $T/out || fail "dnat accept must come before the dnat drop"
 grep -q 'iifname "podman\*" .* th dport 53 accept' $T/out || fail "apps on a network of their own can't look each other up"
+bridge=$(sed -n 's/^\tBridge *= "\(.*\)"$/\1/p' $H/../../internal/build/container.go)
+[ -n "$bridge" ] && grep -q "iifname \"$bridge\" .* th dport 53 accept" $T/out || fail "builds (on $bridge) can't look up names"
 echo "1 check reports the change; public ports open to containers too"
 
 $H/cirrusux-setup apply firewall >/dev/null || fail apply
@@ -84,6 +86,7 @@ if command -v ip >/dev/null && echo 1 2>/dev/null > /proc/sys/net/ipv4/ip_forwar
 	box ALLOWED lan1 192.0.2.5/24 192.0.2.1/24
 	box PODMAN podman1 10.89.0.5/24 10.89.0.1/24
 	box BRIDGE br-0123456789ab 172.18.0.5/24 172.18.0.1/24
+	box BUILD cirrusbuild0 10.90.0.5/24 10.90.0.1/24
 	# reach BOX ADDRESS PORT: whether a new connection gets there.
 	reach() { nsenter -t "$1" -n timeout 1 bash -c ": </dev/tcp/$2/$3" 2>/dev/null; [ $? != 124 ]; }
 	nft delete table inet cirrusux
@@ -101,9 +104,11 @@ if command -v ip >/dev/null && echo 1 2>/dev/null > /proc/sys/net/ipv4/ip_forwar
 	reach $ALLOWED 192.0.2.1 8096 || fail "a published port is closed to an allowed device"
 	reach $PODMAN 203.0.113.5 443 || fail "a container can't reach the network"
 	reach $PODMAN 172.18.0.5 80 || fail "containers can't reach each other's networks as before"
+	reach $BUILD 10.90.0.1 53 || fail "a build can't look up names"
+	reach $BUILD 10.90.0.1 22 && fail "a build reaches this machine beyond looking up names"
 	ip route add default via 172.18.0.5
 	$H/cirrusux-setup check firewall 2>&1 | grep -q "br-0123456789ab is named like a container network" || fail "no warning about the machine's own interface"
-	echo "8 containers' own addresses are closed to devices that aren't allowed; allowed ones, public ports and containers' own traffic work"
+	echo "8 containers' own addresses are closed to devices that aren't allowed; allowed ones, public ports, containers' own traffic and builds' name lookups work"
 else
 	echo "8 skipped: no ip command, or forwarding can't be switched on here"
 fi
