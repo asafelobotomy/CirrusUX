@@ -3,6 +3,8 @@ package agent
 import (
 	"context"
 	"log/slog"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +31,32 @@ func stopTime(container string) time.Duration {
 		}
 	}
 	return catalogue.App{}.StopTime()
+}
+
+// storeApp reports whether the container belongs to an app from the store.
+func storeApp(container string) bool {
+	id, _, _ := strings.Cut(container, ".")
+	return slices.ContainsFunc(appjob.Records(recordsDir), func(r appjob.Record) bool { return r.App == id })
+}
+
+// stopSeconds is how long a container from outside the store may take to
+// stop: its own setting, or the usual 10. A restart has to say so, as
+// Podman's Docker API otherwise kills the container at once.
+func (c *Collector) stopSeconds(ctx context.Context, container string) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	var insp struct {
+		Config struct {
+			StopTimeout *int `json:"StopTimeout"`
+		} `json:"Config"`
+	}
+	if err := getJSON(ctx, c.docker(), "http://docker/containers/"+url.PathEscape(container)+"/json", &insp); err != nil {
+		return 0, err
+	}
+	if t := insp.Config.StopTimeout; t != nil && *t >= 0 {
+		return *t, nil
+	}
+	return 10, nil
 }
 
 // slow reports an action that may keep other ones waiting too long.

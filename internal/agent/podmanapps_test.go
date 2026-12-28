@@ -58,3 +58,31 @@ func TestStoppedPodmanAppsAreListed(t *testing.T) {
 		t.Errorf("%v", names)
 	}
 }
+
+// A restart says how long the container may take to stop. A Docker app from
+// the store has that in its own settings.
+func TestRestartGivesTimeToStop(t *testing.T) {
+	a, calls, posts := testAgent(t)
+	a.collector.features = []string{helperapi.ModApps}
+	testRecords(t, nil)
+	t.Cleanup(func() { fakeStopTimeout = "" })
+	restart := func() {
+		t.Helper()
+		if res := a.run(context.Background(), command{Action: "container_restart", Args: map[string]string{"name": "kavita"}}); !res.OK {
+			t.Fatalf("%+v", res)
+		}
+	}
+	restart()
+	fakeStopTimeout = `"StopTimeout":120`
+	restart()
+	testRecords(t, map[string]string{"kavita": "docker"})
+	restart()
+	if got, want := strings.Join(posts(), " "), "/containers/kavita/restart?t=10 /containers/kavita/restart?t=120 /containers/kavita/restart"; got != want {
+		t.Errorf("posts %s, want %s", got, want)
+	}
+	testRecords(t, map[string]string{"kavita": "podman"})
+	restart()
+	if got := calls(); len(posts()) != 3 || got[len(got)-1] != "app-service_restart_kavita" {
+		t.Errorf("a Podman app: helper calls %v, posts %v", got, posts())
+	}
+}

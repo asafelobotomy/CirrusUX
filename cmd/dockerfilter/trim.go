@@ -52,6 +52,9 @@ type inspected struct {
 		StartedAt  string `json:"StartedAt"`
 		FinishedAt string `json:"FinishedAt"`
 	} `json:"State"`
+	Config struct {
+		StopTimeout *int `json:"StopTimeout,omitempty"`
+	} `json:"Config"`
 }
 
 // used is what a container uses, without the rest of its cgroup's figures.

@@ -26,7 +26,7 @@ func trimmed(t *testing.T, method, path, body string) (string, error) {
 // settings.
 func TestTrimInspect(t *testing.T) {
 	body := `{"Id":"abc","Name":"/nextcloud","State":{"Status":"running","Running":true,"StartedAt":"2026-11-07T10:00:00Z","Health":{"Log":[{"Output":"x"}]}},
-		"Config":{"Env":["POSTGRES_PASSWORD=hunter2","PATH=/bin"],"Cmd":["--token","s3cret"]},"Mounts":[{"Source":"/srv"}],"HostConfig":{"Privileged":false}}`
+		"Config":{"Env":["POSTGRES_PASSWORD=hunter2","PATH=/bin"],"Cmd":["--token","s3cret"],"StopTimeout":120},"Mounts":[{"Source":"/srv"}],"HostConfig":{"Privileged":false}}`
 	out, err := trimmed(t, http.MethodGet, "/v1.47/containers/abc/json", body)
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestTrimInspect(t *testing.T) {
 			t.Errorf("inspect still carries %q: %s", leak, out)
 		}
 	}
-	if !strings.Contains(out, `"StartedAt":"2026-11-07T10:00:00Z"`) || !strings.Contains(out, `"Name":"/nextcloud"`) {
+	if !strings.Contains(out, `"StartedAt":"2026-11-07T10:00:00Z"`) || !strings.Contains(out, `"Name":"/nextcloud"`) || !strings.Contains(out, `"StopTimeout":120`) {
 		t.Errorf("inspect lost what the agent reads: %s", out)
 	}
 }

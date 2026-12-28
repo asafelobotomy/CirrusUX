@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -357,7 +358,16 @@ func (c *Collector) containerAction(ctx context.Context, name, verb string) ([]s
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, stopTime(name))
+	limit := stopTime(name)
+	if verb == "restart" && !storeApp(name) {
+		secs, err := c.stopSeconds(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		req.URL.RawQuery = "t=" + strconv.Itoa(secs)
+		limit = max(limit, time.Duration(secs+30)*time.Second)
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	req = req.WithContext(ctx)
 	resp, err := c.docker().Do(req)
