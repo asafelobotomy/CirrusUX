@@ -117,3 +117,20 @@ grep -q "not applied: run it again with -y" $T/out || fail "upgrade without a te
 grep -q "binary agent 0.1.0" $ROOT/usr/local/bin/cirrusux-agent || fail "applied without asking"
 ls $T/opt/releases | tr '\n' ' ' | grep -qx "v0.1.0 v0.3.0 " || fail "old releases not pruned: $(ls $T/opt/releases)"
 echo "5 without -y it stops before applying; only current and previous are kept"
+
+# Piped into bash, as the guide's one line does: the questions come from the
+# terminal, not from the script itself. A stand-in for setup asks one.
+bundle 0.4.0; n=cirrusux-v0.4.0-linux-$A
+printf '#!/bin/sh\nprintf "Your name: "; read -r a; echo "setup $1 got $a"\n' > $T/b/$n/deploy/host/cirrusux-setup
+tar -C $T/b -czf $T/r0.4.0/$n.tar.gz $n
+(cd $T/r0.4.0 && sha256sum $n.tar.gz > SHA256SUMS); sign $T/r0.4.0
+export S=$H/../../install.sh R=$T/r0.4.0 CONFIG=$T/none TMPDIR=$T/tmp CIRRUS_PREFIX=$T/piped; mkdir $TMPDIR
+python3 -I $H/tests/typed.py bash -c 'cat "$S" | bash -s -- --from "$R"' <<< "Your name: => Ada" > $T/out 2>&1 || { cat $T/out; fail "piped install"; }
+grep -q "setup init got Ada" $T/out || fail "piped: the answer didn't come from the terminal: $(cat $T/out)"
+[ -z "$(ls -A $TMPDIR)" ] || fail "the download was left in $TMPDIR"
+setsid -w bash -c 'cat "$S" | bash -s -- --from "$R"' > $T/out 2>&1 || { cat $T/out; fail "piped without a terminal"; }
+grep -q "no terminal here" $T/out && ! grep -q "setup init" $T/out || fail "piped without a terminal: $(cat $T/out)"
+rm -rf $T/piped
+head -c $(($(stat -c %s "$S") - 12)) "$S" | bash -s -- --from "$R" --no-init > $T/out 2>&1
+[ ! -e $T/piped ] || fail "a download that was cut off ran: $(cat $T/out)"
+echo "6 piped into bash it asks at the terminal, and a download cut off does nothing"

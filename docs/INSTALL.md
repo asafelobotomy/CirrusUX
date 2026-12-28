@@ -42,11 +42,19 @@ fetches actions over its own outbound connection.
 
 ## Quick install
 
-On each machine (the server, and in a split setup the gateway machine too),
-download the installer, read it, and run it:
+On each machine (the server, and in a split setup the gateway machine too):
 
 ```bash
-curl -fsSLO https://github.com/asafelobotomy/CirrusUX/releases/latest/download/install.sh
+curl -fsSL https://github.com/asafelobotomy/cirrusux/raw/main/install.sh | sudo bash
+```
+
+No curl? Use `wget -qO-` instead of `curl -fsSL`. No sudo, as on a Debian
+installed with a root password? Log in as root (`su -`) and leave `sudo` out.
+
+To read the installer before it runs as root:
+
+```bash
+curl -fsSLO https://github.com/asafelobotomy/cirrusux/raw/main/install.sh
 less install.sh
 sudo bash install.sh
 ```
@@ -102,10 +110,13 @@ What setup can't do for you: switch on Wake-on-LAN in the server's BIOS, and
 switch off [key expiry](https://login.tailscale.com/admin/machines) for the
 machine in Tailscale, which otherwise logs it out after some months.
 
-No internet on the machine? Download the `.tar.gz` for its CPU and
-`SHA256SUMS` from the release page into one folder, then run
-`sudo bash install.sh --from that-folder`. To check where a bundle was
-built, run
+No internet on the machine? Download the `.tar.gz` for its CPU,
+`SHA256SUMS`, `SHA256SUMS.sig` and `install.sh` from the release page into one
+folder, then run `sudo bash install.sh --from that-folder` there. Setup still
+gets the system packages it needs with apt, so apt needs a source the machine
+can reach.
+
+To check where a bundle was built, run
 `gh attestation verify cirrusux-vX.Y.Z-linux-amd64.tar.gz --repo asafelobotomy/CirrusUX`.
 Only 0.8.0 to 0.11.1 carry these attestations. Later releases are built on
 the maintainer's machine, and their signature is what vouches for them.

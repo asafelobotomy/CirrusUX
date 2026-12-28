@@ -8,10 +8,10 @@ sleeps to save power, answering from the last report while it does.
 To install, on a server with Debian 13 (recommended) or Ubuntu 24.04 or 26.04 (setup can install Tailscale and log it in for you; without it, the panel opens straight from your local network with a password of its own):
 
 ```bash
-curl -fsSLO https://github.com/asafelobotomy/CirrusUX/releases/latest/download/install.sh
-less install.sh       # read it first
-sudo bash install.sh  # checks the release, then asks a few questions
+curl -fsSL https://github.com/asafelobotomy/cirrusux/raw/main/install.sh | sudo bash
 ```
+
+It checks the release's signature, then asks a few questions. To read the script first, see `docs/INSTALL.md`.
 
 - `docs/INSTALL.md` — installing, in either setup (start here)
 - `docs/SECRETS.md` — how stored keys and tokens are encrypted, and the limits
