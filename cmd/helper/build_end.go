@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -61,8 +64,8 @@ var unitState = func(ctx context.Context, job string) string {
 }
 
 // endLost records the end of a build whose job is gone while its status
-// still says it runs, as after a power cut, and reports whether it was one.
-func endLost(ctx context.Context, job string) bool {
+// still says it runs, as after a power cut, removes what it left, and reports whether it was one.
+func endLost(ctx context.Context, c conf, job string) bool {
 	if s := unitState(ctx, job); s != "inactive" && s != "failed" && s != "unknown" {
 		return false
 	}
@@ -74,6 +77,37 @@ func endLost(ctx context.Context, job string) bool {
 		return false
 	}
 	finishStatus(&st, build.Cancelled, "The build ended without a result. Its server may have restarted, or its disk was full")
+	sweepContainers(c.ContainerRuntime, job)
+	os.RemoveAll(filepath.Join(dir, "closed"))
+	os.Remove(filepath.Join(dir, "source.tar.gz"))
+	os.Remove(secretsFile(job))
+	secrets, _ := filepath.Glob(filepath.Join(buildSecretsDir, job+"-*"))
+	for _, d := range secrets {
+		_ = os.Chmod(d, 0o700)
+		os.RemoveAll(d)
+	}
 	saveResult(dir, st)
 	return true
+}
+
+var containerID = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
+
+// sweepContainers removes the containers a build left: running ones, when
+// its job was killed, and stopped ones the runtime had no room to remove.
+func sweepContainers(runtime, job string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	var out bytes.Buffer
+	if code, err := buildCmd(ctx, &out, runtime, "ps", "--all", "--quiet", "--filter", "label=cirrusux.build="+job); err != nil || code != 0 {
+		return
+	}
+	args := []string{"rm", "-f", "-v"}
+	for _, id := range strings.Fields(out.String()) {
+		if containerID.MatchString(id) {
+			args = append(args, id)
+		}
+	}
+	if len(args) > 3 {
+		buildCmd(ctx, io.Discard, runtime, args...)
+	}
 }

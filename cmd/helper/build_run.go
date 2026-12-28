@@ -113,6 +113,7 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 	}
 	masked.Flush()
 	b.cleanup() // first: on a full disk it makes the room the result needs
+	sweepContainers(b.rt(), job)
 	saveResult(b.dir, b.st)
 	return helperapi.Result{Output: []string{"build " + job + ": " + b.st.State}}, nil
 }
@@ -127,6 +128,8 @@ type builder struct {
 	hide func(string) string
 	// cache is the host folder mounted at /cache, if the pipeline has one.
 	cache string
+	// appArmor is the profile the steps run with; "" is the runtime's own.
+	appArmor string
 }
 
 func (b *builder) save()                        { saveBuildStatus(b.dir, b.st) }
@@ -208,6 +211,7 @@ func (b *builder) run(ctx context.Context) error {
 	if err := b.prepare(ctx); err != nil {
 		return err
 	}
+	b.loadProfile(ctx)
 	// After a step fails, only steps marked always: still run; a step
 	// marked allow_failure: fails by itself. The other steps of the same
 	// matrix run too, so one build says which variants fail.

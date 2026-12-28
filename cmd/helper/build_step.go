@@ -98,7 +98,9 @@ func (b *builder) runStep(ctx context.Context, i int, s build.Step) *stepError {
 	if err != nil {
 		return failedStep("Step %s: couldn't hand over its secrets: %v", s.Name, err)
 	}
-	code, err := b.cmd(ctx, build.RunArgs(b.req, i, b.workspace(), b.cache, secrets, b.c.Build.limits())...)
+	lim := b.c.Build.limits()
+	lim.AppArmor = b.appArmor
+	code, err := b.cmd(ctx, build.RunArgs(b.req, i, b.workspace(), b.cache, secrets, lim)...)
 	if ctx.Err() != nil || err != nil {
 		// The runtime keeps a container going when its client is stopped.
 		b.remove(build.ContainerName(b.req.Job, i))
@@ -113,7 +115,7 @@ func (b *builder) runStep(ctx context.Context, i int, s build.Step) *stepError {
 	case err != nil:
 		return failedStep("Step %s: %v", s.Name, err)
 	case code == 137:
-		return &stepError{code, fmt.Sprintf("Step %s was killed, most likely for using more than its %d MB of memory (BUILD_MEMORY_MB)", s.Name, b.c.Build.limits().MemoryMB)}
+		return &stepError{code, fmt.Sprintf("Step %s was killed, most likely for using more than its %d MB of memory (BUILD_MEMORY_MB)", s.Name, lim.MemoryMB)}
 	case code != 0:
 		if len(s.Services) > 0 {
 			b.serviceLogs(i, s, len(s.Services))

@@ -17,6 +17,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   also starts when the server restarts.
 - **Removed or stopped apps** no longer leave a failed service behind.
 - **The Backups page** no longer says "No schedule found" during a backup.
+- **Installing an app with a database again** after removing it no longer
+  fails with "network not found" on Podman.
+- **A backup started by its schedule** shows as running, and its end shows
+  within half a minute.
+- **Tests that stop their own programs** work in builds on Podman with
+  AppArmor. Before, `kill` was refused inside a step.
+- **A build whose job was killed** leaves no container or files once you
+  cancel it.
 - **Builds that switch user.** A root step can now run `makepkg` or tests as
   another account. `/workspace` was closed to every account but its own.
 - **systemd in a privileged step.** A container with systemd can start inside

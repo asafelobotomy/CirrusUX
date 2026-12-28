@@ -89,6 +89,30 @@ func (p Podman) stopExtras(ctx context.Context, files []string) error {
 	return errors.Join(errs...)
 }
 
+// stopNetworks stops the services that made these networks. Each stays
+// "active" once its network is made, also when the network is gone, and
+// then systemd wouldn't make it again for the next install.
+func (p Podman) stopNetworks(ctx context.Context, files []string) {
+	for _, f := range files {
+		if name, ok := strings.CutSuffix(filepath.Base(f), ".network"); ok {
+			_ = p.systemctl(ctx, "stop", name+"-network.service") // fails if it never ran
+		}
+	}
+}
+
+// lostNetworks are the network units among these whose network is gone, as
+// after an app was removed by a version that left the service running.
+func (p Podman) lostNetworks(ctx context.Context, units []catalogue.UnitFile) []string {
+	var lost []string
+	for _, u := range units {
+		name, ok := strings.CutSuffix(u.Name, ".network")
+		if ok && p.Exec(ctx, nil, "podman", "network", "exists", strings.TrimSuffix(name, ".net")) != nil {
+			lost = append(lost, u.Name)
+		}
+	}
+	return lost
+}
+
 func (p Podman) Up(ctx context.Context, plan catalogue.Plan, appDir string) error {
 	if err := os.MkdirAll(p.UnitDir, 0o755); err != nil {
 		return err
@@ -104,6 +128,7 @@ func (p Podman) Up(ctx context.Context, plan catalogue.Plan, appDir string) erro
 	if err := p.stopExtras(ctx, gone); err != nil {
 		return err
 	}
+	p.stopNetworks(ctx, gone)
 	for _, f := range gone {
 		if err := os.Remove(f); err != nil {
 			return err
@@ -123,6 +148,7 @@ func (p Podman) Up(ctx context.Context, plan catalogue.Plan, appDir string) erro
 	if err := p.systemctl(ctx, "daemon-reload"); err != nil {
 		return err
 	}
+	p.stopNetworks(ctx, p.lostNetworks(ctx, units))
 	// restart: starts it if stopped, and moves a running app to the new
 	// unit; its services go with it (PartOf, Wants).
 	return p.systemctl(ctx, "restart", p.service(plan.Name))
@@ -140,6 +166,7 @@ func (p Podman) Down(ctx context.Context, appID, appDir string) error {
 		return err
 	}
 	extras := p.extras(appID)
+	p.stopNetworks(ctx, extras)
 	for _, f := range append(extras, p.unit(appID)) {
 		if err := os.Remove(f); err != nil {
 			return err

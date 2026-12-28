@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,6 +48,16 @@ func TestOverwriteJSON(t *testing.T) {
 // result, is left to its job.
 func TestCancelEndsALostBuild(t *testing.T) {
 	dir, _ := fakeBuild(t, func([]string) int { return 0 })
+	var removed string
+	buildCmd = func(_ context.Context, out io.Writer, name string, args ...string) (int, error) {
+		if args[0] == "ps" {
+			fmt.Fprintln(out, "0123456789ab\nWARN[0000] something\nfedcba987654")
+		} else {
+			removed = strings.Join(args, " ")
+		}
+		return 0, nil
+	}
+	os.MkdirAll(filepath.Join(dir, "closed", "workspace"), 0o700)
 	old := unitState
 	t.Cleanup(func() { unitState = old })
 	state := "active"
@@ -53,22 +65,25 @@ func TestCancelEndsALostBuild(t *testing.T) {
 	st := build.NewStatus(testRequest(t), time.Now())
 	st.Steps[0].State = build.Running
 	saveBuildStatus(dir, st)
-	if endLost(context.Background(), testJob) {
+	if endLost(context.Background(), testConf, testJob) {
 		t.Fatal("ended a build that runs")
 	}
 	state = "" // systemd didn't answer
-	if endLost(context.Background(), testJob) {
+	if endLost(context.Background(), testConf, testJob) {
 		t.Fatal("ended a build without knowing")
 	}
 	state = "inactive"
-	if _, err := buildCancel(context.Background(), testJob); err != nil {
+	if _, err := buildCancel(context.Background(), testConf, testJob); err != nil {
 		t.Fatal(err)
 	}
 	got := readStatus(t, dir)
+	if _, err := os.Stat(filepath.Join(dir, "closed")); err == nil || removed != "rm -f -v 0123456789ab fedcba987654" {
+		t.Errorf("left its files or containers: removed %q", removed)
+	}
 	if got.State != build.Cancelled || got.Finished == nil || got.Steps[0].State != build.Cancelled || !strings.Contains(got.Error, "without a result") {
 		t.Fatalf("%+v", got)
 	}
-	if endLost(context.Background(), testJob) {
+	if endLost(context.Background(), testConf, testJob) {
 		t.Fatal("ended it twice")
 	}
 }

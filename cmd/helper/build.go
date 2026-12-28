@@ -45,7 +45,7 @@ func buildCommand(ctx context.Context, c conf, sub, job string) (helperapi.Resul
 	case helperapi.CmdBuildJob:
 		return buildJob(ctx, c, job)
 	case helperapi.CmdBuildCancel:
-		return buildCancel(ctx, job)
+		return buildCancel(ctx, c, job)
 	}
 	return buildRun(c, job)
 }
@@ -120,11 +120,11 @@ func buildJob(ctx context.Context, c conf, job string) (helperapi.Result, error)
 
 // buildCancel stops a running build. Its job sees the signal, removes the
 // step's container and records the build as cancelled.
-func buildCancel(ctx context.Context, job string) (helperapi.Result, error) {
+func buildCancel(ctx context.Context, c conf, job string) (helperapi.Result, error) {
 	if fi, err := os.Lstat(filepath.Join(buildsDir, job)); err != nil || !fi.IsDir() {
 		return helperapi.Result{}, fmt.Errorf("no build %s on this server", job)
 	}
-	if endLost(ctx, job) {
+	if endLost(ctx, c, job) {
 		return helperapi.Result{Output: []string{"build " + job + ": had already ended"}}, nil
 	}
 	out, err := execx.Run(ctx, execx.Options{Combined: true}, "systemctl", "stop", "--no-block", "cirrusux-job-"+job+".service")

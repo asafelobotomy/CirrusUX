@@ -37,7 +37,11 @@ func (c *Collector) collectBackups(ctx context.Context, s *snapshot.Snapshot, no
 	if err := c.helper(ctx, helperapi.CmdBackupLast, &bj); err != nil {
 		errf("backup journal: %v", err)
 	}
-	s.Backups.LastRun = parseBackupJournal(bj.Lines, bj.Unit, now)
+	last, since := parseBackupJournal(bj.Lines, bj.Unit, now)
+	s.Backups.LastRun = last
+	if since.After(s.BootAt) {
+		s.Backups.RunningSince = &since
+	}
 	if bj.Unit != "" {
 		if w := nextWakes(ctx, []string{strings.TrimSuffix(bj.Unit, ".service") + ".timer"}, errf); len(w) > 0 {
 			s.Backups.NextRun = &w[0].At

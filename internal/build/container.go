@@ -42,6 +42,8 @@ type Limits struct {
 	// Modules is the host's kernel modules folder, if it has one, for
 	// privileged steps to load modules from.
 	Modules string
+	// AppArmor is the profile steps run with; "" is the runtime's own.
+	AppArmor string
 }
 
 // ContainerName is a step's container: one per step, removed after it.
@@ -66,7 +68,7 @@ func RunArgs(r Request, i int, workspace, cache, secrets string, lim Limits) []s
 		network = "container:" + ServiceName(r.Job, i, 0)
 	}
 	args := []string{"run", "--rm", "--name", ContainerName(r.Job, i), "--network", network}
-	args = append(args, userArgs(s, lim.Modules)...)
+	args = append(args, userArgs(s, lim)...)
 	args = append(args,
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g",
 		"--memory", mem, "--memory-swap", mem,
@@ -111,7 +113,11 @@ var rootCaps = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "SETGID", "
 // load modules, run containers of its own and use user namespaces, and
 // nothing here holds it. The helper runs one only for a repository the
 // server's owner has named.
-func userArgs(s Step, modules string) []string {
+func userArgs(s Step, lim Limits) []string {
+	confined := []string{"--cap-drop", "ALL", "--security-opt", "no-new-privileges"}
+	if lim.AppArmor != "" {
+		confined = append(confined, "--security-opt", "apparmor="+lim.AppArmor)
+	}
 	switch {
 	case s.Privileged:
 		// A container runtime inside needs storage that isn't the image's
@@ -119,19 +125,18 @@ func userArgs(s Step, modules string) []string {
 		// host's /dev shows the devices a module makes once it is loaded.
 		args := []string{"--privileged", "--cgroupns", "private", "--user", "0:0", "--volume", "/dev:/dev",
 			"--volume", "/var/lib/docker", "--volume", "/var/lib/containers"}
-		if modules != "" {
-			args = append(args, "--mount", "type=bind,src="+modules+",dst=/lib/modules,readonly")
+		if lim.Modules != "" {
+			args = append(args, "--mount", "type=bind,src="+lim.Modules+",dst=/lib/modules,readonly")
 		}
 		return args
 	case s.Root:
-		args := []string{"--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "0:0"}
+		args := append(confined, "--user", "0:0")
 		for _, c := range rootCaps {
 			args = append(args, "--cap-add", c)
 		}
 		return args
 	}
-	return []string{"--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-		"--user", fmt.Sprintf("%d:%d", UID, UID), "--read-only"}
+	return append(confined, "--user", fmt.Sprintf("%d:%d", UID, UID), "--read-only")
 }
 
 // memoryNote says when a step that failed had a program killed for memory:

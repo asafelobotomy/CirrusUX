@@ -215,7 +215,7 @@ func TestPodmanServices(t *testing.T) {
 	if err := p.Up(context.Background(), plan(), appDir); err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 4 || ran[0] != "systemctl stop cirrusux-immich.immich-machine-learning.service" {
+	if len(ran) != 5 || ran[0] != "systemctl stop cirrusux-immich.immich-machine-learning.service" {
 		t.Errorf("dropping a service ran %v", ran)
 	}
 	ran = nil
