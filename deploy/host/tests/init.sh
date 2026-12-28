@@ -206,3 +206,27 @@ printf 'ID=linuxmint\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=zara\nUBUNTU_COD
 $H/cirrusux-setup tailscale --login-only > $T/out 2>&1 || { cat $T/out; fail "on Mint"; }
 grep -q "stable/ubuntu noble main" $ROOT/etc/apt/sources.list.d/tailscale.list || fail "Mint should use Ubuntu's packages"
 echo "7 other systems are told where to get it; Ubuntu's relatives use Ubuntu's packages"
+
+# system FIELDS: init and apply on a machine whose os-release says FIELDS.
+system() {
+	rm -rf $T/sys; use sys; printf "$1" > $ROOT/etc/os-release
+	printf '3\nbad zone\n' | $H/cirrusux-setup init > $T/out 2>&1
+	NOTES=$($H/cirrusux-setup check base 2>&1)
+}
+for s in 'ID=debian\nVERSION_ID="12"\nPRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\n' 'ID=ubuntu\nVERSION_ID="22.04"\n' 'ID=ubuntu\nVERSION_ID="23.10"\n' \
+	'ID=fedora\nVERSION_ID=44\n' 'ID=arch\n' 'ID=linuxmint\nID_LIKE="ubuntu debian"\nUBUNTU_CODENAME=jammy\n' ''; do
+	system "$s"
+	grep -q "CirrusUX needs Debian 13" $T/out && ! grep -q "Choose 1, 2 or 3" $T/out && [ ! -e $CONFIG ] || fail "init went on with $s: $(cat $T/out)"
+	[ -z "$s" ] || grep -q "warning: CirrusUX supports" <<<"$NOTES" || fail "check says nothing on $s: $NOTES"
+	grep -q "base:" <<<"$NOTES" || fail "check stopped on $s: $NOTES"
+done
+system 'ID=debian\nVERSION_ID="12"\nPRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\n'
+grep -q "Debian GNU/Linux 12 (bookworm) is too old" $T/out || fail "the reason: $(cat $T/out)"
+printf '3\nbad zone\n' | $H/cirrusux-setup init --any-system > $T/out 2>&1
+grep -q "warning: CirrusUX supports" $T/out && grep -q "Choose 1, 2 or 3" $T/out || fail "--any-system: $(cat $T/out)"
+for s in 'ID=debian\nVERSION_ID="13"\n' 'ID=debian\nVERSION_ID="14"\n' 'ID=debian\nVERSION_CODENAME=forky\n' 'ID=ubuntu\nVERSION_ID="24.04"\n' 'ID=ubuntu\nVERSION_ID="26.04"\n' \
+	'ID=linuxmint\nID_LIKE="ubuntu debian"\nUBUNTU_CODENAME=noble\n' 'ID=linuxmint\nID_LIKE=debian\nDEBIAN_CODENAME=trixie\n'; do
+	system "$s"
+	grep -q "Choose 1, 2 or 3" $T/out && ! grep -q "CirrusUX supports" <<<"$NOTES" || fail "refused $s: $(cat $T/out) $NOTES"
+done
+echo "8 a new setup stops on older and other systems, with nothing written; a machine already set up is only warned"

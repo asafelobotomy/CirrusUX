@@ -67,13 +67,14 @@ _detect_iface() {
 }
 
 setup_init() {
-	local yes=no a
+	local yes=no any=no a
 	for a; do
-		case "$a" in -y) yes=yes ;; *) die "init [-y]" ;; esac
+		case "$a" in -y) yes=yes ;; --any-system) any=yes ;; *) die "init [-y] [--any-system]" ;; esac
 	done
 	if [ -z "${NO_CHOWN:-}" ] && [ "$(id -u)" -ne 0 ]; then
 		die "run as root (sudo cirrusux-setup init)"
 	fi
+	if [ "$any" = yes ]; then system_warn; else system_need; fi
 	say "Setting up CirrusUX on $(short_host). Press Enter to take the answer in [brackets]."
 	if [ -f "$CONFIG" ]; then
 		say "$CONFIG already exists."

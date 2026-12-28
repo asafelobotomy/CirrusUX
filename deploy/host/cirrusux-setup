@@ -11,6 +11,7 @@
 #   cirrusux-setup ftps-passwd         set the FTPS user's password (the ftps module)
 #   cirrusux-setup panel-passwd        set the password for the panel's local address (CIRRUS_LOCAL)
 #   cirrusux-setup init                answer a few questions to write host.env, then apply
+#                                      (--any-system: also on a system CirrusUX doesn't support)
 #   cirrusux-setup tailscale           install Tailscale, log in, and publish the panel on your tailnet
 #   cirrusux-setup pair                on a split setup's gateway: print a join code
 #   cirrusux-setup join                on its server: enter that code to connect the two
@@ -32,6 +33,8 @@ HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 . "$HERE/keys.sh"
 # shellcheck source=local.sh
 . "$HERE/local.sh"
+# shellcheck source=system.sh
+. "$HERE/system.sh"
 
 # Root runs this folder's code, now and later (the firewall's rollback, the
 # link in /usr/local/sbin): anyone who can change it could act as root.
@@ -157,6 +160,7 @@ for m in "${modules[@]}"; do
 	fi
 done
 
+system_warn
 total=0
 for m in "${modules[@]}"; do
 	MODULE=$m
