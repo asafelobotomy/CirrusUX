@@ -87,6 +87,6 @@ On any machine with your key, `age`, `zstd` and `tar`:
 age -d -i identity.txt FILE.tar.zst.age | tar --zstd -xf - -C /restore/here
 ```
 
-To get a lost server back, install the system and CirrusUX again ([INSTALL.md](INSTALL.md)), fetch the newest archive from the second place, unpack it into an empty folder, and copy back what you need: `/etc/cirrusux`, `/var/lib/cirrusux`, `/var/lib/cirrusux-gateway` and `/srv/cirrusux` with their owners (`cp -a`). Then put back the keys that open the stored secrets, with `sudo cirrusux-setup restore-keys /restore/here` ([SECRETS.md](SECRETS.md#backups-and-a-new-server)).
+To get a lost server back, install the system and CirrusUX again ([INSTALL.md](INSTALL.md)), fetch the newest archive from the second place, unpack it into an empty folder, and copy back what you need: `/etc/cirrusux`, `/var/lib/cirrusux`, `/var/lib/cirrusux-gateway`, `/srv/cirrusux` and, with Podman, the apps' units `/etc/containers/systemd/cirrusux-*`, all with their owners (`cp -a`). Then put back the keys that open the stored secrets, with `sudo cirrusux-setup restore-keys /restore/here` ([SECRETS.md](SECRETS.md#backups-and-a-new-server)).
 
 Those keys are in the archive as they are, so whoever has your private key and an archive can open every secret in it. Delete the unpacked folder when you're done.
