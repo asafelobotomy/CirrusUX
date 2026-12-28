@@ -875,7 +875,9 @@ Every step's container runs with settings the pipeline can't change:
 Where the server has AppArmor and Podman, as Debian does, steps run with a
 profile of CirrusUX's own. It is Podman's, and also lets a step stop the
 programs it started. If it can't be loaded, the log says so and `kill` fails
-with `Permission denied`. Podman also wants some images' full names on a step, such as
+with `Permission denied`. Without the server's `apparmor` package, steps run
+without AppArmor, as all of Podman's containers do, and the log says that.
+Podman also wants some images' full names on a step, such as
 `docker.io/library/postgres:18`.
 
 A step that fails after a program was stopped for using too much memory

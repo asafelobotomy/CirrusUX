@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,7 +20,7 @@ func TestStepsAppArmorProfile(t *testing.T) {
 		on      bool
 		err     error
 		want    bool
-	}{{"podman", true, nil, true}, {"podman", true, errors.New("no parser"), false}, {"podman", false, nil, false}, {"docker", true, nil, false}} {
+	}{{"podman", true, nil, true}, {"podman", true, errors.New("no parser"), false}, {"podman", true, exec.ErrNotFound, false}, {"podman", false, nil, false}, {"docker", true, nil, false}} {
 		dir, calls := fakeBuild(t, func([]string) int { return 0 })
 		oldOn, oldParse := appArmorOn, parseProfile
 		t.Cleanup(func() { appArmorOn, parseProfile = oldOn, oldParse })
@@ -33,6 +36,10 @@ func TestStepsAppArmorProfile(t *testing.T) {
 		buildRun(conf, testJob)
 		if st := readStatus(t, dir); st.State != build.Passed {
 			t.Fatalf("%+v: %+v", c, st)
+		}
+		log, _ := os.ReadFile(filepath.Join(dir, "log"))
+		if without := strings.Contains(string(log), "run without AppArmor"); without != (c.err == exec.ErrNotFound) {
+			t.Errorf("%+v: log %s", c, log)
 		}
 		for _, line := range *calls {
 			if !strings.HasPrefix(line, c.runtime+" run ") {

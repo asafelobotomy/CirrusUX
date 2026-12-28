@@ -48,13 +48,28 @@ func TestOverwriteJSON(t *testing.T) {
 // result, is left to its job.
 func TestCancelEndsALostBuild(t *testing.T) {
 	dir, _ := fakeBuild(t, func([]string) int { return 0 })
-	var removed string
+	// As Podman does after a kill: the service can't go before the step, and
+	// the first try at each only stops it.
+	const service, step = "0123456789ab", "fedcba987654"
+	left := map[string]int{service: 2, step: 2}
+	oldWait := sweepWait
+	t.Cleanup(func() { sweepWait = oldWait })
+	sweepWait = 0
 	buildCmd = func(_ context.Context, out io.Writer, name string, args ...string) (int, error) {
 		if args[0] == "ps" {
-			fmt.Fprintln(out, "0123456789ab\nWARN[0000] something\nfedcba987654")
-		} else {
-			removed = strings.Join(args, " ")
+			fmt.Fprintln(out, "WARN[0000] something")
+			for _, id := range []string{service, step} {
+				if left[id] > 0 {
+					fmt.Fprintln(out, id)
+				}
+			}
+			return 0, nil
 		}
+		id := args[len(args)-1]
+		if id == service && left[step] > 0 {
+			return 125, nil
+		}
+		left[id]--
 		return 0, nil
 	}
 	os.MkdirAll(filepath.Join(dir, "closed", "workspace"), 0o700)
@@ -77,8 +92,8 @@ func TestCancelEndsALostBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readStatus(t, dir)
-	if _, err := os.Stat(filepath.Join(dir, "closed")); err == nil || removed != "rm -f -v 0123456789ab fedcba987654" {
-		t.Errorf("left its files or containers: removed %q", removed)
+	if _, err := os.Stat(filepath.Join(dir, "closed")); err == nil || left[service] != 0 || left[step] != 0 {
+		t.Errorf("left its files or containers: %v", left)
 	}
 	if got.State != build.Cancelled || got.Finished == nil || got.Steps[0].State != build.Cancelled || !strings.Contains(got.Error, "without a result") {
 		t.Fatalf("%+v", got)

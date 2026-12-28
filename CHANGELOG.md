@@ -25,6 +25,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   AppArmor. Before, `kill` was refused inside a step.
 - **A build whose job was killed** leaves no container or files once you
   cancel it.
+- **The system backup leaves out** the files of a build that is running, and
+  the builds' caches. They made it many times larger.
 - **Builds that switch user.** A root step can now run `makepkg` or tests as
   another account. `/workspace` was closed to every account but its own.
 - **systemd in a privileged step.** A container with systemd can start inside

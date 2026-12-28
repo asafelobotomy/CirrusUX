@@ -92,22 +92,35 @@ func endLost(ctx context.Context, c conf, job string) bool {
 
 var containerID = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
 
+// sweepTries and sweepWait are how often, and how far apart, the containers
+// a build left are looked for; tests shorten the wait.
+const sweepTries = 8
+
+var sweepWait = time.Second
+
 // sweepContainers removes the containers a build left: running ones, when
 // its job was killed, and stopped ones the runtime had no room to remove.
+// It takes several rounds: Podman's first try at a container whose monitor
+// was killed only stops it, and a service can't go before the step that
+// uses its network.
 func sweepContainers(runtime, job string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	var out bytes.Buffer
-	if code, err := buildCmd(ctx, &out, runtime, "ps", "--all", "--quiet", "--filter", "label=cirrusux.build="+job); err != nil || code != 0 {
-		return
-	}
-	args := []string{"rm", "-f", "-v"}
-	for _, id := range strings.Fields(out.String()) {
-		if containerID.MatchString(id) {
-			args = append(args, id)
+	for try := 1; ; try++ {
+		var out bytes.Buffer
+		if code, err := buildCmd(ctx, &out, runtime, "ps", "--all", "--quiet", "--filter", "label=cirrusux.build="+job); err != nil || code != 0 {
+			return
 		}
-	}
-	if len(args) > 3 {
-		buildCmd(ctx, io.Discard, runtime, args...)
+		left := false
+		for _, id := range strings.Fields(out.String()) {
+			if containerID.MatchString(id) {
+				left = true
+				buildCmd(ctx, io.Discard, runtime, "rm", "-f", "-v", id)
+			}
+		}
+		if !left || try == sweepTries || ctx.Err() != nil {
+			return
+		}
+		time.Sleep(sweepWait)
 	}
 }
