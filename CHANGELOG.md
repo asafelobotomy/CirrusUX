@@ -17,6 +17,10 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **Builds can look up internet names with the firewall on.** Before, a
+  build that downloads something failed with "bad address". On a server
+  that is already set up, run `sudo cirrusux-setup apply firewall`, then
+  `sudo cirrusux-setup firewall-confirm` within two minutes.
 - **Restart gives an app time to stop with Podman.** It was killed at once,
   whatever stop time it has. Containers from outside CirrusStore get their
   own stop time too, or 10 seconds.
