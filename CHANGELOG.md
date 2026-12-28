@@ -10,7 +10,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 ### Added
 
 - **Installing takes one line:**
-  `curl -fsSL https://github.com/asafelobotomy/cirrusux/raw/main/install.sh | sudo bash`.
+  `curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash`.
   Setup's questions are still answered in the terminal. A download that is
   cut off does nothing. Reading the script first still works.
 

@@ -8,7 +8,7 @@ sleeps to save power, answering from the last report while it does.
 To install, on a server with Debian 13 (recommended) or Ubuntu 24.04 or 26.04 (setup can install Tailscale and log it in for you; without it, the panel opens straight from your local network with a password of its own):
 
 ```bash
-curl -fsSL https://github.com/asafelobotomy/cirrusux/raw/main/install.sh | sudo bash
+curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash
 ```
 
 It checks the release's signature, then asks a few questions. To read the script first, see `docs/INSTALL.md`.
