@@ -55,6 +55,7 @@ var argChecks = map[string]func(a []string) bool{
 	},
 	helperapi.CmdBuildJob:        func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdBuildCancel:     func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdBuildSweep:      func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdBuildRun:        func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdSetupApply:      setupArgs,
 	helperapi.CmdSetupRun:        setupArgs,
@@ -239,7 +240,7 @@ func main() {
 	case helperapi.CmdStorageRun:
 		need(helperapi.ModStorage)
 		out, err = storageRun(c, os.Args[2], os.Args[3], os.Args[4])
-	case helperapi.CmdBuildJob, helperapi.CmdBuildCancel, helperapi.CmdBuildRun:
+	case helperapi.CmdBuildJob, helperapi.CmdBuildCancel, helperapi.CmdBuildSweep, helperapi.CmdBuildRun:
 		need(helperapi.ModBuilds)
 		out, err = buildCommand(ctx, c, sub, os.Args[2])
 	case helperapi.CmdJournal:

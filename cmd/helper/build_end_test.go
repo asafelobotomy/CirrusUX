@@ -73,22 +73,23 @@ func TestCancelEndsALostBuild(t *testing.T) {
 		return 0, nil
 	}
 	os.MkdirAll(filepath.Join(dir, "closed", "workspace"), 0o700)
-	old := unitState
-	t.Cleanup(func() { unitState = old })
+	old, oldSweep := unitState, startSweep
+	t.Cleanup(func() { unitState, startSweep = old, oldSweep })
+	startSweep = func(_ context.Context, job string) error { sweepBuild(testConf, job); return nil }
 	state := "active"
 	unitState = func(context.Context, string) string { return state }
 	st := build.NewStatus(testRequest(t), time.Now())
 	st.Steps[0].State = build.Running
 	saveBuildStatus(dir, st)
-	if endLost(context.Background(), testConf, testJob) {
+	if endLost(context.Background(), testJob) {
 		t.Fatal("ended a build that runs")
 	}
 	state = "" // systemd didn't answer
-	if endLost(context.Background(), testConf, testJob) {
+	if endLost(context.Background(), testJob) {
 		t.Fatal("ended a build without knowing")
 	}
 	state = "inactive"
-	if _, err := buildCancel(context.Background(), testConf, testJob); err != nil {
+	if _, err := buildCancel(context.Background(), testJob); err != nil {
 		t.Fatal(err)
 	}
 	got := readStatus(t, dir)
@@ -98,7 +99,7 @@ func TestCancelEndsALostBuild(t *testing.T) {
 	if got.State != build.Cancelled || got.Finished == nil || got.Steps[0].State != build.Cancelled || !strings.Contains(got.Error, "without a result") {
 		t.Fatalf("%+v", got)
 	}
-	if endLost(context.Background(), testConf, testJob) {
+	if endLost(context.Background(), testJob) {
 		t.Fatal("ended it twice")
 	}
 }

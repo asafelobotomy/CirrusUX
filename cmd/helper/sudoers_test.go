@@ -84,7 +84,7 @@ var sampleArgs = map[string][]string{
 }
 
 // internalCommands are started by systemd, never through sudo.
-var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun,
+var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildSweep, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun,
 	helperapi.CmdPasswordsOpen, helperapi.CmdPasswordsFetch, helperapi.CmdPasswordsKeep,
 	helperapi.CmdPasswordsPrepare, helperapi.CmdPasswordsConnect, helperapi.CmdPasswordsConnected, helperapi.CmdKeys, helperapi.CmdAppEnv, helperapi.CmdRegistry}
 

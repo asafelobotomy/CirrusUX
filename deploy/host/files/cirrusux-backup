@@ -81,7 +81,8 @@ for r in $BACKUP_AGE_RECIPIENT; do recipients+=(-r "$r"); done
 # The gateway's key for the AUR stays out: a lost one is replaced, not restored.
 # A running build's files change while tar reads them, and caches can be made again.
 excludes=(--exclude="${BACKUP_DIR#/}" --exclude=var/lib/cirrusux-gateway/aur
-	--exclude='var/lib/cirrusux/builds/*/closed' --exclude='var/lib/cirrusux/build-cache/*')
+	--exclude='var/lib/cirrusux/builds/*/closed' --exclude='var/lib/cirrusux/builds/*/source.tar.gz'
+	--exclude='var/lib/cirrusux/build-cache/*')
 for e in ${BACKUP_EXCLUDE:-}; do excludes+=(--exclude="${e#/}"); done
 paths=()
 for p in $BACKUP_PATHS; do [ -e "$p" ] && paths+=("$p"); done

@@ -15,6 +15,7 @@ import (
 	"cirrusux/internal/build"
 	"cirrusux/internal/execx"
 	"cirrusux/internal/fsutil"
+	"cirrusux/internal/helperapi"
 )
 
 // How a build's result reaches its status file, also when the disk is full:
@@ -64,8 +65,8 @@ var unitState = func(ctx context.Context, job string) string {
 }
 
 // endLost records the end of a build whose job is gone while its status
-// still says it runs, as after a power cut, removes what it left, and reports whether it was one.
-func endLost(ctx context.Context, c conf, job string) bool {
+// still says it runs, as after a power cut, and reports whether it was one.
+func endLost(ctx context.Context, job string) bool {
 	if s := unitState(ctx, job); s != "inactive" && s != "failed" && s != "unknown" {
 		return false
 	}
@@ -77,6 +78,22 @@ func endLost(ctx context.Context, c conf, job string) bool {
 		return false
 	}
 	finishStatus(&st, build.Cancelled, "The build ended without a result. Its server may have restarted, or its disk was full")
+	saveResult(dir, st)
+	return true
+}
+
+// startSweep runs sweepBuild in a job of its own: inside the agent's sandbox
+// (PrivateTmp) Podman hangs on a container whose monitor was killed. Tests
+// replace it.
+var startSweep = func(ctx context.Context, job string) error {
+	_, err := launchJob(ctx, newJobID(), []string{"RuntimeMaxSec=10min"}, helperapi.CmdBuildSweep, job)
+	return err
+}
+
+// sweepBuild removes what a lost build left: its containers first, as they
+// may still write, then its files and secrets.
+func sweepBuild(c conf, job string) {
+	dir := filepath.Join(buildsDir, job)
 	sweepContainers(c.ContainerRuntime, job)
 	os.RemoveAll(filepath.Join(dir, "closed"))
 	os.Remove(filepath.Join(dir, "source.tar.gz"))
@@ -86,8 +103,6 @@ func endLost(ctx context.Context, c conf, job string) bool {
 		_ = os.Chmod(d, 0o700)
 		os.RemoveAll(d)
 	}
-	saveResult(dir, st)
-	return true
 }
 
 var containerID = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
@@ -104,7 +119,7 @@ var sweepWait = time.Second
 // was killed only stops it, and a service can't go before the step that
 // uses its network.
 func sweepContainers(runtime, job string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	for try := 1; ; try++ {
 		var out bytes.Buffer

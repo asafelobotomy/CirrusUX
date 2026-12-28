@@ -100,6 +100,7 @@ const (
 	// stops one. build-run is the build itself; systemd starts it, never sudo.
 	CmdBuildJob    = "build-job"
 	CmdBuildCancel = "build-cancel"
+	CmdBuildSweep  = "build-sweep" // removes what a lost build left; never sudo
 	CmdBuildRun    = "build-run"
 	// CmdSleepNow suspends the server in a few seconds, unless a job runs.
 	CmdSleepNow = "sleep-now"
