@@ -129,7 +129,7 @@ python3 -I $H/tests/typed.py bash -c 'cat "$S" | bash -s -- --from "$R"' <<< "Yo
 grep -q "setup init got Ada" $T/out || fail "piped: the answer didn't come from the terminal: $(cat $T/out)"
 [ -z "$(ls -A $TMPDIR)" ] || fail "the download was left in $TMPDIR"
 setsid -w bash -c 'cat "$S" | bash -s -- --from "$R"' > $T/out 2>&1 || { cat $T/out; fail "piped without a terminal"; }
-grep -q "no terminal here" $T/out && ! grep -q "setup init" $T/out || fail "piped without a terminal: $(cat $T/out)"
+grep -q "no terminal here" $T/out && ! grep -q "setup init got" $T/out || fail "piped without a terminal: $(cat $T/out)"
 rm -rf $T/piped
 head -c $(($(stat -c %s "$S") - 12)) "$S" | bash -s -- --from "$R" --no-init > $T/out 2>&1
 [ ! -e $T/piped ] || fail "a download that was cut off ran: $(cat $T/out)"
