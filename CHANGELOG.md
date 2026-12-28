@@ -7,6 +7,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Added
+
+- **Installing takes one line:**
+  `curl -fsSL https://github.com/asafelobotomy/cirrusux/raw/main/install.sh | sudo bash`.
+  Setup's questions are still answered in the terminal. A download that is
+  cut off does nothing. Reading the script first still works.
+
 ### Changed
 
 - **CirrusUX says which systems it needs:** Debian 13 (recommended), or
@@ -17,6 +24,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **The guide's steps for a machine without internet** leave out no file:
+  `SHA256SUMS.sig` was missing, so the installer refused.
 - **Restart gives an app time to stop with Podman.** It was killed at once,
   whatever stop time it has. Containers from outside CirrusStore get their
   own stop time too, or 10 seconds.
