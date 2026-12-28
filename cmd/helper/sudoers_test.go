@@ -57,6 +57,7 @@ var sampleArgs = map[string][]string{
 	helperapi.CmdAppJob:          {"0123456789abcdef"},
 	helperapi.CmdArchiveDelete:   {"navidrome-20261101-120000"},
 	helperapi.CmdAppMedia:        {"immich.db"},
+	helperapi.CmdAppService:      {"restart", "immich.db"},
 	helperapi.CmdImageLook:       {"0123456789abcdef"},
 	helperapi.CmdJournal:         {"cirrusux-agent.service"},
 	helperapi.CmdSelfUpgrade:     {"v0.9.0"},
@@ -83,7 +84,7 @@ var sampleArgs = map[string][]string{
 }
 
 // internalCommands are started by systemd, never through sudo.
-var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun,
+var internalCommands = []string{helperapi.CmdMediaCheck, helperapi.CmdAppRun, helperapi.CmdOSRun, helperapi.CmdStorageRun, helperapi.CmdSelfRun, helperapi.CmdBuildSweep, helperapi.CmdBuildRun, helperapi.CmdKeysIO, helperapi.CmdNetRollback, helperapi.CmdSetupRun, helperapi.CmdTailscaleRun, helperapi.CmdCopyRun, helperapi.CmdBackupOpenRun,
 	helperapi.CmdPasswordsOpen, helperapi.CmdPasswordsFetch, helperapi.CmdPasswordsKeep,
 	helperapi.CmdPasswordsPrepare, helperapi.CmdPasswordsConnect, helperapi.CmdPasswordsConnected, helperapi.CmdKeys, helperapi.CmdAppEnv, helperapi.CmdRegistry}
 

@@ -136,6 +136,8 @@ type Usage struct {
 type Backups struct {
 	Files   []BackupFile `json:"files"`
 	LastRun *BackupRun   `json:"lastRun,omitempty"`
+	// RunningSince is when the backup that runs now started.
+	RunningSince *time.Time `json:"runningSince,omitempty"`
 	// NextRun is when the backup unit's timer fires next.
 	NextRun *time.Time `json:"nextRun,omitempty"`
 	// Copy is the second place backups are copied to; nil when that is off.

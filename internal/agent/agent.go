@@ -38,6 +38,8 @@ type Agent struct {
 	// jobsRunning: the last report had an app-store job running, so the
 	// next comes sooner and the panel can show its progress.
 	jobsRunning atomic.Bool
+	// backupRuns: a backup was running, whose end the panel should see soon.
+	backupRuns atomic.Bool
 }
 
 func New(cfg Config, c *Collector) *Agent {
@@ -94,6 +96,8 @@ func (a *Agent) Run(ctx context.Context) error {
 			switch {
 			case ok && a.jobsRunning.Load():
 				nextPush, retryUntil = time.Now().Add(10*time.Second), time.Time{}
+			case ok && a.backupRuns.Load():
+				nextPush, retryUntil = time.Now().Add(min(a.cfg.Interval, 30*time.Second)), time.Time{}
 			case ok:
 				nextPush, retryUntil = time.Now().Add(a.cfg.Interval), time.Time{}
 			case time.Now().Before(retryUntil):
@@ -130,6 +134,7 @@ func (a *Agent) cycle(ctx context.Context) bool {
 	for _, e := range s.Errors {
 		slog.Warn("collect", "problem", e)
 	}
+	a.backupRuns.Store(s.Backups.RunningSince != nil)
 	a.jobsRunning.Store(slices.ContainsFunc(s.Jobs, func(j snapshot.Job) bool { return j.State == "running" }))
 	if err := a.push(ctx, s); err != nil {
 		slog.Warn("push failed", "err", err)

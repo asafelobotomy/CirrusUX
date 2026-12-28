@@ -63,11 +63,15 @@ func fakeBuild(t *testing.T, exit func(args []string) int) (dir string, calls *[
 	t.Cleanup(func() { buildCmd, chownTree = old, oldChown })
 	chownTree = func(string, int, int) error { return nil }
 	buildCmd = func(ctx context.Context, out io.Writer, name string, args ...string) (int, error) {
+		if args[0] == "ps" {
+			return 0, nil // the look for containers left behind: none
+		}
 		line := append([]string{name}, args...)
 		list = append(list, strings.Join(line, " "))
 		fmt.Fprintf(out, "ran %s\n", name)
 		return exit(line), nil
 	}
+	appArmorOn = func() bool { return false }
 	return dir, &list
 }
 

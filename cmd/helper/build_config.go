@@ -35,7 +35,8 @@ const hostModules = "/lib/modules"
 
 // Defaults for a step's container and a build's length.
 const (
-	defaultBuildMemoryMB = 2048
+	minBuildMemoryMB     = 2048
+	maxBuildMemoryMB     = 4096
 	defaultBuildCPUs     = 2
 	defaultBuildMinutes  = 60
 	defaultBuildCacheMB  = 5120
@@ -47,7 +48,7 @@ const (
 func (b buildConf) limits() build.Limits {
 	l := build.Limits{MemoryMB: b.MemoryMB, CPUs: b.CPUs, Pids: buildPids}
 	if l.MemoryMB == 0 {
-		l.MemoryMB = defaultBuildMemoryMB
+		l.MemoryMB = defaultMemory(machineMemory())
 	}
 	if l.CPUs == 0 {
 		l.CPUs = defaultBuildCPUs
@@ -56,6 +57,25 @@ func (b buildConf) limits() build.Limits {
 		l.Modules = hostModules
 	}
 	return l
+}
+
+// machineMemory is this machine's memory in MB; tests set it.
+var machineMemory = func() int {
+	raw, _ := os.ReadFile("/proc/meminfo")
+	for _, line := range strings.Split(string(raw), "\n") {
+		if f := strings.Fields(line); len(f) > 1 && f[0] == "MemTotal:" {
+			kb, _ := strconv.Atoi(f[1])
+			return kb >> 10
+		}
+	}
+	return 0
+}
+
+// defaultMemory is a step's memory when BUILD_MEMORY_MB isn't set: half the
+// machine's, from 2 to 4 GB. Compiling a large Rust or C++ program needs
+// more than 2 GB.
+func defaultMemory(machineMB int) int {
+	return min(max(machineMB/2, minBuildMemoryMB), maxBuildMemoryMB)
 }
 
 func (b buildConf) subnet() string {
@@ -119,7 +139,9 @@ func init() {
 	keys["BUILD_PRIVILEGED"] = func(c *conf, v string) error {
 		c.Build.Privileged = nil
 		for _, name := range strings.Split(v, ",") {
-			if name = strings.TrimSpace(name); name == "" {
+			// Names here are in small letters, also of a repository that has
+			// capitals on GitHub.
+			if name = strings.ToLower(strings.TrimSpace(name)); name == "" {
 				continue
 			}
 			if !build.RepoName(name) {

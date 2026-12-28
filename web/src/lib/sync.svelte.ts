@@ -36,7 +36,7 @@ interface Snap {
   containers: { name: string; image: string; tag: string; state: string; health: string; status: string; ports: number[]; upSince?: string; cpu?: number; memBytes?: number; netIn?: number; netOut?: number }[];
   usage?: Usage;
   disks?: Disk[];
-  backups: { files: { name: string; at: string; bytes: number; encrypted: boolean }[]; lastRun?: { start: string; end: string; ok: boolean; summary: string }; nextRun?: string; copy?: WireCopy; passwords?: WirePasswords };
+  backups: { files: { name: string; at: string; bytes: number; encrypted: boolean }[]; lastRun?: { start: string; end: string; ok: boolean; summary: string }; nextRun?: string; runningSince?: string; copy?: WireCopy; passwords?: WirePasswords };
   disk?: { totalBytes: number; freeBytes: number; linkMbps: number };
   temps: number[];
   security?: { banned?: number; firewall: { chain: string; ok: boolean }[]; clamav?: { at: string; files: number; infected: number } };
@@ -114,7 +114,10 @@ function apply(st: StateResp): void {
   live.backupCopy = readCopy(s.backups.copy);
   live.passwords = readPasswords(s.backups.passwords);
   const r = s.backups.lastRun;
-  live.lastBackupRun = r
+  const since = d(s.backups.runningSince);
+  live.lastBackupRun = since
+    ? { start: since, end: since, ok: true, running: true, sizeGb: 0 }
+    : r
     ? { start: new Date(r.start), end: new Date(r.end), ok: r.ok, running: false, summary: r.summary, sizeGb: live.backups[0]?.sizeGb ?? 0 }
     : null;
   live.disk = s.disk

@@ -10,8 +10,9 @@ import (
 )
 
 // parseBackupJournal finds the last run of the backup unit in
-// `journalctl -o short-iso` output.
-func parseBackupJournal(lines []string, unit string, now time.Time) *snapshot.BackupRun {
+// `journalctl -o short-iso` output that ended, and when one started that
+// hasn't: it still runs, or the server went down under it.
+func parseBackupJournal(lines []string, unit string, now time.Time) (last *snapshot.BackupRun, since time.Time) {
 	base := strings.TrimSuffix(unit, ".service")
 	var run *snapshot.BackupRun
 	for _, line := range lines {
@@ -21,6 +22,9 @@ func parseBackupJournal(lines []string, unit string, now time.Time) *snapshot.Ba
 		}
 		switch {
 		case strings.Contains(rest, "Starting "+base):
+			if run != nil && !run.End.IsZero() {
+				last = run
+			}
 			run = &snapshot.BackupRun{Start: at}
 		case run == nil:
 			continue
@@ -40,9 +44,9 @@ func parseBackupJournal(lines []string, unit string, now time.Time) *snapshot.Ba
 		}
 	}
 	if run != nil && run.End.IsZero() {
-		return nil // still running, or never finished
+		return last, run.Start
 	}
-	return run
+	return run, time.Time{}
 }
 
 // backupOKLine matches the script's success line after the "[pid]: " the

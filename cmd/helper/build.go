@@ -46,6 +46,9 @@ func buildCommand(ctx context.Context, c conf, sub, job string) (helperapi.Resul
 		return buildJob(ctx, c, job)
 	case helperapi.CmdBuildCancel:
 		return buildCancel(ctx, job)
+	case helperapi.CmdBuildSweep:
+		sweepBuild(c, job)
+		return helperapi.Result{Output: []string{"build " + job + ": cleaned up"}}, nil
 	}
 	return buildRun(c, job)
 }
@@ -124,6 +127,12 @@ func buildCancel(ctx context.Context, job string) (helperapi.Result, error) {
 	if fi, err := os.Lstat(filepath.Join(buildsDir, job)); err != nil || !fi.IsDir() {
 		return helperapi.Result{}, fmt.Errorf("no build %s on this server", job)
 	}
+	if endLost(ctx, job) {
+		if err := startSweep(ctx, job); err != nil {
+			return helperapi.Result{}, fmt.Errorf("build %s had already ended, but its containers and files are still there: %v", job, err)
+		}
+		return helperapi.Result{Output: []string{"build " + job + ": had already ended"}}, nil
+	}
 	out, err := execx.Run(ctx, execx.Options{Combined: true}, "systemctl", "stop", "--no-block", "cirrusux-job-"+job+".service")
 	if err != nil {
 		return helperapi.Result{}, fmt.Errorf("stopping build %s: %v: %s", job, err, out)
@@ -168,7 +177,10 @@ func prepareCache(r build.Request, limitMB int, log func(string, ...any)) (strin
 			return "", err
 		}
 	}
-	if err := os.Mkdir(dir, 0o700); err != nil && !os.IsExist(err) {
+	if err := os.Mkdir(dir, 0o755); err != nil && !os.IsExist(err) {
+		return "", err
+	}
+	if err := os.Chmod(dir, 0o755); err != nil { // the repository's folder is closed
 		return "", err
 	}
 	if err := chownTree(dir, build.UID, build.UID); err != nil {

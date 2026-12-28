@@ -27,6 +27,10 @@ const (
 	// CmdAppMedia <container> fails when an app's media folder has become a
 	// link out of the media folders; the agent asks before starting one.
 	CmdAppMedia = "app-media"
+	// CmdAppService start|stop|restart <container> does that to the systemd
+	// service that runs an app's container with Podman. Stopping the
+	// container itself doesn't last: its service starts it again.
+	CmdAppService = "app-service"
 	// CmdImageLook <job> asks a registry about a private image, with root's
 	// sign-in for it; the request (ImageLook) is in RequestsDir.
 	CmdImageLook = "image-look"
@@ -96,6 +100,7 @@ const (
 	// stops one. build-run is the build itself; systemd starts it, never sudo.
 	CmdBuildJob    = "build-job"
 	CmdBuildCancel = "build-cancel"
+	CmdBuildSweep  = "build-sweep" // removes what a lost build left; never sudo
 	CmdBuildRun    = "build-run"
 	// CmdSleepNow suspends the server in a few seconds, unless a job runs.
 	CmdSleepNow = "sleep-now"
@@ -160,6 +165,10 @@ const (
 	CmdAppEnv = "app-env"
 )
 
+// ServiceTime is how long app-service may take: the longest an app may take
+// to stop, and time to start again.
+const ServiceTime = 12 * time.Minute
+
 var keyArgRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // ValidKeyArg checks a public key line as the agent passes it: base64url,
@@ -168,7 +177,7 @@ func ValidKeyArg(s string) bool { return len(s) >= 16 && len(s) <= 4000 && keyAr
 
 var Commands = []string{
 	CmdFeatures, CmdAppsInfo, CmdIdleStatus, CmdIdleLog, CmdBackupList, CmdBackupLast, CmdAVLast, CmdSecurityStatus, CmdDiskHealth, CmdAppMedia, CmdImageLook,
-	CmdStayAwake, CmdAllowSleep, CmdNudgeAwake, CmdBackupRun, CmdEgressReport, CmdAppJob,
+	CmdStayAwake, CmdAllowSleep, CmdNudgeAwake, CmdBackupRun, CmdEgressReport, CmdAppJob, CmdAppService,
 	CmdOSCheck, CmdOSUpgrade, CmdJournal, CmdStorageScan, CmdArchiveDelete,
 	CmdSelfUpgrade, CmdSelfRollback, CmdBuildJob, CmdBuildCancel,
 	CmdAccessStatus, CmdSSHKeyAdd, CmdSSHKeyRemove, CmdAccountLock, CmdAccountUnlock, CmdAccountCreate, CmdAccountRemove,

@@ -27,7 +27,7 @@ nftables (`nft`) for the firewall rules below. In the server's
 ```sh
 BUILDS=yes
 # Optional, with their defaults:
-#BUILD_MEMORY_MB=2048     # each step's memory, swap included
+#BUILD_MEMORY_MB=4096     # each step's memory, swap included; unset, half the server's, from 2048 to 4096
 #BUILD_CPUS=2             # each step's CPUs
 #BUILD_MAX_MINUTES=60     # the longest timeout a pipeline may ask for
 #BUILD_MAX_PARALLEL=2     # builds running at once; the rest wait their turn
@@ -872,11 +872,16 @@ Every step's container runs with settings the pipeline can't change:
 | Limits | `BUILD_MEMORY_MB`, `BUILD_CPUS`, 1024 processes, and the pipeline's timeout |
 | Never | Privileged mode (unless the step asks and the server names its repository), the host's network, the Docker or Podman socket, devices, other folders |
 
-With Podman on Debian, those settings also stop a step's processes from
-signalling each other: `kill` fails with `Permission denied`, so run a
-server a test needs as a [service](#databases-and-other-services). Podman
-also wants some images' full names on a step, such as
+Where the server has AppArmor and Podman, as Debian does, steps run with a
+profile of CirrusUX's own. It is Podman's, and also lets a step stop the
+programs it started. If it can't be loaded, the log says so and `kill` fails
+with `Permission denied`. Without the server's `apparmor` package, steps run
+without AppArmor, as all of Podman's containers do, and the log says that.
+Podman also wants some images' full names on a step, such as
 `docker.io/library/postgres:18`.
+
+A step that fails after a program was stopped for using too much memory
+says so in its log. Raise `BUILD_MEMORY_MB` if that happens.
 
 So a step can download packages and run tests. Installing system packages
 takes a [root step](#steps-that-install-packages), and building container

@@ -35,6 +35,9 @@ func fakeHelper(t *testing.T) (argv []string, calls func() []string) {
 	}
 }
 
+// fakeStopTimeout goes in fakeDocker's inspect answer.
+var fakeStopTimeout string
+
 // fakeDocker serves a container list and records POSTs on a unix socket.
 func fakeDocker(t *testing.T) (socket string, posts func() []string) {
 	socket = filepath.Join(t.TempDir(), "docker.sock")
@@ -47,7 +50,7 @@ func fakeDocker(t *testing.T) (socket string, posts func() []string) {
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			mu.Lock()
-			got = append(got, r.URL.Path)
+			got = append(got, r.URL.RequestURI())
 			mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -67,7 +70,7 @@ func fakeDocker(t *testing.T) (socket string, posts func() []string) {
 			io.WriteString(w, `[{"Id":"0123456789abcdef","Names":["/kavita"],"Image":"kavita:1","State":"running","Status":"Up 1 hour"}]`)
 			return
 		}
-		io.WriteString(w, `{"State":{"StartedAt":"2026-11-01T20:20:00Z"}}`)
+		io.WriteString(w, `{"State":{"StartedAt":"2026-11-01T20:20:00Z"},"Config":{`+fakeStopTimeout+`}}`)
 	})}
 	go srv.Serve(ln)
 	t.Cleanup(func() { srv.Close() })
@@ -118,7 +121,7 @@ func TestExecuteActions(t *testing.T) {
 	if strings.Join(calls(), ",") != strings.Join(want, ",") {
 		t.Errorf("helper calls = %v, want %v", calls(), want)
 	}
-	if p := posts(); len(p) != 1 || p[0] != "/containers/kavita/restart" {
+	if p := posts(); len(p) != 1 || p[0] != "/containers/kavita/restart?t=10" {
 		t.Errorf("docker posts = %v", p)
 	}
 }

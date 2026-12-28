@@ -97,7 +97,6 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 			err = errors.New(low)
 		}
 	}
-	defer masked.Flush()
 	switch {
 	case stopped.Err() != nil:
 		b.logf("\nCancelled.\n")
@@ -112,7 +111,10 @@ func buildRun(c conf, job string) (helperapi.Result, error) {
 	default:
 		finishStatus(&b.st, build.Passed, "")
 	}
-	b.save()
+	masked.Flush()
+	b.cleanup() // first: on a full disk it makes the room the result needs
+	sweepContainers(b.rt(), job)
+	saveResult(b.dir, b.st)
 	return helperapi.Result{Output: []string{"build " + job + ": " + b.st.State}}, nil
 }
 
@@ -126,6 +128,8 @@ type builder struct {
 	hide func(string) string
 	// cache is the host folder mounted at /cache, if the pipeline has one.
 	cache string
+	// appArmor is the profile the steps run with; "" is the runtime's own.
+	appArmor string
 }
 
 func (b *builder) save()                        { saveBuildStatus(b.dir, b.st) }
@@ -207,6 +211,7 @@ func (b *builder) run(ctx context.Context) error {
 	if err := b.prepare(ctx); err != nil {
 		return err
 	}
+	b.loadProfile(ctx)
 	// After a step fails, only steps marked always: still run; a step
 	// marked allow_failure: fails by itself. The other steps of the same
 	// matrix run too, so one build says which variants fail.
@@ -274,7 +279,12 @@ func (b *builder) prepare(ctx context.Context) error {
 	if err := os.Mkdir(b.closed(), 0o700); err != nil {
 		return err
 	}
-	if err := os.Mkdir(ws, 0o700); err != nil {
+	// Open to a step's other accounts, such as the one a root step makes to
+	// run makepkg. On this machine the folder around it stays closed.
+	if err := os.Mkdir(ws, 0o755); err != nil {
+		return err
+	}
+	if err := os.Chmod(ws, 0o755); err != nil { // whatever the umask
 		return err
 	}
 	f, err := os.Open(filepath.Join(b.dir, "source.tar.gz"))

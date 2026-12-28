@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -269,6 +270,7 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		cs = withStopped(cs)
 		if !slices.ContainsFunc(cs, func(x snapshot.Container) bool { return x.Name == name }) {
 			return nil, fmt.Errorf("no container named %q", name)
 		}
@@ -278,6 +280,13 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 			if _, err := helper(helperapi.CmdAppMedia, name); err != nil {
 				return nil, err
 			}
+		}
+		if podmanApp(name) {
+			ctx, cancel := context.WithTimeout(ctx, stopTime(name))
+			defer cancel()
+			var r helperapi.Result
+			err := col.helper(ctx, helperapi.CmdAppService, &r, verb, name)
+			return r.Output, err
 		}
 		return col.containerAction(ctx, name, verb)
 	}
@@ -349,7 +358,16 @@ func (c *Collector) containerAction(ctx context.Context, name, verb string) ([]s
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, stopTime(name))
+	limit := stopTime(name)
+	if verb == "restart" && !storeApp(name) {
+		secs, err := c.stopSeconds(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		req.URL.RawQuery = "t=" + strconv.Itoa(secs)
+		limit = max(limit, time.Duration(secs+30)*time.Second)
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	req = req.WithContext(ctx)
 	resp, err := c.docker().Do(req)

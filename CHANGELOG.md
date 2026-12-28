@@ -7,6 +7,36 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Restart gives an app time to stop with Podman.** It was killed at once,
+  whatever stop time it has. Containers from outside CirrusStore get their
+  own stop time too, or 10 seconds.
+- **Stop keeps an app stopped with Podman.** Its service started it again.
+  A stopped app stays on the Installed page, so you can start it there. It
+  also starts when the server restarts.
+- **Removed or stopped apps** no longer leave a failed service behind.
+- **The Backups page** no longer says "No schedule found" during a backup.
+- **Installing an app with a database again** after removing it no longer
+  fails with "network not found" on Podman.
+- **A backup started by its schedule** shows as running, and its end shows
+  within half a minute.
+- **Tests that stop their own programs** work in builds on Podman with
+  AppArmor. Before, `kill` was refused inside a step.
+- **A build whose job was killed** leaves no container or files once you
+  cancel it.
+- **The system backup leaves out** the files of a build that is running, and
+  the builds' caches. They made it many times larger.
+- **Builds that switch user.** A root step can now run `makepkg` or tests as
+  another account. `/workspace` was closed to every account but its own.
+- **systemd in a privileged step.** A container with systemd can start inside
+  one, as docs/BUILDS.md shows.
+- **Builds that run out of memory** say so. A step gets up to 4 GB when
+  `BUILD_MEMORY_MB` isn't set: half the server's memory, and at least 2 GB.
+- **Builds that stay "running".** A result is saved on a full disk too, and
+  Cancel ends a build whose job is gone.
+- **Capital letters in `BUILD_PRIVILEGED`** no longer turn builds off.
+
 ## [0.17.0] - 2026-12-27
 
 ### Added

@@ -56,7 +56,7 @@ func TestFullSnapshotNames(t *testing.T) {
 		WakeIface: "eth0", WakeMAC: "aa:bb:cc:dd:ee:ff", TakenAt: now,
 		Power:      Power{StayAwakeUntil: &now, StayAwakeForever: true, LastActivity: &now},
 		Containers: []Container{{Name: "x", UpSince: &now}},
-		Backups:    Backups{LastRun: &BackupRun{}, NextRun: &now},
+		Backups:    Backups{LastRun: &BackupRun{}, NextRun: &now, RunningSince: &now},
 		Disk:       &Disk{}, Security: &Security{Banned: &n, ClamAV: &ClamAV{}},
 		Apps:     []App{{ID: "a", HTTPS: true, Source: "s", Serial: 1, PreviousTag: "1", PreviousDigest: "d", Digest: "d"}},
 		Jobs:     []Job{{ID: "j", Finished: &now, Detail: "d", Error: "e"}},
@@ -82,7 +82,7 @@ func TestFullSnapshotNames(t *testing.T) {
 		}
 	}
 	bk := m["backups"].(map[string]any)
-	for _, k := range []string{"files", "lastRun", "nextRun"} {
+	for _, k := range []string{"files", "lastRun", "nextRun", "runningSince"} {
 		if _, ok := bk[k]; !ok {
 			t.Errorf("backups lacks %q", k)
 		}

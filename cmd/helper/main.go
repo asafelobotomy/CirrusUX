@@ -55,12 +55,14 @@ var argChecks = map[string]func(a []string) bool{
 	},
 	helperapi.CmdBuildJob:        func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdBuildCancel:     func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
+	helperapi.CmdBuildSweep:      func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdBuildRun:        func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdSetupApply:      setupArgs,
 	helperapi.CmdSetupRun:        setupArgs,
 	helperapi.CmdTailscaleSignin: func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdTailscaleRun:    func(a []string) bool { return len(a) == 1 && helperapi.JobRe.MatchString(a[0]) },
 	helperapi.CmdAppMedia:        func(a []string) bool { return len(a) == 1 && containerRe.MatchString(a[0]) },
+	helperapi.CmdAppService:      serviceArgs,
 	helperapi.CmdMediaCheck:      mediaArgs,
 	helperapi.CmdStorageRun: func(a []string) bool {
 		return len(a) == 3 && (a[0] == "scan" || a[0] == "delete") && helperapi.JobRe.MatchString(a[1]) && entryRe.MatchString(a[2])
@@ -203,6 +205,9 @@ func main() {
 	case helperapi.CmdAppMedia:
 		need(helperapi.ModApps)
 		out, err = appMedia(c, os.Args[2])
+	case helperapi.CmdAppService:
+		need(helperapi.ModApps)
+		out, err = appService(ctx, c, os.Args[2], os.Args[3])
 	case helperapi.CmdImageLook:
 		need(helperapi.ModApps)
 		out, err = imageLook(ctx, os.Args[2])
@@ -235,7 +240,7 @@ func main() {
 	case helperapi.CmdStorageRun:
 		need(helperapi.ModStorage)
 		out, err = storageRun(c, os.Args[2], os.Args[3], os.Args[4])
-	case helperapi.CmdBuildJob, helperapi.CmdBuildCancel, helperapi.CmdBuildRun:
+	case helperapi.CmdBuildJob, helperapi.CmdBuildCancel, helperapi.CmdBuildSweep, helperapi.CmdBuildRun:
 		need(helperapi.ModBuilds)
 		out, err = buildCommand(ctx, c, sub, os.Args[2])
 	case helperapi.CmdJournal:

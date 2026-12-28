@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -204,16 +205,24 @@ func TestParseBackupJournal(t *testing.T) {
 	}
 	// Chatter that mentions OK is not the summary line.
 	lines = append(lines[:5:5], append([]string{"2026-11-01T03:31:20+0000 homeserver system-backup.sh[812]: tar: OK to ignore this one"}, lines[5:]...)...)
-	r := parseBackupJournal(lines, "system-backup.service", now)
-	if r == nil || !r.OK || !r.Start.Equal(mustTime("2026-11-01T03:30:53Z")) || !r.End.Equal(mustTime("2026-11-01T03:31:33Z")) {
+	r, since := parseBackupJournal(lines, "system-backup.service", now)
+	if r == nil || !since.IsZero() || !r.OK || !r.Start.Equal(mustTime("2026-11-01T03:30:53Z")) || !r.End.Equal(mustTime("2026-11-01T03:31:33Z")) {
 		t.Fatalf("got %+v", r)
 	}
 	if r.Summary != "OK 2.0G homeserver-system-2026-11-01_0330.tar.zst.age" {
 		t.Errorf("summary %q", r.Summary)
 	}
 	failed := append(lines[:3:3], "2026-11-01T03:31:00+0000 homeserver systemd[1]: system-backup.service: Failed with result 'exit-code'.")
-	if r := parseBackupJournal(failed, "system-backup.service", now); r == nil || r.OK {
+	if r, _ := parseBackupJournal(failed, "system-backup.service", now); r == nil || r.OK {
 		t.Errorf("failed run = %+v", r)
+	}
+	// One that runs: the last one that ended, and when this one started.
+	runs := append(slices.Clone(lines), "2026-11-01T04:10:00+0000 homeserver systemd[1]: Starting system-backup.service - Backup...")
+	if r, since := parseBackupJournal(runs, "system-backup.service", now); r == nil || !r.OK || !since.Equal(mustTime("2026-11-01T04:10:00Z")) {
+		t.Errorf("a run that goes on = %+v, since %s", r, since)
+	}
+	if r, since := parseBackupJournal(runs[len(runs)-1:], "system-backup.service", now); r != nil || since.IsZero() {
+		t.Errorf("the first run = %+v, since %s", r, since)
 	}
 }
 
