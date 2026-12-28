@@ -45,7 +45,7 @@ fetches actions over its own outbound connection.
 On each machine (the server, and in a split setup the gateway machine too):
 
 ```bash
-curl -fsSL https://github.com/asafelobotomy/cirrusux/raw/main/install.sh | sudo bash
+curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash
 ```
 
 No curl? Use `wget -qO-` instead of `curl -fsSL`. No sudo, as on a Debian

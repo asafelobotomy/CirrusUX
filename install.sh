@@ -2,7 +2,7 @@
 # install.sh — downloads a CirrusUX release, checks it, and unpacks it to
 # /opt/cirrusux, then starts `cirrusux-setup init` to set the machine up:
 #
-#   curl -fsSL https://github.com/asafelobotomy/cirrusux/raw/main/install.sh | sudo bash
+#   curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash
 #
 # Or read it before you run it:
 #
