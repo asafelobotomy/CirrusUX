@@ -33,7 +33,22 @@ type PanelTransfer struct {
 	Bytes    int64     `json:"bytes"`
 	Via      string    `json:"via"`
 	Failed   bool      `json:"failed,omitempty"`
-	Error    string    `json:"error,omitempty"`
+	// Stopped: it was stopped from the browser, which is no failure of the
+	// server's. Failed is set too, for whoever counts what got through.
+	Stopped bool   `json:"stopped,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// stoppedMsg is the result of a transfer the browser ended: its Stop
+// button, a closed page, or a lost connection, which look alike from here.
+const stoppedMsg = "Stopped before it finished"
+
+// ended is how a transfer that didn't get through is written in Activity.
+func (t PanelTransfer) ended() string {
+	if t.Stopped {
+		return " (stopped)"
+	}
+	return " (failed)"
 }
 
 // moving is one transfer in progress. The browser's request and the
@@ -220,11 +235,14 @@ func (s *Server) fileDownload(w http.ResponseWriter, r *http.Request) {
 		t.Bytes = n
 		if err != nil {
 			t.Failed, t.Error = true, "It stopped before all of it arrived"
+			if r.Context().Err() != nil {
+				t.Stopped, t.Error = true, stoppedMsg
+			}
 		}
 		s.files.remember(t)
 		what := "Downloaded " + p
 		if t.Failed {
-			what += " (failed)"
+			what += t.ended()
 		}
 		s.record(AuditEntry{Who: t.Who, What: what, Area: people.Files, Result: t.Error})
 		if err != nil {
@@ -253,7 +271,7 @@ func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) {
 		case msg = <-m.result:
 			waiting = false
 		case <-r.Context().Done():
-			msg, waiting = "the browser went away", false
+			msg, waiting, t.Stopped = stoppedMsg, false, true
 		case <-wait.C:
 			// Only the start is timed: a big file takes as long as it takes.
 			s.files.mu.Lock()
@@ -276,7 +294,7 @@ func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) {
 	if undo != nil {
 		e.Undo = "Delete " + p
 	} else {
-		e.What += " (failed)"
+		e.What += t.ended()
 	}
 	s.record(e)
 	if msg != "" {

@@ -9,12 +9,14 @@
   import TransferTable from '../lib/files/TransferTable.svelte';
   import WeekChart from '../lib/files/WeekChart.svelte';
   import { panelTransfers, places, serverTransfers } from '../lib/files/api';
-  import type { Drive } from '../lib/files/files';
-  import { merged, week, type Transfer } from '../lib/files/transfers';
+  import Dialog from '../lib/components/Dialog.svelte';
+  import { toSub, type Drive } from '../lib/files/files';
+  import { fm, openFolder, send } from '../lib/files/manager.svelte';
+  import { merged, sftpHosts, week, wentWrong, type Transfer } from '../lib/files/transfers';
   import { live } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
   import { can, has, mode } from '../lib/api.svelte';
-  import { go } from '../lib/state/ui.svelte';
+  import { go, toast } from '../lib/state/ui.svelte';
   import { people, sshAllowed } from '../lib/access';
   import { fmtBytes } from '../lib/format';
   import { fmtDay, localMidnight, now } from '../lib/time.svelte';
@@ -27,10 +29,12 @@
   const awake = $derived(!mode.live || power.state === 'awake');
   const sftpUsers = $derived(ssh ? people(acc).filter((u) => sshAllowed(ssh, u)) : []);
   const port = $derived(ssh?.ports[0] ?? 22);
-  const sftpURL = (u: string) => `sftp://${u}@${mode.serverHost}${port === 22 ? '' : ':' + port}`;
+  const hosts = $derived(sftpHosts(mode.serverHost, mode.setup, mode.live ? location.hostname : ''));
+  const sftpURL = (u: string, host: string) => `sftp://${u}@${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}${port === 22 ? '' : ':' + port}`;
 
   let list = $state<Transfer[] | null>(null);
   let drives = $state<Drive[]>([]);
+  let viewOnly = $state(false);
   let error = $state('');
   $effect(() => {
     const up = awake;
@@ -41,7 +45,10 @@
         up ? serverTransfers().catch((e: Error) => ((error = e.message), [])) : [],
       ]);
       list = merged(mine, theirs);
-      if (up && files) drives = (await places().catch(() => null))?.drives ?? [];
+      if (!up || !files) return;
+      const p = await places().catch(() => null);
+      drives = p?.drives ?? [];
+      viewOnly = !!p?.readOnly;
     })();
   });
 
@@ -49,17 +56,44 @@
   const days = $derived(week(all, now(), localMidnight));
   const today = $derived(all.filter((t) => Date.parse(t.at) >= days[6].start.getTime()));
   const ok = $derived(today.filter((t) => !t.failed));
-  const failed = $derived(all.filter((t) => t.failed && Date.parse(t.at) >= days[0].start.getTime()));
+  const failed = $derived(all.filter((t) => wentWrong(t) && Date.parse(t.at) >= days[0].start.getTime()));
   const busiest = $derived(days.reduce((a, b) => (b.received + b.sent > a.received + a.sent ? b : a)));
   const dayName = (d: Date) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: mode.tz }).format(d);
   const title = $derived(list === null ? 'File transfer' : ok.length ? `${plural(ok.length, 'file')} moved today` : failed.length && !days.some((d) => d.files) ? 'Nothing got through this week' : 'Nothing has moved today');
+
+  // Upload picks the files here, asks which folder when there are several,
+  // and hands them to the File manager, which shows how far each one is.
+  const targets = $derived(viewOnly ? [] : drives.filter((d) => !d.locked));
+  const noUpload = $derived(!awake ? `Wake ${mode.server} first` : viewOnly ? `The file manager is view only on ${mode.server} (FILES=read).` : targets.length ? undefined : 'No folder here can be changed.');
+  let input = $state<HTMLInputElement>()!;
+  let chosen = $state<File[]>([]);
+  let asking = $state(false);
+  function picked(): void {
+    chosen = [...(input.files ?? [])];
+    input.value = '';
+    if (!chosen.length) return;
+    if (targets.length === 1) void upload(targets[0]);
+    else asking = true;
+  }
+  async function upload(to: Drive): Promise<void> {
+    asking = false;
+    const files = chosen;
+    chosen = [];
+    await openFolder(to.path);
+    if (fm.list?.path !== to.path) return toast(fm.error || `Couldn't open ${to.label}.`, 'warn');
+    void send(files);
+    go('file-manager', toSub(to.path));
+  }
 </script>
 
 <div class="c-page">
   <PageHead {title} lede={ftps ? 'Over SFTP, FTPS or this panel.' : 'Over SFTP or this panel.'}>
     {#snippet actions()}{#if has('files')}
       <Button onclick={() => go('file-manager')}>{#snippet icon()}<Folder />{/snippet}File manager</Button>
-      {#if can('files', 'all')}<Button variant="primary" onclick={() => go('file-manager')}>{#snippet icon()}<Upload />{/snippet}Upload</Button>{/if}
+      {#if can('files', 'all')}
+        <Button variant="primary" disabled={!!noUpload} title={noUpload} onclick={() => input.click()}>{#snippet icon()}<Upload />{/snippet}Upload…</Button>
+        <input bind:this={input} type="file" multiple hidden onchange={picked} />
+      {/if}
     {/if}{/snippet}
   </PageHead>
 
@@ -94,8 +128,8 @@
           {#if mode.terminal && sftpUsers.length && can('terminal', 'allowed')}<Button size="sm" onclick={() => go('terminal', 'sftp/' + sftpUsers[0].name)}>{#snippet icon()}<SquareTerminal />{/snippet}Open here</Button>{/if}</div>
         {#if !ssh.installed || !ssh.sftp}<p class="muted">{ssh.installed ? 'sshd has no SFTP subsystem.' : "OpenSSH server isn't installed."}</p>
         {:else if sftpUsers.length}
-          {#each sftpUsers as u (u.name)}<CodeLine text={sftpURL(u.name)} label="Copy address" />{/each}
-          <p class="c-small muted">Over SSH, port {port}. Same logins and keys as <a href="#/accounts">Accounts</a>. Works with FileZilla, WinSCP, Cyberduck and <code>sftp</code>.</p>
+          {#each sftpUsers as u (u.name)}{#each hosts as h (h)}<CodeLine text={sftpURL(u.name, h)} label="Copy address" />{/each}{/each}
+          <p class="c-small muted">{hosts.length > 1 ? `Use ${hosts[1]}, the address this page is open on, where the name ${hosts[0]} isn't found. ` : ''}Over SSH, port {port}. Same logins and keys as <a href="#/accounts">Accounts</a>. Works with FileZilla, WinSCP, Cyberduck and <code>sftp</code>.</p>
         {:else}<p class="muted">No account may log in over SSH yet: add a key on the <a href="#/accounts">Accounts</a> page.</p>{/if}
       </Card>
       <Card tone={ftps && (ftps.tls !== 3 || ftps.anonymous) ? 'bad' : undefined}>
@@ -114,7 +148,16 @@
   <p class="c-note"><Lock />Plain FTP isn't offered: it sends passwords unencrypted.</p>
 </div>
 
+<Dialog bind:open={asking} label="Where to upload">
+  <h2>Upload {plural(chosen.length, 'file')} to…</h2>
+  <div class="to">{#each targets as d (d.path)}<Button onclick={() => void upload(d)}>{#snippet icon()}<Folder />{/snippet}{d.label}<code>{d.path}</code></Button>{/each}</div>
+  <div class="c-row end"><Button variant="ghost" onclick={() => (asking = false)}>Cancel</Button></div>
+</Dialog>
+
 <style>
+  .to { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); margin: var(--space-4) 0; }
+  .to code { margin-left: 8px; font-weight: 400; color: var(--text-muted); }
+  .end { justify-content: flex-end; }
   .over { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 10fr); gap: var(--space-4); }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
   @media (max-width: 1099px) { .over { grid-template-columns: minmax(0, 1fr); } }

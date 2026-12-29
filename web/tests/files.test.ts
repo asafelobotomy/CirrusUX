@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dirOf, freeName, fromSub, kindOf, mayChangeAt, nameProblem, names, pickBy, rwx, sorted, toSub, trail, typeOf, within, withMode, type Entry } from '../src/lib/files/files.ts';
-import { toCSV, week, type Transfer } from '../src/lib/files/transfers.ts';
+import { sftpHosts, toCSV, week, wentWrong, type Transfer } from '../src/lib/files/transfers.ts';
 
 test('a folder survives the page address, whatever is in its name', () => {
   for (const p of ['/srv/media/TV Shows', '/srv/a#b/50% off?', '/srv/ünï']) assert.equal(fromSub(toSub(p)), p);
@@ -47,6 +47,23 @@ test('a week of transfers, by the day in the panel zone', () => {
   const w = week([t('2026-11-01T09:00:00Z'), t('2026-11-01T10:00:00Z', { received: false, bytes: 3 }), t('2026-11-01T11:00:00Z', { failed: true }), t('2026-10-26T00:00:00Z'), t('2026-10-25T23:59:00Z')], new Date('2026-11-01T20:00:00Z'), mid);
   assert.equal(w.length, 7);
   assert.deepEqual([w[6].received, w[6].sent, w[6].files, w[0].received], [10, 3, 2, 10]);
+});
+test('a stopped transfer is not a failed one', () => {
+  const t = (o: Partial<Transfer>): Transfer => ({ at: '2026-11-01T09:00:00Z', who: 'a', received: true, path: '/x', bytes: 0, via: 'Panel', ...o });
+  const stopped = t({ failed: true, stopped: true, error: 'Stopped before it finished' });
+  assert.equal(wentWrong(stopped), false);
+  assert.equal(wentWrong(t({ failed: true })), true);
+  assert.equal(wentWrong(t({})), false);
+  assert.match(toCSV([stopped]), /"stopped"\r\n$/);
+  const mid = (d: Date) => new Date(Math.floor(d.getTime() / 864e5) * 864e5);
+  assert.equal(week([stopped], new Date('2026-11-01T20:00:00Z'), mid)[6].files, 0, 'nor one that got through');
+});
+test('SFTP is offered at the address the page is open on, where that is the server', () => {
+  assert.deepEqual(sftpHosts('homeserver', 'single', '192.0.2.10'), ['homeserver', '192.0.2.10']);
+  assert.deepEqual(sftpHosts('homeserver', 'single', 'homeserver'), ['homeserver']);
+  assert.deepEqual(sftpHosts('homeserver', 'split', 'gateway.example'), ['homeserver'], 'a gateway is another machine');
+  assert.deepEqual(sftpHosts('homeserver', 'single', '127.0.0.1'), ['homeserver']);
+  assert.deepEqual(sftpHosts('homeserver', 'single', ''), ['homeserver']);
 });
 test('the downloaded list cannot run as a formula', () => {
   const csv = toCSV([{ at: 'x', who: '=cmd()', received: true, path: '/a "b"', bytes: 1, via: 'FTPS' }]);
