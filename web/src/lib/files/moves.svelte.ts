@@ -1,6 +1,6 @@
-// Copy, cut, paste, Copy to, Move to and renaming. These happen at once,
-// since each can be undone from the message that says so, and nothing is
-// ever overwritten.
+// Copy, cut, paste, Copy to, Move to, renaming and uploads. These happen at
+// once, since each can be undone from the message that says so or from
+// Activity, and nothing is ever overwritten.
 import { offline } from '../state/send';
 import { toast } from '../state/ui.svelte';
 import { loadChangelog } from '../sync.svelte';
@@ -75,6 +75,40 @@ export async function send(things: Thing[], to: string, move: boolean): Promise<
   return true;
 }
 
+/** Sends files into the open folder, one after another. Names that are
+ *  taken there are asked about first, as for a paste. */
+export async function upload(files: File[]): Promise<void> {
+  if (!files.length || !fm.list || offline('files_put')) return;
+  const dir = fm.list.path;
+  // What the page shows is enough to ask; the server refuses a taken name anyway.
+  const taken = fm.match ? await api.listFolder(dir).then((l) => l.entries.map((e) => e.name), () => []) : fm.list.entries.map((e) => e.name);
+  let jobs = files.map((file) => ({ file, name: file.name }));
+  const clash = jobs.filter((j) => taken.includes(j.name));
+  if (clash.length) {
+    const c = await askClash(clash.map((j) => j.name), dir);
+    if (!c) return;
+    if (c === 'skip') jobs = jobs.filter((j) => !clash.includes(j));
+    const used = [...taken, ...jobs.map((j) => j.name)];
+    for (const j of c === 'both' ? clash : []) used.push((j.name = freeName(j.name, used)));
+  }
+  const from = fm.sending.length;
+  fm.sending.push(...jobs.map((j): Sending => ({ name: j.name, to: join(dir, j.name), size: j.file.size, sent: 0, state: 'waiting', what: 'upload', stop: new AbortController() })));
+  for (const [i, j] of jobs.entries()) {
+    const s = fm.sending[from + i];
+    if (s.stop.signal.aborted) { s.state = 'failed'; s.error = 'Stopped'; continue; }
+    s.state = 'going';
+    try {
+      await api.upload(s.to, j.file, (n) => (s.sent = n), s.stop.signal);
+      s.state = 'done';
+    } catch (e) {
+      s.state = 'failed';
+      s.error = (e as Error).message;
+    }
+  }
+  void loadChangelog();
+  if (fm.list?.path === dir) await reload();
+}
+
 async function arrived(path: string): Promise<boolean> {
   await new Promise((r) => setTimeout(r, 800));
   return api.listFolder(dirOf(path)).then((l) => l.entries.some((e) => e.name === baseOf(path)), () => false);
@@ -116,7 +150,7 @@ async function run(jobs: { from: string; to: string }[], to: string, move: boole
   const what = `${move ? 'Moved' : 'Copied'} ${done} of ${jobs.length}`;
   if (wrong) toast(jobs.length > 1 ? `${what}. ${wrong}` : wrong, 'warn', back(undo));
   else if (left) toast('Moved. Some files changed meanwhile, so they are still in the old place too.', 'warn');
-  else toast(`${move ? 'Moved' : 'Copied'} ${count(jobs.length, baseOf(jobs[0].to))} to ${baseOf(to)}${skipped ? `. ${skipped} special files were left out` : ''}`, 'ok', back(undo));
+  else toast(`${move ? 'Moved' : 'Copied'} ${count(jobs.length, baseOf(jobs[0].to))} to ${baseOf(to)}${skipped ? `. ${skipped === 1 ? '1 special file was' : `${skipped} special files were`} left out` : ''}`, 'ok', back(undo));
 }
 
 function back(list: { action: string; args: Record<string, string> }[]): { label: string; run: () => void } | undefined {

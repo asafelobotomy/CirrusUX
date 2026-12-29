@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dirOf, freeName, fromSub, kindOf, mayChangeAt, nameProblem, names, pickBy, rwx, sorted, toSub, trail, typeOf, within, withMode, type Entry } from '../src/lib/files/files.ts';
+import { dirOf, freeName, fromSub, kindOf, mayChangeAt, nameProblem, names, pickBy, rwx, sorted, specialDigit, specialNote, toSub, trail, typeOf, within, withMode, type Entry } from '../src/lib/files/files.ts';
 import { toCSV, week, type Transfer } from '../src/lib/files/transfers.ts';
 
 test('a folder survives the page address, whatever is in its name', () => {
@@ -17,10 +17,18 @@ test('paths', () => {
 test('names that cannot be used are refused before they are sent', () => {
   assert.equal(nameProblem('ok.txt', []), '');
   for (const n of ['', '.', '..', 'a/b', 'a\nb', 'é'.repeat(128)]) assert.notEqual(nameProblem(n, []), '', JSON.stringify(n));
+  assert.match(nameProblem('.dotfolder', []), /hidden and locked/, 'the server locks dot names, so the dialog says so first');
   assert.notEqual(nameProblem('x', ['x']), '');
 });
 test('permissions in words and in digits', () => {
   assert.equal(rwx('640'), 'rw-r-----');
+  assert.equal(rwx('775', 'g'), 'rwxrwsr-x', 'a set-group folder reads as ls shows it');
+  assert.equal(rwx('644', 'ugt'), 'rwSr-Sr-T');
+  assert.equal(specialDigit('g') + '770', '2770');
+  assert.equal(specialDigit(''), '');
+  assert.match(specialNote('g', true), /kept/);
+  assert.equal(specialNote('', true), '');
+  assert.match(specialNote('u', false), /takes that away/);
   assert.equal(withMode('644', false, 1, 'change', true), '664');
   assert.equal(withMode('755', true, 2, 'read', false), '750');
   assert.equal(withMode('750', true, 2, 'change', true), '757');
