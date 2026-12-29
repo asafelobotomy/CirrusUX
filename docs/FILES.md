@@ -21,8 +21,35 @@ and the `CIRRUS_FILES` rules from `deploy/server/sudoers-cirrusux` in
 
 Only the folders root's own config names: `MEDIA_ROOTS` and
 `STORAGE_ROOTS`, which can be changed, and the apps, backups and archive
-folders, which can be looked at and nothing more. To add a drive, add its
-folder to `STORAGE_ROOTS`.
+folders, which can be looked at and nothing more.
+
+### To add a drive
+
+CirrusUX doesn't partition, format or mount disks: do that on the server
+first. A disk that nothing uses is listed under **Disk health** on the
+Storage page ("1 disk is not in use: sdb, 4 TB"), when the `disks` module
+is on.
+
+1. Format the disk and mount it, with a line in `/etc/fstab` so it is there
+   after a restart. Formatting erases the disk, so check its name with
+   `lsblk` first:
+
+   ```sh
+   sudo mkfs.ext4 -L bigdisk /dev/sdb
+   sudo mkdir -p /mnt/bigdisk
+   echo 'LABEL=bigdisk /mnt/bigdisk ext4 defaults,nofail 0 2' | sudo tee -a /etc/fstab
+   sudo mount /mnt/bigdisk
+   ```
+
+2. Add its folder to `STORAGE_ROOTS` in `/etc/cirrusux/helper.env` on the
+   server (not `host.env`). Folders are separated by spaces:
+
+   ```sh
+   STORAGE_ROOTS="/mnt/bigdisk"
+   ```
+
+3. Nothing has to be restarted. The folder is in the file manager at once.
+   Press **Measure now** on the Storage page to see it there too.
 
 The helper decides this on the server, whatever the panel asks for:
 
