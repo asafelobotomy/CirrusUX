@@ -9,12 +9,15 @@ short steps asks the rest:
 2. **Preferences**: theme, density, text size, clock, and what the assistant
    may see.
 3. **Your sign-in**: Tailscale, a password and two-step codes, for you, the
-   owner. CirrusUX has one user. If the panel's machine isn't on your tailnet yet, you can sign it in to
+   owner. CirrusUX has one user. Making your account leads straight on to
+   setting up the codes, so have an authenticator app ready on your phone;
+   setup then goes on with the next step. If the panel's machine isn't on your tailnet yet, you can sign it in to
    Tailscale here, with a link or a QR code.
 4. **Server**: when it sleeps, backs up, scans for viruses and checks for a
    new CirrusUX, and the name the panel calls it.
-5. **Pages and apps**: the optional pages (Git hosting, Builds, File transfer
-   and File manager, Terminal, Network changes) and a first app or two.
+5. **Pages and apps**: the optional pages (Git hosting, Builds, Accounts and
+   File transfer, File manager, Terminal, Network changes) and a first app or
+   two.
 6. **Review** lists every change before any is made.
 
 Every step can be skipped. **Leave and finish later** keeps your answers on

@@ -22,6 +22,7 @@
       ? failed ? `${done} of ${run.steps.length} steps worked. Try the rest again.` : 'Everything is in place.'
       : onlyApps ? 'Your apps are still installing. You can start now.' : 'You can close this page. Setup carries on.');
   const backup = $derived(v.server?.backups && v.server.backup ? nextBackup(v.server.backup) : '');
+  // A job's first word is "Starting", which after "Working…" reads as a step back.
   const WORD = { waiting: 'Waiting', running: 'Working…', done: 'Done', failed: 'Failed' };
 </script>
 
@@ -40,7 +41,7 @@
             {#if s.state === 'done'}<CircleCheck size={17} />{:else if s.state === 'failed'}<CircleX size={17} />{:else if s.state === 'running'}<Loader size={17} />{:else}<Clock size={17} />{/if}
           </span>
           <div class="c-item"><span class="lab">{s.label}</span>{#if s.error}<span class="c-bad">{s.error}</span>{/if}</div>
-          <span class="muted c-small">{s.state === 'running' && s.detail ? s.detail : WORD[s.state]}</span>
+          <span class="muted c-small">{s.state === 'running' && s.detail && s.detail !== 'Starting' ? s.detail : WORD[s.state]}</span>
         </li>
       {/each}
     </ul>

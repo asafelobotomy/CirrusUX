@@ -8,7 +8,7 @@
   import Toggle from '../../lib/components/Toggle.svelte';
   import { mode } from '../../lib/api.svelte';
   import { wizard } from '../../lib/setup/wizard.svelte';
-  import { nameError } from '../../lib/setup/plan';
+  import { nameError, serverTopics } from '../../lib/setup/plan';
   import { Lock } from '../../lib/icons';
 
   const h = $derived(wizard.view!.server);
@@ -22,7 +22,7 @@
   const scans = $derived(choices([{ value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }, { value: 'off', label: 'When I ask' }], h?.scan || 'weekly', 'As set in the terminal'));
 </script>
 
-<Head title="Sleep, backups and checks" lede="The defaults suit most homes. You can change them later." />
+<Head title={serverTopics(h, 'checks')} lede="The defaults suit most homes. You can change them later." />
 
 {#if !h}
   <Note title="Waiting for {mode.server}'s first report" tone="warn"><span>Its schedules appear here then. You can do the other steps now.</span></Note>

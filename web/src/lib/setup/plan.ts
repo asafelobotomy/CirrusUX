@@ -1,14 +1,15 @@
 // What the wizard's answers change, compared with how things are now: the
 // Review step's lines, and the plan the gateway gets.
-import type { Answers, Schedule, SetupView } from './types';
+import type { Answers, HostSetup, Schedule, SetupView } from './types';
 
 export interface Line { text: string; change: boolean }
 
-/** The optional pages as the wizard offers them: some come as a pair. */
+/** The optional pages as the wizard offers them. */
 export const FEATURES: { id: string; pages: string[]; label: string; hint: string; icon: string }[] = [
   { id: 'git', pages: ['git'], label: 'Git hosting', hint: 'Keep your repositories here.', icon: 'GitBranch' },
   { id: 'builds', pages: ['builds'], label: 'Builds', hint: 'Build and test your repositories.', icon: 'Hammer' },
-  { id: 'files', pages: ['accounts', 'files'], label: 'File transfer and File manager', hint: 'SFTP, FTPS and files in the panel.', icon: 'ArrowLeftRight' },
+  { id: 'accounts', pages: ['accounts'], label: 'Accounts and File transfer', hint: 'Logins for SSH, SFTP and FTPS.', icon: 'ArrowLeftRight' },
+  { id: 'files', pages: ['files'], label: 'File manager', hint: 'Your files in the panel.', icon: 'Folder' },
   { id: 'terminal', pages: ['terminal'], label: 'Terminal', hint: 'A server shell in the browser.', icon: 'SquareTerminal' },
   { id: 'network', pages: ['network'], label: 'Network changes', hint: 'Change DNS and Tailscale here.', icon: 'Network' },
 ];
@@ -99,6 +100,20 @@ export const nameError = (name: string): string =>
   /^[\p{L}\p{N}][\p{L}\p{N} ._'-]{0,39}$/u.test(name.trim()) ? '' : "Start with a letter or digit. Up to 40 letters, digits, spaces and . _ ' -";
 
 export const assistantText = { off: 'stays off', summaries: 'sees summaries only', logs: 'sees summaries, and log lines you select' };
+
+/** The Your sign-in line of the Review step: what there is, not what the step offers. */
+export function signinLine(my: { account: boolean; password: boolean; twoStep: boolean } | null, local: boolean): string {
+  if (!my) return 'Saved as you went';
+  if (!my.account) return local ? 'No account of your own yet: you sign in with the home network password' : 'No account of your own: you sign in through the service in front of the panel';
+  const have = ['Account', ...(my.password ? ['password'] : []), ...(my.twoStep ? ['codes'] : [])];
+  return `${listed(have)}: already saved`;
+}
+
+/** What the Server step covers on this server, e.g. "Sleep, backups and checks". */
+export function serverTopics(h: HostSetup | null, last: string): string {
+  const s = listed([...(!h || h.sleeps ? ['sleep'] : []), ...(!h || h.backups ? ['backups'] : []), last]);
+  return s[0].toUpperCase() + s.slice(1);
+}
 
 /** The Server group of the Review step. */
 export function serverLines(a: Answers, v: SetupView, when: (s: Schedule) => string): Line[] {
