@@ -17,6 +17,10 @@
 #                                  created with these IDs (and a "media"
 #                                  group with the GID, if none has it), so
 #                                  files apps write match the rest; set both
+#   APPS_MEDIA_USERS=""            login accounts that may add files to
+#                                  /srv/media, over SFTP for one: each joins
+#                                  the apps' group, which may write there.
+#                                  init names the account that ran it
 #
 # Apps run as the cirrusux-apps user where they can. With Podman, the
 # Docker filter is pointed at Podman's API socket, so the panel's container
@@ -97,9 +101,12 @@ EOF2
 	if [ -z "${APPS_MEDIA_ROOTS:-}" ] && [ ! -d "$ROOT/srv/media" ]; then
 		change "create /srv/media (for apps' media)" "rmdir /srv/media" _apps_media /srv/media
 	fi
-	for r in $roots; do
+	# Only folders you named: the default one was made just above (in a
+	# check, it is listed there to be made).
+	for r in ${APPS_MEDIA_ROOTS:-}; do
 		[ -d "$ROOT$r" ] || warn "media folder $r doesn't exist yet"
 	done
+	_apps_media_users "$roots"
 
 	[ "$rt" != podman ] || _apps_units "$dir $places" "$roots"
 
@@ -179,6 +186,55 @@ _apps_user() {
 		change "create system user cirrusux-apps (apps run as it)" "userdel cirrusux-apps" \
 			useradd --system --no-create-home --shell /usr/sbin/nologin cirrusux-apps
 	fi
+}
+
+# _apps_media_users ROOTS: the accounts in APPS_MEDIA_USERS join the apps'
+# group, and that group may write in /srv/media: new files there get the
+# group too (setgid). Only the /srv/media that belongs to the apps' user, as
+# setup made it: a folder with another owner keeps the permissions it has.
+# Taking a name away changes nothing; the undo is in the log.
+_apps_media_users() {
+	local users=${APPS_MEDIA_USERS:-} u group=cirrusux-apps dir=/srv/media have
+	[ -n "$users" ] || return 0
+	for u in $users; do
+		[[ $u =~ ^[a-z_][a-z0-9_-]*$ ]] || die "APPS_MEDIA_USERS: $u isn't an account's name"
+	done
+	if id cirrusux-apps >/dev/null 2>&1; then
+		group=$(id -gn cirrusux-apps)
+	elif [ -n "${APPS_MEDIA_GID:-}" ]; then
+		group=$(getent group "$APPS_MEDIA_GID" | cut -d: -f1)
+		group=${group:-media}
+	fi
+	for u in $users; do
+		if ! id "$u" >/dev/null 2>&1; then
+			warn "APPS_MEDIA_USERS: there is no account named $u"
+		elif [[ " $(id -nG "$u") " == *" $group "* ]]; then
+			ok "$u is in the $group group"
+		else
+			change "add $u to the $group group, to add files to the media (counts from its next login)" \
+				"gpasswd -d $u $group" usermod -aG "$group" "$u"
+		fi
+	done
+	[[ " $1 " == *" $dir "* ]] || return 0
+	if [ ! -d "$ROOT$dir" ]; then
+		[ "$MODE" = apply ] || [ -n "${APPS_MEDIA_ROOTS:-}" ] || change "let the $group group add files to $dir (mode 2775)" "chmod g-s $dir; chmod 755 $dir" true
+		return 0
+	fi
+	if [ -z "${NO_CHOWN:-}" ] && [ "$(stat -c %U "$ROOT$dir")" != cirrusux-apps ]; then
+		warn "APPS_MEDIA_USERS: $dir belongs to $(stat -c %U "$ROOT$dir"), not cirrusux-apps, so its permissions are left as they are"
+		return 0
+	fi
+	have=$(file_mode "$ROOT$dir")
+	if [ "$have" = 2775 ] && { [ -n "${NO_CHOWN:-}" ] || [ "$(stat -c %G "$ROOT$dir")" = "$group" ]; }; then
+		ok "the $group group may add files to $dir"
+	else
+		change "let the $group group add files to $dir (mode 2775; was $have)" "chmod g-s $dir; chmod $have $dir" _apps_media_open "$ROOT$dir" "$group"
+	fi
+}
+
+_apps_media_open() {
+	[ -n "${NO_CHOWN:-}" ] || chgrp "$2" "$1"
+	chmod 2775 "$1"
 }
 
 # _apps_places_apart PLACES OTHERS: a place shares no folder with the rest.

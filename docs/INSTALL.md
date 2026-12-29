@@ -83,8 +83,8 @@ them: yes to Tailscale, and `new` for a backup key.
    can't be opened without it, and setup keeps no copy. Or paste a public
    key you made elsewhere (`age-keygen`), so the private half never touches
    the server.
-6. **Optional pages:** Git hosting, builds, the terminal, accounts and
-   network changes, all off unless you name them.
+6. **Optional pages:** Git hosting, builds, the terminal, accounts, the
+   file manager and network changes, all off unless you name them.
 
 After applying, setup finishes the rest:
 
@@ -260,7 +260,8 @@ server's router only through a proxy (Tailscale's own
 one module at a time, and can be re-run whenever you change `host.env`.
 After the first run it's also on the PATH, as `sudo cirrusux-setup`.
 
-Every change goes to `/var/lib/cirrusux/setup.log` with its undo, and replaced
+Every change goes to `/var/lib/cirrusux/setup.log` with its undo (read it
+with `sudo`; its times are UTC), and replaced
 files keep a dated `.bak-` copy; programs keep just the version before the
 last update, in `/var/lib/cirrusux/previous/`. Config files are created once (with a shared
 token in the single setup) and then left to you; services start once nothing
@@ -274,7 +275,7 @@ The modules:
 - **network:** Wake-on-LAN that survives reboots, and a check that
   Tailscale starts at boot and is logged in.
 - **features:** the optional pages named in `CIRRUS_FEATURES`: `git`,
-  `builds`, `terminal`, `accounts`, `network`.
+  `builds`, `terminal`, `accounts`, `files`, `network`.
 - **backup:** age-encrypted system backups on a timer that wakes a sleeping
   server. `init` can make the key pair for you; or make it on another
   machine (`age-keygen -o key.txt`) and put only the public key (`age1…`) in `BACKUP_AGE_RECIPIENT`: the
@@ -287,8 +288,9 @@ The modules:
   folder an app asks for inside them is made when it's missing. One that is
   there must be open to the apps' user: `sudo chown cirrusux-apps:
   /srv/media/sync`, or set `APPS_MEDIA_UID` and `APPS_MEDIA_GID` to the
-  media's owner before the first apply. For another disk for apps' data,
-  see `APPS_PLACES`.
+  media's owner before the first apply. The accounts in `APPS_MEDIA_USERS`
+  may add files to `/srv/media`, over SFTP for one; `init` names the
+  account that ran it. For another disk for apps' data, see `APPS_PLACES`.
 - **sleep** (split setup, server only): CirrusUX's own sleep manager, with
   optional fixes after each resume and devices kept from waking it.
 - **firewall:** below.
@@ -566,3 +568,89 @@ action the older side can't do stays switched off (with a note on the button)
 until that machine is upgraded, from the Updates page or with
 `sudo cirrusux-setup upgrade` there; reading the status keeps working. The
 upgrade itself is never switched off by a mismatch.
+
+## Removing CirrusUX
+
+There is no command for this yet: these are the steps, for each machine.
+`/var/lib/cirrusux/setup.log` has the undo of every change setup made, if
+you want to go back one at a time instead
+(`sudo grep undo: /var/lib/cirrusux/setup.log`).
+
+**What stays.** Nothing below touches `/srv`: your media, the apps' folders
+and the archive of removed apps (`/srv/cirrusux`), and the backups
+(`/srv/backups`, or your `BACKUP_DIR`). The backups still open with the
+private age key you saved when backups were set up; it was never on the
+server. Packages setup installed (Podman, Tailscale, fail2ban, ClamAV and
+others) stay, and so do the time zone and your own accounts.
+
+**Before you start:**
+
+- Git repositories are in `/var/lib/cirrusux-gateway/git`, which step 3
+  deletes. Clone the ones you want, or copy that folder away.
+- Remove the apps you don't want on the **Installed** page: each one's
+  folders move to the archive. An app left in place keeps running, without
+  a panel to manage it.
+- Keep a copy of `/etc/cirrusux/host.env` if you may set this machine up
+  again: it has every answer you gave.
+- With the `ssh` module, do this at the machine or over a login that
+  `SSH_ALLOW` covers; the firewall goes off in step 1.
+
+1. Stop CirrusUX, and take the panel off your tailnet:
+
+   ```bash
+   sudo tailscale serve reset    # only if the panel was published there; it clears all of tailscale serve
+   for u in /etc/systemd/system/cirrusux-*.timer /etc/systemd/system/cirrusux-*.socket /etc/systemd/system/cirrusux-*.service; do
+     [ -e "$u" ] && sudo systemctl disable --now "$(basename "$u")"
+   done
+   ```
+
+   Stopping `cirrusux-firewall.service` removes the firewall's rules (the
+   table `inet cirrusux`). On a gateway with runit instead:
+   `sudo rm /etc/service/cirrusux-gateway`.
+
+2. Delete what setup installed outside its own folders. A line whose file
+   isn't there does nothing:
+
+   ```bash
+   sudo rm -rf /etc/systemd/system/cirrusux-* /etc/systemd/system/docker.service.d/cirrusux-stop.conf
+   sudo rm -f /usr/local/bin/cirrusux /usr/local/bin/cirrusux-* /usr/local/sbin/cirrusux-*
+   sudo rm -f /etc/sudoers.d/cirrusux*
+   sudo rm -f /usr/lib/systemd/system-sleep/cirrusux-idle /etc/systemd/network/50-cirrusux-wol.link
+   sudo rm -f /etc/sysctl.d/60-cirrusux-conntrack.conf /etc/modules-load.d/cirrusux-conntrack.conf
+   sudo rm -f /etc/udev/rules.d/60-cirrusux-no-wakeup.rules /etc/fail2ban/jail.d/cirrusux.local
+   sudo rm -f /etc/ssh/sshd_config.d/50-restrict-sources.conf    # the ssh module; then: sudo systemctl reload ssh
+   sudo rm -rf /etc/sv/cirrusux-gateway                          # runit only
+   sudo systemctl daemon-reload
+   sudo systemctl restart fail2ban                               # if you keep fail2ban: it loses CirrusUX's jail settings
+   ```
+
+   Apps you left in place have their units in `/etc/containers/systemd/`
+   (`cirrusux-*`). Leave those, or delete them to stop the apps for good.
+
+3. Delete CirrusUX's settings, data and releases. This can't be undone: it
+   takes the Git repositories, the panel's accounts and every stored
+   secret with it.
+
+   ```bash
+   sudo rm -rf /etc/cirrusux /var/lib/cirrusux /var/lib/cirrusux-gateway /var/lib/cirrusux-keys /var/log/cirrusux /opt/cirrusux
+   ```
+
+4. Remove its users, once nothing of theirs runs. Files in `/srv` that
+   belonged to `cirrusux-apps` then show a number as their owner, until
+   you give them one (`sudo chown -R you: /srv/media`):
+
+   ```bash
+   sudo userdel cirrusux
+   sudo userdel cirrusux-apps    # not while apps you kept still run
+   ```
+
+5. Put back what setup switched off, if you want it:
+   `sudo systemctl enable --now apt-daily-upgrade.timer` for apt's
+   automatic upgrades, `clamav-freshclam` for ClamAV's own update daemon
+   and `smartmontools` for the disks' own checker. The `ftps` module's
+   pure-ftpd keeps running until you remove its package. To take Tailscale
+   off the machine as well: `sudo tailscale logout`, then remove its
+   package.
+
+In a split setup, do this on both machines; the gateway has no apps, and
+the server no Git repositories.

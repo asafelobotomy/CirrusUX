@@ -67,7 +67,7 @@ setup_upgrade() {
 		say "Switched from ${was#releases/} to ${now#releases/}. Undo: sudo cirrusux-setup rollback"
 		log_line "upgrade: ${was#releases/} → ${now#releases/} — undo: cirrusux-setup rollback"
 	fi
-	_rel_check "$PREFIX/$now" || { say "Nothing to change."; return 0; }
+	_rel_check "$PREFIX/$now" || return 0 # the check has said "Nothing to change."
 	_rel_agree "$yes" || { say "Not applied. Apply later with: sudo $PREFIX/current/deploy/host/cirrusux-setup apply"; return 0; }
 	"$PREFIX/$now/deploy/host/cirrusux-setup" apply
 }

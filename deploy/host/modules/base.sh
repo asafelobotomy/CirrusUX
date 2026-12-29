@@ -57,6 +57,17 @@ module_base() {
 		change "create /etc/cirrusux (root:cirrusux 750)" "rm -r /etc/cirrusux" \
 			_mkconfdir
 	fi
+
+	# The log of every change, and the time the panel's setup is open until.
+	local f
+	for f in "$SETUP_LOG" "$STATE_DIR/setup-window"; do
+		[ -e "$f" ] || continue
+		if [ "$(file_mode "$f")" = 640 ]; then
+			ok "${f#"$ROOT"} (root and cirrusux only)"
+		else
+			change "close ${f#"$ROOT"} to other accounts (640 root:cirrusux; was $(file_mode "$f"))" "chmod $(file_mode "$f") ${f#"$ROOT"}" private_file "$f"
+		fi
+	done
 }
 
 # _set_tz_files ZONE: what timedatectl does, by hand (no systemd).

@@ -33,6 +33,15 @@ $H/cirrusux-setup apply base > /dev/null || fail apply
 [ -d $ROOT/etc/cirrusux ] && [ "$(stat -c %a $ROOT/etc/cirrusux)" = 750 ] || fail "conf dir"
 $H/cirrusux-setup check base > $T/out; [ $? = 0 ] || { cat $T/out; fail "re-check"; }
 echo "2 apply, then re-check is clean"
+# The log names every path and package: not for other accounts. Its times
+# are UTC, so the zone changed above doesn't show as two zones in one run.
+L=$ROOT/var/lib/cirrusux/setup.log
+[ "$(stat -c %a $L)" = 640 ] || fail "setup.log is open to other accounts ($(stat -c %a $L))"
+grep -qv '^....-..-.. ..:.. UTC base: ' $L && fail "a log line without a UTC time: $(cat $L)"
+chmod 644 $L
+$H/cirrusux-setup check base > $T/out; [ $? = 2 ] && grep -q "close /var/lib/cirrusux/setup.log to other accounts" $T/out || { cat $T/out; fail "an older, open log isn't noticed"; }
+$H/cirrusux-setup apply base > /dev/null && [ "$(stat -c %a $L)" = 640 ] || fail "an older, open log isn't closed"
+echo "2b the log is for root and cirrusux only, with times in UTC"
 printf 'HOST_TZ=Mars/Olympus\n' > $CONFIG
 $H/cirrusux-setup check base > /dev/null 2>&1 && fail "bad zone accepted"
 echo "3 an unknown zone is refused"

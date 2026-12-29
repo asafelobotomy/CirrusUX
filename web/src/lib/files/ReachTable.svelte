@@ -15,7 +15,7 @@
   const reach = (d: Drive, n: string) => (user(n)?.locked ? undefined : d.reach?.[n]);
 </script>
 
-<Card title="Folder access" subtitle={can('files', 'all') ? 'Server accounts, over SFTP and FTPS.' : undefined} info="Worked out from the server's own file permissions.">
+<Card title="Folder access" subtitle={can('files', 'all') ? 'Server accounts, over SFTP and FTPS.' : undefined} info="Worked out from the server's own file permissions. To let an account add files to /srv/media, name it in APPS_MEDIA_USERS in host.env, then run: sudo cirrusux-setup apply apps">
   <div class="c-scroll"><table class="c-table">
     <thead><tr><th scope="col">Folder</th>{#each names as n}<th scope="col" class="mono">{n}</th>{/each}</tr></thead>
     <tbody>{#each drives as d (d.path)}

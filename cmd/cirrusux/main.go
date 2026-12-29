@@ -90,6 +90,7 @@ func (t *tool) run(args []string) error {
 	if len(rest) == 0 {
 		if f.on("version") {
 			rest = []string{"version"}
+			delete(f, "version") // --version is the command itself, not a flag of it
 		} else {
 			t.help()
 			if f.on("help") {

@@ -7,8 +7,10 @@ it on, because the work is done as root.
 
 ## Turning it on
 
-Add `files` to `CIRRUS_FEATURES` in the server's `host.env` and run
-`sudo cirrusux-setup apply`. By hand, in `helper.env`:
+Name `files` when `cirrusux-setup init` asks about optional pages, or switch
+it on in the panel's setup. Later: add `files` to `CIRRUS_FEATURES` in the
+server's `host.env` and run `sudo cirrusux-setup apply`. By hand, in
+`helper.env`:
 
 ```sh
 FILES=yes     # or read: browse and download only
@@ -33,6 +35,23 @@ The helper decides this on the server, whatever the panel asks for:
 - Nothing is overwritten. If a name is taken, the action stops and says so.
 - Permissions are the plain owner, group and everyone ones. The special
   bits (setuid, setgid, sticky) can't be set.
+
+## Over SFTP
+
+**File transfer** lists what each of the server's own accounts gets to, in
+**Folder access**. That comes from the server's file permissions, not from
+the panel: an account writes where it, or a group it is in, may write.
+
+The account that ran `cirrusux-setup init` with `sudo` may add files to
+`/srv/media`: setup puts it in the apps' group (`cirrusux-apps`) and lets
+that group write there. For another account, add its name to
+`APPS_MEDIA_USERS` in `host.env` and run `sudo cirrusux-setup apply apps`;
+it counts from the account's next login. A server set up before this has
+no account there until you name one.
+
+Inside `/srv/media`, a folder an app made belongs to the app. To add files
+to it over SFTP, use the file manager's permissions to let the group
+write, or upload with the panel.
 
 ## Looking and listening
 

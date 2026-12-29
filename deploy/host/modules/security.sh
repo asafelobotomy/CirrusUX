@@ -57,7 +57,17 @@ EOF
 	fi
 
 	if [ "${SEC_AV:-yes}" = yes ]; then
+		# Debian's package starts a freshclam daemon as it installs, and
+		# stopping that in the middle of its first download is logged as a
+		# failure. Masked while the package installs, it never starts (until
+		# the next boot at most, should the install stop half way).
+		local hold=no
+		if [ "$MODE" = apply ] && ! dpkg-query -W -f '${Status}' clamav-freshclam 2>/dev/null | grep -q 'install ok installed'; then
+			hold=yes
+			systemctl mask --quiet --runtime clamav-freshclam.service
+		fi
 		need_packages clamav
+		[ "$hold" = no ] || systemctl unmask --quiet --runtime clamav-freshclam.service
 		if unit_enabled clamav-freshclam.service; then
 			change "stop the freshclam daemon (the scan updates signatures itself)" \
 				"systemctl enable --now clamav-freshclam" systemctl disable --now clamav-freshclam.service

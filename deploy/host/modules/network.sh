@@ -69,6 +69,8 @@ EOF2
 		fi
 		_net_tailscale_set
 		_net_tailscaled_flags
+	elif [ -z "$ifc" ]; then
+		ok "nothing to set up: no card to wake the machine by (NET_WOL_IFACE), and NET_TAILSCALE=no"
 	fi
 }
 

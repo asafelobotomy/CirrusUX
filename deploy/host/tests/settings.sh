@@ -84,7 +84,7 @@ echo "settings: a failure puts host.env back and says why"
 [ ! -e $W ] || fail "a window nobody opened"
 setup panel-setup || fail "panel-setup"
 left=$(($(cat $W) - $(date +%s)))
-[ $left -gt 600000 ] && [ $left -le 604800 ] && [ "$(stat -c %a $W)" = 644 ] || fail "window of $left seconds"
+[ $left -gt 600000 ] && [ $left -le 604800 ] && [ "$(stat -c %a $W)" = 640 ] || fail "window of $left seconds, or open to other accounts"
 refused settings --finish BACKUP_KEEP=2
 [ -e $W ] || fail "a failed request closed the window"
 setup settings --finish || fail "finish"

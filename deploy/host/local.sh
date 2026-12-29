@@ -40,7 +40,8 @@ _cx_data_dir() {
 }
 
 # panel_passwd (`cirrusux-setup panel-passwd`) asks for the home network
-# password, which opens the panel's local address, twice, and has the gateway store its hash in its
+# password, which opens the panel's local address, twice (one that is too
+# short is refused at once), and has the gateway store its hash in its
 # data folder as its own user. The password goes to the gateway on standard
 # input, never on a command line or into a log. A new one signs everyone
 # out of the local address.
@@ -51,10 +52,10 @@ panel_passwd() {
 	data=$(_cx_data_dir)
 	IFS= read -rsp "New home network password, for the panel's local address (at least 12 characters): " pw
 	echo
+	[ ${#pw} -ge 12 ] || die "it needs at least 12 characters; nothing changed"
 	IFS= read -rsp "The same again: " pw2
 	echo
 	[ "$pw" = "$pw2" ] || die "the two didn't match; nothing changed"
-	[ ${#pw} -ge 12 ] || die "it needs at least 12 characters; nothing changed"
 	change "set the panel's home network password" "set another with cirrusux-setup panel-passwd" \
 		_cx_set_password "$bin" "$data" "$pw"
 	grep -q '^CIRRUS_LOCAL_LISTEN=' "$ROOT/etc/cirrusux/gateway.env" 2>/dev/null ||

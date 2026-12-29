@@ -45,11 +45,15 @@ change() {
 	log_line "$MODULE: $what — undo: $undo"
 }
 
-# log_line TEXT: one dated line in setup.log.
+# log_line TEXT: one dated line in setup.log, in UTC, so a run that changes
+# the time zone keeps to one. The log names every path and package, so only
+# root and the cirrusux group may read it (private_file).
 log_line() {
 	mkdir -p "$STATE_DIR"
-	printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M %Z')" "$1" >>"$SETUP_LOG"
+	printf '%s %s\n' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$1" >>"$SETUP_LOG"
+	private_file "$SETUP_LOG"
 }
+private_file() { chmod 640 "$1" && { [ -n "${NO_CHOWN:-}" ] || chgrp cirrusux "$1" 2>/dev/null || true; }; }
 
 ok() { say "  = $*"; }
 
@@ -257,10 +261,11 @@ load_config() {
 # once per run, before the first install: a fresh machine (a cloud image,
 # for one) may have none at all.
 APT_REFRESHED=no
+PLANNED=" " # what an earlier module of this run installs, or would (check)
 need_packages() {
 	local p missing=()
 	for p in "$@"; do
-		dpkg-query -W -f '${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || missing+=("$p")
+		[[ $PLANNED == *" $p "* ]] || dpkg-query -W -f '${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || missing+=("$p")
 	done
 	if [ ${#missing[@]} -eq 0 ]; then
 		ok "packages: $*"
@@ -270,6 +275,7 @@ need_packages() {
 		change "refresh the package lists" "—" apt-get update -qq
 		APT_REFRESHED=yes
 	fi
+	PLANNED+="${missing[*]} "
 	change "install packages: ${missing[*]}" "apt-get remove ${missing[*]}" \
 		env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
 }
