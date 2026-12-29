@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,7 +50,7 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 		if len(l.Lines) > n {
 			l.Lines = l.Lines[len(l.Lines)-n:]
 		}
-		return cutLines(l.Lines, logBytes), nil
+		return plainLines(cutLines(l.Lines, logBytes)), nil
 	}
 	return nil, fmt.Errorf("unknown log source %q", source)
 }
@@ -75,7 +76,22 @@ func (c *Collector) containerLogs(ctx context.Context, name string, n int) ([]st
 	if err := demux(&out, resp.Body); err != nil {
 		return nil, err
 	}
-	return out.lines(), nil
+	return plainLines(out.lines()), nil
+}
+
+// ansiRe matches the escape sequences programs colour their output with,
+// and the other ones a terminal would act on.
+var ansiRe = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\^_]`)
+
+// plainLines takes the colour codes out of log lines: the panel shows text.
+func plainLines(lines []string) []string {
+	for i, l := range lines {
+		if strings.ContainsRune(l, 0x1b) {
+			l = ansiRe.ReplaceAllString(l, "")
+		}
+		lines[i] = strings.TrimSuffix(l, "\r")
+	}
+	return lines
 }
 
 // logBytes is how much of a log an answer holds.
