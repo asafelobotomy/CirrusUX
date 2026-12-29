@@ -89,6 +89,7 @@ echo "3 upgrade unpacks the new release, applies it, keeps the old one"
 
 CIRRUS_UPGRADE_FROM=$T/r0.2.0 $ROOT/usr/local/sbin/cirrusux-setup upgrade < /dev/null > $T/out 2>&1; rc=$?
 [ $rc = 0 ] && grep -q "Already on v0.2.0" $T/out || fail "upgrade to the same version ($rc): $(cat $T/out)"
+[ "$(grep -c "Nothing to change" $T/out)" = 1 ] || fail "upgrade to the same version says it twice, or not at all: $(cat $T/out)"
 $ROOT/usr/local/sbin/cirrusux-setup rollback -y > $T/out 2>&1 || { cat $T/out; fail "rollback"; }
 [ "$(readlink $T/opt/current)" = releases/v0.1.0 ] && [ "$(readlink $T/opt/previous)" = releases/v0.2.0 ] || fail "links after rollback"
 grep -q "binary agent 0.1.0" $ROOT/usr/local/bin/cirrusux-agent || fail "rollback didn't put the old binary back"
