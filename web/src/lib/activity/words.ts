@@ -4,6 +4,7 @@ import type { Component } from 'svelte';
 import * as I from '../icons';
 import { mode } from '../api.svelte';
 import type { live } from '../state/live.svelte';
+import { viaOther } from './days';
 
 type Entry = (typeof live.changelog)[number];
 export interface Look { icon: Component; tone: 'accent' | 'ok' | 'warn' | 'bad' | 'sleep' | 'info' | 'neutral' }
@@ -33,6 +34,9 @@ export function iconFor(what: string, result = ''): Look {
 /** Whether a person did it, rather than a timer or the gateway by itself. */
 export const byPerson = (e: Entry): boolean => e.who.startsWith('you') || (mode.live && !!mode.user && (e.who === mode.user || e.who.startsWith(mode.user + ' '))) || e.who.includes('@');
 
-export const whoName = (who: string): string => (who === 'you' || (mode.live && !!mode.user && who === mode.user) ? 'you, from the panel' : who.replace(/^system-backup$/, 'system backup'));
+/** Who did it. A change made with the command line tool or by a connected
+ *  app says so itself, so it isn't "from the panel". */
+export const whoName = (who: string, what = ''): string =>
+  who === 'you' || (mode.live && !!mode.user && who === mode.user) ? (viaOther(what) ? 'you' : 'you, from the panel') : who.replace(/^system-backup$/, 'system backup');
 
 export const undoable = (e: Entry): boolean => !!(mode.live ? e.undoAction : e.undo);

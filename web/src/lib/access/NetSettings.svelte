@@ -7,6 +7,7 @@
   import { agentCan, live, needsAgent } from '../state/live.svelte';
   import { power } from '../state/power.svelte';
   import { mode } from '../api.svelte';
+  import { dnsProblem as problemIn } from '../access';
   import { CalendarClock, Undo2 } from '../icons';
 
   const ne = $derived(live.netEdit);
@@ -32,15 +33,7 @@
   const list = (s: string) => s.split(/[\s,]+/).filter(Boolean);
   const dnsArg = $derived(list(servers).join(',') || '-');
   const searchArg = $derived(list(search).join(',') || '-');
-  const dnsProblem = $derived.by(() => {
-    const l = list(servers);
-    if (l.length > 3) return 'At most 3 servers.';
-    for (const s of l) {
-      if (/^(127\.|0\.0\.0\.0|22[4-9]\.|23\d\.)/.test(s) || /^::1?$/.test(s) || s.includes('%')) return `${s} can't be a DNS server here.`;
-      if (!/^[0-9a-f.:]+$/i.test(s)) return `${s} isn't an IP address.`;
-    }
-    return null;
-  });
+  const dnsProblem = $derived(problemIn(list(servers)));
   const searchProblem = $derived(list(search).length > 6 ? 'At most 6 search domains.' : list(search).some((d) => !/^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/.test(d)) ? 'A search domain looks wrong.' : null);
   const dnsChanged = $derived(!!ne && (dnsArg !== (ne.dns.join(',') || '-') || searchArg !== (ne.search.join(',') || '-')));
   const tsChanged = $derived(!!ne?.tailscale && (ts.dns !== ne.tailscale.acceptDns || ts.routes !== ne.tailscale.acceptRoutes));
@@ -85,7 +78,7 @@
             <input class="c-input mono" bind:value={search} oninput={() => (touched = true)} placeholder="lan" spellcheck="false" autocomplete="off" />
           </label>
         </div>
-        {#if dnsProblem || searchProblem}<p class="c-warn c-small">{dnsProblem ?? searchProblem}</p>{/if}
+        {#if dnsProblem || searchProblem}<p class="c-warn c-small" role="alert">{dnsProblem ?? searchProblem}</p>{/if}
         <div class="c-row">
           <Button variant={waiting ? 'secondary' : 'primary'} title={needsAgent('net_dns_set')}
             disabled={asleep || waiting || !!dnsProblem || !!searchProblem || !dnsChanged || !agentCan('net_dns_set')}

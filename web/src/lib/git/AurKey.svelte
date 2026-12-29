@@ -24,6 +24,7 @@
         : 'The server makes its own SSH key and keeps it out of backups. Whoever controls this server can then submit as you.',
       command: again ? 'replace_aur_key' : 'create_aur_key',
       confirmLabel: again ? 'Replace' : 'Create key',
+      undoNote: again ? undefined : 'Delete the key here at any time.',
       changelog: again ? "Replaced this server's key for the AUR" : "Created this server's key for the AUR",
       run: () => run(createAurKey, again ? 'Key replaced' : 'Key created'),
     });

@@ -95,6 +95,28 @@ export function keyProblem(text: string): string | null {
   return null;
 }
 
+/** Whether text is an IPv4 or IPv6 address, as the server will read it. */
+export function isIP(s: string): boolean {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(s)) return s.split('.').every((n) => Number(n) <= 255);
+  if (!/^[0-9a-f:.]+$/i.test(s) || !s.includes(':')) return false;
+  try {
+    new URL(`http://[${s}]/`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What is wrong with a list of DNS servers; null when nothing is. */
+export function dnsProblem(servers: string[]): string | null {
+  if (servers.length > 3) return 'At most 3 servers.';
+  for (const s of servers) {
+    if (/^(127\.|0\.0\.0\.0|22[4-9]\.|23\d\.)/.test(s) || /^::1?$/.test(s) || s.includes('%')) return `${s} can't be a DNS server here.`;
+    if (!isIP(s)) return `${s} isn't an IP address.`;
+  }
+  return null;
+}
+
 /**
  * What to ask before an account accepts the panel Terminal's own key. It
  * isn't like adding a person's key: the gateway holds this one, so everyone

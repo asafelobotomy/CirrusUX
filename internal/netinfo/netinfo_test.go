@@ -28,6 +28,13 @@ func TestParseResolv(t *testing.T) {
 	}
 }
 
+func TestParseResolvWithoutSearchDomains(t *testing.T) {
+	// How systemd-resolved writes "none".
+	if _, search := ParseResolv("nameserver 127.0.0.53\noptions edns0 trust-ad\nsearch .\n"); len(search) != 0 {
+		t.Errorf("got %q", search)
+	}
+}
+
 func TestRead(t *testing.T) {
 	dir := t.TempDir()
 	route := filepath.Join(dir, "route")

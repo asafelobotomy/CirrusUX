@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyProblem, loginMethods, people, sshAllowed, terminalKeyAsk, type Account, type SSHInfo } from '../src/lib/access.ts';
+import { dnsProblem, isIP, keyProblem, loginMethods, people, sshAllowed, terminalKeyAsk, type Account, type SSHInfo } from '../src/lib/access.ts';
 
 const ssh: SSHInfo = { installed: true, running: true, ports: [22], passwordAuth: false, pubkeyAuth: true, kbdInteractive: true, rootLogin: 'prohibit-password', sftp: true, totp: true };
 const user = (o: Partial<Account>): Account => ({ name: 'alice', uid: 1000, home: '/home/alice', shell: '/bin/bash', canLogin: true, admin: false, password: true, locked: false, keys: [], totp: false, ...o });
@@ -49,4 +49,14 @@ test("the Terminal's key gets its own question", () => {
   const admin = terminalKeyAsk('homeserver', { name: 'bob', admin: true });
   assert.match(admin.body, /bob is an administrator/);
   assert.match(admin.body, /root on homeserver/);
+});
+
+test('a DNS server must be a real address before the dialog opens', () => {
+  for (const ok of ['192.0.2.53', '9.9.9.9', '2001:db8::53', 'fd00::1', '::ffff:192.0.2.1']) assert.equal(isIP(ok), true, ok);
+  for (const bad of ['999.1.1.1', '1.2.3', '1.2.3.4.5', '192.0.2.256', 'dns.example', '12345', 'abcd', '2001:db8:::1', '1:2', 'fe80::1%eth0', '']) assert.equal(isIP(bad), false, bad);
+  assert.equal(dnsProblem(['192.0.2.53', '2001:db8::53']), null);
+  assert.equal(dnsProblem([]), null);
+  assert.match(dnsProblem(['999.1.1.1']) ?? '', /999\.1\.1\.1 isn't an IP address/);
+  assert.match(dnsProblem(['127.0.0.53']) ?? '', /can't be a DNS server/);
+  assert.match(dnsProblem(['192.0.2.1', '192.0.2.2', '192.0.2.3', '192.0.2.4']) ?? '', /At most 3/);
 });

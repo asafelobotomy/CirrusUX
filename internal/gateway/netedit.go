@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"cirrusux/internal/helperapi"
@@ -100,7 +101,31 @@ func (s *Server) noteNetReverted(snap *snapshot.Snapshot) {
 			return
 		}
 	}
-	s.record(AuditEntry{Who: "server", What: "The network change (" + p.What + ") wasn't kept within two minutes, so the server undid it"})
+	s.record(AuditEntry{Who: "server", What: netLapsed + p.What + ") wasn't kept within two minutes, so the server undid it"})
+}
+
+// netLapsed starts the line for a change the server undid by itself.
+const netLapsed = "The network change ("
+
+// dropNetUndos takes the Undo off a network change that was undone within
+// its two minutes, by a person or by the server: there is nothing left to
+// undo, and Undo would set what is set already. list is newest first.
+func dropNetUndos(list []AuditEntry) {
+	undone := false
+	for i := range list {
+		e := &list[i]
+		switch u := e.UndoAction; {
+		case strings.HasPrefix(e.What, netLapsed), strings.HasPrefix(e.What, netUndone) && (e.Result == "" || e.Result == cameLate):
+			undone = true
+		case strings.HasPrefix(e.What, netKept):
+			undone = false
+		case u != nil && (u.Action == "net_dns_set" || u.Action == "net_tailscale_set"):
+			if undone {
+				e.Undo, e.UndoAction = "", nil
+			}
+			undone = false
+		}
+	}
 }
 
 func yesNo(b bool) string {

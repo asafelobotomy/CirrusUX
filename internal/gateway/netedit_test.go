@@ -121,3 +121,31 @@ func TestNetRevertedIsRecorded(t *testing.T) {
 		t.Error("recorded a change that was undone by hand or is still waiting")
 	}
 }
+
+func TestAnUndoneNetworkChangeHasNoUndo(t *testing.T) {
+	undo := &ActionReq{Action: "net_dns_set", Args: map[string]string{"servers": "-", "search": "-"}}
+	change := func(what string) AuditEntry { return AuditEntry{Who: "alice", What: what, Undo: "x", UndoAction: undo} }
+	// Newest first, as the log is read.
+	list := []AuditEntry{
+		change("Set DNS servers to 192.0.2.6"), // still on trial
+		{Who: "alice", What: netUndone + " (failed)", Result: "no answer"},
+		change("Set DNS servers to 192.0.2.5"), // the undo failed
+		{Who: "alice", What: netUndone},
+		change("Set DNS servers to 192.0.2.4"),
+		{Who: "server", What: netLapsed + "DNS servers 192.0.2.3) wasn't kept within two minutes, so the server undid it"},
+		{Who: "alice", What: "Started a system backup"},
+		change("Set DNS servers to 192.0.2.3"),
+		{Who: "alice", What: netKept},
+		change("Set DNS servers to 192.0.2.2"),
+	}
+	dropNetUndos(list)
+	var left []string
+	for _, e := range list {
+		if e.UndoAction != nil {
+			left = append(left, strings.TrimPrefix(e.What, "Set DNS servers to "))
+		}
+	}
+	if got := strings.Join(left, " "); got != "192.0.2.6 192.0.2.5 192.0.2.2" {
+		t.Errorf("Undo is still offered for: %s", got)
+	}
+}
