@@ -87,12 +87,22 @@ func (s *Server) gitRepo(w http.ResponseWriter, r *http.Request) {
 		githost.Repo
 		CloneURL  string `json:"cloneUrl"`
 		MayChange bool   `json:"mayChange"` // whether this person may push to it and change its settings
-	}{repo, s.cloneBase(r) + "/git/" + repo.Name + ".git", s.mayWrite(accessOf(r), repo.Name)})
+		// CloneOwnCert: the clone address has the certificate the panel
+		// made for itself, which git doesn't trust until it is told to.
+		CloneOwnCert bool `json:"cloneOwnCert,omitempty"`
+	}{repo, s.cloneBase(r) + "/git/" + repo.Name + ".git", s.mayWrite(accessOf(r), repo.Name),
+		s.cfg.GitURL == "" && !s.cfg.Dev && viaLocal(r) && s.cfg.Local.Cert == ""})
 }
 
 func (s *Server) gitTree(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	t, err := s.git.Tree(r.Context(), r.PathValue("name"), q.Get("ref"), q.Get("path"))
+	// The panel can't tell a file's address from a folder's. It asks with
+	// or=file, and is told which it is without a failure in between.
+	if isCode(err, githost.CodePath) && q.Get("or") == "file" && q.Get("path") != "" {
+		writeJSON(w, map[string]bool{"file": true})
+		return
+	}
 	gitReply(w, t, err)
 }
 

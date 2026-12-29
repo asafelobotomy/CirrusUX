@@ -97,8 +97,17 @@ func TestBuildAgainRunsTheSameCommit(t *testing.T) {
 	if w := do(h, "POST", "/api/git/builds/0000000000000000/again", "", actor); w.Code != http.StatusNotFound {
 		t.Errorf("no such build: %d", w.Code)
 	}
+	// A repository with a pipeline is offered no starter, only told what it has.
+	var has struct {
+		build.Starter
+		Pipelines []string
+	}
+	if getJSON(t, h, "/api/git/repos/notes/starter", &has); has.Text != "" || len(has.Pipelines) != 1 || has.Pipelines[0] != "build" {
+		t.Errorf("starter of a repository with a pipeline: %+v", has)
+	}
+	_, bare, _ := buildServer(t, "")
 	var st build.Starter
-	if getJSON(t, h, "/api/git/repos/notes/starter", &st); st.Kind != "other" || st.File != build.File {
+	if getJSON(t, bare, "/api/git/repos/notes/starter", &st); st.Kind != "other" || st.File != build.File || st.Text == "" {
 		t.Errorf("starter %+v", st)
 	}
 }

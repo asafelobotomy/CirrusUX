@@ -1,8 +1,10 @@
 package gateway
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"cirrusux/internal/build"
 	"cirrusux/internal/githost"
@@ -48,20 +50,47 @@ func (s *Server) buildAgain(w http.ResponseWriter, r *http.Request) {
 
 // starterGet is a first pipeline for a repository without one, going by
 // the files on its default branch. Nothing is written: a person adds it.
+// A repository that has pipelines gets their names instead.
 func (s *Server) starterGet(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if err := githost.ValidName(name); err != nil {
 		gitError(w, err)
 		return
 	}
-	var files []string
-	if tree, err := s.git.Tree(r.Context(), name, "", ""); err != nil {
+	tree, err := s.git.Tree(r.Context(), name, "", "")
+	if err != nil {
 		gitError(w, err)
 		return
-	} else {
-		for _, e := range tree.Entries {
-			files = append(files, e.Name)
-		}
+	}
+	var files []string
+	for _, e := range tree.Entries {
+		files = append(files, e.Name)
+	}
+	if have := s.pipelineNames(r.Context(), name); len(have) > 0 {
+		writeJSON(w, map[string]any{"pipelines": have})
+		return
 	}
 	writeJSON(w, build.StarterFor(files))
+}
+
+// pipelineNames is the pipelines on a repository's default branch: build
+// first, when it is there, then the others.
+func (s *Server) pipelineNames(ctx context.Context, repo string) []string {
+	tree, err := s.git.Tree(ctx, repo, "", ".cirrus")
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, e := range tree.Entries {
+		name, ok := strings.CutSuffix(e.Name, ".yml")
+		if file, err := build.FileFor(name); !ok || e.Type != "file" || err != nil || file != ".cirrus/"+e.Name {
+			continue
+		}
+		if name == "build" {
+			names = append([]string{name}, names...)
+		} else {
+			names = append(names, name)
+		}
+	}
+	return names
 }

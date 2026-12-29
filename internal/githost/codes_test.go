@@ -116,5 +116,8 @@ func TestImportFailedCodes(t *testing.T) {
 		if e := importFailed(stderr); e.Code != want {
 			t.Errorf("%q: %s, want %s", stderr, e.Code, want)
 		}
+		if e := importFailed(stderr); strings.Contains(stderr, "could not read") && (strings.Contains(e.Msg, "fatal") || !strings.Contains(e.Msg, "token in the address")) {
+			t.Errorf("%q: the message is git's own: %s", stderr, e.Msg)
+		}
 	}
 }

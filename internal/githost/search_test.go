@@ -19,7 +19,7 @@ func TestSearch(t *testing.T) {
 	commitFiles(t, h, "other", map[string]string{"a.txt": "nothing to see\n"}, "first")
 
 	f, err := h.Search(ctx, " needle ", "")
-	if err != nil || f.Partial || len(f.Repos) != 1 || f.Repos[0].Repo != "notes" || f.Repos[0].Commit != sha {
+	if err != nil || f.Partial || len(f.Repos) != 1 || f.Repos[0].Repo != "notes" || f.Repos[0].Commit != sha || f.Repos[0].Branch != "main" {
 		t.Fatalf("Search: %+v %v", f, err)
 	}
 	got := map[string]Match{}
