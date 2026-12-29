@@ -49,6 +49,8 @@ type SSH struct {
 	// KeysFile is sshd's AuthorizedKeysFile; keys are only read from the
 	// usual place.
 	KeysFile string `json:"keysFile,omitempty"`
+	// HostKeys are the server's own keys (hostkeys.go).
+	HostKeys []Key `json:"hostKeys,omitempty"`
 }
 
 // Account is one login account: root and the people (UID 1000 and up).
