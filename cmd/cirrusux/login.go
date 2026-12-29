@@ -68,7 +68,7 @@ func login(t *tool, args []string) error {
 			old.Key = "" // it ends by itself once it isn't used
 		}
 	}
-	s.Git = old.Git
+	s.Git, s.Name = old.Git, me.Server
 	kept, err := t.keep(s)
 	if err != nil {
 		_ = newClient(s).call(context.Background(), "DELETE", "/key", nil, nil) // it has nowhere to go
@@ -84,13 +84,24 @@ func login(t *tool, args []string) error {
 			return err
 		}
 	}
-	if had && old.Key != "" && old.Key != s.Key {
-		// The key before has no more use. If it is gone already, good.
-		old.Fingerprint = s.Fingerprint
-		_ = newClient(old).call(context.Background(), "DELETE", "/key", nil, nil)
+	if had && old.Key != s.Key && !t.leave(old, s.Fingerprint) {
+		fmt.Fprintln(t.err, "The key this computer had before couldn't be removed. It works until it ends, or until you remove it in the panel (Settings, Command line).")
 	}
 	fmt.Fprintf(t.err, "Signed in to %s. Try: cirrusux status\n", clean(me.Server))
 	return nil
+}
+
+// leave removes the key this computer had for a server before it signed in
+// again, which has no more use. A key that is gone already is as good; one
+// that can't be read here, or that the panel still has, is not.
+func (t *tool) leave(old server, fingerprint string) bool {
+	if old.Key == "" {
+		return false
+	}
+	old.Fingerprint = fingerprint
+	err := newClient(old).call(context.Background(), "DELETE", "/key", nil, nil)
+	var e exitError
+	return err == nil || errors.As(err, &e) && e.code == exitSignin
 }
 
 // probe sees that a CirrusUX that knows this tool answers at the address.

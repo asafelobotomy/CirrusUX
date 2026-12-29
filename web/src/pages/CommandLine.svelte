@@ -57,6 +57,7 @@
     <Card title="Sign in" subtitle="Run this on your computer, then approve it in the browser."
       info="The tool is a single file, already on the machine that runs this panel: /usr/local/bin/cirrusux. Copy it to another Linux computer with the same kind of processor to use it there.">
       <CodeLine text="cirrusux login {cli.url}" label="Copy command" wrap />
+      <p class="muted">No cirrusux on that computer yet? <a href="https://github.com/asafelobotomy/CirrusUX/releases/latest" target="_blank" rel="noopener noreferrer">Download it</a> for Linux, macOS or Windows.</p>
       {#if cli.fingerprint}
         <p class="muted">The tool shows this address's certificate fingerprint. Continue only if it's the same:</p>
         <CodeLine text={cli.fingerprint} label="Copy fingerprint" wrap />

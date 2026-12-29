@@ -226,6 +226,7 @@ func TestLogin(t *testing.T) {
 		t.Errorf("keys: %s", body)
 	}
 	r.want(r.run("", "servers"), 0, "usual", "")
+	r.want(r.run("", "servers"), 0, "atlas", "") // by the name it gave itself
 	// Another certificate at the same address isn't accepted.
 	b, _ = os.ReadFile(filepath.Join(r.dir, "cirrusux", "config.json"))
 	s := string(b)
@@ -240,6 +241,15 @@ func TestLogin(t *testing.T) {
 		t.Errorf("the key outlived logout: %s", body)
 	}
 	r.want(r.run("", "status"), exitSignin, "", "")
+	r.login()
+	// A key that can't be read here any more is left, and the tool says so.
+	if err := r.keys.remove(r.URL); err != nil {
+		t.Fatal(err)
+	}
+	r.want(r.run("y\n", "login", r.URL, "--name", "laptop"), 0, "", "couldn't be removed")
+	if _, body := r.owner("GET", r.URL+"/api/cli", nil); strings.Count(body, `"laptop"`) != 2 {
+		t.Errorf("keys: %s", body)
+	}
 }
 
 func TestNeedsHTTPS(t *testing.T) {

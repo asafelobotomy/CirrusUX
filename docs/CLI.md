@@ -23,7 +23,7 @@ processors, `amd64` for the rest.
 On macOS and Linux, with the version and file you need:
 
 ```sh
-v=v0.16.0 f=cirrusux-cli-$v-macos-arm64.tar.gz
+v=v0.17.0 f=cirrusux-cli-$v-macos-arm64.tar.gz
 at=https://github.com/asafelobotomy/CirrusUX/releases/download/$v
 curl -fLO $at/$f -fLO $at/SHA256SUMS
 grep $f SHA256SUMS | shasum -a 256 -c      # Linux: sha256sum -c
@@ -34,8 +34,8 @@ sudo tar -xzf $f -C /usr/local/bin cirrusux
 In PowerShell, in the folder you downloaded it to:
 
 ```powershell
-Get-FileHash cirrusux-cli-v0.16.0-windows-amd64.tar.gz   # compare with SHA256SUMS
-tar -xzf cirrusux-cli-v0.16.0-windows-amd64.tar.gz cirrusux.exe
+Get-FileHash cirrusux-cli-v0.17.0-windows-amd64.tar.gz   # compare with SHA256SUMS
+tar -xzf cirrusux-cli-v0.17.0-windows-amd64.tar.gz cirrusux.exe
 .\cirrusux.exe login https://homeserver.example.ts.net
 ```
 
@@ -73,11 +73,14 @@ the right one. Compare it with **Settings → Command line**, opened at that
 address. It accepts only that certificate from then on. In a script, give
 it with `--fingerprint`, or as `CIRRUSUX_FINGERPRINT`.
 
-**Several servers:** sign in to each, then `cirrusux servers` lists them,
-`cirrusux servers use NAME` picks the usual one, and `--server NAME` picks
-one for a single command.
+**Several servers:** sign in to each, then `cirrusux servers` lists them
+by address, with the name each gave itself. `cirrusux servers use ADDRESS`
+picks the usual one, and `--server ADDRESS` picks one for a single command.
 
 A computer that signed in stays so until it hasn't been used for 30 days.
+Signing in again at the same address replaces its key. A key made under
+another address, or from another account on that computer, stays until you
+remove it.
 `cirrusux logout` removes its key. You can also remove it, or change what
 it may do, in **Settings → Command line**; both take hold at once.
 
@@ -87,7 +90,7 @@ it may do, in **Settings → Command line**; both take hold at once.
 |---|---|
 | `status` | How the server is doing |
 | `apps`, `apps start\|stop\|restart NAME` | The apps' containers |
-| `backup`, `backup run [--wait]` | The backups, or start one |
+| `backup`, `backup run [--wait]` | The backups, or start one. `--wait` waits until it has finished |
 | `wake [--wait]`, `sleep`, `awake 30\|120\|forever\|off` | Power |
 | `logs NAME [--lines N]` | An app's recent log |
 | `activity [--limit N]` | What was changed lately |
