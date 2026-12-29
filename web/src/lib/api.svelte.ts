@@ -12,6 +12,7 @@ export const mode = $state({
   /** The managed server's name, and the host its apps open on. */
   server: 'homeserver',
   serverHost: 'homeserver',
+  hostSet: false,
   /** The machine the gateway runs on (split setup). */
   gateway: 'gateway',
   /** single: one machine that doesn't sleep; split: a sleeping server and an always-on gateway. */
@@ -85,7 +86,7 @@ export const has = (mod: string): boolean => mode.features.includes(mod);
 export const sleeps = (): boolean => mode.setup === 'split' && has('sleep');
 
 interface Me {
-  user: string; dev: boolean; version: string; server: string; serverHost: string; gateway: string;
+  user: string; dev: boolean; version: string; server: string; serverHost: string; hostSet?: boolean; gateway: string;
   setup: 'single' | 'split'; tz: string; wake: boolean; wakeVia?: string; assistant: { enabled: boolean; name: string; logs?: boolean };
   git?: boolean;
   gitNoSandbox?: string;
@@ -110,7 +111,7 @@ export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: 
   try {
     const me = await api<Me>('/api/me');
     Object.assign(mode, {
-      live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost,
+      live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost, hostSet: me.hostSet ?? false,
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
       features: [], git: me.git ?? false, gitToken: me.gitToken ?? false, gitNoSandbox: me.gitNoSandbox ?? '', terminal: me.terminal ?? false, local: me.local ?? false, ownCert: me.ownCert ?? false, onePerson: me.onePerson ?? true,
       name: me.name ?? '', role: me.role ?? 'owner', may: me.may ?? { ...FULL }, folders: me.folders ?? [], cannot: me.cannot ?? [],

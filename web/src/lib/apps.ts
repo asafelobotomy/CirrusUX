@@ -29,9 +29,9 @@ export function addressOf(a: Pick<AppTile, 'https' | 'port' | 'url' | 'local'>, 
  *  the one the panel itself was opened on: a server's name often doesn't
  *  resolve on a home network, and the address someone typed does. A host
  *  that was set (CIRRUS_SERVER_HOST), a split setup and a tunnel keep theirs. */
-export function appHost(m: { live: boolean; local: boolean; setup: string; server: string; serverHost: string }, here: string): string {
+export function appHost(m: { live: boolean; local: boolean; setup: string; hostSet: boolean; serverHost: string }, here: string): string {
   const loopback = !here || here === 'localhost' || here.endsWith('.localhost') || here.startsWith('127.') || here === '[::1]';
-  return m.live && m.local && m.setup === 'single' && m.serverHost === m.server && !loopback ? here : m.serverHost;
+  return m.live && m.local && m.setup === 'single' && !m.hostSet && !loopback ? here : m.serverHost;
 }
 
 interface Known { name: string; icon: string; color: string; group: string; https?: boolean }

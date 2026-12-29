@@ -275,7 +275,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	a := accessOf(r)
 	writeJSON(w, map[string]any{
 		"user": a.ID, "name": a.Name, "role": a.Role, "may": levelsOf(a), "folders": a.Folders, "cannot": s.refusedTo(a), "dev": c.Dev, "version": version.String(),
-		"server": s.serverName(), "serverHost": c.ServerHost, "gateway": c.GatewayName,
+		"server": s.serverName(), "serverHost": c.ServerHost, "hostSet": c.ServerHost != c.ServerName, "gateway": c.GatewayName,
 		"setup": c.Setup, "tz": c.TZName, "wake": s.power.CanWake(), "wakeVia": c.Wake,
 		"assistant": map[string]any{"enabled": s.assistantLevel() != "off", "name": s.assistantName(), "logs": s.assistantLevel() == "logs"},
 		"git":       s.git != nil,

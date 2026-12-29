@@ -51,13 +51,13 @@ test('an app opens at its HTTPS address, and one closed to the network without i
 });
 
 test('on the local address apps open on the host the panel was opened on', () => {
-  const m = { live: true, local: true, setup: 'single', server: 'homeserver', serverHost: 'homeserver' };
+  const m = { live: true, local: true, setup: 'single', hostSet: false, server: 'Home Server', serverHost: 'homeserver' };
   assert.equal(appHost(m, '192.0.2.10'), '192.0.2.10');
   assert.equal(appHost(m, '[2001:db8::1]'), '[2001:db8::1]');
   // A tunnel to the panel alone, a tailnet sign-in, a set host and a split setup keep the server's.
   for (const here of ['localhost', '127.0.0.1', '[::1]', '']) assert.equal(appHost(m, here), 'homeserver', here);
   assert.equal(appHost({ ...m, local: false }, 'homeserver.example.ts.net'), 'homeserver');
-  assert.equal(appHost({ ...m, serverHost: 'media.example.net' }, '192.0.2.10'), 'media.example.net');
+  assert.equal(appHost({ ...m, hostSet: true, serverHost: 'media.example.net' }, '192.0.2.10'), 'media.example.net');
   assert.equal(appHost({ ...m, setup: 'split' }, '192.0.2.20'), 'homeserver');
   assert.equal(appHost({ ...m, live: false }, '192.0.2.10'), 'homeserver');
 });

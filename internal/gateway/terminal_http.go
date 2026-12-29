@@ -52,7 +52,8 @@ func (s *Server) terminalInfo(w http.ResponseWriter, r *http.Request) {
 	info["sftpOff"] = s.sftpRefused()
 	// Whether ssh connects to the server itself, whose host keys the
 	// Accounts data lists, and not to some other address.
-	info["sameHost"] = s.cfg.Terminal.Host == s.cfg.ServerHost
+	// In a single setup the gateway is the server, also under its loopback name.
+	info["sameHost"] = s.cfg.Terminal.Host == s.cfg.ServerHost || (s.cfg.Setup == "single" && ownName(s.cfg.Terminal.Host))
 	info["max"] = terminalSessions
 	info["sessions"] = s.ownTerminals(userOf(r))
 	writeJSON(w, info)
@@ -220,4 +221,9 @@ func (s *Server) terminalClose(w http.ResponseWriter, r *http.Request) {
 	}
 	s.stopTerminal(sess, "")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ownName: whether a host is this machine's loopback name or address.
+func ownName(host string) bool {
+	return host == "localhost" || host == "::1" || (len(host) > 4 && host[:4] == "127.")
 }
