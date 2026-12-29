@@ -75,7 +75,12 @@ turn it on, and each can be left out for good:
   keep the Network page read-only.
 - **Terminal** (`CIRRUS_TERMINAL=on` on the gateway). The gateway runs
   OpenSSH's own `ssh` and `sftp`, and sshd does the signing in, as for
-  any other client. The gateway has a key of its own; an account that
+  any other client. Both run in a sandbox on the gateway (Landlock and
+  seccomp), so a session is a shell on the server and nothing on the
+  gateway: `sftp`'s commands for "this machine" (`!command`, `lls`, `get`,
+  `put`) can't run a program there or read or write its files, the
+  panel's keys among them. Without Landlock (before Linux 5.19) `sftp`
+  isn't offered. The gateway has a key of its own; an account that
   accepts it (on the Accounts page) can be logged in to by anyone who can
   use the panel, without a password, so accept it only for accounts you'd
   give those people anyway. Everything typed passes through the gateway,

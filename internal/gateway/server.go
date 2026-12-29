@@ -124,7 +124,7 @@ type Server struct {
 	// reach the "agent too old" branch.
 	protocol int
 	// terms are the open terminal sessions (terminal.go); termCmd replaces
-	// ssh in tests.
+	// ssh in tests, and runs without the sandbox.
 	terms   terminals
 	termCmd func(kind, user string) []string
 	// local signs people in on the local address (local.go); nil when off.

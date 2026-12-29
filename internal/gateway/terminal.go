@@ -1,9 +1,11 @@
 package gateway
 
 import (
+	"cmp"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,6 +22,8 @@ import (
 // signing in (key, password, one-time code) exactly as for any other
 // client, and nothing on the server changes to allow it. The gateway
 // offers its own key, which an account can accept from the Accounts page.
+// The program runs in a sandbox (terminal_sandbox.go), so it is no way into
+// the gateway's own files.
 //
 // Every call needs the panel's sign-in and the X-Cirrus-Request header,
 // reads included, so a page on another site can't open or read a session
@@ -77,6 +81,9 @@ type termSession struct {
 	why                   string
 	done                  chan struct{}
 	closeOnce             sync.Once
+	// scratch is the session's empty working folder inside its sandbox
+	// (terminal_sandbox.go), removed when it ends.
+	scratch string
 }
 
 type terminals struct {
@@ -88,6 +95,9 @@ type terminals struct {
 	key      ed25519.PrivateKey
 	agent    string
 	agentEnd func()
+	// box is the sandbox ssh and sftp run in (terminal_sandbox.go).
+	boxOnce sync.Once
+	box     termBox
 }
 
 // termDir holds the gateway's terminal key and the server's host key.
@@ -102,8 +112,10 @@ func (s *Server) termDir() string {
 
 // terminalArgv is the command a session runs: OpenSSH with no config but
 // ours, the gateway's key, and the server's host key kept in our folder.
-// A first connection asks about the host key in the terminal itself.
-func (s *Server) terminalArgv(kind, user string) []string {
+// A first connection asks about the host key in the terminal itself. With
+// a sandbox (b) the programs go by their full paths, and sftp is told which
+// ssh to start: the one its walls let it run.
+func (s *Server) terminalArgv(kind, user string, b termBox) []string {
 	if s.termCmd != nil {
 		return s.termCmd(kind, user)
 	}
@@ -113,34 +125,60 @@ func (s *Server) terminalArgv(kind, user string) []string {
 		"-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4",
 		// Says the page shows every color; sshd passes it on if AcceptEnv lists it.
 		"-o", "SendEnv=COLORTERM")
+	opts = append(opts, noLocalSide...)
 	port := strconv.Itoa(s.cfg.Terminal.Port)
 	if kind == "sftp" {
-		return append(append([]string{"sftp"}, opts...), "-P", port, "--", user+"@"+s.cfg.Terminal.Host)
+		argv := []string{cmp.Or(b.sftp, "sftp")}
+		if b.ssh != "" {
+			argv = append(argv, "-S", b.ssh)
+		}
+		return append(append(argv, opts...), "-P", port, "--", user+"@"+s.cfg.Terminal.Host)
 	}
-	return append(append([]string{"ssh"}, opts...), "-p", port, "-l", user, "--", s.cfg.Terminal.Host)
+	return append(append([]string{cmp.Or(b.ssh, "ssh")}, opts...), "-p", port, "-l", user, "--", s.cfg.Terminal.Host)
 }
 
 func (s *Server) startTerminal(owner, user, kind string, cols, rows int) (*termSession, error) {
 	t := &s.terms
+	if kind == "sftp" {
+		if why := s.sftpRefused(); why != "" {
+			return nil, errors.New(why)
+		}
+	}
+	var b termBox
+	if s.termCmd == nil {
+		b = s.termBox()
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if len(t.sessions) >= terminalSessions {
 		return nil, fmt.Errorf("%d terminals are open already; close one first", terminalSessions)
 	}
-	argv := s.terminalArgv(kind, user)
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = []string{"TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + s.termDir()}
 	if err := os.MkdirAll(s.termDir(), 0o700); err != nil {
 		return nil, err
 	}
-	cmd.Dir = s.termDir()
-	pty, err := startPTY(cmd, clamp(cols, 20, 500, 80), clamp(rows, 5, 200, 24))
-	if err != nil {
-		return nil, fmt.Errorf("starting %s: %v", argv[0], err)
+	argv := s.terminalArgv(kind, user, b)
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Env = []string{"TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin"}
+	// Without a sandbox: ssh only (or a test's program), from our folder.
+	start, scratch := (*exec.Cmd).Start, ""
+	if s.termCmd == nil && b.why == "" {
+		var err error
+		if start, scratch, err = s.startBoxed(b); err != nil {
+			return nil, err
+		}
+	} else {
+		cmd.Dir, cmd.Env = s.termDir(), append(cmd.Env, "HOME="+s.termDir())
 	}
-	b := make([]byte, 16)
-	rand.Read(b)
-	sess := &termSession{id: hex.EncodeToString(b), owner: owner, user: user, kind: kind, started: time.Now(),
+	pty, err := startPTY(cmd, clamp(cols, 20, 500, 80), clamp(rows, 5, 200, 24), start)
+	if err != nil {
+		if scratch != "" {
+			os.RemoveAll(scratch)
+		}
+		return nil, fmt.Errorf("starting %s: %v", filepath.Base(argv[0]), err)
+	}
+	id := make([]byte, 16)
+	rand.Read(id)
+	sess := &termSession{id: hex.EncodeToString(id), owner: owner, user: user, kind: kind, started: time.Now(), scratch: scratch,
 		cmd: cmd, pty: pty, out: newTermBuffer(), done: make(chan struct{}), lastActive: time.Now()}
 	if t.sessions == nil {
 		t.sessions = map[string]*termSession{}
@@ -174,6 +212,9 @@ func (s *Server) pumpTerminal(sess *termSession) {
 	}
 	s.stopTerminal(sess, "")
 	sess.cmd.Wait()
+	if sess.scratch != "" {
+		os.RemoveAll(sess.scratch)
+	}
 	// Gone from the list first: a page that asks again then hears it ended.
 	s.terms.mu.Lock()
 	delete(s.terms.sessions, sess.id)
