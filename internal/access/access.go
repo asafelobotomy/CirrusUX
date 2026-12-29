@@ -92,6 +92,9 @@ type Key struct {
 	SecurityKey bool `json:"securityKey,omitempty"`
 	// Options are present (from=, command=, …); the panel shows them as such.
 	Options bool `json:"options,omitempty"`
+	// Forced: its options hold command=, so it runs that command and never
+	// gives a shell. Cloud images put such a key on root.
+	Forced bool `json:"forced,omitempty"`
 	// Public is "type base64", so a removed key can be put back.
 	Public string `json:"public"`
 }
@@ -126,6 +129,9 @@ var FingerprintRe = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
 
 var commentRe = regexp.MustCompile(`^[A-Za-z0-9@._+:-][A-Za-z0-9@._+: -]{0,99}$`)
 
+// forcedRe finds a command= option at the start or after a comma.
+var forcedRe = regexp.MustCompile(`(?i)(^|,)command="`)
+
 // ParseKey reads one authorized_keys line. Lines with options are read
 // too, but the panel never writes options.
 func ParseKey(line string) (Key, error) {
@@ -133,13 +139,14 @@ func ParseKey(line string) (Key, error) {
 	if len(f) == 0 || strings.HasPrefix(f[0], "#") {
 		return Key{}, fmt.Errorf("empty line")
 	}
-	opts := false
+	opts, forced := false, false
 	if !slices.Contains(KeyTypes, f[0]) && !isKnownType(f[0]) {
 		// Options come first; they may hold quoted spaces, so find the type.
 		i := slices.IndexFunc(f, func(s string) bool { return slices.Contains(KeyTypes, s) || isKnownType(s) })
 		if i < 1 {
 			return Key{}, fmt.Errorf("no key type")
 		}
+		forced = forcedRe.MatchString(strings.Join(f[:i], " "))
 		f, opts = f[i:], true
 	}
 	if len(f) < 2 {
@@ -156,7 +163,7 @@ func ParseKey(line string) (Key, error) {
 	k := Key{
 		Type: f[0], Fingerprint: "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:]),
 		Comment: strings.Join(f[2:], " "), SecurityKey: strings.HasPrefix(f[0], "sk-"), Options: opts,
-		Public: f[0] + " " + f[1],
+		Public: f[0] + " " + f[1], Forced: forced,
 	}
 	if len(k.Comment) > 100 {
 		k.Comment = k.Comment[:100]

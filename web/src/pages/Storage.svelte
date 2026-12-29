@@ -10,6 +10,7 @@
   import PageHead from '../lib/components/PageHead.svelte';
   import Dialog from '../lib/components/Dialog.svelte';
   import DiskHealth from '../lib/storage/DiskHealth.svelte';
+  import { childName, isDeleted, sameDiskAs } from '../lib/storage/roots';
   import Meter from '../lib/components/Meter.svelte';
   import JobList from '../lib/store/JobList.svelte';
   import { has, mode } from '../lib/api.svelte';
@@ -42,6 +43,8 @@
   const disks = $derived([...new Map((s?.roots ?? []).filter((r) => r.diskSize).map((r) => [`${r.diskSize}/${r.diskFree}`, r])).values()]);
   const title = $derived(!s ? 'Storage' : disks.length ? `${fmtBytes(disks.reduce((n, d) => n + d.diskFree, 0))} free ${disks.length === 1 ? 'on its disk' : `across ${countWords(disks.length, 'disk').toLowerCase()}`}` : 'Storage');
 
+  const shared = $derived(sameDiskAs(s?.roots ?? []));
+
   let reviewing = $state<ArchiveEntry | null>(null);
   let reviewOpen = $state(false);
   $effect(() => {
@@ -65,16 +68,16 @@
   {#if jobs.length}<Card title={busy ? 'Working' : 'Recent'}><JobList app="storage" /></Card>{/if}
   {#if !s && !canAct}<NeedsServer what="Sizes are" />{/if}
 
-  {#each s?.roots ?? [] as r (r.path)}
+  {#each s?.roots ?? [] as r, i (r.path)}
     {@const max = Math.max(1, ...r.children.map((c) => c.bytes))}
     <Card>
       <div class="c-between top">
         <div class="c-item"><h2>{r.label}</h2><span><code>{r.path}</code>{#if has('files')}{' · '}<a href="#/file-manager/{toSub(r.path)}">Browse</a>{/if}</span></div>
-        <div class="free">{#if r.diskSize}<strong>{size(r.diskFree)} free</strong><span>{size(r.diskSize - r.diskFree)} of {size(r.diskSize)} used</span>{:else}<strong>{size(r.bytes)}</strong>{/if}</div>
+        <div class="free">{#if shared[i]}<strong>{size(r.bytes)}</strong><span>On the same disk as {shared[i]}</span>{:else if r.diskSize}<strong>{size(r.diskFree)} free</strong><span>{size(r.diskSize - r.diskFree)} of {size(r.diskSize)} used</span>{:else}<strong>{size(r.bytes)}</strong>{/if}</div>
       </div>
-      {#if r.diskSize}<Meter value={r.diskSize - r.diskFree} max={r.diskSize} label="{r.label}: disk used" tone={r.diskFree / r.diskSize < 0.1 ? 'warn' : 'accent'} />{/if}
+      {#if r.diskSize && !shared[i]}<Meter value={r.diskSize - r.diskFree} max={r.diskSize} label="{r.label}: disk used" tone={r.diskFree / r.diskSize < 0.1 ? 'warn' : 'accent'} />{/if}
       <ul class="kids">
-        {#each r.children as c}<li><span class="c-trim" title={c.name}>{c.name}</span><Meter value={c.bytes} {max} label={c.name} /><span class="mono v">{size(c.bytes)}</span></li>{/each}
+        {#each r.children as c}{@const name = childName(c.name)}<li><span class="c-trim" title={name}>{#if isDeleted(c.name) && has('files')}<a href="#/file-manager/~deleted">{name}</a>{:else}{name}{/if}</span><Meter value={c.bytes} {max} label={name} /><span class="mono v">{size(c.bytes)}</span></li>{/each}
       </ul>
     </Card>
   {/each}

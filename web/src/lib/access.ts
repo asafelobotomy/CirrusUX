@@ -8,6 +8,8 @@ export interface SSHKey {
   /** A FIDO2 security key (sk-…): the SSH form of a passkey. */
   securityKey?: boolean;
   options?: boolean;
+  /** Its options hold command=: it runs that command and never gives a shell. */
+  forced?: boolean;
   public: string;
 }
 
@@ -78,23 +80,62 @@ export function sshAllowed(ssh: SSHInfo, u: Account): boolean {
 /** The way into each account, in words. */
 export function loginMethods(ssh: SSHInfo, u: Account): string[] {
   const out: string[] = [];
-  const sk = u.keys.filter((k) => k.securityKey).length;
-  if (ssh.pubkeyAuth && u.keys.length) out.push(sk ? `${u.keys.length} key${u.keys.length > 1 ? 's' : ''} (${sk} security key${sk > 1 ? 's' : ''})` : `${u.keys.length} key${u.keys.length > 1 ? 's' : ''}`);
+  // A key that only runs a set command is no way in.
+  const keys = u.keys.filter((k) => !k.forced);
+  const sk = keys.filter((k) => k.securityKey).length;
+  if (ssh.pubkeyAuth && keys.length) out.push(sk ? `${keys.length} key${keys.length > 1 ? 's' : ''} (${sk} security key${sk > 1 ? 's' : ''})` : `${keys.length} key${keys.length > 1 ? 's' : ''}`);
   if (ssh.passwordAuth && u.password) out.push('password');
   if (ssh.totp && u.totp) out.push('one-time code');
   return out;
 }
 
-/** Reads a pasted public key just enough to warn early; the server checks it properly. */
+const KEY_TYPES = ['ssh-ed25519', 'sk-ssh-ed25519@openssh.com', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384', 'ecdsa-sha2-nistp521', 'sk-ecdsa-sha2-nistp256@openssh.com', 'ssh-rsa'];
+const INCOMPLETE = 'This key looks incomplete. Copy the whole line from the .pub file.';
+
+/** The bytes of a key as the server reads them (padded base64), or null. */
+function keyBytes(b64: string): Uint8Array | null {
+  if (b64.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+  try {
+    return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/** Says what is wrong with a pasted public key before it is sent; the server checks it again. */
 export function keyProblem(text: string): string | null {
   const f = text.trim().split(/\s+/);
-  const types = ['ssh-ed25519', 'sk-ssh-ed25519@openssh.com', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384', 'ecdsa-sha2-nistp521', 'sk-ecdsa-sha2-nistp256@openssh.com', 'ssh-rsa'];
   if (!text.trim()) return 'Paste a public key.';
   if (/PRIVATE KEY/.test(text)) return "That's a private key. Never share it. Paste the .pub file instead.";
-  if (!types.includes(f[0])) return 'A public key starts with ssh-ed25519, sk-ssh-ed25519@openssh.com, ecdsa-sha2-… or ssh-rsa.';
-  if (f.length < 2 || !/^[A-Za-z0-9+/]+=*$/.test(f[1])) return "This key looks incomplete.";
+  if (!KEY_TYPES.includes(f[0])) return 'A public key starts with ssh-ed25519, sk-ssh-ed25519@openssh.com, ecdsa-sha2-… or ssh-rsa.';
+  if (f.slice(1).some((w) => KEY_TYPES.includes(w))) return 'Paste one key at a time.';
+  const blob = f.length < 2 ? null : keyBytes(f[1]);
+  if (!blob || blob.length < 4) return INCOMPLETE;
+  // A key starts with its own type's name, after that name's length.
+  const n = new DataView(blob.buffer).getUint32(0);
+  if (n > 64 || n + 4 > blob.length || String.fromCharCode(...blob.subarray(4, 4 + n)) !== f[0]) return INCOMPLETE;
+  if (f[0] === 'ssh-rsa' && blob.length < 270) return 'This RSA key is under 2048 bits, which is too weak. Make a new one with ssh-keygen -t ed25519.';
   if (f.length > 2 && !/^[A-Za-z0-9@._+:-][A-Za-z0-9@._+: -]{0,99}$/.test(f.slice(2).join(' '))) return 'Comment: letters, digits, spaces and @._+:- only, up to 100.';
   return null;
+}
+
+/** Whether an account has a way in, as the server counts it before it locks an admin. */
+function hasWayIn(ssh: SSHInfo, u: Account): boolean {
+  const known = ssh.installed || ssh.pubkeyAuth || ssh.passwordAuth;
+  if (u.password && (!known || ssh.passwordAuth)) return true;
+  return (!known || ssh.pubkeyAuth) && u.keys.length > 0;
+}
+
+/** Why an account can't be locked: it is the only administrator who can log in. */
+export function lockRefusal(a: AccessInfo, u: Account): string | undefined {
+  if (!u.admin) return undefined;
+  const other = a.users.some((o) => o.name !== u.name && o.uid >= 1000 && o.admin && o.canLogin && !o.locked && hasWayIn(a.ssh, o));
+  return other ? undefined : `${u.name} is the only administrator who can log in. Locking it would shut everyone out.`;
+}
+
+/** Why a key can't be removed: it is the account's last, and passwords are off. */
+export function lastKeyRefusal(ssh: SSHInfo, u: Account): string | undefined {
+  return !ssh.passwordAuth && u.keys.length === 1 ? `${u.name}'s last key, and password logins are off. Lock the account instead.` : undefined;
 }
 
 /**
