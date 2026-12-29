@@ -59,6 +59,7 @@ func (s *Server) openGit() {
 	s.git, s.gitTokens = h, openGitTokens(filepath.Join(cfg.DataDir, "git-tokens.json"))
 	s.gitPeople = openGitPeople(filepath.Join(cfg.DataDir, "git-people.json"))
 	s.builds = openBuilds(filepath.Join(cfg.DataDir, "builds"))
+	s.builds.exists = h.Exists
 	s.buildSettings = openBuildSettings(filepath.Join(cfg.DataDir, "build-settings.json"))
 	s.tagWaits = openTagWaits(filepath.Join(cfg.DataDir, "git-tag-waits.json"))
 	s.secrets, s.mirror = openSecrets(filepath.Join(cfg.DataDir, "build-secrets.json"), s.box), openMirror(filepath.Join(cfg.DataDir, "git-mirror.json"), s.box)

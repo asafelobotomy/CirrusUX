@@ -566,6 +566,14 @@ The AUR checks each commit it is sent and turned this one down, or git failed on
 
 **What to do:** Do what the AUR's message says, and release again if files have to change. Without one, look in the gateway's log at that time.
 
+## Builds
+
+### CG-601: There's no such build
+
+A repository keeps its 30 newest builds, so an older one was cleared away. Or the build's repository was deleted.
+
+**What to do:** Open the repository's Builds tab for the builds it has. A deleted repository's builds come back when it is restored.
+
 ## Pull requests
 
 ### CG-701: There's no pull request with that number

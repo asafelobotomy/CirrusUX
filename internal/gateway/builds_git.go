@@ -42,7 +42,7 @@ func (s *Server) gitBuilds(w http.ResponseWriter, r *http.Request, caller gitCal
 			writeJSON(w, b.view())
 			return
 		}
-		http.Error(w, "no such build", http.StatusNotFound)
+		gitError(w, noBuild())
 	case id == "" && r.Method == http.MethodPost:
 		if !s.gitMayWrite(w, r, caller, caller.CanPush && s.mayWrite(caller.Access, repo), "build") {
 			return

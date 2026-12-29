@@ -15,7 +15,7 @@ func (s *Server) buildAgain(w http.ResponseWriter, r *http.Request) {
 	old, ok := s.builds.get(r.PathValue("id"))
 	switch {
 	case !ok:
-		http.Error(w, "no such build", http.StatusNotFound)
+		gitError(w, noBuild())
 		return
 	case !build.Finished(old.State):
 		http.Error(w, "that build hasn't ended yet", http.StatusConflict)

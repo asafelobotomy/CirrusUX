@@ -194,7 +194,7 @@ func (b *buildStore) waiting() []string {
 	defer b.mu.Unlock()
 	var ids []*BuildRun
 	for _, r := range b.runs {
-		if r.State == build.Queued && r.Auto && r.DispatchedAt == nil {
+		if r.State == build.Queued && r.Auto && r.DispatchedAt == nil && !b.hidden(r) {
 			ids = append(ids, r)
 		}
 	}
