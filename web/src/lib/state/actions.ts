@@ -6,6 +6,7 @@ import { live } from './live.svelte';
 import { allowSleep, power, sleep, stayAwake, wake } from './power.svelte';
 import { ask, suggestedQuery, toast, type Confirm } from './ui.svelte';
 import { now } from '../time.svelte';
+import { containerCommand } from '../apps';
 import { api, mode } from '../api.svelte';
 import { loadChangelog, refreshSoon } from '../sync.svelte';
 import { confirmGit } from '../git/actions';
@@ -104,7 +105,8 @@ export function confirmContainer(id: string, verb: 'restart' | 'stop' | 'start',
   if (!c) return;
   const Verb = verb[0].toUpperCase() + verb.slice(1);
   const done = { start: 'Started', stop: 'Stopped', restart: 'Restarted' }[verb];
-  const undo: Record<string, string | undefined> = { stop: `docker start ${c.name}`, start: `docker stop ${c.name}`, restart: undefined };
+  const cmd = (v: string) => containerCommand(v, c.name, store.host?.runtime, store.installed);
+  const undo: Record<string, string | undefined> = { stop: cmd('start'), start: cmd('stop'), restart: undefined };
   const confirm: Confirm = {
     ...o,
     title: `${Verb} ${c.app}?`,
@@ -114,7 +116,7 @@ export function confirmContainer(id: string, verb: 'restart' | 'stop' | 'start',
         : verb === 'restart'
           ? `${c.app} stops working for a few seconds.`
           : `Uses ${c.image}:${c.tag}.`) + d3(),
-    command: `docker ${verb} ${c.name}`,
+    command: cmd(verb),
     undo: undo[verb],
     danger: verb === 'stop',
     confirmLabel: Verb,
