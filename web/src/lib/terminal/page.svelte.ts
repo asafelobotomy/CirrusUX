@@ -5,12 +5,13 @@ import { combo, shortcutFor, type Shortcut } from './keys';
 import { runsAtOnce } from './paste';
 import { clampSize, TERM_DEFAULTS } from './prefs';
 import { pasteInto } from './screen';
-import { closeTab, current, openTab, screenOf, select, step, terms, type PageEvents } from './sessions.svelte';
+import { mode } from '../api.svelte';
+import { closeTab, current, openTab, screenOf, select, step, terms, type PageEvents, type Tab } from './sessions.svelte';
 
 export const view = $state({
   find: false, look: false, saved: false, full: false,
   /** Something to decide first: a paste that would run, a link to open. */
-  asking: null as { title: string; text: string; yes: string; run: () => void } | null,
+  asking: null as { title: string; text: string; yes: string; run: () => void; /** A sentence, not something to read letter by letter. */ plain?: boolean } | null,
 });
 
 const screen = () => screenOf(terms.at);
@@ -45,6 +46,19 @@ async function pasteClipboard(): Promise<void> {
   } catch {
     toast('The browser kept the clipboard to itself. Press Ctrl+V instead.', 'warn');
   }
+}
+
+/** Ends a tab's session and closes it, asking first while the session runs. */
+export function askClose(tab: Tab): void {
+  if (tab.state === 'ended' || !tab.id) return closeTab(tab);
+  const what = tab.kind === 'sftp' ? 'file session' : 'shell';
+  view.asking = {
+    title: 'End this session?',
+    text: `${tab.user}'s ${what} on ${mode.server} is still open. Ending it stops whatever is running in it.`,
+    yes: 'End session',
+    plain: true,
+    run: () => closeTab(tab),
+  };
 }
 
 export function newTab(): void {
@@ -88,7 +102,7 @@ export const DO: Record<Shortcut, () => void> = {
   paste: () => void pasteClipboard(),
   find: () => { if (current()) view.find = true; },
   new: newTab,
-  close: () => { const t = current(); if (t) closeTab(t); },
+  close: () => { const t = current(); if (t) askClose(t); },
   next: () => step(1),
   prev: () => step(-1),
   saved: () => (view.saved = true),

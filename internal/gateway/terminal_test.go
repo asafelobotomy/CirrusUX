@@ -181,12 +181,24 @@ func TestTerminalOff(t *testing.T) {
 
 func TestTerminalArgv(t *testing.T) {
 	s := &Server{cfg: Config{DataDir: "/var/lib/cirrusux-gateway", Terminal: TerminalConfig{Host: "homeserver", Port: 2222}}}
-	ssh := strings.Join(s.terminalArgv("ssh", "alice"), " ")
+	ssh := strings.Join(s.terminalArgv("ssh", "alice", termBox{}), " ")
 	if !strings.HasPrefix(ssh, "ssh -F /dev/null ") || !strings.HasSuffix(ssh, "-p 2222 -l alice -- homeserver") || !strings.Contains(ssh, "StrictHostKeyChecking=ask") {
 		t.Errorf("ssh: %s", ssh)
 	}
-	sftp := strings.Join(s.terminalArgv("sftp", "alice"), " ")
-	if !strings.HasPrefix(sftp, "sftp -F /dev/null ") || !strings.HasSuffix(sftp, "-P 2222 -- alice@homeserver") {
+	b := termBox{ssh: "/usr/bin/ssh", sftp: "/usr/bin/sftp"}
+	sftp := strings.Join(s.terminalArgv("sftp", "alice", b), " ")
+	if !strings.HasPrefix(sftp, "/usr/bin/sftp -S /usr/bin/ssh -F /dev/null ") || !strings.HasSuffix(sftp, "-P 2222 -- alice@homeserver") {
 		t.Errorf("sftp: %s", sftp)
+	}
+	// Nothing ssh could run or open on the gateway for the person typing,
+	// and the option older ssh doesn't know comes after the one that says
+	// to pass over it.
+	for _, argv := range []string{ssh, sftp} {
+		for _, want := range []string{"-o PermitLocalCommand=no", "-o IgnoreUnknown=EnableEscapeCommandline -o EnableEscapeCommandline=no",
+			"-o ProxyCommand=none", "-o ForwardAgent=no", "-o UpdateHostKeys=no"} {
+			if !strings.Contains(argv, want) {
+				t.Errorf("%s is missing from: %s", want, argv)
+			}
+		}
 	}
 }

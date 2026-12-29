@@ -27,6 +27,8 @@ export interface SSHInfo {
   totp: boolean; keysFile?: string;
   /** Whether sshd writes down what SFTP moves; without it the transfer history has no SFTP lines. */
   sftpLogs?: boolean;
+  /** The server's own keys, to compare with what a first connection shows. */
+  hostKeys?: SSHKey[];
 }
 
 export interface FTPSInfo {

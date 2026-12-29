@@ -113,7 +113,8 @@ func enter(r Rules) error {
 	for _, g := range []struct {
 		paths []string
 		may   uint64
-	}{{r.Run, canRun}, {r.Read, canRead}, {r.Write, canWrite}, {[]string{"/dev/null"}, fsRead | fsWrite}} {
+	}{{r.Run, canRun}, {r.Read, canRead}, {r.Write, canWrite},
+		{r.Devices, fsRead | fsWrite | fsIoctl}, {[]string{"/dev/null"}, fsRead | fsWrite}} {
 		for _, p := range g.paths {
 			if err := allowPath(fd, p, g.may&attr.fs); err != nil {
 				return fmt.Errorf("allowing %s: %w", p, err)
@@ -135,7 +136,7 @@ func enter(r Rules) error {
 	if _, _, errno := syscall.Syscall(sysRestrictSelf, fd, 0, 0); errno != 0 {
 		return fmt.Errorf("putting the rules in force: %w", errno)
 	}
-	return filterCalls(len(r.Ports) > 0)
+	return filterCalls(len(r.Ports) > 0, r.Unix)
 }
 
 // allowPath adds a rule for a file or a folder and all in it.

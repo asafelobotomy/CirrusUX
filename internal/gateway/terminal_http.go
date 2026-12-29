@@ -48,6 +48,11 @@ func (s *Server) terminalInfo(w http.ResponseWriter, r *http.Request) {
 	} else {
 		info["publicKey"] = k
 	}
+	// Why Files (sftp) can't be opened here, "" when it can.
+	info["sftpOff"] = s.sftpRefused()
+	// Whether ssh connects to the server itself, whose host keys the
+	// Accounts data lists, and not to some other address.
+	info["sameHost"] = s.cfg.Terminal.Host == s.cfg.ServerHost
 	info["max"] = terminalSessions
 	info["sessions"] = s.ownTerminals(userOf(r))
 	writeJSON(w, info)

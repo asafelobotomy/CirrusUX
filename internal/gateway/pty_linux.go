@@ -13,7 +13,8 @@ import (
 // startPTY starts cmd on a new pseudo-terminal of the given size and
 // returns its controlling side. Linux only, with the standard library:
 // /dev/ptmx, unlock, find the pts number, open it as the child's terminal.
-func startPTY(cmd *exec.Cmd, cols, rows int) (*os.File, error) {
+// start is cmd.Start, or what starts it in a sandbox.
+func startPTY(cmd *exec.Cmd, cols, rows int, start func(*exec.Cmd) error) (*os.File, error) {
 	m, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
@@ -40,7 +41,7 @@ func startPTY(cmd *exec.Cmd, cols, rows int) (*os.File, error) {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = sl, sl, sl
 	// A new session with the terminal as its controlling one (fd 0).
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
-	if err := cmd.Start(); err != nil {
+	if err := start(cmd); err != nil {
 		m.Close()
 		return nil, err
 	}
