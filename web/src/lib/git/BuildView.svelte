@@ -34,6 +34,8 @@
   async function load(want: string) {
     try {
       const got = await getBuild(want);
+      // A build is shown only under its own repository's address.
+      if (got.repo !== repo) throw new Error("There's no such build in " + repo);
       if (want !== id) return;
       b = got;
       if (got.logSize > next) {
