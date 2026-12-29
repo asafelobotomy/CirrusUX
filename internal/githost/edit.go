@@ -34,7 +34,7 @@ const (
 
 // CreateBranch makes a branch at a branch, tag or commit.
 func (h *Host) CreateBranch(ctx context.Context, name, branch, from string) (string, error) {
-	if err := validBranch(branch); err != nil {
+	if err := validNewRef(branch); err != nil {
 		return "", err
 	}
 	sha, err := h.Commit(ctx, name, from)

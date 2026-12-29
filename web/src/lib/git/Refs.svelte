@@ -12,13 +12,16 @@
   import { reload } from './state.svelte';
   import { fmtAgo } from '../time.svelte';
   import NewTagDialog from './NewTagDialog.svelte';
+  import { refNameProblem } from './tagName';
   import { GitBranch, Plus, Tag, Trash2 } from '../icons';
 
   let { repo, kind, mayChange, pulls = [] }: { repo: Repo; kind: 'branches' | 'tags'; mayChange: boolean; pulls?: Pull[] } = $props();
   let making = $state(false);
   let branch = $state('');
   let from = $state('');
-  const branchOK = $derived(/^[^\s~^:?*[\\-][^\s~^:?*[\\]{0,254}$/.test(branch) && !branch.includes('..') && !branch.endsWith('/') && !branch.endsWith('.') && !repo.branches.some((b) => b.name === branch));
+  // What the gateway would refuse (CG-307, CG-308), said before the confirmation.
+  const branchProblem = $derived(refNameProblem(branch, repo.branches.map((b) => b.name)));
+  const branchOK = $derived(branch !== '' && !branchProblem);
   const create = () => confirmGit({ action: 'git_branch_create', args: { name: repo.name, branch, ref: from || repo.defaultBranch } }, () => { branch = ''; reload(); });
 
   const rows = $derived(
@@ -41,10 +44,11 @@
 {/if}
 {#if kind === 'branches' && mayChange && !repo.empty}
   <form class="c-row new" onsubmit={(e) => { e.preventDefault(); if (branchOK) create(); }}>
-    <label class="c-field grow">New branch<input class="c-input mono" bind:value={branch} placeholder="fix-typo" spellcheck="false" autocomplete="off" /></label>
+    <label class="c-field grow">New branch<input class="c-input mono" bind:value={branch} placeholder="fix-typo" spellcheck="false" autocomplete="off" aria-invalid={branchProblem ? 'true' : undefined} /></label>
     <label class="c-field">From<select class="c-input" bind:value={from}><option value="">{repo.defaultBranch}</option>{#each repo.branches.filter((b) => b.name !== repo.defaultBranch) as b (b.name)}<option value={b.name}>{b.name}</option>{/each}</select></label>
     <Button type="submit" disabled={!branchOK}>{#snippet icon()}<Plus />{/snippet}Create…</Button>
   </form>
+  {#if branchProblem}<p class="c-warn c-small problem" role="alert">{branchProblem}</p>{/if}
 {/if}
 <Card>
   <ul class="c-list">
@@ -80,6 +84,7 @@
 
 <style>
   .new { align-items: flex-end; margin-bottom: 12px; }
+  .problem { margin: -6px 0 12px; }
   .new .grow { flex: 1; min-width: 160px; }
   a { color: inherit; text-decoration: none; } a:hover { text-decoration: underline; }
   .ic { display: inline-flex; }

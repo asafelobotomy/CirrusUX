@@ -49,9 +49,34 @@ func TestValidBranch(t *testing.T) {
 			t.Errorf("validBranch(%q): %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "-x", "a..b", "x.lock", "a b", "x/", "a~b", "a:b", "a\x01b"} {
+	for _, bad := range []string{"", "-x", "a..b", "x.lock", "a b", "x/", "a~b", "a:b", "a\x01b", "@", ".x", "a/.x", "a.lock/b"} {
 		if err := validBranch(bad); err == nil {
 			t.Errorf("validBranch(%q) accepted", bad)
+		}
+	}
+	// HEAD can be read and deleted where one was made, but not made.
+	if err := validBranch("HEAD"); err != nil {
+		t.Errorf("an old HEAD branch can't be named: %v", err)
+	}
+	if err := validNewRef("HEAD"); !isKind(err, Invalid) || codeOf(err) != CodeRefName {
+		t.Errorf("a new HEAD: %v", err)
+	}
+	if err := validNewRef("head"); err != nil {
+		t.Errorf("head: %v", err)
+	}
+	if !RefusedNewRef("refs/heads/HEAD") || !RefusedNewRef("refs/tags/HEAD") || RefusedNewRef("refs/heads/x/HEAD") {
+		t.Error("RefusedNewRef")
+	}
+}
+
+func TestOverSize(t *testing.T) {
+	for _, c := range []struct {
+		size  int64
+		limit int
+		want  string
+	}{{1_500_000, 1, "1.4 MiB"}, {1<<20 + 1, 1, "just over 1 MiB"}, {2 << 20, 1, "2.0 MiB"}, {57 << 20, 50, "57.0 MiB"}} {
+		if got := overSize(c.size, c.limit); got != c.want {
+			t.Errorf("overSize(%d, %d) = %q, want %q", c.size, c.limit, got, c.want)
 		}
 	}
 }
