@@ -40,6 +40,7 @@ can also log a bug it runs into, which changes nothing on the server
 
 - start, stop and restart apps (containers)
 - keep the server awake, put it to sleep, and in a split setup wake it
+  (the first two only where sleep is set up)
 - run a backup or a virus scan, look for and install system updates
 - read logs
 - run commands, if you picked an account for them (below)

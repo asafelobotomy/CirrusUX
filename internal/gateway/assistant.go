@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -241,7 +242,8 @@ func proposalTools(snap *snapshot.Snapshot) []assistant.Tool {
 		}
 	}
 	container := map[string]any{"name": map[string]any{"type": "string", "enum": names}}
-	return []assistant.Tool{
+	// What this server isn't set up for isn't offered.
+	return slices.DeleteFunc([]assistant.Tool{
 		{Name: "propose_wake", Action: "wake", Proposal: true, Description: "Propose waking the server.", Params: obj(map[string]any{})},
 		{Name: "propose_stay_awake", Action: "stay_awake", Proposal: true, Description: "Propose keeping the server awake.",
 			Params: obj(map[string]any{"minutes": map[string]any{"type": "string", "enum": []string{"30", "120", "forever"}}}, "minutes")},
@@ -249,7 +251,7 @@ func proposalTools(snap *snapshot.Snapshot) []assistant.Tool {
 		{Name: "propose_restart_container", Action: "container_restart", Proposal: true, Description: "Propose restarting a container.", Params: obj(container, "name")},
 		{Name: "propose_start_container", Action: "container_start", Proposal: true, Description: "Propose starting a stopped container.", Params: obj(container, "name")},
 		{Name: "propose_run_backup", Action: "backup_run", Proposal: true, Description: "Propose running the system backup now.", Params: obj(map[string]any{})},
-	}
+	}, func(t assistant.Tool) bool { return notSetUp(t.Action, snap) != "" })
 }
 
 // checkProposal drops a proposal that couldn't run right now, so the UI

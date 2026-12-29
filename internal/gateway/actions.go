@@ -283,15 +283,6 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})
 }
 
-// suggested goes in the log for what a model proposed and the person
-// confirmed.
-func suggested(r *http.Request) string {
-	if r.URL.Query().Get("suggested") == "1" {
-		return " (suggested by the assistant)"
-	}
-	return ""
-}
-
 // enqueue hands a checked action to the agent, or says why it can't be
 // done now, with the HTTP status for that. note goes after what the log says.
 func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapshot, who, note string) (*Command, int, error) {

@@ -332,6 +332,27 @@ func TestDoAndAPI(t *testing.T) {
 	r.want(r.run("", "sleep", "-y"), exitAsleep, "", "isn't awake")
 }
 
+// A server that never sleeps says so in a sentence, and nothing is tried.
+func TestSleepNotSetUp(t *testing.T) {
+	r := newRig(t)
+	r.more = func(s *snapshot.Snapshot) { s.Features = []string{"backup"} }
+	r.does = func(_, action string, _ map[string]string) (string, bool) {
+		t.Errorf("the server was asked for %s", action)
+		return "", false
+	}
+	r.login()
+	r.report()
+	for _, args := range [][]string{{"sleep", "-y"}, {"awake", "30", "-y"}, {"awake", "off", "-y"}} {
+		got := r.run("", args...)
+		if got.code == 0 || !strings.Contains(got.err, "Sleep isn't set up on this server.") || strings.Contains(got.err, "helper") {
+			t.Errorf("%v: %d %s", args, got.code, got.err)
+		}
+	}
+	if got := r.run("", "activity"); strings.Contains(got.out, "awake") || strings.Contains(got.out, "sleep") {
+		t.Errorf("Activity: %s", got.out)
+	}
+}
+
 func TestViewOnly(t *testing.T) {
 	r := newRig(t)
 	r.may = "look"

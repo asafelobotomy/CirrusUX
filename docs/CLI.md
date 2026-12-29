@@ -91,7 +91,7 @@ it may do, in **Settings → Command line**; both take hold at once.
 | `status` | How the server is doing |
 | `apps`, `apps start\|stop\|restart NAME` | The apps' containers |
 | `backup`, `backup run [--wait]` | The backups, or start one. `--wait` waits until it has finished |
-| `wake [--wait]`, `sleep`, `awake 30\|120\|forever\|off` | Power |
+| `wake [--wait]`, `sleep`, `awake 30\|120\|forever\|off` | Power. On a server where sleep isn't set up, `sleep` and `awake` say so |
 | `logs NAME [--lines N]` | An app's recent log |
 | `activity [--limit N]` | What was changed lately |
 | `files`, `store`, `updates`, `network` | [Below](#the-server) |

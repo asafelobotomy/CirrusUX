@@ -154,7 +154,7 @@ func TestLookWordsMatchDocs(t *testing.T) {
 }
 
 func withFiles(s snapshot.Snapshot) snapshot.Snapshot {
-	s.Features = []string{helperapi.ModFiles}
+	s.Features = []string{helperapi.ModFiles, helperapi.ModSleep, helperapi.ModStayAwake}
 	return s
 }
 
