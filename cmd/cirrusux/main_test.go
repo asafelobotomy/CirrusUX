@@ -353,6 +353,7 @@ func TestFlags(t *testing.T) {
 	r.want(r.run("", "help", "do"), 0, "--confirm NAME", "")
 	r.want(r.run("", "nonsense"), exitUsage, "", "no command")
 	r.want(r.run("", "version"), 0, "cirrusux", "")
+	r.want(r.run("", "--version"), 0, "cirrusux ", "")
 	if got := quote("it's"); got != `'it'\''s'` {
 		t.Errorf("quote: %s", got)
 	}

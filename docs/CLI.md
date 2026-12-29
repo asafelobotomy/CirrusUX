@@ -99,6 +99,7 @@ it may do, in **Settings → Command line**; both take hold at once.
 | `do ACTION [NAME=VALUE…]` | Take any action by name |
 | `api [METHOD] PATH [--data FILE]` | Call any of the panel's addresses |
 | `completion bash\|zsh\|fish` | [Complete commands with Tab](#completing-with-tab) |
+| `version`, or `--version` | The tool's version |
 
 `cirrusux help COMMAND` says more about one.
 
