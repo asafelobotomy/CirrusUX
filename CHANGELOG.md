@@ -14,6 +14,27 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   Setup's questions are still answered in the terminal. A download that is
   cut off does nothing. Reading the script first still works.
 
+- **Each page names its browser tab**, so tabs, history and bookmarks can be
+  told apart.
+- **The account that ran setup can add files to Media over SFTP.** Setup puts
+  it in the apps' group and lets that group write in `/srv/media`. On a server
+  that is already set up, add `APPS_MEDIA_USERS="name"` to `host.env` and run
+  `sudo cirrusux-setup apply apps`; it counts from the account's next login.
+- **Setup offers the file manager** with the other optional pages, and lists
+  builds after git.
+- **docs/INSTALL.md says how to remove CirrusUX:** what to stop, what to
+  delete, and what stays.
+- **Delete has Undo** on its message. **Restore** offers **Keep both** when
+  the name was taken again, and **Empty…** deletes everything in Deleted files
+  for good.
+- **A disk that nothing uses is named on the Storage page**, with its size.
+  CirrusUX doesn't format or mount disks; FILES.md, "To add a drive", has the
+  steps.
+- **Webhooks can have a name**, and those on one host are numbered. A receiver
+  that is slow to answer is said to be slow, not out of reach.
+- **Builds use the image the server already has** and download only one it
+  lacks. `images: fresh` in a pipeline asks the registry before every step.
+
 ### Changed
 
 - **CirrusUX says which systems it needs:** Debian 13 (recommended), or
@@ -57,6 +78,228 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Builds that stay "running".** A result is saved on a full disk too, and
   Cancel ends a build whose job is gone.
 - **Capital letters in `BUILD_PRIVILEGED`** no longer turn builds off.
+- **Terminal:** the connect form says what Files (sftp) is for, and points to
+  the File manager for moving files to your computer.
+- **Terminal:** an account that hasn't allowed the panel's key is pointed to
+  Accounts → Allow Terminal, before connecting and after "Permission denied
+  (publickey)".
+- **Terminal:** the connect form lists the server's host keys, to compare with
+  the first connection's question.
+- **Terminal:** closing a tab whose session is still running asks first.
+  Terminal settings has **Back to defaults**.
+- **Signing in with an account works with the panel's offline copy on.** The
+  second step (your code, setting codes up) and the command line tool's
+  sign-in were answered with the saved app, which sent you back to an empty
+  sign-in page.
+- **After signing in you land on the page you asked for**, not on Home.
+- **A wrong sign-in code** says how many tries are left and what follows the
+  last.
+- **Setting up codes** says what an authenticator app is. The account form in
+  setup says one is needed, and "Not now" leads back to the panel.
+- **Setup goes on with the next step** after you make your account, not from
+  Welcome.
+- **The account form** shows a sign-in name's problem at its field and says
+  when the two passwords differ.
+- **Setup's Review and Welcome** say which sign-in you really have.
+- **File transfer and File manager** are separate switches in setup. Before,
+  the pair showed as off when only one was.
+- **Setup's Server step** names only what your server has, and a new server
+  name shows at once on the last screen.
+- **A new password that is the one you have** is refused. Before, it signed
+  your other devices out.
+- **A wrong code for new recovery codes** shows in its card.
+- **"Home network password"** is the one name for the local address's
+  password, in the terminal, the panel and the guide.
+- **The guide says where the panel installs as an app and opens offline:**
+  with a certificate the browser trusts. Chrome and Edge no longer log an
+  error on every page at the self-signed address.
+- **Setup's questions are clearer:** a wrong time zone gets an example, the
+  local network question no longer says "too" without Tailscale, and a
+  password that is too short is refused before you type it twice.
+- **The list of changes before applying** no longer names a package twice,
+  warns about a folder it is about to make, or shows an empty network section.
+- **`/var/lib/cirrusux/setup.log`** is readable by root and the `cirrusux`
+  group only, and its times are UTC. Read it with `sudo`.
+- **`cirrusux --version`** prints the version.
+- **Installing the virus scan** no longer leaves a failed `clamav-freshclam`
+  in the journal.
+- **`cirrusux-setup upgrade`** on the current release says "Nothing to
+  change." once.
+- **An app's Open link works without a name for the server.** On the local
+  address it uses the address the panel was opened on.
+- **App logs are readable.** The colour codes apps write are taken out, and an
+  app has one name on the Logs page and in its dialogs.
+- **Dialogs name the command that runs.** With Podman they no longer say
+  `docker`.
+- **A port that is taken or out of range** says so at the field, before
+  anything is installed.
+- **A job shows within seconds.** Changing an app's settings or installing
+  system updates no longer looks idle for half a minute.
+- **Going back after an update** offers "Back with old data" first, and says
+  that going back without it may not work.
+- **The Updates page** lists only updates under "Recent updates", says "is
+  back on" after going back, counts "1 package update", and no longer offers
+  Update and Back for the same version.
+- **Removing an app** says where its folder goes and that the panel can't put
+  it back.
+- **The Installed page** shows waiting updates found by a CirrusStore check,
+  and built-in and CirrusStore apps are labelled alike.
+- **A virus scan that finds something** names the files on the Security page,
+  links to the scan's log and says nothing was deleted. The notice names the
+  first file.
+- **The Security page shows a scan that is running**, and "No scan yet" says
+  when the first one runs.
+- **The virus scan gives way when memory is short.** It is slowed down above
+  three quarters of the server's memory and ends first if memory runs out. A
+  scan missed while the server was off waits until it has been up 10 minutes.
+- **A backup copy that fails says why** in a sentence: the key isn't added
+  yet, the port is closed, or the name isn't found.
+- **A failed backup copy, or a cancelled password manager sign-in,** no longer
+  leaves a failed service behind.
+- **Checking a backup:** a paste that isn't an age key says so, and a failed
+  check no longer reads as a step that is running.
+- **The Backups page** no longer shows a next backup time that has passed, or
+  names one machine twice in the single setup.
+- **A changed backup or scan schedule** no longer starts a run at once for a
+  time that had already passed.
+- **Notices:** the address can be shown while you type it, and one that can't
+  be used says why.
+- **A DNS server that isn't an address** is refused in the form, not after
+  Apply. "Searches ." is gone.
+- **A network change that was already undone** no longer offers Undo in
+  Activity.
+- **Changes made with the command line tool or a connected app** no longer say
+  "you, from the panel".
+- **Logs, Container filter** no longer starts with a Docker socket error on a
+  server without Docker.
+- **Creating an AUR key** says how to undo it.
+- **Sleep and keep-awake aren't offered** to connected apps, the chat or
+  `cirrusux actions` on a server where sleep isn't set up. `cirrusux sleep`
+  and `awake` say "Sleep isn't set up on this server." and Activity gets no
+  failed line.
+- **"Bug report in Logs"** no longer shows under an answer when the model's
+  report was refused. A tool that failed isn't listed as looked at.
+- **The Ask panel** says what is masked for a model on your own network:
+  passwords and keys only.
+- **The chat's tools** say "containers", not "Docker containers".
+- **`cirrusux backup run`** says it has started, not "Done.". The same goes
+  for installs and updates.
+- **`cirrusux servers`** shows each server's name beside its address.
+- **Signing in again with `cirrusux login`** says so when the key before
+  couldn't be removed.
+- **The Command line page** links to the download.
+- **Connected apps: Switch on** asks first, and the page says what to do when
+  apps refuse the self-made certificate.
+- **A connected app that calls a tool with a wrong argument** is told which
+  one, and which the tool takes.
+- **docs/CHAT.md** says when a model's address may use plain `http`: only on
+  your own network. The hosted dialog's example address starts with
+  `https://`.
+- **docs/CLI.md's download example** names the current release; `make bump`
+  keeps it so.
+- **Enter in a dialog's field** presses its main button. In New folder it
+  pressed Cancel.
+- **Errors from the server** read as one sentence, without "exit status 1
+  cirrusux-helper: …" before it.
+- **Big folders** show their first 500 things, and say so. Sorting by size or
+  date now covers the whole folder, and Select all says it took only what is
+  shown.
+- **Set-group folders**, such as an app's media folder, show as `rwxrwsr-x`,
+  and their permissions can be changed. The group sharing is kept.
+- **Uploads ask Keep both or Skip** when a name is taken, and the Finished
+  card no longer pushes the files off the page.
+- **A download keeps a `%` in its name.** `pct%20name.txt` came down as `pct
+  name.txt`.
+- **Copied links keep their owner.** They came out as root's.
+- **Files that can't be shown in the page** offer Download on Enter or a
+  double click.
+- **The file list** hides its last columns beside the sidebar instead of
+  cutting one off.
+- **File manager wording:** a folder that never existed "isn't there"; names
+  starting with a dot are refused in the dialog; the permission dialog shows
+  before and after; "This can't be undone" is said once.
+- **docs/FILES.md** says hidden files are listed but locked, app and backup
+  files can't be downloaded, and the Backups place shows after the first
+  backup.
+- **Storage shows Disk health on virtual servers too.** Virtual disks and
+  memory cards are listed, with a line saying they don't report their health.
+  Before, the card was missing.
+- **Storage says a disk's free space once.** Other folders on the same disk
+  show their own size. The deleted files folder is called "Deleted files".
+- **A stopped upload is "Stopped", not "Failed"**, on File transfer, in its
+  downloaded list and in Activity.
+- **Upload on File transfer opens the file picker**, and asks which folder
+  when there are several.
+- **File transfer also gives the SFTP address the page is open on**, for
+  networks where the server's name isn't found (single setup).
+- **Accounts refuses before it asks.** Lock is off for the only administrator
+  who can log in, and Remove for a last key while password logins are off,
+  each with the reason. A pasted key that is cut short, too weak (RSA under
+  2048 bits) or two keys at once is refused in the form.
+- **A refused account change says why in plain words**, without "exit status 1
+  cirrusux-helper:".
+- **A key that only runs a set command isn't counted as a login.** root with a
+  cloud image's "log in as another user" key now reads "No SSH login".
+- **Git commands the panel gives can be run** when the server's name has a
+  space or capitals: the remote is now a name git takes, such as `audit-box`.
+- **A branch or tag can't be called `HEAD`.** The form, the gateway (`CG-307`)
+  and a push (`CG-207`) refuse it. One made before is listed by its own name
+  and can be deleted.
+- **A branch name in the way of another**, such as `feature` beside
+  `feature/one`, is refused in the form and with `CG-308`, not "git failed
+  (CG-904)".
+- **A failed change no longer reads as done:** "Creating repository demo
+  failed", not "Created repository demo failed".
+- **A repository name that is taken** is said in the New repository dialog
+  while you type.
+- **Access tokens:** each has a name of its own, the list shows when each was
+  made, and New token starts from the same choices every time.
+- **The Git page says git needs a token** when you sign in with a password or
+  through a reverse proxy.
+- **A file over the push limit** is shown with its real size ("1.4 MiB"), so
+  it differs from the limit (`CG-213`).
+- **Signing keys** says why a key that isn't Ed25519 can't be added.
+- **"Look over and publish…"** opens a draft release ready to publish.
+- **The New pull request page** follows the address when it changes to another
+  branch.
+- **Bring in… and Copy now…** under Copy elsewhere do what they say. They
+  opened the Save question instead.
+- **A failed build is named after the step that failed it**, not one that was
+  allowed to fail.
+- **The Builds page says "By hand"** for a pipeline that a push doesn't start.
+- **On a phone, the Builds page** shows how each build ended and keeps a Run
+  button on each pipeline.
+- **The clone box says what to do** when the panel is on its own certificate,
+  which git refuses.
+- **The Builds tab no longer offers a first pipeline** to a repository that
+  has one.
+- **The Git profile lists a commit under the default branch** when that branch
+  holds it.
+- **An import that needs a sign-in says so** in plain words, and only https
+  addresses are offered.
+- **A build that isn't there** has a sentence and a code, CG-601.
+- **Opening a file** no longer asks the server twice for it as a folder.
+- **Edit is switched off, with the reason,** on a default branch that only
+  takes commits that passed their builds.
+- **Stopping a build** shows a note. Small kept files show their real size.
+  Secret names and values that can't be used say why.
+
+### Security
+
+- **The Terminal's Files (sftp) could run commands on the gateway machine**
+  and read or write files there as the gateway's own user (`!command`, `lls`,
+  `get`, `put`), the panel's keys included. `ssh` and `sftp` now run in a
+  sandbox with no way into the gateway. Where the kernel has no Landlock,
+  Files (sftp) is refused.
+- **A View only command line key** no longer lists folders, file names or Git
+  access tokens. The approval page, the New key dialog and docs/CLI.md say the
+  same about it.
+- **Connecting an app** starts on View only. Before, Full access was picked
+  for a program on your computer.
+- **A repository keeps its builds when it is renamed.** They also come back
+  when it is restored from Deleted repositories, and go when it is deleted for
+  good. A new repository no longer shows or hands out the builds, logs and
+  kept files of an earlier one with the same name.
 
 ## [0.17.0] - 2026-12-27
 
