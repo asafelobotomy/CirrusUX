@@ -14,7 +14,9 @@
     /** Working on it: the icon turns, and it can't be pressed. */
     busy?: boolean;
   }
-  let { variant = 'secondary', size = 'md', icon, children, label, busy = false, class: cls = '', disabled, title, onclick, ...rest }: Props = $props();
+  // type: a plain button unless it says "submit". A browser takes a button in a
+  // form for its submit button otherwise, so Enter in a field pressed Cancel.
+  let { variant = 'secondary', size = 'md', type = 'button', icon, children, label, busy = false, class: cls = '', disabled, title, onclick, ...rest }: Props = $props();
   // A really disabled button can't be focused or tapped. One that has something
   // to say (what its icon means, why it can't be pressed) stays reachable and
   // does nothing.
@@ -28,7 +30,7 @@
 </script>
 
 <button
-  bind:this={btn} class="btn {variant} {size} {cls}" class:icon-only={!children} class:busy aria-label={label} {...rest}
+  bind:this={btn} {type} class="btn {variant} {size} {cls}" class:icon-only={!children} class:busy aria-label={label} {...rest}
   disabled={off && !soft} title={why ? undefined : title}
   aria-disabled={soft ? 'true' : undefined} aria-busy={busy || undefined} aria-describedby={why ? id : rest['aria-describedby']}
   onclick={soft ? (e) => e.preventDefault() : onclick}
