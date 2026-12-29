@@ -11,7 +11,8 @@
   import { panelTransfers, places, serverTransfers } from '../lib/files/api';
   import Dialog from '../lib/components/Dialog.svelte';
   import { toSub, type Drive } from '../lib/files/files';
-  import { fm, openFolder, send } from '../lib/files/manager.svelte';
+  import { fm, openFolder } from '../lib/files/manager.svelte';
+  import { upload as sendFiles } from '../lib/files/moves.svelte';
   import { merged, sftpHosts, week, wentWrong, type Transfer } from '../lib/files/transfers';
   import { live } from '../lib/state/live.svelte';
   import { power } from '../lib/state/power.svelte';
@@ -81,7 +82,7 @@
     chosen = [];
     await openFolder(to.path);
     if (fm.list?.path !== to.path) return toast(fm.error || `Couldn't open ${to.label}.`, 'warn');
-    void send(files);
+    void sendFiles(files);
     go('file-manager', toSub(to.path));
   }
 </script>
