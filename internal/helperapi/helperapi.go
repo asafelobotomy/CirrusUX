@@ -294,6 +294,15 @@ type Lines struct {
 	Lines []string `json:"lines"`
 }
 
+// AVLast is the end of the virus scan's log, and whether a scan runs now.
+type AVLast struct {
+	Lines   []string `json:"lines"`
+	Running bool     `json:"running,omitempty"`
+}
+
+// AVUnit is the virus scan.
+const AVUnit = "cirrusux-av-scan.service"
+
 type BackupFile struct {
 	Name  string `json:"name"`
 	MTime int64  `json:"mtime"` // unix seconds

@@ -194,11 +194,13 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 		}
 	}
 	if has(helperapi.ModAV) {
-		var av helperapi.Lines
+		var av helperapi.AVLast
 		if err := c.helper(ctx, helperapi.CmdAVLast, &av); err != nil {
 			errf("virus scan: %v", err)
 		}
-		s.Security.ClamAV = parseClamAV(av.Lines)
+		if s.Security.ClamAV = parseClamAV(av.Lines); s.Security.ClamAV != nil {
+			s.Security.ClamAV.Running = av.Running
+		}
 	}
 	if has(helperapi.ModAccess) {
 		var st access.Status

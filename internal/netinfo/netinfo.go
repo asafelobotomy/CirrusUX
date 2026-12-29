@@ -161,7 +161,12 @@ func ParseResolv(text string) (dns, search []string) {
 				dns = append(dns, f[1])
 			}
 		case "search", "domain":
-			search = append(search, f[1:]...)
+			for _, d := range f[1:] {
+				// "search ." is how systemd-resolved writes "none".
+				if d != "." {
+					search = append(search, d)
+				}
+			}
 		}
 	}
 	return dns, search

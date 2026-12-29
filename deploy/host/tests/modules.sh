@@ -153,6 +153,10 @@ grep -qx clamav-freshclam.service $T/enabled && fail "freshclam daemon left runn
 	[ "$(grep "mask --quiet --runtime" $T/calls | head -1)" = "systemctl mask --quiet --runtime clamav-freshclam.service" ] &&
 	[ "$(grep "mask --quiet --runtime" $T/calls | tail -1)" = "systemctl unmask --quiet --runtime clamav-freshclam.service" ] || { cat $T/calls; fail "freshclam's daemon could start during the install"; }
 grep -q "clamscan .*--log=/var/log/cirrusux/av-scan.log /srv$" $ROOT/etc/systemd/system/cirrusux-av-scan.service || fail "scan unit"
+grep -qx "MemoryHigh=75%" $ROOT/etc/systemd/system/cirrusux-av-scan.service || fail "the scan may take all the memory"
+grep -q "^MemoryMax=" $ROOT/etc/systemd/system/cirrusux-av-scan.service && fail "a hard limit would end every scan: ClamAV needs over 1 GB"
+# systemd reads \$\$ as one \$, and the shell then waits out the first 10 minutes.
+grep -qF "ExecStartPre=/bin/sh -c 'up=\$\$(cut -d. -f1 /proc/uptime); [ \"\$\$up\" -ge 600 ] || sleep \$\$((600 - up))'" $ROOT/etc/systemd/system/cirrusux-av-scan.service || fail "a caught-up scan starts with the server"
 grep -q "AV_LOG=/var/log/cirrusux/av-scan.log" $ROOT/etc/cirrusux/helper.d/av.env || fail "av.env"
 grep -q "FAIL2BAN_JAIL=sshd" $ROOT/etc/cirrusux/helper.d/security.env || fail "security.env"
 printf 'NET_WOL_IFACE=eth0\nBACKUP_AGE_RECIPIENT=%s\nBACKUP_DIR=%s\nBACKUP_PATHS="%s"\nBACKUP_KEEP=2\nSEC_AV_PATHS="/srv"\n' $KEY $T/backups $T/data > $CONFIG

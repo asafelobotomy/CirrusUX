@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"cirrusux/internal/sysinfo"
 )
 
 var now = time.Date(2026, 11, 1, 20, 40, 0, 0, time.UTC)
@@ -237,6 +239,49 @@ func TestParseClamAV(t *testing.T) {
 	r := parseClamAV(lines)
 	if r == nil || r.Files != 24098 || r.Infected != 0 || r.At.UTC().Hour() != 5 {
 		t.Errorf("got %+v", r)
+	}
+}
+
+func TestParseClamAVNamesTheInfectedFiles(t *testing.T) {
+	lines := []string{
+		"/srv/old.zip: Win.Trojan.Old-1 FOUND", // the scan before
+		"----------- SCAN SUMMARY -----------",
+		"Infected files: 1",
+		"End Date:   2026:10:25 05:11:40",
+		"-------------------------------------------------------------------------------",
+		"",
+		"/srv/media/audit/eicar.com: Win.Test.EICAR_HDB-1 FOUND",
+		"/srv/media/a file: with a colon.zip: Heuristics.Encrypted.Zip FOUND",
+		"/srv/media/empty: Empty file",
+		"----------- SCAN SUMMARY -----------",
+		"Scanned files: 2011",
+		"Infected files: 2",
+		"Start Date: 2026:11:01 04:38:02",
+		"End Date:   2026:11:01 05:11:40",
+		"/srv/next.bin: Win.Test.EICAR_HDB-1 FOUND", // a scan that still runs
+	}
+	r := parseClamAV(lines)
+	if r == nil || r.Infected != 2 || !slices.Equal(r.Found, []string{"/srv/media/audit/eicar.com", "/srv/media/a file: with a colon.zip"}) {
+		t.Errorf("got %+v", r)
+	}
+	var many []string
+	for range 50 {
+		many = append(many, "/srv/x: Win.Test.EICAR_HDB-1 FOUND")
+	}
+	if r := parseClamAV(append(many, "End Date:   2026:11:01 05:11:40")); r == nil || len(r.Found) != 20 {
+		t.Errorf("a long list isn't cut: %+v", r)
+	}
+}
+
+func TestUpcomingLeavesOutATimeThatHasPassed(t *testing.T) {
+	timers := []sysinfo.Timer{
+		{Unit: "cirrusux-backup.timer", Next: now.Add(-3 * time.Hour)}, // the boot time, while it catches up
+		{Unit: "cirrusux-av-scan.timer", Next: now.Add(time.Hour)},
+		{Unit: "other.timer", Next: now.Add(time.Minute)},
+	}
+	got := upcoming(timers, []string{"cirrusux-backup.timer", "cirrusux-av-scan.timer"}, now)
+	if len(got) != 1 || got[0].Unit != "cirrusux-av-scan.timer" {
+		t.Errorf("got %+v", got)
 	}
 }
 

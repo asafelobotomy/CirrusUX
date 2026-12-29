@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asText, byDay } from '../src/lib/activity/days.ts';
+import { asText, byDay, viaOther } from '../src/lib/activity/days.ts';
 
 const midnight = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 const e = (at: string, what: string, undo?: string) => ({ at: new Date(at), who: 'you', what, undo });
@@ -19,4 +19,12 @@ test('the file has one line for each change, whatever the text holds', () => {
 test('the file says how a change ended', () => {
   const t = asText([{ ...e('2026-11-01T20:00:00Z', 'Ran a command'), result: 'exit code 3' }], () => 'then');
   assert.equal(t, 'then\tyou\tRan a command (exit code 3)\n');
+});
+
+test('a change by the command line tool or an app says so itself', () => {
+  assert.equal(viaOther('Started a system backup (from the command line, laptop)'), true);
+  assert.equal(viaOther('Restarted jellyfin (by the app Notes helper)'), true);
+  assert.equal(viaOther('Restarted jellyfin (by the app Notes helper) (no answer)'), true);
+  assert.equal(viaOther('Started a system backup'), false);
+  assert.equal(viaOther('Renamed "by the app x" (old) to new'), false);
 });

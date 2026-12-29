@@ -230,10 +230,16 @@ start_unit() {
 # old times until then.
 _restart_timer() {
 	if [ "$CHANGES" -ne "$2" ] && unit_enabled "$1"; then
-		change "restart $1 (new times)" "—" systemctl restart "$1"
+		change "restart $1 (new times)" "—" _timer_from_now "$1"
 	else
 		start_unit "$1"
 	fi
+}
+# _timer_from_now UNIT: restart a timer whose times changed, counting from
+# now: a new time between its last run and now is no missed run to catch up.
+_timer_from_now() {
+	[ ! -e "${ROOT:-}/var/lib/systemd/timers/stamp-$1" ] || touch "${ROOT:-}/var/lib/systemd/timers/stamp-$1"
+	systemctl restart "$1"
 }
 unit_active() {
 	if is_runit; then
@@ -336,21 +342,6 @@ _link() {
 	[ -e "$2" ] && [ ! -L "$2" ] && backup "$2"
 	ln -sfn "$1" "$2"
 }
-
-# ts_status: this machine's own Tailscale status as JSON (no peers), or
-# nothing. ts_self_dns and ts_login read it without a JSON tool: with
-# --peers=false the first DNSName is this machine's and the only user its own.
-ts_status() {
-	command -v tailscale >/dev/null || return 0
-	timeout 10 tailscale status --json --peers=false 2>/dev/null || true
-}
-ts_self_dns() { ts_status | sed -n 's/.*"DNSName": *"\([^"]*\)".*/\1/p' | head -1 | sed 's/\.$//'; }
-ts_login() { ts_status | sed -n 's/.*"LoginName": *"\([^"]*\)".*/\1/p' | head -1; }
-# ts_state: Running, NeedsLogin, Stopped…, or nothing without Tailscale.
-ts_state() { ts_status | sed -n 's/.*"BackendState": *"\([^"]*\)".*/\1/p' | head -1; }
-
-# ts_serving: whether this machine publishes anything with tailscale serve.
-ts_serving() { tailscale serve status 2>/dev/null | grep -q proxy; }
 
 # _env_set FILE KEY VALUE: set KEY in an env file, in place (keeping its
 # owner and mode), uncommenting `#KEY=` or appending when it isn't there.

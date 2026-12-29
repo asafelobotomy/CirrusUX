@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"strings"
@@ -166,6 +167,13 @@ func passwordsReader(sub string) {
 	ctx, cancel := context.WithTimeout(ctx, 24*time.Minute)
 	defer cancel()
 	if err := do(ctx); err != nil {
+		if sub == helperapi.CmdPasswordsConnect {
+			// The unit's last step files how the sign-in ended, and the panel
+			// shows it. Cancelled or failed, the unit needn't stay listed as
+			// failed as well.
+			fmt.Fprintf(os.Stderr, "cirrusux-helper: the sign-in ended: %v\n", err)
+			return
+		}
 		fail("%v", err)
 	}
 }
