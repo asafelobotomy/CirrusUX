@@ -15,6 +15,18 @@ report a problem.
   remote: More: https://homeserver.example.ts.net/#/git/-/errors/CG-201
   ```
 
+  That is a push the server refused. When git can't sign in, or asks for
+  something that isn't there, the answer is one line with the code at its
+  end and no link:
+
+  ```
+  remote: This access token isn't accepted (CG-102)
+  fatal: Authentication failed for 'https://homeserver.example.ts.net/git/notes.git/'
+  ```
+
+  A protected tag (`CG-210`) is refused inside git's own line for it:
+  `! [remote rejected] v1.0 -> v1.0 (… (CG-210))`.
+
 - **In the panel**, in messages on the Git page. The code is a link to what
   it means. **Error codes** at the foot of the Git page lists them all.
 - **In Activity**, for a push that was refused in part or whole:
@@ -31,10 +43,12 @@ report a problem.
 
 A message without a code comes from the git on your own computer, which
 stops some pushes before they reach the server (`rejected ... fetch first`,
-for example), or from Builds, which has no codes yet.
+for example), or from a build: why a build or a step failed is in the
+build's own words and log, and only a build that isn't there has a code.
 
 The first digit says where it went wrong: 1 signing in, 2 pushes, 3
-repositories, 4 importing, 5 GitHub, 9 the server. A code is never used
+repositories, 4 importing, 5 GitHub, 6 builds, 7 pull requests, 9 the
+server. A code is never used
 again for something else.
 
 ## Reporting a problem
@@ -74,9 +88,9 @@ A push was tried with a token that was made for reading.
 
 ### CG-105: The token can't be made as asked
 
-Its name is empty, longer than 60 characters or more than one line, or it asks for something other than reading, or reading and writing.
+Its name is empty, longer than 60 characters or more than one line, you have a token with that name already, or it asks for something other than reading, or reading and writing.
 
-**What to do:** Give it a short name on one line, and choose what it may do.
+**What to do:** Give it a short name of its own on one line, and choose what it may do.
 
 ### CG-106: There's no such token
 
@@ -130,7 +144,7 @@ Another push changed it at the same moment, or its name clashes with one that ex
 
 ### CG-207: The push uses a name git doesn't allow
 
-The branch, tag or other ref has a name the server's git refuses to make.
+The branch, tag or other ref has a name the server's git refuses to make, or is a branch or tag called HEAD, which git keeps for itself.
 
 **What to do:** Rename the branch or tag in your clone, then push it.
 
@@ -224,11 +238,11 @@ It was deleted or never pushed, or its name is mistyped.
 
 git doesn't allow the name, or no name was given.
 
-**What to do:** Use a name without spaces, two dots in a row or any of ~ ^ : ? * [ \, and don't start it with a dash.
+**What to do:** Use a name without spaces, two dots in a row or any of ~ ^ : ? * [ \, and don't start it with a dash, nor it or a part after a slash with a dot. HEAD is git's own name.
 
 ### CG-308: The branch or tag already exists
 
-There is one with that name in the repository, and it isn't overwritten.
+There is one with that name in the repository, and it isn't overwritten. Or the name is a folder of one that is there: feature can't be made beside feature/one, nor the other way round.
 
 **What to do:** Delete or rename the one that is there first.
 
@@ -496,7 +510,7 @@ A webhook goes to an http or https address with a host, without a name or passwo
 
 ### CG-542: The webhook wasn't taken
 
-The address couldn't be reached from the gateway's machine within 10 seconds, or answered with something other than success. Redirects aren't followed.
+The address couldn't be reached from the gateway's machine, didn't answer within 10 seconds, or answered with something other than success. One that was slow to answer may have got the message all the same. Redirects aren't followed.
 
 **What to do:** Check the address and that the gateway's machine can reach it, then press Send a test.
 
@@ -565,6 +579,14 @@ The AUR has a commit that wasn't there when you compared, by you from elsewhere 
 The AUR checks each commit it is sent and turned this one down, or git failed on the way. The message has the AUR's own words where it gave any.
 
 **What to do:** Do what the AUR's message says, and release again if files have to change. Without one, look in the gateway's log at that time.
+
+## Builds
+
+### CG-601: There's no such build
+
+A repository keeps its 30 newest builds, so an older one was cleared away. Or the build's repository was deleted.
+
+**What to do:** Open the repository's Builds tab for the builds it has. A deleted repository's builds come back when it is restored.
 
 ## Pull requests
 

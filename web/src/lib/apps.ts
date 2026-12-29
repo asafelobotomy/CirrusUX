@@ -25,6 +25,15 @@ export function addressOf(a: Pick<AppTile, 'https' | 'port' | 'url' | 'local'>, 
   return a.local ? '' : `${a.https ? 'https' : 'http'}://${host}:${a.port}/`;
 }
 
+/** The host apps open on. On the local address of a single machine that is
+ *  the one the panel itself was opened on: a server's name often doesn't
+ *  resolve on a home network, and the address someone typed does. A host
+ *  that was set (CIRRUS_SERVER_HOST), a split setup and a tunnel keep theirs. */
+export function appHost(m: { live: boolean; local: boolean; setup: string; hostSet: boolean; serverHost: string }, here: string): string {
+  const loopback = !here || here === 'localhost' || here.endsWith('.localhost') || here.startsWith('127.') || here === '[::1]';
+  return m.live && m.local && m.setup === 'single' && !m.hostSet && !loopback ? here : m.serverHost;
+}
+
 interface Known { name: string; icon: string; color: string; group: string; https?: boolean }
 
 /** Well-known apps by their base container name. */
@@ -70,8 +79,18 @@ export function ownerOf<T extends { id: string }>(container: string, installed: 
 
 /** A container's name for people, with its app's. */
 export function containerLabel(container: string, installed: { id: string; name: string }[]): string {
+  const own = installed.find((x) => x.id === container);
+  if (own) return own.name;
   const a = ownerOf(container, installed);
   return a ? `${a.name}: ${container.slice(a.id.length + 1)}` : appName(container);
+}
+
+/** The command that starts, stops or restarts a container, as the server
+ *  runs it: with Podman an app is a service of systemd's. */
+export function containerCommand(verb: string, container: string, runtime: string | undefined, installed: { id: string; runtime: string }[]): string {
+  if (runtime !== 'podman') return `docker ${verb} ${container}`;
+  const app = installed.some((a) => a.runtime === 'podman' && (a.id === container || container.startsWith(`${a.id}.`)));
+  return app ? `systemctl ${verb} cirrusux-${container}` : `podman ${verb} ${container}`;
 }
 
 function hash(s: string): number {

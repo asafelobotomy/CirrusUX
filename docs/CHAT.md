@@ -41,8 +41,13 @@ answers**, and tick the models to offer in the chat.
 
 The key is kept in `models.json` in the gateway's data folder
 (`CIRRUS_DATA_DIR`), which only the gateway's account can read. The panel
-never shows it again, only its last four characters. A hosted service must
-be reached over `https`.
+never shows it again, only its last four characters.
+
+An address outside your own network has to start with `https://`, and so
+does the address of each service named above. Plain `http://` is taken
+only for an address on your own network, such as `127.0.0.1` or
+`192.168.1.20`, where a key and your conversations don't cross the
+internet.
 
 ### Trying one
 
@@ -121,7 +126,9 @@ the panel doesn't know is sent as you typed it, so don't paste one into a
 conversation with a hosted model.
 
 The Ask panel masks what you type more heavily than the Chat page does,
-because the Logs page sends log lines through it.
+because the Logs page sends log lines through it: for a hosted service,
+what you type is masked like what is read from the server. A model on your
+own network gets it as written, but for passwords and keys.
 
 ## Switching it off
 

@@ -86,3 +86,28 @@ func TestAnswers(t *testing.T) {
 		t.Errorf("GET: %d", w.Code)
 	}
 }
+
+// A wrong or missing argument is named, with the ones the tool takes.
+func TestFitsNamesTheArgument(t *testing.T) {
+	logs := Tool{Name: "read_logs", Params: map[string]any{"type": "object", "additionalProperties": false, "required": []string{"source"},
+		"properties": map[string]any{"source": map[string]any{"type": "string"}, "lines": map[string]any{"type": "integer"}}}}
+	for args, want := range map[string]string{
+		`{"container":"kavita"}`:         `read_logs has no argument "container". It takes: lines, source.`,
+		`{"lines":5}`:                    `read_logs needs the argument "source". It takes: lines, source.`,
+		`{"source":"container:kavita"}`:  "",
+		`{"source":"unit:x","lines":20}`: "",
+	} {
+		got := ""
+		if err := fits(logs, json.RawMessage(args)); err != nil {
+			got = err.Error()
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", args, got, want)
+		}
+	}
+	// A tool that says nothing of its arguments, or lets any in, isn't judged.
+	open := Tool{Name: "x", Params: map[string]any{"type": "object", "properties": map[string]any{"a": 1}}}
+	if fits(Tool{Name: "x"}, json.RawMessage(`{"a":1}`)) != nil || fits(open, json.RawMessage(`{"b":1}`)) != nil {
+		t.Error("an open tool was refused")
+	}
+}

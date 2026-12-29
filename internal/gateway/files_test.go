@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -98,6 +99,8 @@ func TestFileActions(t *testing.T) {
 		`{"action":"files_move","args":{"file":"/srv/a","to":"b"}}`,
 		`{"action":"files_permit","args":{"file":"/srv/a","was":"644","mode":"4755"}}`,
 		`{"action":"files_restore","args":{"trash":"../x"}}`,
+		`{"action":"files_restore","args":{"trash":"20261226-120000-0123abcd","file":"/srv/a/x","to":"/srv/b/x"}}`,
+		`{"action":"files_restore","args":{"trash":"20261226-120000-0123abcd","to":"/srv/a/x (2)"}}`,
 		`{"action":"files_purge","args":{"trash":"20261226-120000-0123abcd","file":"/srv/a","confirm":"b"}}`,
 		`{"action":"files_get","args":{"file":"/srv/a"}}`,
 	} {
@@ -198,5 +201,23 @@ func TestUpload(t *testing.T) {
 	req.Header.Set("Tailscale-User-Login", "owner@example.com")
 	if resp, err := srv.Client().Do(req); err != nil || resp.StatusCode != http.StatusForbidden {
 		t.Errorf("cross-site upload: %v %v", resp.StatusCode, err)
+	}
+}
+
+func TestAttachmentKeepsOddNames(t *testing.T) {
+	for name, want := range map[string]string{
+		"note.txt":       `attachment; filename="note.txt"; filename*=UTF-8''note.txt`,
+		"pct%20name.txt": `attachment; filename="pct_20name.txt"; filename*=UTF-8''pct%2520name.txt`,
+		`a "b" c\d.txt`:  `attachment; filename="a _b_ c_d.txt"; filename*=UTF-8''a%20%22b%22%20c%5Cd.txt`,
+		"ünï.mkv":        `attachment; filename="__n__.mkv"; filename*=UTF-8''%C3%BCn%C3%AF.mkv`,
+	} {
+		got := attachment(name)
+		if got != want {
+			t.Errorf("%q: %s", name, got)
+		}
+		_, p, err := mime.ParseMediaType(got)
+		if err != nil || p["filename"] != name {
+			t.Errorf("%q is read back as %q (%v)", name, p["filename"], err)
+		}
 	}
 }

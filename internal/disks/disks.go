@@ -38,7 +38,7 @@ type Disk struct {
 	Model  string `json:"model,omitempty"`
 	// Serial is the end of its serial number, to tell two alike apart.
 	Serial string `json:"serial,omitempty"`
-	Kind   string `json:"kind"` // hdd, ssd or nvme
+	Kind   string `json:"kind"` // hdd, ssd, nvme, virtual or card
 	Bytes  int64  `json:"bytes"`
 	Health string `json:"health"`
 	// Problems say what is wrong, a sentence each.
@@ -52,6 +52,9 @@ type Disk struct {
 	Note   string     `json:"note,omitempty"`
 	ReadAt *time.Time `json:"readAt,omitempty"`
 	Asleep bool       `json:"asleep,omitempty"`
+	// Unused says nothing on the disk is mounted or part of another disk:
+	// a new disk, or one that was never set up (unused.go).
+	Unused bool `json:"unused,omitempty"`
 }
 
 // Problem is one thing wrong. Kind stays the same while a count grows.
@@ -69,12 +72,21 @@ type Report struct {
 type Reader struct {
 	Sys  string // /sys/block
 	File string // where the last report is kept
+	// Proc is /proc and Btrfs is /sys/fs/btrfs, to find the disks nothing
+	// uses. With Proc empty no disk is called unused.
+	Proc, Btrfs string
 	// Smartctl runs smartctl and returns what it printed. Its exit code
 	// is in the JSON, so an exit that isn't 0 is not an error here.
 	Smartctl func(ctx context.Context, args ...string) ([]byte, error)
 }
 
-var deviceRe = regexp.MustCompile(`^(sd[a-z]{1,3}|nvme[0-9]{1,3}n[0-9]{1,3})$`)
+var deviceRe = regexp.MustCompile(`^(sd[a-z]{1,3}|nvme[0-9]{1,3}n[0-9]{1,3}|x?vd[a-z]{1,3}|mmcblk[0-9]{1,3})$`)
+
+// silent is why a kind of disk is never asked: it has no health to report.
+var silent = map[string]string{
+	"virtual": "A virtual disk: it doesn't report its health",
+	"card":    "A memory card: it doesn't report its health",
+}
 
 // Read reports every disk, asking only those whose reading is due.
 func (r Reader) Read(ctx context.Context, now time.Time) (Report, error) {
@@ -87,6 +99,7 @@ func (r Reader) Read(ctx context.Context, now time.Time) (Report, error) {
 		_ = json.Unmarshal(b, &was)
 	}
 	out := Report{Disks: []Disk{}}
+	used := r.inUse()
 	for _, e := range entries {
 		dev := e.Name()
 		if !deviceRe.MatchString(dev) || r.sys(dev, "size") == "0" { // 0: an empty card reader
@@ -96,16 +109,23 @@ func (r Reader) Read(ctx context.Context, now time.Time) (Report, error) {
 		if n, err := strconv.ParseInt(r.sys(dev, "size"), 10, 64); err == nil {
 			d.Bytes = n * 512 // sysfs counts 512-byte sectors whatever the disk's own
 		}
-		i := slices.IndexFunc(was.Disks, func(o Disk) bool { return o.Device == dev && o.Bytes == d.Bytes })
-		if i >= 0 && was.Disks[i].ReadAt != nil && now.Sub(*was.Disks[i].ReadAt) < ReadEvery && now.After(*was.Disks[i].ReadAt) {
-			out.Disks = append(out.Disks, was.Disks[i])
+		unused := used != nil && r.unused(dev, used)
+		if note, ok := silent[d.Kind]; ok {
+			d.Note, d.Unused = note, unused
+			out.Disks = append(out.Disks, d)
 			continue
 		}
-		asleep := r.ask(ctx, &d, now)
-		if asleep && i >= 0 && was.Disks[i].ReadAt != nil {
+		i := slices.IndexFunc(was.Disks, func(o Disk) bool { return o.Device == dev && o.Bytes == d.Bytes })
+		if i >= 0 && was.Disks[i].ReadAt != nil && now.Sub(*was.Disks[i].ReadAt) < ReadEvery && now.After(*was.Disks[i].ReadAt) {
 			d = was.Disks[i]
+		} else {
+			asleep := r.ask(ctx, &d, now)
+			if asleep && i >= 0 && was.Disks[i].ReadAt != nil {
+				d = was.Disks[i]
+			}
+			d.Asleep = asleep
 		}
-		d.Asleep = asleep
+		d.Unused = unused
 		out.Disks = append(out.Disks, d)
 	}
 	return out, fsutil.WriteJSON(r.File, out, 0o600)
@@ -120,6 +140,10 @@ func (r Reader) kind(dev string) string {
 	switch {
 	case strings.HasPrefix(dev, "nvme"):
 		return "nvme"
+	case strings.HasPrefix(dev, "vd"), strings.HasPrefix(dev, "xvd"):
+		return "virtual"
+	case strings.HasPrefix(dev, "mmcblk"):
+		return "card"
 	case r.sys(dev, "queue/rotational") == "0":
 		return "ssd"
 	}

@@ -4,20 +4,25 @@ import { api, ApiError, mode } from '../api.svelte';
 import { pollCommand, type Command } from '../state/poll';
 import type { ActionReq } from '../state/send';
 import * as demo from '../demo/files';
-import type { Listing, Places, Sizes } from './files';
+import type { Listing, Places, Sizes, Sort } from './files';
 import type { Transfer } from './transfers';
+
+/** Why the server refused, as a sentence. A path or a quoted name at the start stays as it is. */
+const said = (error: string | undefined): string => (error ? error[0].toUpperCase() + error.slice(1) : `${mode.server} didn't answer`);
 
 /** Asks the server something, and gives its answer or throws why not. */
 async function read<T>(action: string, args?: Record<string, string>): Promise<T> {
   const { id } = await api<{ id: string }>('/api/actions', { method: 'POST', body: JSON.stringify({ action, args }) });
   const r = await pollCommand(() => api<Command>(`/api/actions/${id}`), { waitMs: 60_000, intervalMs: 300, maxErrors: 6 });
   if (r.kind === 'lost') throw new ApiError(0, 'Lost contact with the gateway');
-  if (r.command.state !== 'done') throw new ApiError(409, r.command.error ?? `${mode.server} didn't answer`);
+  if (r.command.state !== 'done') throw new ApiError(409, said(r.command.error));
   return JSON.parse(r.command.output?.[0] ?? 'null') as T;
 }
 
 export const places = (): Promise<Places> => (mode.live ? read('files_places') : demo.places());
-export const listFolder = (file: string, match = ''): Promise<Listing> => (mode.live ? read('files_list', match ? { file, match } : { file }) : demo.list(file, match));
+/** A folder's first 500 things in an order: the server sorts before it leaves any out. */
+export const listFolder = (file: string, match = '', sort: Sort = 'name', down = false): Promise<Listing> =>
+  mode.live ? read('files_list', { file, ...(match ? { match } : {}), ...(sort !== 'name' || down ? { sort } : {}), ...(down ? { down: '1' } : {}) }) : demo.list(file, match);
 
 /** How much a folder and each folder in it hold. The server counts for up to half a minute. */
 export const folderSizes = (path: string, signal: AbortSignal): Promise<Sizes> => (mode.live ? api('/api/files/sizes?path=' + encodeURIComponent(path), { signal }) : demo.sizes(path));
@@ -48,7 +53,7 @@ export async function change(req: ActionReq): Promise<void> {
   // A folder on a slow disk can take a while to go to the deleted files.
   const r = await pollCommand(() => api<Command>(`/api/actions/${id}`), { waitMs: 5 * 60_000, intervalMs: 400, maxErrors: 6 });
   if (r.kind === 'lost') throw new ApiError(0, "Lost contact with the gateway. Check Activity to see if it worked");
-  if (r.command.state !== 'done') throw new ApiError(409, r.command.error ?? `${mode.server} didn't answer`);
+  if (r.command.state !== 'done') throw new ApiError(409, said(r.command.error));
 }
 
 export const serverTransfers = async (): Promise<Transfer[]> => (mode.live ? ((await read<Transfer[] | null>('transfers')) ?? []) : demo.transfers());

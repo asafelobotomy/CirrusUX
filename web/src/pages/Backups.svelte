@@ -69,7 +69,7 @@
             <td>{#if f.encrypted}<Badge tone="ok">{#snippet icon()}<Lock size={12} />{/snippet}Encrypted</Badge>{:else}<Badge tone="warn">{#snippet icon()}<TriangleAlert size={12} />{/snippet}Not encrypted</Badge>{/if}</td></tr>
         {/each}</tbody>
       </table></div>
-    {:else}<p class="muted">No backups yet.</p>{/if}
+    {:else}<p class="muted">{running ? 'The first backup is being made.' : 'No backups yet.'}</p>{/if}
   </Card>
 
   {#if has('backup-copy')}<CopyCard />{/if}

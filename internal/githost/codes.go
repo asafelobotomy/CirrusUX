@@ -12,8 +12,8 @@ import (
 // file, and docs/GIT-ERRORS.md is written from it (codes_test.go).
 //
 // The hundreds say where it went wrong: 1 signing in, 2 pushes, 3
-// repositories and what is in them, 4 importing, 5 copies to GitHub, 7 pull
-// requests, 9 the server itself. 6 is kept for builds. A code is never given a new meaning
+// repositories and what is in them, 4 importing, 5 copies to GitHub, 6 builds, 7
+// pull requests, 9 the server itself. A code is never given a new meaning
 // or used again, and none looks like an HTTP status (400-409, 500-509).
 
 // Code names one kind of failure.
@@ -112,6 +112,8 @@ const (
 	CodeAurDenied       Code = "CG-567"
 	CodeAurMoved        Code = "CG-568"
 	CodeAurRefused      Code = "CG-569"
+
+	CodeNoBuild Code = "CG-601"
 
 	CodeNoPull       Code = "CG-701"
 	CodePullBranches Code = "CG-702"

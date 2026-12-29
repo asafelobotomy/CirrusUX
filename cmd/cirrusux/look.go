@@ -204,8 +204,14 @@ func backup(t *tool, args []string) error {
 		return err
 	}
 	if run {
-		if err := t.finish(t.act(c, "backup_run", nil)); err != nil || !t.flags.on("wait") {
+		if err := t.finish(t.act(c, "backup_run", nil)); err != nil {
 			return err
+		}
+		if !t.flags.on("wait") {
+			if !t.flags.on("json") {
+				fmt.Fprintln(t.err, "cirrusux backup shows how it went. With --wait, this waits for it.")
+			}
+			return nil
 		}
 		return t.awaitBackup(c, v)
 	}

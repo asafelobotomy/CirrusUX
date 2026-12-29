@@ -46,3 +46,18 @@ system_warn() {
 	why=$(system_problem)
 	[ -z "$why" ] || warn "CirrusUX supports $SYSTEMS; $why, so apps and other parts may not work"
 }
+
+# ts_status: this machine's own Tailscale status as JSON (no peers), or
+# nothing. ts_self_dns and ts_login read it without a JSON tool: with
+# --peers=false the first DNSName is this machine's and the only user its own.
+ts_status() {
+	command -v tailscale >/dev/null || return 0
+	timeout 10 tailscale status --json --peers=false 2>/dev/null || true
+}
+ts_self_dns() { ts_status | sed -n 's/.*"DNSName": *"\([^"]*\)".*/\1/p' | head -1 | sed 's/\.$//'; }
+ts_login() { ts_status | sed -n 's/.*"LoginName": *"\([^"]*\)".*/\1/p' | head -1; }
+# ts_state: Running, NeedsLogin, Stopped…, or nothing without Tailscale.
+ts_state() { ts_status | sed -n 's/.*"BackendState": *"\([^"]*\)".*/\1/p' | head -1; }
+
+# ts_serving: whether this machine publishes anything with tailscale serve.
+ts_serving() { tailscale serve status 2>/dev/null | grep -q proxy; }

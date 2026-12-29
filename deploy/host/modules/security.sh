@@ -16,6 +16,8 @@
 # freshclam daemon checking all day: nothing runs in the background, and a
 # sleeping server isn't kept awake. The scan's timer wakes it
 # (WakeSystem=yes). Infected files are reported, never deleted or moved.
+# It runs at the lowest priority for the processor and the disk, and gives
+# way when memory is short (the unit below says how).
 
 module_security() {
 	if [ "${SEC_FAIL2BAN:-yes}" = yes ]; then
@@ -57,7 +59,17 @@ EOF
 	fi
 
 	if [ "${SEC_AV:-yes}" = yes ]; then
+		# Debian's package starts a freshclam daemon as it installs, and
+		# stopping that in the middle of its first download is logged as a
+		# failure. Masked while the package installs, it never starts (until
+		# the next boot at most, should the install stop half way).
+		local hold=no
+		if [ "$MODE" = apply ] && ! dpkg-query -W -f '${Status}' clamav-freshclam 2>/dev/null | grep -q 'install ok installed'; then
+			hold=yes
+			systemctl mask --quiet --runtime clamav-freshclam.service
+		fi
 		need_packages clamav
+		[ "$hold" = no ] || systemctl unmask --quiet --runtime clamav-freshclam.service
 		if unit_enabled clamav-freshclam.service; then
 			change "stop the freshclam daemon (the scan updates signatures itself)" \
 				"systemctl enable --now clamav-freshclam" systemctl disable --now clamav-freshclam.service
@@ -75,6 +87,10 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 LogsDirectory=cirrusux
+# A scan that was missed while the server was off is caught up when it
+# starts. It waits until the server has been up 10 minutes, so it doesn't
+# take its memory while everything else is starting.
+ExecStartPre=/bin/sh -c 'up=\$\$(cut -d. -f1 /proc/uptime); [ "\$\$up" -ge 600 ] || sleep \$\$((600 - up))'
 ExecStartPre=-/usr/bin/freshclam --quiet
 # The log is started afresh past 5 MB, and the one before it kept.
 ExecStartPre=-/usr/bin/find /var/log/cirrusux -maxdepth 1 -name av-scan.log -size +5M -exec /bin/mv -f {} /var/log/cirrusux/av-scan.log.old \;
@@ -83,6 +99,12 @@ ExecStart=/usr/bin/clamscan --recursive --infected --cross-fs=no --log=/var/log/
 SuccessExitStatus=1
 Nice=19
 IOSchedulingClass=idle
+# ClamAV keeps all its signatures in memory, over 1 GB of it. A hard limit
+# would only end the scan, so there is none: above three quarters of the
+# server's memory the scan is slowed down and its memory taken back first,
+# and if memory does run out it is the scan that ends, not an app.
+MemoryHigh=75%
+OOMScoreAdjust=500
 EOF
 		[ "$when" = off ] || put_file /etc/systemd/system/cirrusux-av-scan.timer 644 root:root <<EOF
 # Written by cirrusux-setup (security module).

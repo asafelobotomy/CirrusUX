@@ -45,7 +45,8 @@
     <div class="c-row">
       <div class="c-item">
         <span>{c.running ? 'Copying now' : !c.last ? 'Not copied yet' : c.last.ok ? `Last copied ${fmtAgo(c.last.end)}` : `The last copy failed ${fmtAgo(c.last.end)}`}</span>
-        {#if c.last?.ok}<span>{c.last.copied ? `${c.last.copied} sent (${fmtGb(c.last.bytes / 1e9, true)}). ` : 'Nothing new to send. '}{c.last.kept} there now.</span>
+        {#if c.running}<span>The result shows here when it ends.</span>
+        {:else if c.last?.ok}<span>{c.last.copied ? `${c.last.copied} sent (${fmtGb(c.last.bytes / 1e9, true)}). ` : 'Nothing new to send. '}{c.last.kept} there now.</span>
         {:else if c.last?.error}<span class="bad c-wrap">{c.last.error}</span>{/if}
       </div>
       <Button disabled={!!why || c.running} title={why} onclick={confirmCopyNow}>Copy now…</Button>

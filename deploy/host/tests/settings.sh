@@ -36,6 +36,7 @@ BACKUP_AGE_RECIPIENT=$KEY
 C
 setup apply || fail "first apply"
 : > $T/calls
+mkdir -p $ROOT/var/lib/systemd/timers && touch -d 2020-01-01 $ROOT/var/lib/systemd/timers/stamp-cirrusux-backup.timer
 
 setup settings SLEEP_IDLE_MIN=0 "BACKUP_SCHEDULE=Mon,Fri *-*-* 03:30; Mon,Fri *-*-* 15:30" BACKUP_KEEP=14 SEC_AV_SCHEDULE=off || fail "settings"
 [ "$(grep -c '^OnCalendar=Mon,Fri \*-\*-\* ' $ROOT/etc/systemd/system/cirrusux-backup.timer)" = 2 ] || fail "two backup times"
@@ -43,6 +44,7 @@ grep -q '^BACKUP_KEEP=14' $ROOT/etc/cirrusux/backup.env || fail "backups kept"
 grep -qx 'IDLE_MIN=0' $ROOT/etc/cirrusux/sleep.env || fail "never sleep"
 grep -qx cirrusux-av-scan.timer $T/enabled && fail "the scan's timer is still on"
 grep -q "restart cirrusux-backup.timer" $T/calls || fail "the running timer kept its old times"
+[ "$(stat -c %Y $ROOT/var/lib/systemd/timers/stamp-cirrusux-backup.timer)" -gt 1700000000 ] || fail "a new time before now would run at once, as a missed run"
 grep -q "The owner's own note stays" $CONFIG || fail "comment lost"
 grep -q "settings: set .*BACKUP_KEEP.* undo: restore" $ROOT/var/lib/cirrusux/setup.log || fail "not logged with its undo"
 echo "settings: schedules, sleep, scan and backups kept; the timer restarts; logged with its undo"
@@ -84,7 +86,7 @@ echo "settings: a failure puts host.env back and says why"
 [ ! -e $W ] || fail "a window nobody opened"
 setup panel-setup || fail "panel-setup"
 left=$(($(cat $W) - $(date +%s)))
-[ $left -gt 600000 ] && [ $left -le 604800 ] && [ "$(stat -c %a $W)" = 644 ] || fail "window of $left seconds"
+[ $left -gt 600000 ] && [ $left -le 604800 ] && [ "$(stat -c %a $W)" = 640 ] || fail "window of $left seconds, or open to other accounts"
 refused settings --finish BACKUP_KEEP=2
 [ -e $W ] || fail "a failed request closed the window"
 setup settings --finish || fail "finish"

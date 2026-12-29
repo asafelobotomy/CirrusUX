@@ -169,6 +169,7 @@ func init() {
 				return nil, nil, err
 			}
 			s.gitTokens.dropRepo(a["name"])
+			s.buildsNew(a["name"])
 			if a["copy"] == "on" {
 				st.mu.Lock()
 				if st.f.Repos == nil {

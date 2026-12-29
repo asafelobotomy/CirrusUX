@@ -252,11 +252,11 @@ func TestDeleteRestorePurge(t *testing.T) {
 	if err := os.Mkdir(p, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Restore(testID); err == nil {
+	if _, err := r.Restore(testID, ""); err == nil {
 		t.Error("restoring replaced a folder")
 	}
 	os.Remove(p)
-	if _, err := r.Restore(testID); err != nil || !exists(p+"/a.mkv") {
+	if _, err := r.Restore(testID, ""); err != nil || !exists(p+"/a.mkv") {
 		t.Fatalf("restore: %v", err)
 	}
 	if err := r.Delete(p, testID, "alice", time.Now()); err != nil {
@@ -268,7 +268,7 @@ func TestDeleteRestorePurge(t *testing.T) {
 	if exists(top + "/media/" + trashDir + "/" + testID) {
 		t.Error("purge left it")
 	}
-	if _, err := r.Restore(testID); err == nil {
+	if _, err := r.Restore(testID, ""); err == nil {
 		t.Error("restored something deleted for good")
 	}
 }

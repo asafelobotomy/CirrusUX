@@ -175,14 +175,23 @@ func (r Rules) deleted(id string) (trash *os.Root, d Deleted, err error) {
 	return nil, d, gone
 }
 
-// Restore puts something back where it was.
-func (r Rules) Restore(id string) (string, error) {
+// Restore puts something back where it was. as, if given, is the whole path
+// to put it back under instead: another name in the same folder, for when
+// its own name was taken meanwhile.
+func (r Rules) Restore(id, as string) (string, error) {
 	trash, d, err := r.deleted(id)
 	if err != nil {
 		return "", err
 	}
 	defer trash.Close()
-	s, err := r.thing(d.Path)
+	to := d.Path
+	if as != "" && as != d.Path {
+		if CleanPath(as) != nil || filepath.Dir(as) != filepath.Dir(d.Path) {
+			return "", errors.New("a deleted file goes back to the folder it was in, under any name that is free there")
+		}
+		to = as
+	}
+	s, err := r.thing(to)
 	if err != nil {
 		return "", fmt.Errorf("putting it back: %w", err)
 	}
@@ -193,10 +202,10 @@ func (r Rules) Restore(id string) (string, error) {
 	}
 	defer box.Close()
 	if err := rename(box, "item", s.dir, s.name); err != nil {
-		return "", plain(err, d.Path)
+		return "", plain(err, to)
 	}
 	_ = trash.RemoveAll(id)
-	return d.Path, nil
+	return to, nil
 }
 
 // Purge deletes something for good. confirm is its name, typed again.

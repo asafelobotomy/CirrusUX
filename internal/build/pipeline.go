@@ -81,6 +81,9 @@ type Pipeline struct {
 	// Reports are the test results and coverage to read when the steps
 	// are over (reports.go).
 	Reports *Reports `json:"reports,omitempty"`
+	// Images is "" or ImagesFresh: whether a step uses an image the
+	// server already has (images.go).
+	Images string `json:"images,omitempty"`
 }
 
 // Step runs its commands, in order, in a fresh container of Image, with
@@ -147,7 +150,7 @@ func Parse(src []byte) (Pipeline, error) {
 	if !ok {
 		return Pipeline{}, fmt.Errorf("the file should start with steps:")
 	}
-	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule", "release", "aur", "pull_request", "reports"); err != nil {
+	if err := onlyKeys(top, "the file", "steps", "timeout", "branches", "tags", "cache", "artifacts", "git", "sources", "schedule", "release", "aur", "pull_request", "reports", "images"); err != nil {
 		return Pipeline{}, err
 	}
 	p := Pipeline{Minutes: DefaultMinutes}
@@ -177,6 +180,9 @@ func Parse(src []byte) (Pipeline, error) {
 		return Pipeline{}, err
 	}
 	if p.Git, err = readGit(top["git"]); err != nil {
+		return Pipeline{}, err
+	}
+	if p.Images, err = readImages(top["images"]); err != nil {
 		return Pipeline{}, err
 	}
 	if p.Sources, err = readSources(top["sources"]); err != nil {
@@ -244,6 +250,9 @@ func (p Pipeline) Validate() error {
 		}
 	}
 	if err := checkSources(p.Git, p.Sources); err != nil {
+		return err
+	}
+	if err := checkImages(p.Images); err != nil {
 		return err
 	}
 	if err := checkSchedule(p.Schedule); err != nil {

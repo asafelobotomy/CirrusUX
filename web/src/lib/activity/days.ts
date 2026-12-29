@@ -15,6 +15,10 @@ export function byDay<T extends Change>(list: T[], midnight: (d: Date) => number
   return out;
 }
 
+/** Whether a change says itself that the command line tool or a connected
+ *  app made it, as the gateway words that: at its end, before how it ended. */
+export const viaOther = (what: string): boolean => / \((from the command line, [^()]*|by the app [^()]*)\)( \([^()]*\))?$/.test(what);
+
 /** One line for each change. */
 export const asText = (list: Change[], when: (d: Date) => string): string =>
   list.map((e) => [when(e.at), e.who, (e.what + (e.result ? ` (${e.result})` : '')).replace(/\s+/g, ' ') + (e.undo ? ` (to undo: ${e.undo})` : '')].join('\t')).join('\n') + '\n';

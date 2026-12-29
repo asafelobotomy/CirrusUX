@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gitHref, parseGitRoute, parsePatch, pathTrail, validRepoName } from '../src/lib/git/diff.ts';
+import { gitHref, hookTitle, parseGitRoute, parsePatch, pathTrail, remoteName, validRepoName } from '../src/lib/git/diff.ts';
 import { fmtBytes } from '../src/lib/format.ts';
 import { fmtBuildTime, isOver, modeArgs, pipelineFile, pipelineNames, pushMode, scheduleMode, settingsArgs, validTagFrom, stateText, stateTone, stillChanging, took, type BuildRun } from '../src/lib/git/builds.ts';
 import { commitRun, coverageMove, failedBefore, percent, testsLine } from '../src/lib/git/results.ts';
 import { codeHref, codeRoute, grouped, reportText, splitCode } from '../src/lib/git/codes.ts';
-import { isPrerelease, nextTag, validRefName } from '../src/lib/git/tagName.ts';
+import { isPrerelease, nextTag, refNameProblem, validRefName } from '../src/lib/git/tagName.ts';
 import { place, pullArg, pullWords, ruleArgs, ruleWords, validHours, validRemoteURL } from '../src/lib/git/mirror.ts';
 import { MAX_NOTE, MAX_TITLE, noteProblem, buildsStand, buildsWarning, mergeHow, pipelineRuns, mergeBlock, mergeCommands, mergeWays, settleCommands, openFor, openProblem, pullCounts, standing, titleFrom, type Pull } from '../src/lib/git/pulls.ts';
 
@@ -263,7 +263,7 @@ test('the ways to merge on offer', () => {
 
 test('tag names', () => {
   for (const ok of ['v1.0.0', 'app/v1', '1.0-rc.1', 'a@b']) assert.ok(validRefName(ok), ok);
-  for (const no of ['', '-x', 'a b', 'a..b', '/a', 'a/', 'a.', 'a.lock', 'a//b', 'a@{b', 'a~1', 'a^', 'a:b', 'a?', 'a*', 'a[', 'a\\b', 'a\nb']) assert.ok(!validRefName(no), no);
+  for (const no of ['', '-x', 'a b', 'a..b', '/a', 'a/', 'a.', 'a.lock', 'a//b', 'a@{b', 'a~1', 'a^', 'a:b', 'a?', 'a*', 'a[', 'a\\b', 'a\nb', '@', '.a', 'a/.b', 'a.lock/b']) assert.ok(!validRefName(no), no);
   assert.ok(isPrerelease('v1.2.0-rc.1') && !isPrerelease('v1.2.0') && !isPrerelease('app-1.0'));
   assert.equal(nextTag(['v1.9.0', 'v1.10.2', 'nightly', 'v2.0.0-rc.1']), 'v1.10.3');
   assert.equal(nextTag(['1.4', '1.3']), '1.5');
@@ -299,4 +299,31 @@ test('bring-in times in hours and minutes', () => {
   assert.match(pullWords('5m'), /every 5 minutes/);
   assert.match(pullWords('1'), /every hour\./);
   assert.equal(pullWords(''), '');
+});
+
+test('a new branch or tag name is refused with why, before the gateway would', () => {
+  const taken = ['main', 'feature/one'];
+  assert.equal(refNameProblem('', taken), '');
+  assert.equal(refNameProblem('fix-typo', taken), '');
+  assert.equal(refNameProblem('feature/two', taken), '');
+  assert.match(refNameProblem('HEAD', taken), /HEAD/);
+  assert.match(refNameProblem('a b', taken), /doesn't allow/);
+  assert.match(refNameProblem('main', taken), /already/);
+  // git keeps feature/one as a file inside feature, so neither name can be a branch beside it.
+  assert.equal(refNameProblem('feature', taken), "The name can't be used while feature/one exists.");
+  assert.equal(refNameProblem('feature/one/sub', taken), "The name can't be used while feature/one exists.");
+});
+
+test("the remote in the commands the panel gives is a name git takes, whatever the server is called", () => {
+  assert.equal(remoteName('homeserver'), 'homeserver');
+  assert.equal(remoteName('Audit Box'), 'audit-box');
+  assert.equal(remoteName("  Sam's NAS! "), 'sam-s-nas');
+  assert.equal(remoteName('a..b'), 'a.b');
+  for (const odd of ['', '---', '家', 'x.lock', 'n'.repeat(41)]) assert.equal(remoteName(odd), 'cirrus', odd);
+  assert.equal(mergeCommands({ base: 'main', head: 'work' }, remoteName('Audit Box')).split('\n')[0], 'git fetch audit-box');
+});
+
+test('webhooks on one host can be told apart', () => {
+  const list = [{ id: 'a', host: 'h:1' }, { id: 'b', host: 'h:1', name: 'Chat' }, { id: 'c', host: 'h:1' }, { id: 'd', host: 'other' }];
+  assert.deepEqual(list.map((h) => hookTitle(h, list)), ['h:1 (1)', 'Chat', 'h:1 (2)', 'other']);
 });

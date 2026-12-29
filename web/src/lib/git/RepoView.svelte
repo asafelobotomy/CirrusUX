@@ -5,6 +5,7 @@
   import Card from '../components/Card.svelte';
   import CodeLine from '../components/CodeLine.svelte';
   import PageHead from '../components/PageHead.svelte';
+  import CloneNote from './CloneNote.svelte';
   import Files from './Files.svelte';
   import Commits from './Commits.svelte';
   import CommitView from './CommitView.svelte';
@@ -21,7 +22,7 @@
   import Todos from './Todos.svelte';
   import { getRepo, listBuilds, listPulls, type Repo } from './api';
   import type { BuildRun } from './builds';
-  import { gitHref, type GitRoute, type GitTab } from './diff';
+  import { gitHref, remoteName, type GitRoute, type GitTab } from './diff';
   import { gitData } from './state.svelte';
   import { codeHref } from './codes';
   import { has, mode } from '../api.svelte';
@@ -104,9 +105,10 @@
       </Card>
     {:else if r.empty && (active === 'files' || active === 'commits')}
       <Card title="Empty repository" subtitle="Push a project from your computer:">
-        <CodeLine wrap label="Copy commands" text={`cd my-project\ngit remote add ${mode.server} ${r.cloneUrl}\ngit push ${mode.server} main`} />
+        <CodeLine wrap label="Copy commands" text={`cd my-project\ngit remote add ${remoteName(mode.server)} ${r.cloneUrl}\ngit push ${remoteName(mode.server)} main`} />
         <p class="muted c-small">Or start fresh:</p>
         <CodeLine text={`git clone ${r.cloneUrl}`} label="Copy clone command" />
+        <CloneNote repo={r} />
       </Card>
     {:else if route.tab === 'files'}
       <Files repo={r} {ref} path={route.path ?? ''} {runs} />
@@ -117,7 +119,7 @@
     {:else if route.tab === 'pulls'}
       <Pulls repo={r} {pulls} error={pullsError} mayChange={change} />
     {:else if route.tab === 'pull-new'}
-      <NewPull repo={r} from={route.ref ?? ''} pulls={pulls ?? []} {runs} />
+      {#key route.ref}<NewPull repo={r} from={route.ref ?? ''} pulls={pulls ?? []} {runs} />{/key}
     {:else if route.tab === 'pull' && route.pull}
       {#key route.pull}<PullView repo={r} number={route.pull} view={route.view} {runs} mayChange={change} />{/key}
     {:else if route.tab === 'todo'}

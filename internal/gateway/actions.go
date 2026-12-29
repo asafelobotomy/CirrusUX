@@ -209,7 +209,7 @@ func (q ActionReq) Validate(snap *snapshot.Snapshot) (ActionReq, actionSpec, err
 	// "signed" is never taken from the panel: postAction adds it from the
 	// verified cache.
 	for _, k := range []string{"minutes", "name", "app", "definition", "store", "options", "tag", "digest", "source", "lines", "confirm",
-		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "report", "secrets", "max_file", "blocked", "copy", "links", "region", "bucket", "port", "keep", "package", "base", "data"} {
+		"to", "description", "url", "branch", "ref", "sha", "trash", "version", "user", "key", "fingerprint", "role", "servers", "search", "dns", "routes", "on_push", "wake", "on_schedule", "tag_from", "require", "mode", "hours", "tags", "id", "message", "file", "match", "was", "number", "method", "days", "pull", "report", "secrets", "max_file", "blocked", "copy", "links", "region", "bucket", "port", "keep", "package", "base", "data", "sort", "down"} {
 		if v, ok := q.Args[k]; ok {
 			if clean.Args == nil {
 				clean.Args = map[string]string{}
@@ -283,15 +283,6 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})
 }
 
-// suggested goes in the log for what a model proposed and the person
-// confirmed.
-func suggested(r *http.Request) string {
-	if r.URL.Query().Get("suggested") == "1" {
-		return " (suggested by the assistant)"
-	}
-	return ""
-}
-
 // enqueue hands a checked action to the agent, or says why it can't be
 // done now, with the HTTP status for that. note goes after what the log says.
 func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapshot, who, note string) (*Command, int, error) {
@@ -351,6 +342,11 @@ func (s *Server) getAction(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.queue.Get(r.PathValue("id"))
 	if !ok || c.Who != userOf(r) && !accessOf(r).Owner() {
 		http.Error(w, "no such action", http.StatusNotFound)
+		return
+	}
+	// A key that only looks doesn't read the answer to what it may not ask.
+	if !cliMayAct(r, c.Action, actionSpecs[c.Action]) {
+		problem(w, http.StatusForbidden, "level", onlyLooks)
 		return
 	}
 	writeJSON(w, answerFor(accessOf(r), c))

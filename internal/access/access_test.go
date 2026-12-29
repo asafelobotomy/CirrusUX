@@ -46,8 +46,13 @@ func TestParseKey(t *testing.T) {
 	}
 	// Options before the type are read, and flagged.
 	k, err = ParseKey(`from="192.0.2.0/24",no-pty ` + line)
-	if err != nil || !k.Options || k.Type != "ssh-ed25519" {
+	if err != nil || !k.Options || k.Forced || k.Type != "ssh-ed25519" {
 		t.Errorf("with options: %+v %v", k, err)
+	}
+	// A key that only runs a command is no way in to a shell.
+	k, err = ParseKey(`no-port-forwarding,command="echo 'Please login as the user \"admin\" rather than the user \"root\".';echo;sleep 10;exit 142" ` + line)
+	if err != nil || !k.Options || !k.Forced || k.Comment != "alice@laptop" {
+		t.Errorf("with a forced command: %+v %v", k, err)
 	}
 	// A blob whose inner type differs from the stated one is refused.
 	f := strings.Fields(line)

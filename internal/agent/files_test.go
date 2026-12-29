@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -194,5 +195,26 @@ func TestCopies(t *testing.T) {
 	transferAgent(t, helper, gateway).transferFile(t.Context(), c)
 	if said != "done:/srv/b is locked." {
 		t.Errorf("a refusal reads %q", said)
+	}
+}
+
+// What the helper refuses is shown as its own sentence, on every page.
+func TestHelperSaid(t *testing.T) {
+	exit := errors.New("exit status 1")
+	for _, c := range []struct{ stderr, sub, want string }{
+		{"cirrusux-helper: files-do: /srv/backups isn't there\n", "files-do", "/srv/backups isn't there"},
+		{"a warning\ncirrusux-helper: account-lock: debian is the only admin\n", "account-lock", "debian is the only admin"},
+		{"cirrusux-helper: unknown subcommand \"x\"\n", "x", `unknown subcommand "x"`},
+		{"sudo: a password is required\n", "files-do", "exit status 1 sudo: a password is required"},
+		{"", "files-do", "exit status 1"},
+	} {
+		if got := helperSaid(exit, c.stderr, c.sub).Error(); got != c.want {
+			t.Errorf("%q reads %q, want %q", c.stderr, got, c.want)
+		}
+	}
+	col := &Collector{Helper: []string{"/bin/sh", "-c", `echo "cirrusux-helper: files-do: there is already something called x. Nothing was changed" >&2; exit 1`}}
+	var out any
+	if err := col.helper(t.Context(), "files-do", &out); err == nil || err.Error() != "there is already something called x. Nothing was changed" {
+		t.Errorf("the helper's refusal reads %v", err)
 	}
 }

@@ -43,7 +43,7 @@ func ident(s, otherwise string) string {
 
 // ValidTag checks a tag's name and message.
 func ValidTag(tag, message string) error {
-	if err := validBranch(tag); err != nil {
+	if err := validNewRef(tag); err != nil {
 		return err
 	}
 	if len(message) > maxTagMessage || strings.Contains(message, "\x00") {
@@ -86,6 +86,9 @@ func (h *Host) CreateTag(ctx context.Context, name, tag, target, message string,
 	p := h.path(name)
 	if _, err := h.run(ctx, p, 4096, "rev-parse", "--verify", "--quiet", "--end-of-options", "refs/tags/"+tag); err == nil {
 		return "", Errf(CodeRefExists, "%s already exists", tag)
+	}
+	if err := h.roomFor(ctx, p, "tag", tag); err != nil {
+		return "", err
 	}
 	env := []string{"GIT_COMMITTER_NAME=" + ident(who.Name, "CirrusUX"), "GIT_COMMITTER_EMAIL=" + ident(who.Email, "cirrusux@localhost")}
 	// verbatim: a line that starts with # is part of the message.

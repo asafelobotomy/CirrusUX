@@ -63,6 +63,10 @@ func (s *Server) buildList(w http.ResponseWriter, r *http.Request) {
 		gitError(w, err)
 		return
 	}
+	if !s.git.Exists(name) {
+		gitError(w, errNoRepo(name))
+		return
+	}
 	writeJSON(w, s.builds.list(name))
 }
 
@@ -70,7 +74,7 @@ func (s *Server) buildLog(w http.ResponseWriter, r *http.Request) {
 	from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
 	text, next, err := s.builds.readLog(r.PathValue("id"), from, 1<<20)
 	if errors.Is(err, errNoBuild) {
-		http.Error(w, "no such build", http.StatusNotFound)
+		gitError(w, noBuild())
 		return
 	}
 	if err != nil {
@@ -212,6 +216,10 @@ func newBuildID() string {
 func (s *Server) buildCancel(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	who, note := userOf(r), via(r.Context())
+	if _, ok := s.builds.get(id); !ok {
+		gitError(w, noBuild())
+		return
+	}
 	var queueCancel bool
 	b, err := s.builds.update(id, func(b *BuildRun) error {
 		switch {
@@ -233,7 +241,7 @@ func (s *Server) buildCancel(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if errors.Is(err, errNoBuild) {
-		http.Error(w, "no such build", http.StatusNotFound)
+		gitError(w, noBuild())
 		return
 	}
 	if err != nil {
@@ -269,7 +277,7 @@ func (s *Server) buildResult(c Command) {
 // ---- agent ----
 
 func (s *Server) agentBuild(w http.ResponseWriter, r *http.Request) {
-	b, ok := s.builds.get(r.PathValue("id"))
+	b, ok := s.builds.peek(r.PathValue("id"))
 	if !ok || b.State != build.Queued || b.Pipeline == nil {
 		http.Error(w, "that build isn't waiting to start", http.StatusGone)
 		return

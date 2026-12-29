@@ -15,7 +15,7 @@
   import { mode } from '../../lib/api.svelte';
   import { power } from '../../lib/state/power.svelte';
   import { Check, ChevronRight } from '../../lib/icons';
-  import { applySetup, goStep, keepDraft, leaveSetup, problem, review, stepAfter, stepNow, wizard } from '../../lib/setup/wizard.svelte';
+  import { applySetup, goStep, keepDraft, keepStep, leaveSetup, problem, review, stepAfter, stepNow, wizard } from '../../lib/setup/wizard.svelte';
   import { STEPS, type StepId } from '../../lib/setup/types';
 
   const SCREENS: Record<StepId | 'done', Component> = { welcome: Welcome, preferences: Preferences, people: People, server: ServerStep, pages: Pages, review: Review, done: Done };
@@ -37,6 +37,7 @@
       main?.querySelector('h1')?.focus({ preventScroll: true });
     }
     shown = step;
+    if (step !== 'done') keepStep(step); // however it was reached: a link, Back, the address
   });
 
   function forward() {

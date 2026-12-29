@@ -115,6 +115,7 @@ func accessStatus(ctx context.Context) access.Status {
 		st.SSH.Installed = true
 		if out, err := execx.Run(ctx, execx.Options{}, "sshd", "-T"); err == nil {
 			access.ApplySSHDConfig(&st.SSH, string(out))
+			st.SSH.HostKeys = access.HostKeys(string(out), os.ReadFile)
 		} else {
 			errf("sshd -T: %v", err)
 		}

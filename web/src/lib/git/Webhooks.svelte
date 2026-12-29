@@ -5,6 +5,7 @@
   import Button from '../components/Button.svelte';
   import { Trash2 } from '../icons';
   import { addWebhook, deleteWebhook, listWebhooks, testWebhook, type Webhook } from './api';
+  import { hookTitle } from './diff';
   import { ask, toast } from '../state/ui.svelte';
   import { mode } from '../api.svelte';
   import { fmtAgo } from '../time.svelte';
@@ -13,6 +14,7 @@
   let list = $state<Webhook[]>([]);
   let url = $state('');
   let secret = $state('');
+  let label = $state('');
   let busy = $state('');
   $effect(() => { listWebhooks(repo).then((l) => (list = l), () => {}); });
 
@@ -21,7 +23,7 @@
   const hostOf = (to: string) => { try { return new URL(to).host; } catch { return to; } };
 
   function add() {
-    const [to, key] = [url.trim(), secret];
+    const [to, key, called] = [url.trim(), secret, label.trim()];
     const host = hostOf(to);
     ask({
       title: `Send webhooks to ${host}?`,
@@ -32,13 +34,13 @@
       undo: 'Remove the webhook',
       run: () => {
         if (!mode.live) return toast('Added (demo: nothing changed)', 'info');
-        addWebhook(repo, to, key).then((l) => { list = l; url = ''; secret = ''; toast('Webhook added', 'ok'); }, fail);
+        addWebhook(repo, to, key, called).then((l) => { list = l; url = ''; secret = ''; label = ''; toast('Webhook added', 'ok'); }, fail);
       },
     });
   }
   function remove(h: Webhook) {
     ask({
-      title: `Remove the webhook to ${h.host}?`,
+      title: `Remove the webhook ${hookTitle(h, list)}?`,
       body: `Nothing more about ${repo} is sent to ${h.host}. Its address and secret are forgotten.`,
       command: `delete_webhook repo=${repo} host=${h.host}`,
       confirmLabel: 'Remove',
@@ -48,7 +50,7 @@
   }
   function test(h: Webhook) {
     busy = h.id;
-    testWebhook(repo, h.id).then((l) => { list = l; toast(`Test sent to ${h.host}`, 'ok'); }, (e) => { fail(e); listWebhooks(repo).then((l) => (list = l), () => {}); }).finally(() => (busy = ''));
+    testWebhook(repo, h.id).then((l) => { list = l; toast(`Test sent to ${hookTitle(h, list)}`, 'ok'); }, (e) => { fail(e); listWebhooks(repo).then((l) => (list = l), () => {}); }).finally(() => (busy = ''));
   }
 </script>
 
@@ -58,13 +60,13 @@
       {#each list as h (h.id)}
         <li>
           <div class="what">
-            <strong class="mono">{h.host}</strong>
+            <strong class:mono={!h.name}>{hookTitle(h, list)}</strong>
             <span class="c-small" class:muted={!h.lastError} class:c-warn={!!h.lastError}>
-              {#if h.lastError}{h.lastError}{:else if h.lastAt}Last sent {fmtAgo(new Date(h.lastAt))} ({h.lastEvent}){:else}Nothing sent yet{/if}{h.signed ? ' · signed' : ''}
+              {h.name ? `${h.host} · ` : ''}{#if h.lastError}{h.lastError}{:else if h.lastAt}Last sent {fmtAgo(new Date(h.lastAt))} ({h.lastEvent}){:else}Nothing sent yet{/if}{h.signed ? ' · signed' : ''}
             </span>
           </div>
-          <Button size="sm" disabled={busy === h.id} onclick={() => test(h)}>Send a test</Button>
-          <Button size="sm" variant="danger" label="Remove…" aria-label="Remove {h.host}" onclick={() => remove(h)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
+          <Button size="sm" disabled={busy === h.id} aria-label="Send a test to {hookTitle(h, list)}" onclick={() => test(h)}>Send a test</Button>
+          <Button size="sm" variant="danger" label="Remove…" aria-label="Remove {hookTitle(h, list)}" onclick={() => remove(h)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
         </li>
       {/each}
     </ul>
@@ -74,6 +76,7 @@
       <div class="c-grid" style="--min: 240px">
         <label class="c-field">Address<input class="c-input mono" bind:value={url} placeholder="https://example.com/hook" spellcheck="false" autocomplete="off" /><span class="muted c-small">Only its host is shown again.</span></label>
         <label class="c-field">Secret, if the receiver checks one<input class="c-input mono" type="password" bind:value={secret} maxlength="200" autocomplete="off" /><span class="muted c-small">Signs each message. Never sent itself.</span></label>
+        <label class="c-field">Name (optional)<input class="c-input" bind:value={label} maxlength="40" placeholder="Chat room" autocomplete="off" /><span class="muted c-small">Tells apart two on the same host.</span></label>
       </div>
       <div><Button type="submit" disabled={!urlOK}>Add…</Button></div>
     </form>

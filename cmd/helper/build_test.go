@@ -41,6 +41,9 @@ func sourceGz(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
+// imagesHere: the fake runtime already has every image a step asks for.
+var imagesHere bool
+
 // fakeBuild sets up a build folder as build-job leaves it, and records the
 // commands the build runs. exit says what each command returns.
 func fakeBuild(t *testing.T, exit func(args []string) int) (dir string, calls *[]string) {
@@ -65,6 +68,9 @@ func fakeBuild(t *testing.T, exit func(args []string) int) (dir string, calls *[
 	buildCmd = func(ctx context.Context, out io.Writer, name string, args ...string) (int, error) {
 		if args[0] == "ps" {
 			return 0, nil // the look for containers left behind: none
+		}
+		if args[0] == "image" && !imagesHere {
+			return 1, nil // the look for the step's image: not here, so it is pulled
 		}
 		line := append([]string{name}, args...)
 		list = append(list, strings.Join(line, " "))

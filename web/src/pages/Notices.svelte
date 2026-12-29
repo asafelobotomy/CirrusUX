@@ -18,6 +18,7 @@
   let format = $state<'ntfy' | 'json'>('ntfy');
   let all = $state(false);
   let busy = $state(false);
+  let shown = $state(false);
   const show = (n: NoticesView) => { v = n; format = n.format ?? 'ntfy'; live.unread = n.unread; };
   const fail = (e: unknown) => toast(String((e as Error)?.message ?? e), 'warn');
   // Again whenever the panel hears of a new one.
@@ -37,14 +38,14 @@
     try { host = new URL(to).host; } catch { /* the gateway says why */ }
     ask({
       title: `Post notices to ${host}?`,
-      body: `${host} gets each notice as it happens: its title, one line of what went wrong, and the names of the server, app or repository. Never code or passwords.`,
+      body: `${host} gets each notice as it happens: its title, one line of what went wrong, and the names of the server, app, repository or infected file. Never code or passwords.`,
       command: `set_notice_address host=${host} format=${format}`,
       confirmLabel: 'Save',
       changelog: `Set notices to be posted to ${host}`,
       undoNote: 'Stop posting at any time.',
       run: () => {
         if (!mode.live) { if (v) v.host = host; return; }
-        putNoticeAddress(to, format).then((n) => { show(n); url = ''; toast('Address saved', 'ok'); }, fail);
+        putNoticeAddress(to, format).then((n) => { show(n); url = ''; shown = false; toast('Address saved', 'ok'); }, fail);
       },
     });
   }
@@ -101,11 +102,13 @@
     <Card title="Send to your phone" subtitle={v.host ? `Each notice is also posted to ${v.host}.` : 'Nothing leaves the server until you set an address.'}
       info="ntfy is a free app that shows what is posted to an address you make up. Anyone who knows an address on ntfy.sh can read it, so make it long. JSON is for a webhook of your own.">
       <form class="c-row send" onsubmit={(e) => { e.preventDefault(); if (urlOK) save(); }}>
-        <label class="c-field grow">{v.host ? 'New address' : 'Address'}<input class="c-input mono" type="password" bind:value={url} placeholder="https://ntfy.sh/a-long-name" autocomplete="off" /></label>
+        <label class="c-field grow">{v.host ? 'New address' : 'Address'}<input class="c-input mono" type={shown ? 'text' : 'password'} bind:value={url} placeholder="https://ntfy.sh/a-long-name" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <Button variant="ghost" aria-pressed={shown} onclick={() => (shown = !shown)}>{shown ? 'Hide' : 'Show'}</Button>
         <label class="c-field">Sent as<select class="c-input" bind:value={format}><option value="ntfy">ntfy</option><option value="json">JSON</option></select></label>
         <Button type="submit" disabled={!urlOK}>Save…</Button>
         {#if v.host}<Button onclick={test} disabled={busy}>Send a test</Button><Button variant="ghost" onclick={stop}>Stop posting…</Button>{/if}
       </form>
+      {#if url.trim() && !urlOK}<p class="c-warn c-small" role="alert">That isn't a web address this can post to. Use one like https://ntfy.sh/a-long-name, without spaces or #.</p>{/if}
       {#if v.sendError}<p class="c-warn c-small">The last notice wasn't posted: <CodeText text={v.sendError} /></p>{/if}
     </Card>
 

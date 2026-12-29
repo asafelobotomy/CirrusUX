@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,8 +52,9 @@ func (s *Server) systemPrompt(chat bool) string {
 }
 
 // askAssistant answers one question from the side panel, whole, with the
-// model the panel uses first. Everything sent is masked, the person's own
-// words included: the panel is where log lines are sent from.
+// model the panel uses first. The person's own words are masked like the
+// server's data: the panel is where log lines are sent from. For a model on
+// the owner's network that is passwords and keys, for a hosted one all of it.
 func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 	client, conn := s.defaultClient()
 	if client == nil {
@@ -175,7 +177,7 @@ func (s *Server) assistantTools(a people.Access, snap *snapshot.Snapshot, view P
 			}
 			return segs
 		})},
-		{Name: "containers", Description: "Docker containers: name, pinned image tag, health, uptime, ports.", Run: none(func() any {
+		{Name: "containers", Description: "Containers: name, pinned image tag, health, uptime, ports.", Run: none(func() any {
 			var out []map[string]any
 			for _, c := range snap.Containers {
 				out = append(out, map[string]any{"name": c.Name, "image": c.Image + ":" + c.Tag, "health": c.Health, "status": c.Status, "ports": c.Ports})
@@ -241,7 +243,8 @@ func proposalTools(snap *snapshot.Snapshot) []assistant.Tool {
 		}
 	}
 	container := map[string]any{"name": map[string]any{"type": "string", "enum": names}}
-	return []assistant.Tool{
+	// What this server isn't set up for isn't offered.
+	return slices.DeleteFunc([]assistant.Tool{
 		{Name: "propose_wake", Action: "wake", Proposal: true, Description: "Propose waking the server.", Params: obj(map[string]any{})},
 		{Name: "propose_stay_awake", Action: "stay_awake", Proposal: true, Description: "Propose keeping the server awake.",
 			Params: obj(map[string]any{"minutes": map[string]any{"type": "string", "enum": []string{"30", "120", "forever"}}}, "minutes")},
@@ -249,7 +252,7 @@ func proposalTools(snap *snapshot.Snapshot) []assistant.Tool {
 		{Name: "propose_restart_container", Action: "container_restart", Proposal: true, Description: "Propose restarting a container.", Params: obj(container, "name")},
 		{Name: "propose_start_container", Action: "container_start", Proposal: true, Description: "Propose starting a stopped container.", Params: obj(container, "name")},
 		{Name: "propose_run_backup", Action: "backup_run", Proposal: true, Description: "Propose running the system backup now.", Params: obj(map[string]any{})},
-	}
+	}, func(t assistant.Tool) bool { return notSetUp(t.Action, snap) != "" })
 }
 
 // checkProposal drops a proposal that couldn't run right now, so the UI

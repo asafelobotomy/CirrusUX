@@ -21,11 +21,11 @@ SETUP_WINDOW_DAYS=7
 
 open_window() {
 	mkdir -p "$STATE_DIR"
-	# Replaced whole, and readable by the panel, which shows it.
+	# Replaced whole. The panel's helper reads it as root.
 	local tmp
 	tmp=$(mktemp "$STATE_DIR/.window.XXXXXX")
 	echo $(($(date +%s) + SETUP_WINDOW_DAYS * 86400)) >"$tmp"
-	chmod 644 "$tmp"
+	private_file "$tmp"
 	mv -f "$tmp" "$SETUP_WINDOW"
 	log_line "$MODULE: the panel may finish setup for $SETUP_WINDOW_DAYS days — undo: cirrusux-setup panel-setup --close"
 }

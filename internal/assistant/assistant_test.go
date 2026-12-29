@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -50,5 +51,30 @@ func TestAskToolLoopAndRedaction(t *testing.T) {
 		if strings.Contains(all, leak) {
 			t.Errorf("request to the API contained %q", leak)
 		}
+	}
+}
+
+// A tool that failed isn't among the ones the answer rests on: the panel
+// would say a bug was logged when none was.
+func TestFailedToolIsNotCounted(t *testing.T) {
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asked++; asked == 1 {
+			io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[
+				{"id":"1","type":"function","function":{"name":"report_bug","arguments":"{}"}},
+				{"id":"2","type":"function","function":{"name":"backups","arguments":"{}"}},
+				{"id":"3","type":"function","function":{"name":"nothing","arguments":"{}"}}]}}]}`)
+			return
+		}
+		io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"Done."}}]}`)
+	}))
+	defer srv.Close()
+	tools := []Tool{
+		{Name: "report_bug", Run: func(json.RawMessage) (any, error) { return nil, errors.New("say in summary what went wrong") }},
+		{Name: "backups", Run: func(json.RawMessage) (any, error) { return "fine", nil }},
+	}
+	reply, err := (&Client{Base: srv.URL, Model: "test"}).Ask(context.Background(), "system", []Turn{{Role: "user", Text: "hello"}}, tools)
+	if err != nil || len(reply.Tools) != 1 || reply.Tools[0] != "backups" {
+		t.Errorf("tools = %v, %v", reply.Tools, err)
 	}
 }

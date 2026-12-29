@@ -7,10 +7,11 @@
   import CodeLine from '../components/CodeLine.svelte';
   import Menu from '../components/Menu.svelte';
   import BuildBadge from './BuildBadge.svelte';
+  import CloneNote from './CloneNote.svelte';
   import FileView from './FileView.svelte';
   import Markdown from './Markdown.svelte';
   import RefPicker from './RefPicker.svelte';
-  import { archiveUrl, getBlob, getBuildSettings, getCommits, getLast, getMirror, getTree, type Blob, type Commit, type Repo, type Tree } from './api';
+  import { archiveUrl, getBlob, getBuildSettings, getCommits, getLast, getMirror, getTreeOrFile, type Blob, type Commit, type Repo, type Tree } from './api';
   import { pushMode, type BuildRun, type BuildSettings } from './builds';
   import { place, ruleWords, type MirrorView } from './mirror';
   import { gitHref, pathTrail } from './diff';
@@ -24,12 +25,13 @@
 
   async function load(name: string, ref: string, path: string): Promise<View> {
     try {
-      const tree = await getTree(name, ref, path);
+      const tree = await getTreeOrFile(name, ref, path);
+      if ('file' in tree) return { file: await getBlob(name, ref, path) };
       const r = tree.entries.find((e) => e.type === 'file' && /^readme(\.md|\.txt)?$/i.test(e.name));
       const readme = r ? await getBlob(name, ref, path ? `${path}/${r.name}` : r.name).catch(() => undefined) : undefined;
       return { tree, readme };
     } catch (e) {
-      // A file's path: show the file.
+      // A file's path, as an older gateway answers it: show the file.
       if (e instanceof ApiError && e.status === 400 && path) return { file: await getBlob(name, ref, path) };
       throw e;
     }
@@ -44,7 +46,9 @@
     const want = `${repo.name}\n${ref}\n${path}`;
     const same = () => want === `${repo.name}\n${ref}\n${path}`;
     last = {};
-    getLast(repo.name, ref, path).then((l) => same() && (last = l), () => {});
+    // Only a folder has entries to date: a file's page doesn't ask.
+    const [name, at, where] = [repo.name, ref, path];
+    view.then((v) => 'tree' in v && same() && getLast(name, at, where).then((l) => same() && (last = l), () => {}), () => {});
     getCommits(repo.name, ref, path).then((l) => same() && (tip = l[0] ?? null), () => {});
   });
   const tipRun = $derived(tip ? runs.find((b) => b.commit === tip!.sha) : undefined);
@@ -85,7 +89,7 @@
       <p class="muted">Loading…</p>
     {:then v}
       {#if 'file' in v}
-        <FileView repo={repo.name} {ref} blob={v.file} {href} tip={repo.mayChange !== false ? repo.branches.find((b) => b.name === ref)?.commit : undefined} />
+        <FileView repo={repo.name} {ref} blob={v.file} {href} needsBuilds={!!settings?.require && ref === repo.defaultBranch} tip={repo.mayChange !== false ? repo.branches.find((b) => b.name === ref)?.commit : undefined} />
       {:else}
         <Card>
           <div class="c-scroll"><table class="c-table" style="--min-table: 0">
@@ -123,6 +127,7 @@
     <Card title="Clone this repository">
       <CodeLine text={`git clone ${repo.cloneUrl}`} label="Copy clone command" />
       <p class="muted c-small">Use an access token as the password. Create one on the <a class="c-link" href="#/git">Repositories</a> page.</p>
+      <CloneNote {repo} />
     </Card>
     <Card>
       <div>

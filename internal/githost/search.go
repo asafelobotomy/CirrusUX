@@ -24,8 +24,10 @@ type Match struct {
 
 // RepoMatches is what was found in one repository, at Commit.
 type RepoMatches struct {
-	Repo    string  `json:"repo"`
-	Commit  string  `json:"commit"`
+	Repo   string `json:"repo"`
+	Commit string `json:"commit"`
+	// Branch is the default branch, which Commit was the tip of.
+	Branch  string  `json:"branch,omitempty"`
 	Matches []Match `json:"matches"`
 	// More: the repository has more than are listed.
 	More bool `json:"more,omitempty"`
@@ -96,6 +98,9 @@ func (h *Host) searchRepo(ctx context.Context, name, query string) (RepoMatches,
 	}
 	m.Commit = sha
 	p := h.path(name)
+	if b, err := h.run(ctx, p, 4096, "symbolic-ref", "--short", "HEAD"); err == nil {
+		m.Branch = strings.TrimSpace(string(b))
+	}
 
 	// Names first: a file called what was typed is likely what is wanted.
 	names := &capWriter{n: 4 << 20}

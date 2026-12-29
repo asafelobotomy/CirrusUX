@@ -30,7 +30,7 @@
   {#if full}{@const Icon = look.icon}<IconTile tone={look.tone}><Icon /></IconTile>{/if}
   <div class="c-item">
     <span><CodeText text={entry.what} /></span>
-    <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who)}{full && (entry.result || entry.job) ? ` · ${entry.result || 'no end seen yet'}` : ''}{full && entry.undo ? ` · to undo: ${entry.undo}` : ''}</span>
+    <span><span class="mono num">{fmtTime(entry.at)}</span>{full ? '' : ` · ${day}`} · {whoName(entry.who, entry.what)}{full && (entry.result || entry.job) ? ` · ${entry.result || 'no end seen yet'}` : ''}{full && entry.undo ? ` · to undo: ${entry.undo}` : ''}</span>
   </div>
   {#if full && mode.live && entry.full && entry.id}<FullCommand id={entry.id} />{/if}
   {#if undoable(entry)}<Button size="sm" variant="ghost" label={mode.live ? 'Undo…' : 'Undo'} title={entry.undo} onclick={undo}>{#snippet icon()}<Undo2 />{/snippet}</Button>{/if}

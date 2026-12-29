@@ -62,7 +62,7 @@ _ft_gateway() {
 	local env=$ROOT/etc/cirrusux/gateway.env before
 	if [ ! -f "$env" ]; then
 		[ "$MODE" = check ] || die "no $env yet: apply the cirrusux module first"
-		say "  (gateway.env is written first)"
+		say "  (the pages are switched on once the cirrusux module, above, has made gateway.env)"
 		return 0
 	fi
 	if _ft_on git; then need_packages git; fi

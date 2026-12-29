@@ -55,6 +55,12 @@ func copyCommand(ctx context.Context, c conf, sub string, args []string) (any, e
 	ctx, cancel := context.WithTimeout(context.Background(), 24*time.Hour)
 	defer cancel()
 	err := st.Copy(ctx, c.BackupDir, c.BackupPrefix, func(s string) { fmt.Fprintln(os.Stderr, s) })
+	if offsite.Recorded(err) {
+		// The Backups page and a notice say so. A unit left as failed would
+		// say it a third time, until the next good copy.
+		fmt.Fprintln(os.Stderr, "the copy failed:", err)
+		return said("failed: " + err.Error()), nil
+	}
 	return said("done"), err
 }
 
@@ -173,6 +179,10 @@ func openRun(c conf, job string) (helperapi.Result, error) {
 	var in restore.Contents
 	if err == nil {
 		in, err = restore.Look(ctx, file, q.Key, c.AppsDir)
+	}
+	if err != nil {
+		// Not the step it stopped at: that reads as if it still ran.
+		st.Step = "The check failed"
 	}
 	if err == nil {
 		st.Step = "Your key opens it, and all of it can be read"

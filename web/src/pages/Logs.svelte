@@ -19,6 +19,7 @@
   import { askAssistant } from '../lib/state/assistant.svelte';
   import { go, toast, ui } from '../lib/state/ui.svelte';
   import { reportLine, useLine, type ModelReport, type ModelUse } from '../lib/modelReports';
+  import { plainLine } from '../lib/format';
   import { fmtTime } from '../lib/time.svelte';
   import { Play, RefreshCw, Sparkles, Square } from '../lib/icons';
 
@@ -26,7 +27,7 @@
   const apps = $derived<Source[]>([
     ...live.containers.map((c) => ({ value: `container:${c.name}`, label: c.app, kind: 'Container' })),
     ...store.installed.filter((a) => a.runtime === 'podman' && !live.containers.some((c) => c.name === `cirrusux-${a.id}`))
-      .map((a) => ({ value: `unit:cirrusux-${a.id}.service`, label: live.containers.some((c) => c.app === a.name) ? `${a.name} (service)` : a.name, kind: 'Service' })),
+      .map((a) => ({ value: `unit:cirrusux-${a.id}.service`, label: `${a.name} (service)`, kind: 'Service' })),
   ]);
   // What the gateway keeps itself, so it opens while the server sleeps.
   const REPORTS = 'reports', USE = 'model-use', GATEWAY = 'gateway';
@@ -95,7 +96,7 @@
     } else {
       const c = await sendAction({ action: 'logs', args: { source, lines: String(count) } }, 'Logs', true);
       if (asked !== source) return; // the person has moved on to another source
-      if (c?.state === 'done') lines = c.output ?? [];
+      if (c?.state === 'done') lines = (c.output ?? []).map(plainLine);
       else if (c) toast(`Couldn't read the logs: ${c.error ?? 'no answer'}`, 'warn');
     }
     fetched = new Date();

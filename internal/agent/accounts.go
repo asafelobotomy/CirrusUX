@@ -3,7 +3,10 @@ package agent
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"regexp"
+	"strings"
 
 	"cirrusux/internal/access"
 	"cirrusux/internal/helperapi"
@@ -12,7 +15,11 @@ import (
 // accountAction checks an account change again and passes it to the
 // helper, which checks it a third time against the server's own files.
 // A key travels as base64url, so the helper gets one plain word.
-func (a *Agent) accountAction(ctx context.Context, c command, helper func(string, ...string) ([]string, error)) ([]string, error) {
+func (a *Agent) accountAction(ctx context.Context, c command, run func(string, ...string) ([]string, error)) ([]string, error) {
+	helper := func(sub string, args ...string) ([]string, error) {
+		out, err := run(sub, args...)
+		return out, helperWords(sub, err)
+	}
 	user := c.Args["user"]
 	if !access.UserRe.MatchString(user) {
 		return nil, fmt.Errorf("bad account name %q", user)
@@ -42,4 +49,20 @@ func (a *Agent) accountAction(ctx context.Context, c command, helper func(string
 		return helper(helperapi.CmdAccountRemove, user)
 	}
 	return nil, fmt.Errorf("unknown action %q", c.Action)
+}
+
+var helperExitRe = regexp.MustCompile(`^exit status \d+ cirrusux-helper: `)
+
+// helperWords keeps what the helper said of a refusal and drops how it was
+// run: "alice is the only admin who can log in…", not "exit status 1
+// cirrusux-helper: account-lock: alice is…". A person reads it in the panel.
+func helperWords(sub string, err error) error {
+	if err == nil {
+		return nil
+	}
+	said := err.Error()
+	if loc := helperExitRe.FindStringIndex(said); loc != nil {
+		return errors.New(strings.TrimPrefix(said[loc[1]:], sub+": "))
+	}
+	return err
 }

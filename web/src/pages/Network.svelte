@@ -11,6 +11,8 @@
 
   const net = $derived(live.network);
   const trial = $derived(live.netEdit?.pending);
+  // A lone dot is how the server's resolver writes "no search domain".
+  const searches = $derived((net?.search ?? []).filter((d) => d !== '.'));
   const kinds: Record<string, string> = { ethernet: 'Wired', wifi: 'Wi-Fi', tailscale: 'Tailscale', bridge: 'Bridge', vpn: 'VPN', loopback: 'This machine only', virtual: 'Virtual' };
   const order = ['ethernet', 'wifi', 'tailscale', 'vpn', 'bridge', 'virtual', 'loopback'];
   const ifaces = $derived(net ? [...net.interfaces].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)) : []);
@@ -34,7 +36,7 @@
       <Card><div class="fact"><h2 class="c-eyebrow">Gateway</h2><strong>{net.gateway || 'None'}</strong>
         <span>{#if net.gateway}Through <code>{net.gatewayIface}</code>{:else}No IPv4 default route{/if}</span></div></Card>
       <Card><div class="fact"><h2 class="c-eyebrow">DNS</h2><strong>{net.dns.join(', ') || 'None'}</strong>
-        <span>{trial?.kind === 'dns' ? 'On trial' : net.dns.some(stub) ? 'Forwarded by the server itself' : net.dns.length ? 'Set on the server' : 'None in /etc/resolv.conf'}{net.search?.length ? ` · searches ${net.search.join(', ')}` : ''}</span></div></Card>
+        <span>{trial?.kind === 'dns' ? 'On trial' : net.dns.some(stub) ? 'Forwarded by the server itself' : net.dns.length ? 'Set on the server' : 'None in /etc/resolv.conf'}{searches.length ? ` · searches ${searches.join(', ')}` : ''}</span></div></Card>
     </div>
   {/if}
 

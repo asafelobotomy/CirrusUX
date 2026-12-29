@@ -23,7 +23,10 @@
     adding = true;
     setTimeout(() => box?.focus());
   }
-  const valid = $derived(/^[A-Z_][A-Z0-9_]{0,63}$/.test(key) && !/^(HOME|CI|PATH|CIRRUS_.*)$/.test(key) && value.length >= 8);
+  // Why a name can't be used, or '' (build.SecretNameRe, build.ReservedName).
+  const nameWhy = $derived(!key ? '' : /^(HOME|CI|PATH|CIRRUS_.*)$/.test(key) ? `${key} is a name CirrusUX sets itself. Pick another.`
+    : /^[A-Z_][A-Z0-9_]{0,63}$/.test(key) ? '' : 'Only capital letters, digits and underscores, not starting with a digit, up to 64.');
+  const valid = $derived(!!key && !nameWhy && value.length >= 8);
 
   $effect(() => {
     listSecrets(repo.name).then((l) => (list = l), () => {});
@@ -75,10 +78,10 @@
   {#if adding}
     <form class="c-stack" onsubmit={(e) => { e.preventDefault(); if (valid) save(); }}>
       <div class="c-grid" style="--min: 220px">
-        <label class="c-field">Name<input class="c-input mono" bind:value={key} placeholder="DEPLOY_TOKEN" spellcheck="false" autocomplete="off" /><small>Capital letters, digits and underscores.</small></label>
-        <label class="c-field">Value<input class="c-input mono" type="password" bind:this={box} bind:value autocomplete="off" /><small>8 characters or more.</small></label>
+        <label class="c-field">Name<input class="c-input mono" bind:value={key} placeholder="DEPLOY_TOKEN" spellcheck="false" autocomplete="off" />{#if nameWhy}<span class="c-warn" role="alert">{nameWhy}</span>{:else}<small>Capital letters, digits and underscores.</small>{/if}</label>
+        <label class="c-field">Value<input class="c-input mono" type="password" bind:this={box} bind:value autocomplete="off" />{#if value && value.length < 8}<span class="c-warn" role="alert">Too short: 8 characters or more.</span>{:else}<small>8 characters or more.</small>{/if}</label>
       </div>
-      <div class="c-row"><Button type="submit" variant="primary" disabled={!valid}>Save…</Button><Button variant="ghost" onclick={() => { adding = false; key = value = ''; }}>Cancel</Button></div>
+      <div class="c-row"><Button type="submit" variant="primary" disabled={!valid}>Save…</Button><Button type="button" variant="ghost" onclick={() => { adding = false; key = value = ''; }}>Cancel</Button></div>
     </form>
   {/if}
 </Card>

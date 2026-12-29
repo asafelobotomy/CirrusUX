@@ -7,8 +7,9 @@ import { settings } from '../state/settings.svelte';
 import { store } from '../state/store.svelte';
 import { go, toast, ui } from '../state/ui.svelte';
 import { now } from '../time.svelte';
+import { mySignIn, type MySignIn } from '../people/api';
 import { demoSetup, playRun } from './demo';
-import { current, fromDraft, hostChanges, nameError, nextRun, pageLines, panelChanges, scheduleError, scheduleText, serverLines, toDraft, wallClock, type Line } from './plan';
+import { current, fromDraft, hostChanges, nameError, nextRun, pageLines, panelChanges, scheduleError, scheduleText, serverLines, signinLine, toDraft, wallClock, type Line } from './plan';
 import { STEPS, type Answers, type Schedule, type SetupRun, type SetupStep, type SetupView, type Signin, type StepId } from './types';
 
 export const wizard = $state({
@@ -19,7 +20,13 @@ export const wizard = $state({
   error: '',
   /** The gateway isn't answering just now: it restarts when its pages change. */
   away: false,
+  /** The owner's own sign-in, once the gateway has said. */
+  mine: null as MySignIn | null,
 });
+
+function loadMine(): void {
+  mySignIn().then((m) => (wizard.mine = m), () => undefined);
+}
 
 export const inSetup = (): boolean => ui.route === 'setup' && !!wizard.view;
 
@@ -31,13 +38,18 @@ export function stepNow(): StepId | 'done' {
 }
 
 const KEPT = 'cirrus.setup.step';
+/** Where setup goes on when the panel loads again: making the owner's account
+ *  does that, and the sign-in in between may end in another tab. */
+export const keepStep = (id: StepId): void => localStorage.setItem(KEPT, id);
+const forgetStep = (): void => localStorage.removeItem(KEPT);
 export function goStep(id: StepId): void {
-  sessionStorage.setItem(KEPT, id);
+  keepStep(id);
   go('setup', id);
 }
 export const stepAfter = (id: StepId, by = 1): StepId => STEPS[Math.min(STEPS.length - 1, Math.max(0, STEPS.findIndex((s) => s.id === id) + by))].id;
 
 function start(v: SetupView): void {
+  loadMine();
   wizard.view = v;
   wizard.a = fromDraft(v.draft, v);
   saved = JSON.stringify(draft());
@@ -57,7 +69,7 @@ export async function loadSetup(): Promise<void> {
   if (!wizard.view?.open) return;
   if (ui.route !== 'setup') {
     // Making the owner's account signs in again and lands on Home: go on from there.
-    const at = sessionStorage.getItem(KEPT) ?? '';
+    const at = localStorage.getItem(KEPT) ?? '';
     ui.route = 'setup';
     ui.sub = at;
     go('setup', at);
@@ -74,6 +86,8 @@ export async function refreshSetup(): Promise<void> {
     wizard.view = v;
     wizard.a = fromDraft(kept, v);
     wizard.away = false;
+    if (v.panel.name) mode.server = v.panel.name; // a new name counts at once
+    loadMine();
   } catch {
     wizard.away = true;
   }
@@ -127,6 +141,7 @@ export async function leaveSetup(): Promise<void> {
       toast((e as Error).message, 'warn');
     }
   } else if (wizard.view) wizard.view.state = 'left';
+  forgetStep();
   go('home');
 }
 
@@ -147,7 +162,7 @@ export function review(): Group[] {
   const assistant = { off: 'Assistant off', summaries: 'Assistant on, with summaries only', logs: 'Assistant on, and it may read log lines you select' }[a.assistant];
   return [
     { step: 'preferences', title: 'Preferences', lines: [{ text: 'Theme, text size and clock: already saved', change: false }, { text: assistant, change: 'assistant' in panel }] },
-    { step: 'people', title: 'Your sign-in', lines: [{ text: 'Account, password and codes: already saved', change: false }] },
+    { step: 'people', title: 'Your sign-in', lines: [{ text: signinLine(wizard.mine, mode.local), change: false }] },
     { step: 'server', title: 'Server', lines: serverLines(a, v, when) },
     { step: 'pages', title: 'Pages and apps', lines: pageLines(a, v, chosenApps()) },
   ];
@@ -197,6 +212,7 @@ function begun(): void {
   wizard.a = current($state.snapshot(wizard.view) as SetupView);
   wizard.applying = false;
   saved = JSON.stringify(draft());
+  forgetStep();
   go('setup', 'done');
 }
 

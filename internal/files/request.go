@@ -20,6 +20,9 @@ type Request struct {
 	Move bool `json:"move,omitempty"`
 	// Match narrows a listing to names that hold it.
 	Match string `json:"match,omitempty"`
+	// Sort and Down are a listing's order (ListBy).
+	Sort string `json:"sort,omitempty"`
+	Down bool   `json:"down,omitempty"`
 	// Was and Mode are permissions, before and after.
 	Was  string `json:"was,omitempty"`
 	Mode string `json:"mode,omitempty"`
@@ -66,7 +69,7 @@ func ParseRequest(raw []byte, job string) (Request, error) {
 	if q.Job != job {
 		return q, errors.New("file request: made for another job")
 	}
-	if len(q.By) > 200 || len(q.Match) > 255 || q.Size < 0 || q.Length < 0 {
+	if len(q.By) > 200 || len(q.Match) > 255 || len(q.Sort) > 20 || q.Size < 0 || q.Length < 0 {
 		return q, errors.New("file request: a value is too long")
 	}
 	return q, nil
@@ -78,7 +81,7 @@ func (r Rules) Do(q Request, accounts func() []Account, now time.Time) (any, str
 	case OpPlaces:
 		return r.Overview(accounts()), "", nil
 	case OpList:
-		l, err := r.List(q.Path, q.Match)
+		l, err := r.ListBy(q.Path, q.Match, q.Sort, q.Down)
 		return l, "", err
 	case OpFolder:
 		return nil, "made " + q.Path, r.MakeFolder(q.Path)
@@ -89,7 +92,7 @@ func (r Rules) Do(q Request, accounts func() []Account, now time.Time) (any, str
 	case OpDelete:
 		return nil, "deleted " + q.Path, r.Delete(q.Path, q.Trash, q.By, now)
 	case OpRestore:
-		p, err := r.Restore(q.Trash)
+		p, err := r.Restore(q.Trash, q.To)
 		return nil, "put back " + p, err
 	case OpPurge:
 		p, err := r.Purge(q.Trash, q.Confirm)

@@ -3,6 +3,7 @@
 import { tick } from 'svelte';
 import { api, ApiError, mode } from '../api.svelte';
 import { activeTheme, effectiveAccent, settings } from '../state/settings.svelte';
+import { keyRefused } from './hints';
 import { inputQueue } from './input';
 import { withModifiers } from './keys';
 import { schemeById } from './schemes';
@@ -20,11 +21,17 @@ export interface Tab {
   state: 'connecting' | 'open' | 'lost' | 'elsewhere' | 'ended';
   title: string;
   error: string;
+  /** It ended with sshd refusing the panel's key. */
+  noKey: boolean;
   /** Something came out, or the bell rang, while another tab was in front. */
   news: '' | 'output' | 'bell';
 }
 
-export const terms = $state({ tabs: [] as Tab[], at: 0, max: 4, ready: false, found: { at: 0, of: 0 } });
+export const terms = $state({
+  tabs: [] as Tab[], at: 0, max: 4, ready: false, found: { at: 0, of: 0 },
+  /** The gateway's own key; why Files (sftp) is off, if it is; and whether ssh goes to the server itself. */
+  panelKey: '', sftpOff: '', sameHost: true,
+});
 export const current = (): Tab | undefined => terms.tabs.find((t) => t.key === terms.at);
 
 /** Ctrl and Alt tapped on the key row: they hold for the next key. */
@@ -62,7 +69,7 @@ function resize(tab: Tab): void {
 }
 
 async function add(t: Pick<Tab, 'id' | 'user' | 'kind' | 'started'>): Promise<Tab> {
-  terms.tabs.push({ ...t, key: ++seq, state: 'connecting', title: '', error: '', news: '' });
+  terms.tabs.push({ ...t, key: ++seq, state: 'connecting', title: '', error: '', noKey: false, news: '' });
   const tab = terms.tabs.at(-1)!;
   const screen = await makeScreen($state.snapshot(settings.terminal), scheme(), {
     typed: (d) => {
@@ -131,6 +138,7 @@ async function follow(tab: Tab, how: { take?: boolean; fresh?: boolean } = {}): 
   tab.state = 'ended';
   tab.id = '';
   if (end.why === 'refused') tab.error = end.message;
+  tab.noKey = keyRefused(b.screen.text());
   void b.screen.write('\x1b[0m\r\n\x1b[2m[session ended, press Enter to connect again]\x1b[0m\r\n');
 }
 
@@ -138,6 +146,7 @@ async function start(tab: Tab): Promise<void> {
   const b = behind.get(tab.key)!;
   tab.state = 'connecting';
   tab.error = tab.title = '';
+  tab.noKey = false;
   const { cols, rows } = b.screen.term;
   try {
     const { id } = await api<{ id: string }>('/api/terminal', { method: 'POST', body: JSON.stringify({ user: tab.user, kind: tab.kind, cols, rows }) });
@@ -238,8 +247,11 @@ export function arrive(el: HTMLElement, on: PageEvents): () => void {
 export async function restore(): Promise<void> {
   if (!mode.live) return;
   try {
-    const info = await api<{ max: number; sessions: { id: string; user: string; kind: Kind; started: string }[] }>('/api/terminal', { headers: H });
+    const info = await api<{ max: number; publicKey?: string; sftpOff?: string; sameHost?: boolean; sessions: { id: string; user: string; kind: Kind; started: string }[] }>('/api/terminal', { headers: H });
     terms.max = info.max;
+    terms.panelKey = info.publicKey ?? '';
+    terms.sftpOff = info.sftpOff ?? '';
+    terms.sameHost = info.sameHost ?? true;
     for (const s of info.sessions) {
       if (terms.tabs.some((t) => t.id === s.id)) continue;
       const tab = await add({ id: s.id, user: s.user, kind: s.kind, started: Date.parse(s.started) });

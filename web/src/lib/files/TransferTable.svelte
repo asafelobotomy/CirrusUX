@@ -6,13 +6,13 @@
   import Segmented from '../components/Segmented.svelte';
   import { fmtBytes } from '../format';
   import { fmtDayTime } from '../time.svelte';
-  import { Check, CircleX, Download, Upload } from '../icons';
+  import { Check, CircleX, Download, Square, Upload } from '../icons';
   import { baseOf, dirOf } from './files';
-  import { toCSV, type Transfer } from './transfers';
+  import { toCSV, wentWrong, type Transfer } from './transfers';
   let { list, note }: { list: Transfer[]; note: string } = $props();
   let show = $state<'all' | 'received' | 'sent' | 'failed'>('all');
   let shown = $state(10);
-  const rows = $derived(list.filter((t) => show === 'all' || (show === 'failed' ? t.failed : !t.failed && t.received === (show === 'received'))));
+  const rows = $derived(list.filter((t) => show === 'all' || (show === 'failed' ? wentWrong(t) : !t.failed && t.received === (show === 'received'))));
   function save(): void {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([toCSV(rows)], { type: 'text/csv' }));
@@ -37,7 +37,7 @@
           <td><Badge>{t.via}</Badge></td>
           <td class="mono nw">{fmtBytes(t.bytes, true, true)}</td>
           <td class="nw">{fmtDayTime(new Date(t.at))}</td>
-          <td>{#if t.failed}<span title={t.error}><Badge tone="bad">{#snippet icon()}<CircleX size={12} />{/snippet}{t.bytes ? 'Stopped early' : 'Failed'}</Badge></span>{:else}<Badge tone="ok">{#snippet icon()}<Check size={12} />{/snippet}Done</Badge>{/if}</td>
+          <td>{#if t.stopped}<Badge>{#snippet icon()}<Square size={12} />{/snippet}Stopped</Badge>{:else if t.failed}<span title={t.error}><Badge tone="bad">{#snippet icon()}<CircleX size={12} />{/snippet}{t.bytes ? 'Stopped early' : 'Failed'}</Badge></span>{:else}<Badge tone="ok">{#snippet icon()}<Check size={12} />{/snippet}Done</Badge>{/if}</td>
         </tr>
       {/each}</tbody>
     </table></div>

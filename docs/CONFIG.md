@@ -42,7 +42,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_DATA_DIR` | `/var/lib/cirrusux-gateway` | Snapshot cache, settings, audit log |
 | `CIRRUS_AGENT_TOKEN` | — (required) | Shared secret with the agent, 32+ characters |
 | `CIRRUS_SERVER_NAME` | `server` | The server's name in the UI and the audit log |
-| `CIRRUS_SERVER_HOST` | the server name | Host name or address app tiles open on |
+| `CIRRUS_SERVER_HOST` | the server name | Host name or address app tiles open on. When it isn't set, a panel opened on the local address of a single machine uses the host it was opened on, so a link works where the server's name doesn't resolve |
 | `CIRRUS_GATEWAY_NAME` | this machine's host name | Shown in notices about the gateway itself |
 | `CIRRUS_SETUP` | `single` | `single` or `split` (above) |
 | `CIRRUS_TZ` | this machine's zone | IANA zone for every time shown, e.g. `Europe/London` |
@@ -100,14 +100,43 @@ codes, security keys. Nothing on the server changes to allow it.
   page ("Allow Terminal"), which is an undoable action like any
   other; without it, the session asks for the account's password.
 - The first connection shows the server's host key: check it before you
-  type `yes`. It is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
+  type `yes`. The form you connect from lists the server's own host keys
+  (the agent reads them on the server), so the two can be compared; with
+  `CIRRUS_TERMINAL_HOST` set to another machine, compare with what
+  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints there. The key
+  is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
+- If a session ends with `Permission denied (publickey)`, the account
+  hasn't allowed the panel's key and the server takes no passwords. The
+  page says so, before connecting and after; **Allow Terminal** on the
+  Accounts page is the way in.
+- **Files (sftp)** is OpenSSH's `sftp` prompt: `ls`, `cd`, `rename`, `rm`,
+  `mkdir`, `chmod` and `df` on the server, by typed commands. It has no
+  side for "this machine". An ordinary `sftp` has one (`get`, `put`, `lls`,
+  `lcd`, `!command`), but here that machine would be the gateway, not your
+  computer, so those commands are refused. To move files to or from your
+  computer, use the File manager, or an SFTP program on your computer (the
+  File transfer page has the address).
+- `ssh` and `sftp` run in a sandbox on the gateway (Landlock and seccomp,
+  as git does): they can run each other and nothing else, read the
+  system's libraries, the panel's public key and the server's host keys,
+  and connect to the server's SSH port. `CIRRUS_DATA_DIR`, `/etc/cirrusux`
+  and every other folder on the gateway are out of reach, and the session's
+  working folder is an empty one that is removed when it ends. So a
+  terminal is a shell on the server as the account you chose, and never a
+  way into the gateway itself. Where the gateway's kernel has no Landlock
+  (before Linux 5.19), Shell still works, since `ssh` has no such side with
+  the options the gateway gives it, and Files (sftp) is refused with a
+  message that says why. `ssh`'s own `~C` command line is off where
+  OpenSSH has the setting (9.2 and newer), and on no version can it run a
+  program on the gateway.
 - Every terminal call needs the panel's sign-in and the panel's own request
   header, reads included, so another site can't open or read a session.
   A session belongs to whoever opened it. It goes on when the page is
   reloaded, left or cut off, and the page shows it again with its newest
   output (up to 512 KB, kept in the gateway's memory only). It closes after
   30 minutes with nothing typed and no output reaching an open page (12
-  hours at most, whatever it's doing), and at most 4 are open at once.
+  hours at most, whatever it's doing), and at most 4 are open at once on
+  the whole gateway. Closing a tab whose session is running asks first.
   Opening and closing go in the audit log; what is typed doesn't.
 - Colors, text size, copying and pasting, shortcuts and saved commands are
   under **Terminal settings** and **Saved commands** on the page, saved with
@@ -151,7 +180,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | security | `FAIL2BAN_JAIL`, `FIREWALL_CHECKS` | fail2ban bans; firewall rule checks: `CHAIN:pattern` passes when `iptables -S CHAIN` contains the pattern, `family/table/chain:pattern` when `nft list chain …` does (e.g. `inet/cirrusux/input:drop` for the firewall module) |
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |
 | storage | any of the folders above, `STORAGE_ROOTS` | The Storage page: folder sizes on request, and archive review |
-| disks | none: on when `smartctl` is installed | Disk health on the Storage page, and a notice when a disk starts to fail |
+| disks | none: on when `smartctl` is installed | Disk health on the Storage page, and a notice when a disk starts to fail. Virtual disks and memory cards are listed but report no health. A disk that nothing uses (not mounted, not swap, not part of an encrypted, LVM, RAID or btrfs volume) is marked "not in use"; to use one, see [FILES.md](FILES.md), "To add a drive" |
 | apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_PLACES`, `APPS_BIND`, `APPS_OWN`) | CirrusStore: installs and removals as background jobs |
 | builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_MAX_PARALLEL`, `BUILD_SUBNET`, `BUILD_CACHE_MB`, `BUILD_ARTIFACTS_MB`, `BUILD_ROOT`, `BUILD_PRIVILEGED`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
 | store | `STORE_OFFICIAL` (`yes`), and the sources in `/etc/cirrusux/store.d/` | CirrusStore's online catalogues: the keys every app from one is checked against before it runs |
@@ -170,8 +199,14 @@ options), RSA under 2048 bits and DSA are refused. Locking sets the
 account's expiry date to 2 January 1970, which stops every login, keys
 included; unlocking only clears that date, never one set by hand. The last
 unlocked admin can't be locked, and an account's last key can't be removed
-while sshd has password logins off. Creating and deleting accounts, and
-setting passwords and one-time codes, stay on the server. The panel makes
+while sshd has password logins off. The Accounts page says so on the
+button instead of asking first, and checks a pasted key (one at a time,
+whole, RSA of 2048 bits or more) before it is sent; the helper checks
+all of it again. root is shown, with its keys, but has no buttons: change
+it on the server. A key whose options hold `command=`, like the one cloud
+images put on root to say "log in as another user", is marked "Runs one
+command only" and isn't counted as a way to log in. Creating and deleting
+accounts, and setting passwords and one-time codes, stay on the server. The panel makes
 no accounts, as it is for one person ([PEOPLE.md](PEOPLE.md)). One it made
 before 0.15.0 (marked "CirrusUX panel" in its comment) can be removed
 (`userdel`, home folder kept), never the last admin who can log in.
@@ -246,7 +281,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `FTPS_HOME` | `/mnt/media` | ftps: where the user lands, and all it can see |
 | `FTPS_PASSIVE_PORTS` | `39000 40000` | ftps: the passive data ports, first and last. The firewall module already allows every port from the LAN and the tailnet. If `SLEEP_WATCH_PORTS` is set, add `21` to it |
 | `FTPS_UID`, `FTPS_GID` | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | ftps: the IDs files uploaded over FTPS get |
-| `SEC_AV` | `yes` | security: weekly ClamAV scan; signatures update just before it |
+| `SEC_AV` | `yes` | security: weekly ClamAV scan; signatures update just before it. ClamAV needs over 1 GB of memory while it runs, so the scan has the lowest priority, is slowed down above three quarters of the server's memory, and is the first thing to end if memory runs out. A scan missed while the server was off runs once it has been up 10 minutes |
 | `SEC_AV_PATHS` | `/home /srv /usr/local /tmp /var/tmp` | security: what the scan covers |
 | `SEC_AV_SCHEDULE` | `Sun *-*-* 04:00` | security: when it runs, as systemd `OnCalendar`; `off`: only when you ask |
 | `APPS_RUNTIME` | `podman` | apps: `podman` (Quadlet units) or `docker` (compose) |
@@ -257,6 +292,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `APPS_BIND` | — (all) | apps: publish apps' ports on this address only |
 | `APPS_OWN` | `no` | apps: `yes` lets the panel run images of your own, which no catalogue signed, within the same limits. See APPS.md, "Your own images" |
 | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | — | apps: the media's owner. `cirrusux-apps` is created with these IDs, and a `media` group with the GID if no group has it, so files apps write match the rest of the media. Set both. An existing `cirrusux-apps` with other IDs is never changed, only warned about |
+| `APPS_MEDIA_USERS` | — | apps: login accounts that may add files to `/srv/media`, over SFTP for one. Each joins the apps' group (`cirrusux-apps`, or the group of `APPS_MEDIA_GID`), and that group may write in `/srv/media`. `init` names the account that ran it with `sudo`. It counts from the account's next login. Only the `/srv/media` setup made is changed: a media folder with another owner keeps its permissions. Taking a name away changes nothing; the undo is in `setup.log` |
 | `STORE_OFFICIAL` | `yes` | store: trust the official CirrusStore catalogue, whose key is built into CirrusUX. `no` leaves only the built-in apps and `STORE_SOURCES` |
 | `STORE_SOURCES` | — | store: third-party catalogues, space-separated, each `name\|https://host/path/\|KEY`, where `KEY` is the last field of the publisher's `NAME.pub`. Each becomes `/etc/cirrusux/store.d/<name>.source` (root, 644); one dropped from the list is removed. See APPS.md, "Hosting your own source" |
 | `SLEEP_IDLE_MIN` | `30` | sleep: quiet minutes before it suspends; `0`: never by itself |

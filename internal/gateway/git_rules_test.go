@@ -71,7 +71,7 @@ func TestPushRules(t *testing.T) {
 		t.Fatalf("a key with the check off: %v\n%s", err, out)
 	}
 	out, err = p.tryPush(map[string]string{"conf/.env": "A=1", "big.bin": strings.Repeat("x", 2<<20), "cert.pem": "c"})
-	if err == nil || !strings.Contains(out, "conf/.env: files named .env") || !strings.Contains(out, "cert.pem") || !strings.Contains(out, "big.bin: 2 MiB") {
+	if err == nil || !strings.Contains(out, "conf/.env: files named .env") || !strings.Contains(out, "cert.pem") || !strings.Contains(out, "big.bin: 2.0 MiB, and the largest file taken here is 1 MiB") {
 		t.Fatalf("blocked names and a large file: %v\n%s", err, out)
 	}
 }

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hasPanelKey, hostKeyLines, keyRefused } from '../src/lib/terminal/hints.ts';
 import { inputQueue } from '../src/lib/terminal/input.ts';
 import { combo, refuse, shortcutFor, SHORTCUTS, withModifiers } from '../src/lib/terminal/keys.ts';
 import { cleanPaste, osc52, runsAtOnce } from '../src/lib/terminal/paste.ts';
@@ -199,4 +200,33 @@ test('another window keeps its terminal until asked', async () => {
   assert.deepEqual(takes, [false, false]);
   const refused = new Stream({ ...deps, get: async () => new Response('cross-site request refused\n', { status: 403 }) });
   assert.deepEqual(await refused.run(), { why: 'refused', message: 'cross-site request refused' });
+});
+
+test('an account takes the panel key only when it lists that very key', () => {
+  const panel = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIpanel cirrusux-terminal@gateway\n';
+  const key = (pub: string) => ({ type: 'ssh-ed25519', fingerprint: 'SHA256:x', public: pub });
+  assert.equal(hasPanelKey({ keys: [key('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIpanel')] }, panel), true);
+  assert.equal(hasPanelKey({ keys: [key('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIlaptop')] }, panel), false);
+  assert.equal(hasPanelKey({ keys: [] }, panel), false);
+  assert.equal(hasPanelKey(undefined, panel), false);
+  // No key from the gateway: nothing to compare, so nothing is claimed.
+  assert.equal(hasPanelKey({ keys: [key(' ')] }, ''), false);
+});
+
+test('a refused key is told from other endings', () => {
+  assert.equal(keyRefused('alice@homeserver: Permission denied (publickey).\n\n[session ended, press Enter to connect again]\n'), true);
+  assert.equal(keyRefused('alice@homeserver: Permission denied (publickey,keyboard-interactive).\n'), true);
+  assert.equal(keyRefused('alice@homeserver: Permission denied (password).\n'), false);
+  assert.equal(keyRefused('$ cat /root/x\ncat: /root/x: Permission denied\n$ exit\nlogout\n'), false);
+  // Long ago in the same terminal doesn't count.
+  assert.equal(keyRefused('Permission denied (publickey).\n' + 'line\n'.repeat(20)), false);
+  assert.equal(keyRefused(''), false);
+});
+
+test('host keys read as ssh shows them', () => {
+  assert.deepEqual(hostKeyLines([
+    { type: 'ssh-ed25519', fingerprint: 'SHA256:aaa' }, { type: 'ecdsa-sha2-nistp256', fingerprint: 'SHA256:bbb' },
+    { type: 'ssh-rsa', fingerprint: 'SHA256:ccc' }, { type: 'ssh-new', fingerprint: 'SHA256:ddd' },
+  ]), ['ED25519 SHA256:aaa', 'ECDSA SHA256:bbb', 'RSA SHA256:ccc', 'ssh-new SHA256:ddd']);
+  assert.deepEqual(hostKeyLines(undefined), []);
 });

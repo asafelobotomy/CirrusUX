@@ -317,6 +317,9 @@ func TestUpdateAndRollback(t *testing.T) {
 	if rec := Records(e.RecordsDir)[0]; rec.Tag != "0.64.2" || rec.PreviousTag != "0.65.0" {
 		t.Errorf("after rollback: %+v", rec)
 	}
+	if s := status(t, e, "ffff1111"); s.Step != "Navidrome is back on 0.64.2" {
+		t.Errorf("going back isn't an update: step = %q", s.Step)
+	}
 
 	// Removing it takes both images it kept, the current and the previous.
 	rt.calls = nil

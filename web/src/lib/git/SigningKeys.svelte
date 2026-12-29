@@ -13,6 +13,12 @@
   $effect(() => { getSigningKeys().then((l) => (list = l), () => {}); });
 
   const ok = $derived(/^ssh-ed25519 [A-Za-z0-9+/=]{60,80}( .*)?$/.test(line.trim()));
+  // The server checks only Ed25519 signatures (docs/GIT.md), so another kind of key is refused, with why.
+  const problem = $derived(
+    !line.trim() || ok ? ''
+      : /^(ssh-(rsa|dss)|ecdsa-sha2-|sk-(ssh|ecdsa)-)/.test(line.trim()) ? 'Only Ed25519 keys can be checked. This is another kind of key.'
+      : /PRIVATE KEY/.test(line) ? "That is a private key. Paste the line of the .pub file instead, and keep this one to yourself."
+      : 'Paste one line that starts with ssh-ed25519.');
   const fail = (e: unknown) => toast(String((e as Error)?.message ?? e), 'warn');
   const send = (keys: string[], done: string) => {
     if (!mode.live) return toast('Demo: nothing changed', 'info');
@@ -43,10 +49,11 @@
   {/if}
   {#if list.length < 10}
     <form class="c-row" onsubmit={(e) => { e.preventDefault(); if (ok) add(); }}>
-      <input class="c-input mono" bind:value={line} placeholder="ssh-ed25519 AAAA… you@laptop" aria-label="A public key" spellcheck="false" autocomplete="off" />
+      <input class="c-input mono" bind:value={line} placeholder="ssh-ed25519 AAAA… you@laptop" aria-label="A public key" aria-invalid={problem ? 'true' : undefined} spellcheck="false" autocomplete="off" />
       <Button type="submit" disabled={!ok}>Add</Button>
     </form>
-    <p class="muted c-small">Paste the one line of a file such as <code>~/.ssh/id_ed25519.pub</code>.</p>
+    {#if problem}<p class="c-warn c-small" role="alert">{problem}</p>
+    {:else}<p class="muted c-small">Paste the one line of a file such as <code>~/.ssh/id_ed25519.pub</code>.</p>{/if}
   {/if}
 </Card>
 

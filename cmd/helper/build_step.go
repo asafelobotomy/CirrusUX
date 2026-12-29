@@ -125,11 +125,31 @@ func (b *builder) runStep(ctx context.Context, i int, s build.Step) *stepError {
 	return nil
 }
 
+// pull makes sure the server has a step's image. One it already has is
+// used as it is, without asking the registry, unless the pipeline says
+// images: fresh; then a registry that can't be reached still leaves the
+// copy that is here to build with.
 func (b *builder) pull(ctx context.Context, s build.Step, image string) *stepError {
+	have := b.hasImage(ctx, image)
+	if have && b.req.Pipeline.Images != build.ImagesFresh {
+		b.logf("Using the image %s that is already on the server\n", image)
+		return nil
+	}
 	if code, err := b.cmd(ctx, "pull", image); err != nil || code != 0 {
+		if have && ctx.Err() == nil {
+			b.logf("Couldn't pull %s: using the copy that is already on the server\n", image)
+			return nil
+		}
 		return failedStep("Step %s: couldn't pull %s", s.Name, image)
 	}
 	return nil
+}
+
+// hasImage says whether the runtime has an image by that name. Docker and
+// Podman both answer `image inspect` with a failure for one they lack.
+func (b *builder) hasImage(ctx context.Context, image string) bool {
+	code, err := buildCmd(ctx, io.Discard, b.rt(), "image", "inspect", "--format", "{{.Id}}", image)
+	return err == nil && code == 0
 }
 
 // remove deletes containers and the storage they made, also when the

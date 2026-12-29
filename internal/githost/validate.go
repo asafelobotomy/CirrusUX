@@ -34,10 +34,50 @@ func validBranch(name string) error {
 			bad = true
 		}
 	}
-	if bad {
+	// git also refuses a lone @, and any part between slashes that starts
+	// with a dot or ends in .lock.
+	for _, part := range strings.Split(name, "/") {
+		if strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			bad = true
+		}
+	}
+	if bad || name == "@" {
 		return Errf(CodeRefName, "%q isn't a usable branch or tag name", name)
 	}
 	return nil
+}
+
+// validNewRef checks a name for a branch or tag that is about to be
+// made. Besides the shape, it refuses HEAD: git would store it, but
+// `git branch HEAD` and `git tag HEAD` refuse it, and a clone can't check
+// such a branch out, since it collides with the remote's own HEAD. An
+// old one can still be read and deleted, so validBranch lets it be.
+func validNewRef(name string) error {
+	if err := validBranch(name); err != nil {
+		return err
+	}
+	if name == "HEAD" {
+		return Errf(CodeRefName, "git keeps the name HEAD for itself, so a branch or tag can't have it")
+	}
+	return nil
+}
+
+// RefusedNewRef reports whether a full ref (refs/heads/x, refs/tags/x)
+// is one that must not be made here though git would take it.
+func RefusedNewRef(ref string) bool {
+	return ref == "refs/heads/HEAD" || ref == "refs/tags/HEAD"
+}
+
+// nameClash is the existing name that stops short from being made beside
+// it: git keeps a/b as a file inside the folder a, so a and a/b can't
+// both be branches (or both be tags). "" when nothing is in the way.
+func nameClash(short string, existing []string) string {
+	for _, e := range existing {
+		if strings.HasPrefix(e, short+"/") || strings.HasPrefix(short, e+"/") {
+			return e
+		}
+	}
+	return ""
 }
 
 // validCommit checks a commit id: 4 to 64 lower-case hex digits.

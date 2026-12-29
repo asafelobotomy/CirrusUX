@@ -6,6 +6,7 @@
   import PageHead from '../lib/components/PageHead.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
   import BuildBadge from '../lib/git/BuildBadge.svelte';
+  import BuildIcon from '../lib/git/BuildIcon.svelte';
   import BuildStats from '../lib/git/BuildStats.svelte';
   import CodeText from '../lib/git/CodeText.svelte';
   import Running from '../lib/git/Running.svelte';
@@ -81,8 +82,11 @@
               {@const runs = of(p)}
               {@const t = typical(runs)}
               <tr>
-                <th scope="row"><a href={gitHref({ repo: p.repo, tab: 'files', ref: p.branch, path: pipelineFile(p.name) })}><code>{pipelineFile(p.name)}</code></a>
-                  <small>{#if p.error}<span class="c-warn">{p.error}</span>{:else}{plural(p.steps.length, 'step')}: {p.steps.join(', ')}{p.release ? ', then a release' : ''}{p.next && p.settings.onSchedule ? `. Next: ${fmtDayTime(new Date(p.next))}` : ''}{/if}</small></th>
+                <th scope="row">
+                  <!-- On a phone the other columns are off to the side: which repository, how it last went, and Run stay here. -->
+                  <span class="phone">{#if runs[0]}<BuildIcon state={runs[0].state} size={15} />{/if}<Button size="sm" variant="ghost" label="Run…" aria-label="Run {pipelineFile(p.name)} of {p.repo}" disabled={!on || !!p.error} onclick={() => confirmRun(p.repo, p.branch, p.name)}>{#snippet icon()}<Play />{/snippet}</Button></span>
+                  <a href={gitHref({ repo: p.repo, tab: 'files', ref: p.branch, path: pipelineFile(p.name) })}><code>{pipelineFile(p.name)}</code></a>
+                  <small><span class="phone-in"><code>{p.repo}</code>{' · '}</span>{#if p.error}<span class="c-warn">{p.error}</span>{:else}{plural(p.steps.length, 'step')}: {p.steps.join(', ')}{p.release ? ', then a release' : ''}{p.next && p.settings.onSchedule ? `. Next: ${fmtDayTime(new Date(p.next))}` : ''}{/if}</small></th>
                 <td><code>{p.repo}</code></td>
                 <td class="starts">{#each startsWords(p) as w (w)}<span>{w}</span>{/each}</td>
                 <td>{#if runs[0]}<a href={gitHref({ repo: p.repo, tab: 'build', build: runs[0].id })}><BuildBadge state={runs[0].state} /></a>{:else}Never{/if}</td>
@@ -135,8 +139,8 @@
       <ul class="c-list">
         {#each kept.slice(0, 6) as r (r.id)}
           <li>
-            <div class="c-item"><a href={gitHref({ repo: r.repo, tab: 'build', build: r.id })}>{plural(r.artifacts!.files, 'file')} from {r.repo}</a><span>“{r.subject}” · {fmtBytes(r.artifacts!.bytes)}{r.record ? ' · signed record' : ''}{r.release?.url ? ' · also on GitHub' : ''}</span></div>
-            <Button size="sm" variant="ghost" label="Download" aria-label="Download the files from {r.repo}" disabled={!mode.live} onclick={() => (location.href = artifactsUrl(r.id))}>{#snippet icon()}<Download />{/snippet}</Button>
+            <div class="c-item"><a href={gitHref({ repo: r.repo, tab: 'build', build: r.id })}>{plural(r.artifacts!.files, 'file')} from {r.repo}</a><span>“{r.subject}” · {fmtBytes(r.artifacts!.bytes, false, true)}{r.record ? ' · signed record' : ''}{r.release?.url ? ' · also on GitHub' : ''}</span></div>
+            <Button size="sm" variant="ghost" label="Download" aria-label="Download the files {r.repo} kept at {r.commit.slice(0, 8)}" disabled={!mode.live} onclick={() => (location.href = artifactsUrl(r.id))}>{#snippet icon()}<Download />{/snippet}</Button>
           </li>
         {:else}<li class="muted">No files yet.</li>{/each}
       </ul>
@@ -150,5 +154,10 @@
   .c-table a, .c-list a { color: inherit; text-decoration: none; } .c-table a:hover, .c-list a:hover { text-decoration: underline; }
   small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.834rem; margin-top: 2px; }
   .starts span { display: block; }
+  .phone, .phone-in { display: none; }
+  @media (max-width: 640px) {
+    .phone { display: inline-flex; align-items: center; gap: 4px; float: right; margin-left: 8px; }
+    .phone-in { display: inline; }
+  }
   .ok > :global(svg) { color: var(--ok); }
 </style>

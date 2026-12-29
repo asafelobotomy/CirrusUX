@@ -9,6 +9,7 @@
   import type { BuildRun } from './builds';
   import { MERGE_WAYS, buildsStand, buildsWarning, mergeBlock, mergeCommands, mergeHow, mergeWays, pipelineRuns, settleCommands, type MergeMethod, type PullDetail } from './pulls';
   import { mode } from '../api.svelte';
+  import { remoteName } from './diff';
   import { Clock, GitMerge } from '../icons';
 
   let { repo, pull, runs, mayChange, onmerged }: { repo: string; pull: PullDetail; runs: BuildRun[]; mayChange: boolean; onmerged: () => void } = $props();
@@ -58,7 +59,7 @@
     {#if check.clashes.length}
       <ul class="files mono c-small">{#each check.clashes.slice(0, 20) as f (f)}<li>{f}</li>{/each}{#if check.clashes.length > 20}<li class="muted">and {check.clashes.length - 20} more</li>{/if}</ul>
       <p class="muted c-small">Fix this on your computer and push:</p>
-      <CodeLine wrap label="Copy commands" text={settleCommands(pull, mode.server)} />
+      <CodeLine wrap label="Copy commands" text={settleCommands(pull, remoteName(mode.server))} />
     {/if}
   </div>
 {/if}
@@ -67,7 +68,7 @@
   <summary class="muted">{pull.merge ? 'Or merge on your computer' : 'To merge it, run these on your computer'}</summary>
   <div class="c-tight inner">
     <p class="muted">Once <code>{pull.base}</code> holds these commits here, this pull request is marked merged by itself.</p>
-    <CodeLine wrap label="Copy commands" text={mergeCommands(pull, mode.server)} />
+    <CodeLine wrap label="Copy commands" text={mergeCommands(pull, remoteName(mode.server))} />
   </div>
 </details>
 

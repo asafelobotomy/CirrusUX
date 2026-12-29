@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -19,5 +20,35 @@ func TestFirstScheduleRetriesSoonWhenTheFirstReportFails(t *testing.T) {
 	}
 	if !retry.Equal(now.Add(3 * time.Minute)) {
 		t.Errorf("a first report that failed: retrying for %v, want 3m", retry.Sub(now))
+	}
+}
+
+// An action that starts a job is followed by reports until one has the job:
+// the panel must not wait for the next regular report to show it.
+func TestReportsComeSoonAfterAJobStarts(t *testing.T) {
+	for action, want := range map[string]bool{"app_configure": true, "app_install": true, "os_upgrade": true, "os_check": true, "storage_scan": true, "container_stop": false, "logs": false, "backup_run": false} {
+		if startsJob(action) != want {
+			t.Errorf("startsJob(%q) = %v", action, !want)
+		}
+	}
+	old := jobLook
+	jobLook = 5 * time.Millisecond
+	defer func() { jobLook = old }()
+
+	a := New(Config{}, &Collector{})
+	done := make(chan struct{})
+	go func() { a.lookForJob(context.Background()); close(done) }()
+	for i := range 3 {
+		select {
+		case <-a.pushNow:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("no report asked for (look %d)", i+1)
+		}
+	}
+	a.jobsRunning.Store(true) // a report had the job: the usual pace takes over
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("still looking for a job a report already had")
 	}
 }

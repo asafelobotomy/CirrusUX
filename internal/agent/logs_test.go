@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -55,5 +56,24 @@ func TestRefusedResultLosesItsOutput(t *testing.T) {
 	a.report(context.Background(), result{ID: "x", OK: true, Output: []string{"too much"}})
 	if len(got) != 2 || !strings.Contains(got[1], `"ok":true`) || !strings.Contains(got[1], "couldn't be sent") {
 		t.Errorf("sent: %q", got)
+	}
+}
+
+// Apps colour their output; the Logs page shows text, so the codes go.
+func TestLogLinesLoseColourCodes(t *testing.T) {
+	in := []string{
+		"\x1b[36m2026-12-28T10:00:00Z\x1b[0m [\x1b[32mSERVER\x1b[0m] \x1b[36mINFO:\x1b[0m Listening on 3001",
+		"\x1b[1;31mfailed\x1b[m to read [config]\r",
+		"\x1b]0;title\x07plain \x1b[2Kline",
+		"no codes [36m here",
+	}
+	want := []string{
+		"2026-12-28T10:00:00Z [SERVER] INFO: Listening on 3001",
+		"failed to read [config]",
+		"plain line",
+		"no codes [36m here",
+	}
+	if got := plainLines(in); !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
 	}
 }

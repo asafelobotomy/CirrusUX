@@ -194,11 +194,13 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 		}
 	}
 	if has(helperapi.ModAV) {
-		var av helperapi.Lines
+		var av helperapi.AVLast
 		if err := c.helper(ctx, helperapi.CmdAVLast, &av); err != nil {
 			errf("virus scan: %v", err)
 		}
-		s.Security.ClamAV = parseClamAV(av.Lines)
+		if s.Security.ClamAV = parseClamAV(av.Lines); s.Security.ClamAV != nil {
+			s.Security.ClamAV.Running = av.Running
+		}
 	}
 	if has(helperapi.ModAccess) {
 		var st access.Status
@@ -331,9 +333,25 @@ func (c *Collector) helper(ctx context.Context, sub string, out any, args ...str
 	cmd.Stderr = &stderr
 	b, err := cmd.Output()
 	if err != nil {
-		return fmt.Errorf("%v %s", err, strings.TrimSpace(stderr.String()))
+		return helperSaid(err, stderr.String(), sub)
 	}
 	return json.Unmarshal(b, out)
+}
+
+// helperSaid is why a helper command failed, as a person reads it. The
+// helper's own sentence says it all, so "exit status 1 cirrusux-helper:
+// files-do:" isn't put before it. Anything else that was printed (sudo's
+// words, a crash) is kept whole, after how the command ended.
+func helperSaid(err error, stderr, sub string) error {
+	said := strings.TrimSpace(stderr)
+	if said == "" {
+		return err
+	}
+	const own = "cirrusux-helper: "
+	if i := strings.LastIndex(said, "\n"); strings.HasPrefix(said[i+1:], own) {
+		return errors.New(strings.TrimPrefix(strings.TrimPrefix(said[i+1:], own), sub+": "))
+	}
+	return fmt.Errorf("%v %s", err, said)
 }
 
 // helperTimeout leaves the helper time to finish its own work first: it

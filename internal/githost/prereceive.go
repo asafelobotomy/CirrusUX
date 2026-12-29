@@ -172,7 +172,7 @@ func preReceive(ctx context.Context, git string, in io.Reader, out io.Writer, en
 			}
 		}
 		if rules.MaxFileMB > 0 && f.size > int64(rules.MaxFileMB)<<20 {
-			add("%s: %d MiB, and the largest file taken here is %d MiB", f.path, f.size>>20, rules.MaxFileMB)
+			add("%s: %s, and the largest file taken here is %d MiB", f.path, overSize(f.size, rules.MaxFileMB), rules.MaxFileMB)
 			note(CodePushFileSize)
 		}
 		if scan && !blocked && f.size > 0 && f.size <= secretBlobCap && total+f.size <= hookScanned {

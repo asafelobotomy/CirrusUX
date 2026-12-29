@@ -1,9 +1,14 @@
 package main
 
 import (
+	"bytes"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -71,4 +76,34 @@ func TestAllow(t *testing.T) {
 func req(s string) *http.Request {
 	method, target, _ := strings.Cut(s, " ")
 	return httptest.NewRequest(method, target, nil)
+}
+
+func TestNoEngineYetIsSaidOnceAndPlainly(t *testing.T) {
+	var said bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&said, nil)))
+	defer slog.SetDefault(old)
+
+	e := &engine{socket: "/var/run/docker.sock"}
+	gone := &net.OpError{Op: "dial", Net: "unix", Err: &os.SyscallError{Syscall: "connect", Err: syscall.ENOENT}}
+	for range 3 {
+		w := httptest.NewRecorder()
+		e.failed(w, httptest.NewRequest(http.MethodGet, "/containers/json", nil), gone)
+		if w.Code != http.StatusBadGateway {
+			t.Fatalf("status %d", w.Code)
+		}
+	}
+	if got := said.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "no container engine is set up yet") || strings.Contains(got, "docker.sock") || strings.Contains(got, "level=WARN") {
+		t.Errorf("logged: %s", got)
+	}
+	// Once it has answered, a new failure is news again, and one that isn't
+	// a missing socket is a warning with the reason.
+	said.Reset()
+	if err := e.answered(&http.Response{Header: http.Header{}, Body: http.NoBody, Request: httptest.NewRequest(http.MethodGet, "/_ping", nil)}); err != nil {
+		t.Fatal(err)
+	}
+	e.failed(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/_ping", nil), syscall.ECONNREFUSED)
+	if got := said.String(); !strings.Contains(got, "level=WARN") || !strings.Contains(got, "connection refused") {
+		t.Errorf("logged: %s", got)
+	}
 }

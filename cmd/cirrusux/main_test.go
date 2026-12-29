@@ -226,6 +226,7 @@ func TestLogin(t *testing.T) {
 		t.Errorf("keys: %s", body)
 	}
 	r.want(r.run("", "servers"), 0, "usual", "")
+	r.want(r.run("", "servers"), 0, "atlas", "") // by the name it gave itself
 	// Another certificate at the same address isn't accepted.
 	b, _ = os.ReadFile(filepath.Join(r.dir, "cirrusux", "config.json"))
 	s := string(b)
@@ -240,6 +241,15 @@ func TestLogin(t *testing.T) {
 		t.Errorf("the key outlived logout: %s", body)
 	}
 	r.want(r.run("", "status"), exitSignin, "", "")
+	r.login()
+	// A key that can't be read here any more is left, and the tool says so.
+	if err := r.keys.remove(r.URL); err != nil {
+		t.Fatal(err)
+	}
+	r.want(r.run("y\n", "login", r.URL, "--name", "laptop"), 0, "", "couldn't be removed")
+	if _, body := r.owner("GET", r.URL+"/api/cli", nil); strings.Count(body, `"laptop"`) != 2 {
+		t.Errorf("keys: %s", body)
+	}
 }
 
 func TestNeedsHTTPS(t *testing.T) {
@@ -322,6 +332,27 @@ func TestDoAndAPI(t *testing.T) {
 	r.want(r.run("", "sleep", "-y"), exitAsleep, "", "isn't awake")
 }
 
+// A server that never sleeps says so in a sentence, and nothing is tried.
+func TestSleepNotSetUp(t *testing.T) {
+	r := newRig(t)
+	r.more = func(s *snapshot.Snapshot) { s.Features = []string{"backup"} }
+	r.does = func(_, action string, _ map[string]string) (string, bool) {
+		t.Errorf("the server was asked for %s", action)
+		return "", false
+	}
+	r.login()
+	r.report()
+	for _, args := range [][]string{{"sleep", "-y"}, {"awake", "30", "-y"}, {"awake", "off", "-y"}} {
+		got := r.run("", args...)
+		if got.code == 0 || !strings.Contains(got.err, "Sleep isn't set up on this server.") || strings.Contains(got.err, "helper") {
+			t.Errorf("%v: %d %s", args, got.code, got.err)
+		}
+	}
+	if got := r.run("", "activity"); strings.Contains(got.out, "awake") || strings.Contains(got.out, "sleep") {
+		t.Errorf("Activity: %s", got.out)
+	}
+}
+
 func TestViewOnly(t *testing.T) {
 	r := newRig(t)
 	r.may = "look"
@@ -353,6 +384,7 @@ func TestFlags(t *testing.T) {
 	r.want(r.run("", "help", "do"), 0, "--confirm NAME", "")
 	r.want(r.run("", "nonsense"), exitUsage, "", "no command")
 	r.want(r.run("", "version"), 0, "cirrusux", "")
+	r.want(r.run("", "--version"), 0, "cirrusux ", "")
 	if got := quote("it's"); got != `'it'\''s'` {
 		t.Errorf("quote: %s", got)
 	}

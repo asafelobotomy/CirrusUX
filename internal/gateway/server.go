@@ -124,7 +124,7 @@ type Server struct {
 	// reach the "agent too old" branch.
 	protocol int
 	// terms are the open terminal sessions (terminal.go); termCmd replaces
-	// ssh in tests.
+	// ssh in tests, and runs without the sandbox.
 	terms   terminals
 	termCmd func(kind, user string) []string
 	// local signs people in on the local address (local.go); nil when off.
@@ -275,15 +275,19 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	a := accessOf(r)
 	writeJSON(w, map[string]any{
 		"user": a.ID, "name": a.Name, "role": a.Role, "may": levelsOf(a), "folders": a.Folders, "cannot": s.refusedTo(a), "dev": c.Dev, "version": version.String(),
-		"server": s.serverName(), "serverHost": c.ServerHost, "gateway": c.GatewayName,
+		"server": s.serverName(), "serverHost": c.ServerHost, "hostSet": c.ServerHost != c.ServerName, "gateway": c.GatewayName,
 		"setup": c.Setup, "tz": c.TZName, "wake": s.power.CanWake(), "wakeVia": c.Wake,
 		"assistant": map[string]any{"enabled": s.assistantLevel() != "off", "name": s.assistantName(), "logs": s.assistantLevel() == "logs"},
 		"git":       s.git != nil,
+		// git can't sign in the way this person did: it needs an access token.
+		"gitToken": !s.gitSignsIn(r),
 		// Why git runs without its sandbox, "" when it has it.
 		"gitNoSandbox": s.gitNoSandbox(),
 		"terminal":     c.Terminal.On,
 		// Signed in with the local address's password: the panel offers to sign out.
 		"local": viaLocal(r),
+		// On the certificate the gateway made itself, which no browser trusts.
+		"ownCert": viaLocal(r) && c.Local.Cert == "",
 		// The panel is for one person, so nothing about others is offered.
 		"onePerson": s.people.One,
 	})

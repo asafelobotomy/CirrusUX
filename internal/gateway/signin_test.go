@@ -176,7 +176,8 @@ func TestJoinByLink(t *testing.T) {
 	}
 
 	// Elsewhere, the password alone isn't enough, a recovery code works once.
-	for i, want := range []string{"signed in", "Wrong or expired"} {
+	// A wrong code says how many tries are left, and what follows the last.
+	for i, want := range []string{"signed in", "Wrong or expired code. 4 tries left, then you wait 5 minutes."} {
 		b := newBrowser(t, h)
 		_, page := b.post("/signin", "username", " Sam ", "password", samPassword)
 		b.want(page, "Enter your code")

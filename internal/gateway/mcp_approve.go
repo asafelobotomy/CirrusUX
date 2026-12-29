@@ -19,7 +19,6 @@ type appView struct {
 	// Where the app goes next: a program on this computer, or a place.
 	Here    bool
 	Place   string
-	Full    bool // full access is picked to begin with
 	Account string
 	CLI     bool // the command line tool, not a connected app
 	Next    template.URL
@@ -90,7 +89,6 @@ func (s *Server) mcpApprovePage(w http.ResponseWriter, r *http.Request) {
 	}
 	v := appView{Page: "ask", Request: id, Name: a.name, Account: s.mcp.read().Account, CLI: a.cli}
 	v.Here, v.Place = whereTo(a.redirect)
-	v.Full = v.Here
 	s.appPage(w, http.StatusOK, v)
 }
 
@@ -177,7 +175,7 @@ b{overflow-wrap:anywhere}
 <input type="hidden" name="request" value="{{.Request}}">
 <fieldset><legend>It may</legend>
 <label class="pick"><input type="radio" name="may" value="full" checked><span><b>Full access</b><span>Everything this panel does, except sign-in settings. It asks before each change, unless told not to.</span></span></label>
-<label class="pick"><input type="radio" name="may" value="look"><span><b>View only</b><span>See status, apps, backups, repositories and builds. No logs or files, and no changes.</span></span></label>
+<label class="pick"><input type="radio" name="may" value="look"><span><b>View only</b><span>` + lookWords + `</span></span></label>
 </fieldset>
 <button type="submit" name="answer" value="allow">Let it in</button>
 <button class="no" type="submit" name="answer" value="deny">Don't let it in</button>
@@ -190,8 +188,8 @@ b{overflow-wrap:anywhere}
 <form method="post" action="/oauth/approve">
 <input type="hidden" name="request" value="{{.Request}}">
 <fieldset><legend>Access</legend>
-<label class="pick"><input type="radio" name="may" value="full"{{if .Full}} checked{{end}}><span><b>Full access</b><span>Start and stop apps, wake {{.Server}} or put it to sleep, read logs{{if .Account}}, and run any command as {{.Account}}{{else}}. If you later pick an account for commands in Settings, Connected apps, it can run those too{{end}}. You aren't asked each time.</span></span></label>
-<label class="pick"><input type="radio" name="may" value="look"{{if not .Full}} checked{{end}}><span><b>View only</b><span>See the state of {{.Server}}, its apps, backups and disk.</span></span></label>
+<label class="pick"><input type="radio" name="may" value="full"><span><b>Full access</b><span>Start and stop apps, wake {{.Server}} or put it to sleep, read logs{{if .Account}}, and run any command as {{.Account}}{{else}}. If you later pick an account for commands in Settings, Connected apps, it can run those too{{end}}. You aren't asked each time.</span></span></label>
+<label class="pick"><input type="radio" name="may" value="look" checked><span><b>View only</b><span>See the state of {{.Server}}, its apps, backups and disk.</span></span></label>
 </fieldset>
 <button type="submit" name="answer" value="allow">Connect</button>
 <button class="no" type="submit" name="answer" value="deny">Don't connect</button>

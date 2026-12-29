@@ -57,13 +57,20 @@ var (
 	avScanned  = regexp.MustCompile(`Scanned files:\s*(\d+)`)
 	avInfected = regexp.MustCompile(`Infected files:\s*(\d+)`)
 	avEnd      = regexp.MustCompile(`End Date:\s*(\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2})`)
+	// "/srv/media/a file.zip: Win.Test.EICAR_HDB-1 FOUND": the path is
+	// kept, the signature's name isn't.
+	avFound = regexp.MustCompile(`^(/.*): \S+ FOUND$`)
 )
 
-// parseClamAV reads the last clamscan summary block.
+// parseClamAV reads the last clamscan summary block, and the infected files
+// the scan listed before it.
 func parseClamAV(lines []string) *snapshot.ClamAV {
 	var res *snapshot.ClamAV
 	var cur snapshot.ClamAV
 	for _, line := range lines {
+		if m := avFound.FindStringSubmatch(line); m != nil && len(cur.Found) < snapshot.MaxFound && len(m[1]) <= 4096 {
+			cur.Found = append(cur.Found, m[1])
+		}
 		if m := avScanned.FindStringSubmatch(line); m != nil {
 			cur.Files, _ = strconv.Atoi(m[1])
 		}

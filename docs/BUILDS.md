@@ -75,7 +75,9 @@ steps:
   step fails. The step shows as failed.
 - **name**: lower-case letters, digits, `.`, `_` and `-`.
 - **image**: any image with `/bin/sh`, by tag or digest. Pin a digest
-  (`node:24@sha256:…`) to be sure what runs.
+  (`node:24@sha256:…`) to be sure what runs. The server downloads an image
+  the first time a step names it and uses that copy from then on, without
+  asking the registry: see [Images](#images).
 - **commands**: run one after another with `sh -e`, each shown in the log
   before it runs. A `|` block is one command over several lines.
 - **root**: `true` runs the step as root inside its container, so it can
@@ -96,6 +98,32 @@ repository: copy it, change it and push it.
 
 Each step gets `CI=true`, `CIRRUS_REPO`, `CIRRUS_REF`, `CIRRUS_COMMIT`,
 `CIRRUS_STEP` and `CIRRUS_BUILD`.
+
+## Images
+
+A step's image is downloaded the first time, and the log shows it. After
+that the server uses the copy it has, and the log says `Using the image …
+that is already on the server`. So a build doesn't count against a
+registry's download limit each time, and builds while the registry or the
+internet is away. A service's image is handled the same way.
+
+A tag that moves, such as `latest` or `3`, therefore stays at what it was
+when it was first downloaded. To follow it, say so at the top of the
+pipeline file:
+
+```yaml
+images: fresh
+steps: …
+```
+
+Then the registry is asked before every step. If it can't be reached, the
+step still runs with the copy the server has, and the log says so. An
+image pinned by digest never changes, so it needs neither. To fetch a
+tag again once, remove the image on the server (`docker image rm` or
+`podman image rm`, as root); the next build downloads it.
+
+In the split setup the server must be on this release or newer to run a
+pipeline that says `images:`.
 
 ## Secrets and caches
 
@@ -562,6 +590,9 @@ tab, **Automatic builds**, and choose:
   gateway also sends the wake you'd send from the panel. This is the only
   thing that wakes the server for a build.
 
+Where the gateway and the server are one machine, nothing sleeps, so the
+card has the one choice, **On every push**.
+
 Both are confirmed once, logged, and can be undone from Activity.
 
 To push without starting builds, say so with the push:
@@ -921,8 +952,40 @@ the server, so the server must be awake to start one: wake it first.
 The panel keeps the first 4 MB of a build's log, and the last 30 builds of
 each repository. The server keeps each build's status and log for a week in
 `/var/lib/cirrusux/builds/`, and removes the workspace when the build
-ends. A repository that is renamed keeps its old builds under the old
-name.
+ends.
+
+A repository's builds follow it. Renamed, it keeps them, with their logs,
+kept files and signed records. Deleted, they wait with it in Deleted
+repositories and come back when it is restored; they are deleted when it
+is deleted for good. A new repository starts with no builds, also under a
+name another one had. Its cache folders on the server are by name, though:
+give `cache:` a new name in the pipeline if an earlier repository of that
+name used one.
+
+A build that is no longer there answers with `CG-601`
+([GIT-ERRORS.md](GIT-ERRORS.md)).
+
+## The Builds page
+
+**Builds** in the sidebar shows every repository's builds together:
+
+- **The last 14 days**: how many builds passed and failed each day.
+  **Usual time** is the middle one of the builds that passed in the last
+  90 days, **Next scheduled** the next [set time](#builds-at-set-times),
+  and **Most often fails** the step that failed most in the last 50.
+- **Running now**, with each build's step.
+- **Pipelines**: every pipeline file on a default branch, what starts it
+  (a push, a tag, a set time, or **By hand**), how its last build went and
+  how long it usually takes. The play button runs it on the default branch.
+- **History**: finished builds, newest first, with **Failed**,
+  **Scheduled** and **Mine** to narrow them.
+- **Build limits** and **Build files**: what the server lets a step use
+  (the `BUILD_…` settings above), and the newest files builds kept, to
+  download.
+
+On a phone the tables keep their first column in view: each row starts
+with a mark for how the build ended, and each pipeline has its play button
+there. The rest is a swipe to the side.
 
 ## Limits
 

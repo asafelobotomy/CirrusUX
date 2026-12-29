@@ -29,7 +29,7 @@ export interface Branch { name: string; commit: string; subject: string; time: s
 /** annotated: made with a message, which says who made it. signed isn't checked here. */
 export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
 /** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
-export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[]; /** What a push may bring. */ rules?: { secrets: boolean; maxFileMB: number; blocked: string[] }; /** Words that become links in messages. */ links?: { prefix: string; url: string }[] }
+export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** The clone address has the panel's own certificate, which git doesn't trust by itself. */ cloneOwnCert?: boolean; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[]; /** What a push may bring. */ rules?: { secrets: boolean; maxFileMB: number; blocked: string[] }; /** Words that become links in messages. */ links?: { prefix: string; url: string }[] }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
 export interface Blob { path: string; size: number; binary: boolean; tooLarge: boolean; text: string }
@@ -61,6 +61,9 @@ export const listRepos = (): Promise<RepoSummary[]> => (mode.live ? api('/api/gi
 export const getRepo = (name: string): Promise<Repo> => (mode.live ? api(repoPath(name)) : demo.getRepo(name));
 export const getTree = (name: string, ref = '', path = ''): Promise<Tree> =>
   mode.live ? api(repoPath(name) + '/tree' + qs({ ref, path })) : demo.getTree(name, path);
+/** A folder's listing, or { file: true } when the path is a file's: no failed request to find out. */
+export const getTreeOrFile = (name: string, ref = '', path = ''): Promise<Tree | { file: true }> =>
+  mode.live ? api(repoPath(name) + '/tree' + qs({ ref, path, or: path ? 'file' : '' })) : demo.getTree(name, path);
 export const getBlob = (name: string, ref = '', path = ''): Promise<Blob> =>
   mode.live ? api(repoPath(name) + '/blob' + qs({ ref, path })) : demo.getBlob(name, path);
 export const getCommits = (name: string, ref = '', path = '', page = 1): Promise<Commit[]> =>
@@ -75,7 +78,7 @@ export interface Blame { path: string; spans: { sha: string; lines: number }[]; 
 export const getBlame = (name: string, ref = '', path = ''): Promise<Blame> => api(repoPath(name) + '/blame' + qs({ ref, path }));
 /** line is 0 for a file whose name matched. */
 export interface Match { path: string; line: number; text?: string }
-export interface Found { repos: { repo: string; commit: string; matches: Match[]; more?: boolean }[]; partial?: boolean }
+export interface Found { repos: { repo: string; commit: string; /** The default branch, which was searched; absent from an older gateway. */ branch?: string; matches: Match[]; more?: boolean }[]; partial?: boolean }
 export const searchCode = (q: string, repo = ''): Promise<Found> => api('/api/git/search' + qs({ q, repo }));
 /** One repository GitHub listed; name is what it would be called here. */
 export interface GitHubRepo { name: string; url: string; private?: boolean; fork?: boolean; archived?: boolean; description?: string; kb: number; here?: boolean; odd?: boolean }
@@ -136,12 +139,12 @@ export const setTodo = (name: string, id: number, change: { text?: string; done?
 /** id 'done' clears every to-do that is ticked. */
 export const deleteTodo = (name: string, id: number | 'done'): Promise<Todo[]> => todos(api(`${repoPath(name)}/todo/${id}`, { method: 'DELETE' }));
 
-// Webhooks. An address can hold a key, so only its host comes back.
-export interface Webhook { id: string; host: string; signed: boolean; lastAt?: string; lastEvent?: string; lastError?: string }
+// Webhooks. An address can hold a key, so only its host comes back, and the name it was given.
+export interface Webhook { id: string; host: string; name?: string; signed: boolean; lastAt?: string; lastEvent?: string; lastError?: string }
 const hooks = (p: Promise<{ list: Webhook[] }>) => p.then((v) => v.list);
 export const listWebhooks = (name: string): Promise<Webhook[]> => (mode.live ? hooks(api(repoPath(name) + '/webhooks')) : Promise.resolve([]));
-export const addWebhook = (name: string, url: string, secret: string): Promise<Webhook[]> =>
-  hooks(api(repoPath(name) + '/webhooks', { method: 'POST', body: JSON.stringify({ url, secret }) }));
+export const addWebhook = (name: string, url: string, secret: string, label = ''): Promise<Webhook[]> =>
+  hooks(api(repoPath(name) + '/webhooks', { method: 'POST', body: JSON.stringify({ url, secret, name: label }) }));
 export const deleteWebhook = (name: string, id: string): Promise<Webhook[]> => hooks(api(`${repoPath(name)}/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 export const testWebhook = (name: string, id: string): Promise<Webhook[]> => hooks(api(`${repoPath(name)}/webhooks/${encodeURIComponent(id)}/test`, { method: 'POST' }));
 

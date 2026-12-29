@@ -12,9 +12,10 @@ import (
 	"cirrusux/internal/githost"
 )
 
-// Pushes the gateway refuses itself: those that would move a protected
-// tag, and those that would move the default branch to a commit whose
-// builds haven't passed (docs/GIT.md).
+// Pushes the gateway refuses itself: those that would make a branch or
+// tag called HEAD, those that would move a protected tag, and those that
+// would move the default branch to a commit whose builds haven't passed
+// (docs/GIT.md).
 
 // refusal is why a push is refused: the refs at fault, each with the
 // same reason, and what to say of the others in the push.
@@ -30,6 +31,17 @@ type refusal struct {
 
 // refuses is why a push with this head is refused, or nil.
 func (s *Server) refuses(ctx context.Context, repo string, head githost.PushHead) *refusal {
+	// git's server side would store refs/heads/HEAD, though no clone can
+	// check such a branch out. Deleting one that is there stays allowed.
+	named := &refusal{code: githost.CodePushName, refs: map[string]bool{}, why: "git keeps the name HEAD for itself: push it under another name", rest: "not done: the same push makes a branch or tag called HEAD"}
+	for _, c := range head.Commands {
+		if githost.RefusedNewRef(c.Ref) && !c.Deletes() {
+			named.refs[c.Ref] = true
+		}
+	}
+	if len(named.refs) > 0 {
+		return named
+	}
 	if tags, unreadable := s.git.RefusedTags(ctx, repo, head); unreadable {
 		return &refusal{code: githost.CodeTagsUnread, unread: "Tags are protected in " + repo + ", and this push couldn't be checked against them",
 			unreadLog: "Refused a push to " + repo + " that couldn't be checked against its protected tags"}

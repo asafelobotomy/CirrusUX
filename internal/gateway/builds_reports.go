@@ -88,7 +88,7 @@ func (r BuildRun) brief() BuildRun {
 func (s *Server) buildGet(w http.ResponseWriter, r *http.Request) {
 	b, ok := s.builds.get(r.PathValue("id"))
 	if !ok {
-		http.Error(w, "no such build", http.StatusNotFound)
+		gitError(w, noBuild())
 		return
 	}
 	base, _ := s.git.DefaultBranch(r.Context(), b.Repo)

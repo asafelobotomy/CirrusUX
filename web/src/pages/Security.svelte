@@ -26,6 +26,14 @@
         : issues ? countWords(issues, 'thing needs attention', 'things need attention') : 'Nothing needs attention',
   );
   const asleep = $derived(mode.live && power.state !== 'awake');
+  const found = $derived(sec?.clamav?.found ?? []);
+  // A scan runs when the report says so, or when one was started here and no
+  // newer result has come: the first scan has no result to say it with. After
+  // six hours without one, something else is wrong.
+  let startedHere = $state(0);
+  const scanning = $derived(!!sec?.clamav?.running || (startedHere > 0 && clock.now - startedHere < 6 * 3600_000 && (sec?.clamav?.at.getTime() ?? 0) < startedHere));
+  const nextScan = $derived(live.nextWakes.find((w) => /av-scan/.test(w.unit))?.at);
+  const noScan = $derived(!has('av') ? "Not set up on this server (SEC_AV in host.env)." : nextScan ? `No scan yet. The first one runs ${fmtDayTime(nextScan)}.` : 'No scan yet. Press Scan now to run one.');
 
   /** What a known chain is for; the check itself only knows whether its rule is there. */
   function meaning(chain: string): string {
@@ -61,10 +69,10 @@
       <Card>
         <div class="c-row stat">
           <IconTile tone={infected ? 'bad' : sec.clamav && !oldScan ? 'ok' : sec.clamav ? 'warn' : 'neutral'}><ShieldCheck /></IconTile>
-          <div class="c-item"><span>Virus scan</span><span>{sec.clamav ? `ClamAV · ${fmtAgo(sec.clamav.at)} · ${fmtNum(sec.clamav.files)} files` : 'No scan yet. ClamAV may not be set up.'}</span></div>
+          <div class="c-item"><span>Virus scan</span><span>{scanning ? `Scanning now… ${sec.clamav ? `The last one was ${fmtAgo(sec.clamav.at)}.` : 'It can take over an hour.'}` : sec.clamav ? `ClamAV · ${fmtAgo(sec.clamav.at)} · ${fmtNum(sec.clamav.files)} files` : noScan}</span></div>
           {#if sec.clamav}<Badge tone={infected ? 'bad' : 'ok'}>{infected} infected</Badge>{/if}
         </div>
-        {#if has('av')}<div><Button size="sm" disabled={!agentCan('av_run') || asleep} title={needsAgent('av_run') ?? (asleep ? `Wake ${mode.server} first` : undefined)} onclick={() => confirmScan()}>{#snippet icon()}<Play />{/snippet}Scan now</Button></div>{/if}
+        {#if has('av')}<div><Button size="sm" disabled={!agentCan('av_run') || asleep || scanning} title={needsAgent('av_run') ?? (asleep ? `Wake ${mode.server} first` : scanning ? 'A scan is running' : undefined)} onclick={() => confirmScan({}, () => (startedHere = Date.now()))}>{#snippet icon()}<Play />{/snippet}{scanning ? 'Scanning…' : 'Scan now…'}</Button></div>{/if}
       </Card>
       {#if sec.firewall.length}
         <Card>
@@ -85,6 +93,16 @@
         </Card>
       {/if}
     </div>
+
+    {#if infected}
+      <Card title="What the scan found" tone="bad" subtitle="Nothing was deleted or moved. Delete a file yourself if you don't trust it.">
+        {#if found.length}
+          <ul class="c-list">{#each found as f}<li><code class="c-wrap">{f}</code></li>{/each}</ul>
+          {#if infected > found.length}<p class="muted c-small">And {plural(infected - found.length, 'more file')}, named in the scan's log.</p>{/if}
+        {:else}<p class="muted">The scan's log names {infected === 1 ? 'the file' : 'the files'}.</p>{/if}
+        <p class="c-small"><a href="#/logs/cirrusux-av-scan.service">Open the scan's log</a> (Logs, Virus scan) to see what was found in each.</p>
+      </Card>
+    {/if}
 
     {#if sec.firewall.length}
       <Card title="Firewall rules" tone={missing.length ? 'bad' : undefined}>

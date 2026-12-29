@@ -11,7 +11,8 @@ const (
 // cliNeeds says what each of the panel's routes asks of a command line
 // key. One without a line is refused, and a test asks for every route to
 // have one. A key that only looks doesn't get what can hold a password or
-// is private: logs, files, conversations, the terminal.
+// is private: logs, files and their names, code, conversations, the
+// terminal, and which access tokens there are (lookWords).
 var cliNeeds = func() map[string]int {
 	m := map[string]int{}
 	add := func(need int, patterns ...string) {
@@ -36,7 +37,7 @@ var cliNeeds = func() map[string]int {
 		"GET /api/updates", "GET /api/release", "GET /api/models",
 		"GET /api/actions", "POST /api/actions/check", "POST /api/actions", "GET /api/actions/{id}", // cliMayAct decides
 		"GET /api/git/repos", "GET /api/git/repos/{name}", "GET /api/git/repos/{name}/commits", "GET /api/git/repos/{name}/last", "GET /api/git/activity",
-		"GET /api/git/repos/{name}/pulls", "GET /api/git/repos/{name}/pulls/{number}", "GET /api/git/trash", "GET /api/git/tokens",
+		"GET /api/git/repos/{name}/pulls", "GET /api/git/repos/{name}/pulls/{number}", "GET /api/git/trash",
 		"GET /api/git/repos/{name}/releases", "GET /api/git/repos/{name}/release-notes", "GET /api/git/mirror", "GET /api/git/repos/{name}/mirror",
 		"GET /api/git/repos/{name}/todo", "GET /api/git/repos/{name}/webhooks", "GET /api/git/signing-keys", "GET /api/git/repos/{name}/deps",
 		"GET /api/git/repos/{name}/builds", "GET /api/git/repos/{name}/build-settings", "GET /api/git/builds", "GET /api/git/pipelines", "GET /api/git/builds/{id}",
@@ -56,7 +57,7 @@ var cliNeeds = func() map[string]int {
 		"PUT /api/git/repos/{name}/pulls/{number}", "POST /api/git/repos/{name}/pulls/{number}/notes",
 		"DELETE /api/git/repos/{name}/pulls/{number}/notes/{id}", "GET /api/git/repos/{name}/releases/{id}/files/{file}", "GET /api/git/repos/{name}/releases/{id}/aur/{package}",
 		"POST /api/git/repos/{name}/releases", "PUT /api/git/repos/{name}/releases/{id}", "POST /api/git/repos/{name}/releases/{id}/github",
-		"PUT /api/git/repos/{name}/releases/{id}/files/{file}", "PUT /api/git/me", "DELETE /api/git/tokens/{id}", "PUT /api/git/mirror/token",
+		"PUT /api/git/repos/{name}/releases/{id}/files/{file}", "PUT /api/git/me", "GET /api/git/tokens", "DELETE /api/git/tokens/{id}", "PUT /api/git/mirror/token",
 		"PUT /api/git/repos/{name}/mirror/token", "DELETE /api/git/repos/{name}/mirror/token", "PUT /api/git/repos/{name}/file", "GET /api/git/search", "GET /api/git/repos/{name}/blame", "GET /api/git/github/repos",
 		"PUT /api/git/signing-keys", "POST /api/git/repos/{name}/deps/check", "POST /api/git/repos/{name}/todo", "PUT /api/git/repos/{name}/todo/{id}", "DELETE /api/git/repos/{name}/todo/{id}",
 		"POST /api/git/repos/{name}/webhooks", "DELETE /api/git/repos/{name}/webhooks/{id}", "POST /api/git/repos/{name}/webhooks/{id}/test",

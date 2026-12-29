@@ -9,8 +9,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -20,6 +22,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"cirrusux/internal/version"
@@ -106,11 +109,13 @@ func main() {
 		slog.Error("listen", "err", err)
 		os.Exit(1)
 	}
+	eng := &engine{socket: *upstream}
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(&url.URL{Scheme: "http", Host: "docker"})
 		},
-		ModifyResponse: trim,
+		ModifyResponse: eng.answered,
+		ErrorHandler:   eng.failed,
 		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", *upstream)
 		}},
@@ -132,6 +137,33 @@ func main() {
 		slog.Error("serve", "err", err)
 		os.Exit(1)
 	}
+}
+
+// engine remembers whether the container engine answered last time, so a
+// server that has none yet says so once, not at each of the agent's reports.
+type engine struct {
+	socket string
+	told   atomic.Bool
+}
+
+// failed answers when the engine couldn't be reached. Its socket not being
+// there is no fault: the apps module hasn't set up Podman or Docker yet, or
+// has only just pointed the filter at it.
+func (e *engine) failed(w http.ResponseWriter, _ *http.Request, err error) {
+	if absent := errors.Is(err, fs.ErrNotExist); !e.told.Swap(true) {
+		if absent {
+			slog.Info("no container engine is set up yet, so there are no containers to show")
+		} else {
+			slog.Warn("the container engine doesn't answer", "socket", e.socket, "err", err)
+		}
+	}
+	http.Error(w, "the container engine isn't answering", http.StatusBadGateway)
+}
+
+// answered is trim with the engine marked as there again.
+func (e *engine) answered(r *http.Response) error {
+	e.told.Store(false)
+	return trim(r)
 }
 
 // listener uses the socket systemd passed (LISTEN_FDS) or opens one.

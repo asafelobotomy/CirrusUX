@@ -20,7 +20,7 @@ _cx_local() {
 	fi
 	data=$(_cx_data_dir)
 	if [ ! -s "$ROOT$data/local-password" ]; then
-		warn "the panel's local address has no password yet: run 'sudo cirrusux-setup panel-passwd' to choose one"
+		warn "the panel has no home network password yet: run 'sudo cirrusux-setup panel-passwd' to choose one"
 	fi
 }
 
@@ -39,8 +39,9 @@ _cx_data_dir() {
 	echo "${d:-/var/lib/cirrusux-gateway}"
 }
 
-# panel_passwd (`cirrusux-setup panel-passwd`) asks for the password of the
-# panel's local address, twice, and has the gateway store its hash in its
+# panel_passwd (`cirrusux-setup panel-passwd`) asks for the home network
+# password, which opens the panel's local address, twice (one that is too
+# short is refused at once), and has the gateway store its hash in its
 # data folder as its own user. The password goes to the gateway on standard
 # input, never on a command line or into a log. A new one signs everyone
 # out of the local address.
@@ -49,13 +50,13 @@ panel_passwd() {
 	[ -t 0 ] || die "panel-passwd asks for the password: run it in a terminal"
 	[ -x "$ROOT$bin" ] || die "the gateway isn't installed here: apply the cirrusux module first (CIRRUS_ROLE=single or gateway)"
 	data=$(_cx_data_dir)
-	IFS= read -rsp "New password for the panel's local address (at least 12 characters): " pw
+	IFS= read -rsp "New home network password, for the panel's local address (at least 12 characters): " pw
 	echo
+	[ ${#pw} -ge 12 ] || die "it needs at least 12 characters; nothing changed"
 	IFS= read -rsp "The same again: " pw2
 	echo
 	[ "$pw" = "$pw2" ] || die "the two didn't match; nothing changed"
-	[ ${#pw} -ge 12 ] || die "it needs at least 12 characters; nothing changed"
-	change "set the password for the panel's local address" "set another with cirrusux-setup panel-passwd" \
+	change "set the panel's home network password" "set another with cirrusux-setup panel-passwd" \
 		_cx_set_password "$bin" "$data" "$pw"
 	grep -q '^CIRRUS_LOCAL_LISTEN=' "$ROOT/etc/cirrusux/gateway.env" 2>/dev/null ||
 		warn "the local address isn't on yet: set CIRRUS_LOCAL=yes in host.env and run 'sudo cirrusux-setup apply cirrusux'"

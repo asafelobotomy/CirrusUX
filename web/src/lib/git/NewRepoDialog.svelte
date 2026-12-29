@@ -6,7 +6,8 @@
   import { validRepoName } from './diff';
   import { confirmGit } from './actions';
   import type { ActionReq } from '../state/actions';
-  import { reload } from './state.svelte';
+  import { gitData, reload } from './state.svelte';
+  import { listRepos } from './api';
 
   let { kind = $bindable(), onmany }: { kind: 'create' | 'import' | null; /** Asked for the import of many from GitHub. */ onmany?: () => void } = $props();
 
@@ -28,7 +29,14 @@
     if (m && validRepoName(m[1].toLowerCase())) name = m[1].toLowerCase();
   });
 
-  const nameOk = $derived(validRepoName(name));
+  // The names in use, so a taken one is said while typing (the gateway refuses it with CG-303).
+  let names = $state.raw<string[]>([]);
+  $effect(() => {
+    void gitData.v;
+    if (open) listRepos().then((l) => (names = l.map((r) => r.name)), () => {});
+  });
+  const taken = $derived(names.includes(name));
+  const nameOk = $derived(validRepoName(name) && !taken);
   const urlOk = $derived(/^https:\/\/[^/\s]+\/\S+/.test(url));
   const ready = $derived(nameOk && (kind === 'create' || urlOk) && description.length <= 200);
 
@@ -51,13 +59,16 @@
       <label class="c-field">
         Address
         <input class="c-input" type="text" bind:value={url} placeholder="https://github.com/you/project.git" autocomplete="off" spellcheck="false" />
+        {#if url && !urlOk}<span class="c-warn">Only an https:// address can be imported.</span>{/if}
         <small>Copied once, over https. For a private one, use https://user:token@… The token isn't kept.</small>
       </label>
     {/if}
     <label class="c-field">
       Name
       <input class="c-input" type="text" bind:value={name} placeholder="my-project" autocomplete="off" spellcheck="false" />
-      {#if name && !nameOk}
+      {#if taken}
+        <span class="c-warn">A repository called {name} already exists.</span>
+      {:else if name && !nameOk}
         <span class="c-warn">Lower-case letters, digits and . - _ Start with a letter or digit, up to 64, not ending in .git.</span>
       {/if}
     </label>

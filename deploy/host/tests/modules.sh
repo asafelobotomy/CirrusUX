@@ -148,7 +148,15 @@ echo clamav-freshclam.service >> $T/enabled
 $H/cirrusux-setup apply security > $T/out 2>&1 || { cat $T/out; fail "security apply"; }
 grep -q "backend = systemd" $ROOT/etc/fail2ban/jail.d/cirrusux.local || fail "jail"
 grep -qx clamav-freshclam.service $T/enabled && fail "freshclam daemon left running"
+# Kept from starting while its package installs, and only for that long.
+[ "$(grep -n "clamav-freshclam" $T/calls | grep -c "mask --quiet --runtime")" = 2 ] &&
+	[ "$(grep "mask --quiet --runtime" $T/calls | head -1)" = "systemctl mask --quiet --runtime clamav-freshclam.service" ] &&
+	[ "$(grep "mask --quiet --runtime" $T/calls | tail -1)" = "systemctl unmask --quiet --runtime clamav-freshclam.service" ] || { cat $T/calls; fail "freshclam's daemon could start during the install"; }
 grep -q "clamscan .*--log=/var/log/cirrusux/av-scan.log /srv$" $ROOT/etc/systemd/system/cirrusux-av-scan.service || fail "scan unit"
+grep -qx "MemoryHigh=75%" $ROOT/etc/systemd/system/cirrusux-av-scan.service || fail "the scan may take all the memory"
+grep -q "^MemoryMax=" $ROOT/etc/systemd/system/cirrusux-av-scan.service && fail "a hard limit would end every scan: ClamAV needs over 1 GB"
+# systemd reads \$\$ as one \$, and the shell then waits out the first 10 minutes.
+grep -qF "ExecStartPre=/bin/sh -c 'up=\$\$(cut -d. -f1 /proc/uptime); [ \"\$\$up\" -ge 600 ] || sleep \$\$((600 - up))'" $ROOT/etc/systemd/system/cirrusux-av-scan.service || fail "a caught-up scan starts with the server"
 grep -q "AV_LOG=/var/log/cirrusux/av-scan.log" $ROOT/etc/cirrusux/helper.d/av.env || fail "av.env"
 grep -q "FAIL2BAN_JAIL=sshd" $ROOT/etc/cirrusux/helper.d/security.env || fail "security.env"
 printf 'NET_WOL_IFACE=eth0\nBACKUP_AGE_RECIPIENT=%s\nBACKUP_DIR=%s\nBACKUP_PATHS="%s"\nBACKUP_KEEP=2\nSEC_AV_PATHS="/srv"\n' $KEY $T/backups $T/data > $CONFIG
@@ -206,6 +214,9 @@ case "$1 $2" in
 "cirrusux-apps "*) [ -f "$STUBDIR/appsuser" ]; exit ;;
 "-u cirrusux-apps") cut -d: -f1 "$STUBDIR/appsuser"; exit ;;
 "-g cirrusux-apps") cut -d: -f2 "$STUBDIR/appsuser"; exit ;;
+"-gn cirrusux-apps") echo cirrusux-apps; exit ;;
+"alice "*) exit 0 ;;
+"-nG alice") echo "alice $(cat "$STUBDIR/alice" 2>/dev/null)"; exit ;;
 "cirrusux "*) exit 0 ;;
 esac
 exec /usr/bin/id "$@"
@@ -224,7 +235,8 @@ S
 printf '#!/bin/sh\necho "$3:x:$2:" >> "$STUBDIR/groups"\n' > $T/stub/groupadd
 chmod +x $T/stub/getent $T/stub/groupadd
 printf '#!/bin/sh\nexec /usr/bin/mkdir "$@"\n' > $T/stub/mkdir
-chmod +x $T/stub/id $T/stub/useradd $T/stub/mkdir
+printf '#!/bin/sh\necho "usermod $*" >> "$STUBDIR/calls"; echo "$2" > "$STUBDIR/$3"\n' > $T/stub/usermod
+chmod +x $T/stub/id $T/stub/useradd $T/stub/mkdir $T/stub/usermod
 $H/cirrusux-setup apply apps > $T/out 2>&1 || { cat $T/out; fail "apps apply"; }
 grep -qx podman $T/installed && grep -qx nftables $T/installed && grep -qx podman.socket $T/enabled || fail "podman"
 grep -q "upstream /run/podman/podman.sock" $ROOT/etc/systemd/system/cirrusux-dockerfilter.service.d/podman.conf || fail "filter drop-in"
@@ -292,3 +304,30 @@ echo 999:999 > $T/appsuser
 $H/cirrusux-setup apply apps > $T/out 2>&1 || fail "apply with a user of other IDs"
 grep -q "cirrusux-apps is 999:999, not 1000:1001" $T/out && [ "$(cat $T/appsuser)" = 999:999 ] || { cat $T/out; fail "existing user changed, or no warning"; }
 echo "apps: media IDs make the user and the media group; an existing user is only warned about"
+
+# APPS_MEDIA_USERS: the accounts named join the apps' group, which may write
+# in the /srv/media setup makes. A check on a new machine lists it all, and
+# says nothing a beginner can't use.
+rm -rf $ROOT/srv/media $T/appsuser $T/alice; : > $T/installed
+printf 'CIRRUS_ROLE=server\nCIRRUS_FEATURES="builds"\nAPPS_MEDIA_USERS="alice nobody-here"\nNET_TAILSCALE=no\n' > $CONFIG
+$H/cirrusux-setup check network apps features > $T/out 2>&1; [ $? = 2 ] || { cat $T/out; fail "check with APPS_MEDIA_USERS"; }
+grep -q "add alice to the cirrusux-apps group" $T/out && grep -q "let the cirrusux-apps group add files to /srv/media" $T/out || { cat $T/out; fail "the check leaves out the media's accounts"; }
+grep -q "doesn't exist yet" $T/out && { cat $T/out; fail "a warning about the folder the same check says it makes"; }
+[ "$(grep -c "install packages:.*nftables" $T/out)" = 1 ] || { cat $T/out; fail "a package is listed to install twice"; }
+grep -q "= nothing to set up: no card" $T/out || { cat $T/out; fail "an empty network section"; }
+[ ! -e $ROOT/srv/media ] && [ ! -e $T/alice ] || fail "a check changed something"
+$H/cirrusux-setup apply apps > $T/out 2>&1 || { cat $T/out; fail "apply with APPS_MEDIA_USERS"; }
+[ "$(cat $T/alice)" = cirrusux-apps ] && [ "$(stat -c %a $ROOT/srv/media)" = 2775 ] || { cat $T/out; fail "alice can't add files to the media"; }
+grep -q "no account named nobody-here" $T/out || fail "a name that is no account passes in silence"
+grep -q "add alice to the cirrusux-apps group.* undo: gpasswd -d alice cirrusux-apps" $ROOT/var/lib/cirrusux/setup.log &&
+	grep -q "add files to /srv/media (mode 2775; was 755) — undo: chmod g-s /srv/media; chmod 755 /srv/media" $ROOT/var/lib/cirrusux/setup.log || fail "the undo isn't logged: $(tail -3 $ROOT/var/lib/cirrusux/setup.log)"
+: > $T/calls
+$H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 0 ] && ! grep -q usermod $T/calls || { cat $T/out; fail "re-check with APPS_MEDIA_USERS"; }
+printf 'APPS_MEDIA_USERS="alice; rm -rf /"\n' > $CONFIG
+$H/cirrusux-setup check apps > /dev/null 2>&1 && fail "an APPS_MEDIA_USERS that isn't names accepted"
+# A folder you named, or without the setting: its permissions stay.
+chmod g-s $ROOT/srv/media; chmod 755 $ROOT/srv/media; mkdir -p $ROOT/mnt/disk
+printf 'APPS_MEDIA_ROOTS="/mnt/disk"\nAPPS_MEDIA_USERS="alice"\n' > $CONFIG
+$H/cirrusux-setup apply apps > $T/out 2>&1 || { cat $T/out; fail "apply with another media folder"; }
+[ "$(stat -c %a $ROOT/mnt/disk)" = 755 ] && [ "$(stat -c %a $ROOT/srv/media)" = 755 ] || fail "a folder setup didn't make was opened"
+echo "apps: APPS_MEDIA_USERS lets accounts add files to /srv/media, logged with its undo; re-check clean"

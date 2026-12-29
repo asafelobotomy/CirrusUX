@@ -157,7 +157,9 @@ func main() {
 		out = helperapi.BackupLast{Unit: c.BackupUnit, Lines: l.Lines}
 	case helperapi.CmdAVLast:
 		need(helperapi.ModAV)
-		out, err = tailFile(c.AVLog, 80)
+		var l helperapi.Lines
+		l, err = tailFile(c.AVLog, 120)
+		out = helperapi.AVLast{Lines: l.Lines, Running: unitRunning(ctx, helperapi.AVUnit)}
 	case helperapi.CmdSecurityStatus:
 		need(helperapi.ModSecurity)
 		out = securityStatus(ctx, c)
@@ -227,7 +229,7 @@ func main() {
 		out, err = setupCommand(ctx, sub, os.Args[2:])
 	case helperapi.CmdAVRun:
 		need(helperapi.ModAV)
-		out, err = run(ctx, "systemctl", "start", "--no-block", "cirrusux-av-scan.service")
+		out, err = run(ctx, "systemctl", "start", "--no-block", helperapi.AVUnit)
 	case helperapi.CmdStorageScan:
 		need(helperapi.ModStorage)
 		out, err = startJob(ctx, "scan", "-")

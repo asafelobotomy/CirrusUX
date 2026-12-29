@@ -64,7 +64,12 @@ func (h *Host) History(ctx context.Context, name string) (History, error) {
 	if len(bytes.TrimSpace(refs)) == 0 {
 		return History{}, nil
 	}
-	sum := sha256.Sum256(refs)
+	// The default branch is part of the answer (below), so of its key too.
+	def := ""
+	if d, err := h.run(ctx, p, 4096, "symbolic-ref", "--short", "HEAD"); err == nil {
+		def = strings.TrimSpace(string(d))
+	}
+	sum := sha256.Sum256(append(refs, def...))
 	tips := hex.EncodeToString(sum[:])
 	h.mu.Lock()
 	e, ok := h.history[p]
@@ -86,8 +91,21 @@ func (h *Host) History(ctx context.Context, name string) (History, error) {
 	if err != nil {
 		return History{}, err
 	}
+	// git names the branch it happened to reach a commit from, often one
+	// cut later. A commit the default branch holds is shown under that.
+	onDefault := map[string]bool{}
+	if def != "" {
+		shas, _ := h.run(ctx, p, 1<<20, "log", "--max-count="+strconv.Itoa(recentLimit), "--format=%H", "refs/heads/"+def, "--")
+		for _, sha := range strings.Fields(string(shas)) {
+			onDefault[sha] = true
+		}
+	}
 	for _, f := range records(out, 7) {
-		res.Recent = append(res.Recent, RecentCommit{Commit: commitFrom(f[1:]), Ref: strings.TrimPrefix(f[0], "refs/heads/")})
+		c := RecentCommit{Commit: commitFrom(f[1:]), Ref: strings.TrimPrefix(f[0], "refs/heads/")}
+		if onDefault[c.SHA] {
+			c.Ref = def
+		}
+		res.Recent = append(res.Recent, c)
 	}
 	h.mu.Lock()
 	if h.history == nil || len(h.history) > 500 {

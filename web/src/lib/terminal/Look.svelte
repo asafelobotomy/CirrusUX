@@ -1,14 +1,17 @@
 <script lang="ts">
   // How the terminal looks and behaves, and its shortcuts.
+  import Button from '../components/Button.svelte';
   import Drawer from '../components/Drawer.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Toggle from '../components/Toggle.svelte';
   import { activeTheme, effectiveAccent, settings } from '../state/settings.svelte';
   import { SCHEMES, panelScheme } from './schemes';
-  import { clampSize, SIZES } from './prefs';
+  import { clampSize, SIZES, TERM_DEFAULTS } from './prefs';
   import Shortcuts from './Shortcuts.svelte';
   let { open = $bindable(false) }: { open?: boolean } = $props();
   const p = $derived(settings.terminal);
+  // Saved commands are a person's own work, not a setting: they stay.
+  const defaults = () => (settings.terminal = { ...TERM_DEFAULTS, keys: {}, saved: settings.terminal.saved });
   const all = $derived([panelScheme(activeTheme(), effectiveAccent().color), ...SCHEMES]);
 </script>
 
@@ -42,6 +45,8 @@
 
     <h3>Shortcuts</h3>
     <Shortcuts />
+
+    <div><Button size="sm" onclick={defaults}>Back to defaults</Button></div>
   </div>
 </Drawer>
 

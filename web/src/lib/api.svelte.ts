@@ -2,6 +2,7 @@
 // which the gateway requires as CSRF protection.
 import { FULL, reaches, type Area, type Perms, type PersonFolder, type Role } from './people/people';
 import { gatewayAfterFailure, offlineFromResponse, parseBody, requestHeaders } from './apiCore';
+import { keepPage } from './afterSignin';
 
 export const mode = $state({
   /** true when a gateway answered; false runs the demo with sample data. */
@@ -11,6 +12,7 @@ export const mode = $state({
   /** The managed server's name, and the host its apps open on. */
   server: 'homeserver',
   serverHost: 'homeserver',
+  hostSet: false,
   /** The machine the gateway runs on (split setup). */
   gateway: 'gateway',
   /** single: one machine that doesn't sleep; split: a sleeping server and an always-on gateway. */
@@ -27,6 +29,8 @@ export const mode = $state({
   features: ['sleep', 'stay-awake', 'backup', 'av', 'security', 'egress', 'apps', 'os', 'storage', 'files', 'access', 'disks', 'backup-copy', 'restore', 'passwords'] as string[],
   /** Git hosting is on (CIRRUS_GIT on the gateway). */
   git: true,
+  /** git can't sign in the way this person did, so it needs an access token. */
+  gitToken: false,
   /** Why git runs without its sandbox there, '' when it has it. */
   gitNoSandbox: '',
   /** The browser terminal is on (CIRRUS_TERMINAL on the gateway). */
@@ -37,6 +41,8 @@ export const mode = $state({
   offline: false,
   /** Signed in with the password of the gateway's local address, which can sign out. */
   local: false,
+  /** The local address with the certificate the gateway made itself, which no browser trusts. */
+  ownCert: false,
   /** The panel is for one person, its owner: nobody can be added. */
   onePerson: true,
   /** What the signed-in person is called, and what they may do. The gateway
@@ -65,7 +71,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (off !== null) mode.offline = off;
   // The local address answers this when the session has ended: sign in again.
   const signin = res.status === 401 ? res.headers.get('X-Cirrus-Signin') : null;
-  if (signin === '/signin') location.assign(signin);
+  if (signin === '/signin') {
+    keepPage(location.hash, sessionStorage); // to land on the same page afterwards
+    location.assign(signin);
+  }
   if (!res.ok) throw new ApiError(res.status, (await res.text()).trim() || res.statusText);
   return parseBody<T>(await res.text());
 }
@@ -77,12 +86,14 @@ export const has = (mod: string): boolean => mode.features.includes(mod);
 export const sleeps = (): boolean => mode.setup === 'split' && has('sleep');
 
 interface Me {
-  user: string; dev: boolean; version: string; server: string; serverHost: string; gateway: string;
+  user: string; dev: boolean; version: string; server: string; serverHost: string; hostSet?: boolean; gateway: string;
   setup: 'single' | 'split'; tz: string; wake: boolean; wakeVia?: string; assistant: { enabled: boolean; name: string; logs?: boolean };
   git?: boolean;
   gitNoSandbox?: string;
   terminal?: boolean;
   local?: boolean;
+  ownCert?: boolean;
+  gitToken?: boolean;
   onePerson?: boolean;
   name?: string;
   role?: Role;
@@ -100,9 +111,9 @@ export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: 
   try {
     const me = await api<Me>('/api/me');
     Object.assign(mode, {
-      live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost,
+      live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost, hostSet: me.hostSet ?? false,
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
-      features: [], git: me.git ?? false, gitNoSandbox: me.gitNoSandbox ?? '', terminal: me.terminal ?? false, local: me.local ?? false, onePerson: me.onePerson ?? true,
+      features: [], git: me.git ?? false, gitToken: me.gitToken ?? false, gitNoSandbox: me.gitNoSandbox ?? '', terminal: me.terminal ?? false, local: me.local ?? false, ownCert: me.ownCert ?? false, onePerson: me.onePerson ?? true,
       name: me.name ?? '', role: me.role ?? 'owner', may: me.may ?? { ...FULL }, folders: me.folders ?? [], cannot: me.cannot ?? [],
     });
     return 'live';

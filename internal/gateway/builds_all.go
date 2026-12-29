@@ -20,6 +20,9 @@ func (b *buildStore) all() []BuildRun {
 	now := time.Now()
 	out := make([]BuildRun, 0, len(b.runs))
 	for _, r := range b.runs {
+		if b.hidden(r) {
+			continue
+		}
 		if expire(r, now) {
 			_ = b.save(r)
 		}
@@ -30,11 +33,9 @@ func (b *buildStore) all() []BuildRun {
 }
 
 func (s *Server) buildsAll(w http.ResponseWriter, r *http.Request) {
-	list := s.builds.all()
 	// A deleted repository's builds come back if it is restored; until
 	// then they lead nowhere.
-	list = slices.DeleteFunc(list, func(b BuildRun) bool { return !s.git.Exists(b.Repo) })
-	writeJSON(w, list)
+	writeJSON(w, s.builds.all())
 }
 
 // PipelineInfo is one pipeline file on a repository's default branch.

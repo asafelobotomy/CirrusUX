@@ -74,6 +74,15 @@ func (t *gitTokenStore) Create(owner, name, scope, repo string, days int) (strin
 	if days < 0 || days > maxTokenDays {
 		return "", GitToken{}, githost.Errf(githost.CodeTokenInvalid, "a token lasts up to ten years, or has no end date")
 	}
+	// Two tokens with one name can't be told apart in the list or in
+	// Activity, so a person's tokens each have their own.
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, old := range t.list {
+		if old.Owner == owner && old.Name == name {
+			return "", GitToken{}, githost.Errf(githost.CodeTokenInvalid, "You have a token called %s. Pick another name, or revoke that one first", name)
+		}
+	}
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw)
 	secret := tokenPrefix + strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw))
@@ -84,8 +93,6 @@ func (t *gitTokenStore) Create(owner, name, scope, repo string, days int) (strin
 		end := tok.Created.AddDate(0, 0, days)
 		tok.Expires = &end
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	t.list = append(t.list, tok)
 	if err := t.save(); err != nil {
 		t.list = t.list[:len(t.list)-1]
