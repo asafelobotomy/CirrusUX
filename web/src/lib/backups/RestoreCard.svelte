@@ -22,6 +22,8 @@
   let key = $state('');
   const chosen = $derived(files.some((x) => x.file === file) ? file : (files[0]?.file ?? ''));
   const ready = $derived(hasAgeKey(key));
+  // Said under the box: a disabled button alone doesn't say what is wrong.
+  const keyProblem = $derived(!key.trim() || ready ? '' : /AGE-SECRET-KEY-/.test(key) ? "That isn't one whole age key. Paste the key, or its file, with nothing else." : /(^|\s)age1[a-z0-9]+/.test(key) ? 'That is the public key. The backup opens with the secret one, which starts with AGE-SECRET-KEY-1.' : "That isn't an age key. It starts with AGE-SECRET-KEY-1.");
 
   function go() {
     const app = store.installed.find((a) => a.id === what);
@@ -40,7 +42,8 @@
       </div>
       <label class="c-field">Your backup key
         <input class="c-input mono" type="password" bind:value={key} placeholder="AGE-SECRET-KEY-…" autocomplete="off" spellcheck="false" /></label>
-      <p class="muted c-small">It goes to {mode.server}{mode.gateway !== mode.server ? ` through ${mode.gateway}` : ''} for this one time, stays in memory, and isn't saved. While it is there, someone who has taken over {mode.server} could read it.</p>
+      {#if keyProblem}<p class="c-warn c-small" role="alert">{keyProblem}</p>{/if}
+      <p class="muted c-small">It goes to {mode.server}{mode.setup === 'split' && mode.gateway !== mode.server ? ` through ${mode.gateway}` : ''} for this one time, stays in memory, and isn't saved. While it is there, someone who has taken over {mode.server} could read it.</p>
       <div><Button type="submit" disabled={!ready || !!why || busy} title={why ?? (busy ? 'One is running already' : ready ? undefined : 'Paste the key first')}>{what ? 'Restore…' : 'Check…'}</Button></div>
     </form>
   {:else}<p class="muted">There is no encrypted backup to open yet.</p>{/if}

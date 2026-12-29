@@ -94,7 +94,8 @@ func local(dir, prefix string) ([]entry, error) {
 
 // Copy sends the backups the other place doesn't have yet, checks that each
 // arrived whole, and then deletes the oldest there beyond Keep. It records
-// how it went. With no settings it does nothing.
+// how it went, a failure in plain words (Recorded). With no settings it
+// does nothing.
 func (st Store) Copy(ctx context.Context, dir, prefix string, say func(string)) error {
 	s := st.Settings()
 	if s == nil {
@@ -104,12 +105,13 @@ func (st Store) Copy(ctx context.Context, dir, prefix string, say func(string)) 
 	err := st.copy(ctx, *s, dir, prefix, &last, say)
 	last.End, last.OK = st.Now(), err == nil
 	if err != nil {
-		last.Error = err.Error()
+		last.Error = plain(err.Error(), *s)
 	}
-	if werr := fsutil.WriteJSON(st.file(lastFile), last, 0o600); err == nil {
-		err = werr
+	werr := fsutil.WriteJSON(st.file(lastFile), last, 0o600)
+	if err != nil && werr == nil {
+		return recorded{err}
 	}
-	return err
+	return cmp.Or(err, werr)
 }
 
 func (st Store) copy(ctx context.Context, s Settings, dir, prefix string, last *Last, say func(string)) error {

@@ -226,10 +226,16 @@ start_unit() {
 # old times until then.
 _restart_timer() {
 	if [ "$CHANGES" -ne "$2" ] && unit_enabled "$1"; then
-		change "restart $1 (new times)" "—" systemctl restart "$1"
+		change "restart $1 (new times)" "—" _timer_from_now "$1"
 	else
 		start_unit "$1"
 	fi
+}
+# _timer_from_now UNIT: restart a timer whose times changed, counting from
+# now: a new time between its last run and now is no missed run to catch up.
+_timer_from_now() {
+	[ ! -e "${ROOT:-}/var/lib/systemd/timers/stamp-$1" ] || touch "${ROOT:-}/var/lib/systemd/timers/stamp-$1"
+	systemctl restart "$1"
 }
 unit_active() {
 	if is_runit; then
