@@ -27,12 +27,13 @@
     ref = repo.defaultBranch;
     title = old?.title ?? '';
     notes = old?.notes ?? '';
-    draft = old?.draft ?? false;
+    // A draft is opened to be published, so it starts ready for that.
+    draft = false;
     pre = old?.prerelease ?? isPrerelease(first);
     there = old?.github?.want ?? github;
   });
   const exists = $derived(repo.tags.some((t) => t.name === tag));
-  const bad = $derived(tag !== '' && !validRefName(tag));
+  const bad = $derived(tag !== '' && (!validRefName(tag) || tag === 'HEAD'));
   const makesTag = $derived(!exists && !draft && (!old || old.draft));
 
   function write() {

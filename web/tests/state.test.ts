@@ -7,6 +7,7 @@ import { agoText, fmtDuration } from '../src/lib/timefmt.ts';
 import { fmtBytes, fmtGb, fmtNum } from '../src/lib/format.ts';
 import { agentRuns } from '../src/lib/state/agentActions.ts';
 import { offlineFromResponse, parseBody, requestHeaders } from '../src/lib/apiCore.ts';
+import { doing, failedText } from '../src/lib/state/doing.ts';
 
 const cmd = (state: Command['state']): Command => ({ id: 'a1', state });
 const noWait = { sleep: async () => {}, waitMs: 60_000 };
@@ -168,4 +169,14 @@ test("CirrusUX's own upgrade needs an agent that lists it, and works across a mi
   assert.equal(agentRuns(['backup_run'], false, 'self_upgrade'), false);
   assert.equal(agentRuns(['self_upgrade'], true, 'self_upgrade'), true, 'upgrading is the way out of a mismatch');
   assert.equal(agentRuns(['self_upgrade'], true, 'self_rollback'), false);
+});
+
+test("a failed action isn't said as if it happened", () => {
+  assert.equal(failedText('Created repository demo', 'A repository called demo already exists (CG-303)'), 'Creating repository demo failed: A repository called demo already exists (CG-303)');
+  assert.equal(failedText('Made branch feature in demo', 'x'), 'Making branch feature in demo failed: x');
+  assert.equal(failedText('Rebased feature/one of demo onto main', 'x'), 'Rebasing feature/one of demo onto main failed: x');
+  assert.equal(failedText('Started installing Notes', 'x'), 'Installing Notes failed: x');
+  assert.equal(failedText('Putting homeserver to sleep', 'x'), 'Putting homeserver to sleep failed: x');
+  assert.equal(failedText('Push rules in demo: keys and tokens are refused', 'x'), 'Not done: Push rules in demo: keys and tokens are refused. x');
+  assert.equal(doing('Undid the merge of pull request 3 of demo'), 'Undoing the merge of pull request 3 of demo');
 });
