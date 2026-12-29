@@ -20,7 +20,9 @@ import (
 
 type server struct {
 	URL string `json:"url"`
-	Key string `json:"key,omitempty"`
+	// Name is what the server called itself when this computer signed in.
+	Name string `json:"name,omitempty"`
+	Key  string `json:"key,omitempty"`
 	// Keep is inSystem when the password store has the key.
 	Keep string `json:"keep,omitempty"`
 	// Fingerprint is the certificate to accept, when it is one no
@@ -117,13 +119,14 @@ func servers(t *tool, args []string) error {
 		return usagef("use it as: cirrusux servers [use NAME]")
 	}
 	type row struct {
-		Name string `json:"name"`
-		URL  string `json:"url"`
-		Use  bool   `json:"use"`
+		Name   string `json:"name"`
+		Server string `json:"server,omitempty"`
+		URL    string `json:"url"`
+		Use    bool   `json:"use"`
 	}
 	list := []row{}
 	for _, name := range slices.Sorted(maps.Keys(s.Servers)) {
-		list = append(list, row{name, s.Servers[name].URL, name == s.Use})
+		list = append(list, row{name, s.Servers[name].Name, s.Servers[name].URL, name == s.Use})
 	}
 	if t.flags.on("json") {
 		return t.printJSON(list)
@@ -134,8 +137,8 @@ func servers(t *tool, args []string) error {
 		if x.Use {
 			mark = "usual"
 		}
-		rows = append(rows, []string{x.Name, x.URL, mark})
+		rows = append(rows, []string{x.Name, x.Server, x.URL, mark})
 	}
-	t.table([]string{"SERVER", "ADDRESS", ""}, rows)
+	t.table([]string{"SERVER", "NAME", "ADDRESS", ""}, rows)
 	return nil
 }

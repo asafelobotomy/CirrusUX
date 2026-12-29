@@ -67,7 +67,7 @@ func TestModelsReportBugs(t *testing.T) {
 		if got, bad := callTool(t, h, key, "report_bug", `{"summary":"Seen by an app that may `+may+`"}`); bad || !strings.Contains(got, "Logged.") {
 			t.Errorf("an app that may %s: %v %s", may, bad, got)
 		}
-		if got, bad := callTool(t, h, key, "report_bug", `{"details":"no summary"}`); !bad || !strings.Contains(got, "what went wrong") {
+		if got, bad := callTool(t, h, key, "report_bug", `{"details":"no summary"}`); !bad || !strings.Contains(got, `needs the argument "summary"`) {
 			t.Errorf("without a summary: %v %s", bad, got)
 		}
 	}

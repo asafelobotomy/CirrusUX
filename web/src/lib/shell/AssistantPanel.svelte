@@ -97,7 +97,7 @@
       <input bind:this={input} bind:value={q} placeholder="Ask about {mode.server}" aria-label="Ask about {mode.server}" />
       <button class="send" aria-label="Send" title="Send" type="submit" disabled={!q.trim() || chat.thinking}><CornerDownLeft size={16} /></button>
     </form>
-    <p class="policy">Everything sent is masked. Nothing here is saved.</p>
+    <p class="policy">Passwords and keys are masked; for a hosted model, everything is. Nothing here is saved.</p>
   </aside>
 {/if}
 

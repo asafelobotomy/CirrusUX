@@ -69,7 +69,8 @@
   {/if}
 </Card>
 
-<KeyDialog bind:open={making} label="New app key" nameLabel="App name" use="Give it to the app as its bearer token." {makeKey} />
+<KeyDialog bind:open={making} label="New app key" nameLabel="App name" use="Give it to the app as its bearer token."
+  lookAbout="See the state of the server, its apps, backups and disk." {makeKey} />
 
 <style>
   small { display: block; font-weight: 400; font-size: 0.834rem; color: var(--text-muted); }

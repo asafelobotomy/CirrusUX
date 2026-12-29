@@ -283,15 +283,6 @@ func (s *Server) postAction(w http.ResponseWriter, r *http.Request) {
 	writeJSONStatus(w, http.StatusAccepted, map[string]string{"id": c.ID})
 }
 
-// suggested goes in the log for what a model proposed and the person
-// confirmed.
-func suggested(r *http.Request) string {
-	if r.URL.Query().Get("suggested") == "1" {
-		return " (suggested by the assistant)"
-	}
-	return ""
-}
-
 // enqueue hands a checked action to the agent, or says why it can't be
 // done now, with the HTTP status for that. note goes after what the log says.
 func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapshot, who, note string) (*Command, int, error) {
@@ -351,6 +342,11 @@ func (s *Server) getAction(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.queue.Get(r.PathValue("id"))
 	if !ok || c.Who != userOf(r) && !accessOf(r).Owner() {
 		http.Error(w, "no such action", http.StatusNotFound)
+		return
+	}
+	// A key that only looks doesn't read the answer to what it may not ask.
+	if !cliMayAct(r, c.Action, actionSpecs[c.Action]) {
+		problem(w, http.StatusForbidden, "level", onlyLooks)
 		return
 	}
 	writeJSON(w, answerFor(accessOf(r), c))

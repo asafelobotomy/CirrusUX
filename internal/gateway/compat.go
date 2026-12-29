@@ -3,6 +3,7 @@ package gateway
 import (
 	"slices"
 
+	"cirrusux/internal/helperapi"
 	"cirrusux/internal/snapshot"
 )
 
@@ -41,6 +42,9 @@ func (s *Server) agentRefuses(action string, snap *snapshot.Snapshot) string {
 	if action == "app_own" {
 		action = "app_install" // what the agent gets (own.go)
 	}
+	if msg := notSetUp(action, snap); msg != "" {
+		return msg
+	}
 	c := compatOf(s.protocol, snap)
 	if isSelfAction(action) {
 		// Upgrading is the way out of a mismatch, so it isn't held back by
@@ -57,6 +61,22 @@ func (s *Server) agentRefuses(action string, snap *snapshot.Snapshot) string {
 		return "The server's CirrusUX is too old for this: update it there (" + upgradeCmd + "), then try again."
 	case snap != nil && len(snap.Actions) > 0 && !slices.Contains(snap.Actions, action):
 		return "The server's CirrusUX is too old for this: update it there (" + upgradeCmd + "), then try again."
+	}
+	return ""
+}
+
+// sleepModules are the actions about sleep, with the module of the server
+// (docs/CONFIG.md) each needs.
+var sleepModules = map[string]string{"stay_awake": helperapi.ModStayAwake, "allow_sleep": helperapi.ModStayAwake, "sleep_now": helperapi.ModSleep}
+
+const noSleep = "Sleep isn't set up on this server."
+
+// notSetUp says so for an action about sleep on a server that never
+// sleeps, so it isn't offered, tried and logged as failed. A report that
+// names no modules at all isn't judged.
+func notSetUp(action string, snap *snapshot.Snapshot) string {
+	if mod, ok := sleepModules[action]; ok && snap != nil && len(snap.Features) > 0 && !slices.Contains(snap.Features, mod) {
+		return noSleep
 	}
 	return ""
 }

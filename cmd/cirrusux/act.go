@@ -169,7 +169,12 @@ func (t *tool) finish(o outcome, err error) error {
 	for _, line := range o.Output {
 		t.print(line + "\n")
 	}
-	if err == nil && len(o.Output) == 0 {
+	switch {
+	case err != nil || len(o.Output) != 0:
+	case strings.HasPrefix(o.Label, "Started "):
+		// The server has only begun: a backup, an install, an update.
+		fmt.Fprintln(t.err, "Started. It goes on by itself.")
+	default:
 		fmt.Fprintln(t.err, "Done.")
 	}
 	if err == nil && o.Undo != nil {

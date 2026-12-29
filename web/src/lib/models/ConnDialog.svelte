@@ -112,7 +112,7 @@
       </label>
     </div>
     <label class="c-field">Address
-      <input class="c-input mono" bind:value={d.base} oninput={() => (result = null)} placeholder="http://192.0.2.10:11434/v1" autocomplete="off" spellcheck="false" />
+      <input class="c-input mono" bind:value={d.base} oninput={() => (result = null)} placeholder={kind?.local || d.ownNetwork ? 'http://192.0.2.10:11434/v1' : 'https://api.example.com/v1'} autocomplete="off" spellcheck="false" />
       <small>{kind?.local ? `As seen from ${mode.gateway}. 127.0.0.1 is ${mode.gateway} itself.` : 'Most end in /v1.'}</small>
     </label>
     {#if !kind?.local}

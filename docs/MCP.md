@@ -12,10 +12,10 @@ off until switched on there.
 
 ## Setting up an app
 
-1. Open **Settings → Connected apps** and press **Switch on**.
+1. Open **Settings → Connected apps**, press **Switch on…** and confirm.
 2. Pick your app. The page shows what to paste into it, with your address.
 3. The app opens a page of the panel's. Sign in if it asks, choose what the
-   app may do, and press **Connect**.
+   app may do, and press **Connect**. **View only** is picked to begin with.
 
 | App | How it connects |
 |---|---|
@@ -29,6 +29,11 @@ network or tailnet, and the certificate has to be one it trusts. The
 Tailscale address works. The local address with the certificate CirrusUX
 made for itself is refused by most apps.
 
+Without Tailscale or a proxy, give the local address a certificate that
+the app's computer trusts, from your own CA or an ACME client: set
+`CIRRUS_LOCAL_TLS_CERT` and `CIRRUS_LOCAL_TLS_KEY` ([CONFIG.md](CONFIG.md))
+and open the panel at the name the certificate is for.
+
 ## What an app may do
 
 **View only**: how the server, its apps, backups, disk and security checks
@@ -40,6 +45,7 @@ can also log a bug it runs into, which changes nothing on the server
 
 - start, stop and restart apps (containers)
 - keep the server awake, put it to sleep, and in a split setup wake it
+  (the first two only where sleep is set up)
 - run a backup or a virus scan, look for and install system updates
 - read logs
 - run commands, if you picked an account for them (below)

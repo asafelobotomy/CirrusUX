@@ -54,6 +54,10 @@ func answer(t *testing.T, h http.Handler, at, form string) url.Values {
 	if w = do(h, "GET", loc, "", owner); w.Code != 200 || !strings.Contains(w.Body.String(), "Connect Desk &lt;b&gt; to atlas?") {
 		t.Fatalf("the page: %d %s", w.Code, w.Body)
 	}
+	// View only is picked to begin with, wherever the app runs.
+	if page := w.Body.String(); !strings.Contains(page, `value="look" checked>`) || strings.Contains(page, `value="full" checked`) {
+		t.Errorf("the page doesn't begin on View only: %s", page)
+	}
 	w = do(h, "POST", "/oauth/approve", "request="+strings.TrimPrefix(loc, "/oauth/approve?request=")+"&"+form, formOf(owner))
 	m := refreshRe.FindStringSubmatch(w.Body.String())
 	if w.Code != 200 || m == nil {
