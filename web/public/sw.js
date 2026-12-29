@@ -13,6 +13,14 @@ const SHELL_URLS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png
 // GET endpoints worth showing offline. Everything else under /api is
 // network-only, and /agent is never touched.
 const SAVED_API = new Set(['/api/me', '/api/state', '/api/ui', '/api/changelog', '/api/digest', '/api/wallpaper']);
+// Paths the gateway answers itself, never with the app: every step of
+// signing in (a person's, the command line tool's, a connected app's), an
+// invitation, Git over HTTPS. A prefix covers the path itself and all under it.
+const NETWORK_ONLY = ['/api', '/agent', '/signin', '/signout', '/join', '/cli', '/oauth', '/mcp', '/git', '/.well-known'];
+
+function networkOnly(pathname) {
+  return NETWORK_ONLY.some((p) => pathname === p || pathname.startsWith(p + '/'));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_URLS)).then(() => self.skipWaiting()));
@@ -39,8 +47,8 @@ self.addEventListener('fetch', (event) => {
 
   if (SAVED_API.has(url.pathname)) {
     event.respondWith(networkFirst(req, DATA, true));
-  } else if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/agent/') || url.pathname.startsWith('/oauth/') || url.pathname === '/signin') {
-    return; // network only: the sign-in pages, a person's and an app's, are never the app
+  } else if (networkOnly(url.pathname)) {
+    return; // the browser asks the gateway itself
   } else if (req.mode === 'navigate') {
     // Hash routing: every page is "/".
     event.respondWith(networkFirst(new Request('/'), SHELL, false));
