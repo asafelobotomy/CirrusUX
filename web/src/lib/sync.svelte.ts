@@ -194,7 +194,15 @@ function schedule(): void {
   timer = setTimeout(async () => {
     await refresh();
     schedule();
-  }, power.state === 'waking' || runningJob() ? 2000 : 30_000);
+  }, power.state === 'waking' || runningJob() || Date.now() < jobDue ? 2000 : 30_000);
+}
+
+// A job shows in the server's report a few seconds after its action is
+// answered. Until then nothing says it is running, so the panel looks often.
+let jobDue = 0;
+export function expectJob(ms = 40_000): void {
+  jobDue = Date.now() + ms;
+  refreshSoon();
 }
 
 export function refreshSoon(): void {

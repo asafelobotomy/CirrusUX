@@ -76,8 +76,46 @@ func (a *Agent) handle(ctx context.Context, cmd command) {
 	if quiet {
 		return // nothing on the server changed
 	}
+	a.reportNow()
+	if startsJob(cmd.Action) {
+		go a.lookForJob(ctx)
+	}
+}
+
+func (a *Agent) reportNow() {
 	select {
 	case a.pushNow <- struct{}{}:
 	default:
 	}
+}
+
+// A job writes its first step a moment after the action that started it is
+// answered, so the report straight after the action may not have it, and the
+// next regular one is far off. The agent looks again every jobLook, jobLooks
+// times or until a report has the job, so the panel shows it within seconds.
+var jobLook = 3 * time.Second
+
+const jobLooks = 8
+
+func (a *Agent) lookForJob(ctx context.Context) {
+	for range jobLooks {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(jobLook):
+		}
+		if a.jobsRunning.Load() {
+			return
+		}
+		a.reportNow()
+	}
+}
+
+// startsJob reports an action whose work goes on as a job after its answer.
+func startsJob(action string) bool {
+	switch action {
+	case "os_check", "os_upgrade", "storage_scan", "archive_delete", "self_upgrade", "self_rollback", "backup_check":
+		return true
+	}
+	return strings.HasPrefix(action, "app_")
 }
