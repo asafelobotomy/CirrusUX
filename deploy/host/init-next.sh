@@ -40,7 +40,7 @@ _init_next() {
 
 _next_password() {
 	local again="When ready: sudo cirrusux-setup panel-passwd"
-	say "The panel's local address needs a password."
+	say "The panel's local address needs a password: the home network password."
 	if [ ! -t 0 ]; then
 		say "Choose it with: sudo cirrusux-setup panel-passwd"
 		return 0

@@ -122,8 +122,8 @@
     ask({ title: 'Change the sign-in rules?', body: weaker, command: 'Sign-in rules', confirmLabel: 'Change them', undo: 'Change them back', undoNote: 'Change it back here at any time.', changelog: 'Changed the sign-in rules', run: () => void run(() => putRules(r), 'Sign-in rules saved') });
   }
   function setShared(on: boolean): void {
-    if (on) return void run(() => putShared(true), 'The shared password works again');
-    ask({ title: 'Turn off the shared password?', body: 'Anyone signed in with it is signed out, and it stops opening the panel.', will: ['People use their own accounts from now on', `If nobody can get in, sudo cirrusux-setup panel-passwd on ${mode.gateway} makes a new one that works`], command: 'Shared password for the home network', confirmLabel: 'Turn it off', undo: 'Turn it on again here', undoNote: 'Turn it on again here.', changelog: 'Turned off the shared password', run: () => void run(() => putShared(false), 'The shared password is off') });
+    if (on) return void run(() => putShared(true), 'The home network password works again');
+    ask({ title: 'Turn off the home network password?', body: 'Anyone signed in with it is signed out, and it stops opening the panel.', will: ['People use their own accounts from now on', `If nobody can get in, sudo cirrusux-setup panel-passwd on ${mode.gateway} makes a new one that works`], command: 'Home network password', confirmLabel: 'Turn it off', undo: 'Turn it on again here', undoNote: 'Turn it on again here.', changelog: 'Turned off the home network password', run: () => void run(() => putShared(false), 'The home network password is off') });
   }
 
   const title = $derived.by(() => {
@@ -154,7 +154,7 @@
       {#snippet actions()}<Button variant="primary" onclick={() => startAdding()} disabled={!info || !!info.broken}>{#snippet icon()}<UserPlus />{/snippet}Add a person</Button>{/snippet}
     </PageHead>
     {#if info}
-      {#if info.broken}<Card tone="bad" title="The accounts can't be changed"><p class="muted">{info.broken}. Until it is repaired, only the logins in CIRRUS_ALLOWED_USERS and the shared password get in. The file is people.json in the gateway's data folder.</p></Card>{/if}
+      {#if info.broken}<Card tone="bad" title="The accounts can't be changed"><p class="muted">{info.broken}. Until it is repaired, only the logins in CIRRUS_ALLOWED_USERS and the home network password get in. The file is people.json in the gateway's data folder.</p></Card>{/if}
       {#each info.requests as r (r.login)}
         <Card tone="warn"><div class="c-between">
           <div class="c-item"><strong>{r.name || r.login} opened the panel {fmtAgo(new Date(r.at))}</strong><span>Signed in as {r.login}. They see a page saying you have been asked.</span></div>
@@ -173,7 +173,7 @@
 
       {#if info.shared !== 'none'}
         <Card tone={info.shared === 'on' && info.people.length > 1 ? 'warn' : undefined}>
-          <Toggle label="The shared password for the home network" hint={info.shared === 'on' ? 'One password that opens everything, with no code and no name in Activity. Turn it off once everyone has an account.' : "It's off. Everyone uses an account of their own."} bind:checked={() => info!.shared === 'on', setShared} />
+          <Toggle label="The home network password" hint={info.shared === 'on' ? 'One password that opens everything, with no code and no name in Activity. Turn it off once everyone has an account.' : "It's off. Everyone uses an account of their own."} bind:checked={() => info!.shared === 'on', setShared} />
         </Card>
       {/if}
       <p class="c-note"><Info size={15} /><span>Logging in to {mode.server} itself, for SSH and file transfer, is separate from the panel: see <a href="#/accounts">Accounts</a>. Your own password and codes are under <a href="#/my-sign-in">Your own sign-in</a>.</span></p>
