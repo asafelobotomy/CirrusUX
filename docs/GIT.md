@@ -79,6 +79,29 @@ git push homeserver main
 Shallow clones (`--depth 1`) and partial clones (`--filter=blob:none`,
 which leaves file contents on the server until you need them) both work.
 
+**On the local address** (`https://homeserver:8443`, or the server's IP
+address) the panel's certificate is one it made itself, and git stops with
+`SSL certificate problem: self-signed certificate`. The repository's page
+says so under the clone command. Either:
+
+- Clone with the [command line tool](CLI.md): `cirrusux repos clone notes`.
+  It checks the certificate by its fingerprint, which you accepted when you
+  ran `cirrusux login`, and git needs no token.
+- Open the panel at an address with a certificate git trusts, its Tailscale
+  name or your reverse proxy's, and copy the clone command there.
+- Or tell git to trust that one certificate for that one address. Save the
+  certificate, compare its fingerprint with the one on the panel's
+  **Command line** page, then name the file:
+
+  ```sh
+  openssl s_client -connect homeserver:8443 </dev/null 2>/dev/null | openssl x509 > cirrusux.pem
+  openssl x509 -in cirrusux.pem -noout -fingerprint -sha256
+  git config --global http.https://homeserver:8443/.sslCAInfo "$PWD/cirrusux.pem"
+  ```
+
+Don't turn the check off (`http.sslVerify=false`): the token git sends
+would then go to whoever answers at that address.
+
 ### Signing in
 
 - **Through `tailscale serve`** (the default sign-in), git needs no
@@ -188,6 +211,8 @@ With a **Secret**, each message carries `X-Cirrus-Signature: sha256=` followed b
 ```sh
 echo -n "$BODY" | openssl dgst -sha256 -hmac "$SECRET"
 ```
+
+A webhook's address may be plain `http://`, and may be inside your own network (`http://192.168.1.20:9000/hook`, a container beside the gateway): the receiver is often a script on a machine at home. That is meant, and it is unlike imports and copies, which refuse addresses inside the network. Only people who may change the repository can add one. Over plain http the message and its signature can be read on the way, so use https where the address leaves your network.
 
 An address can hold a key of its own, so the panel shows only its host again. A message is tried once, waits 10 seconds at most, and follows no redirect; the card shows how the last one went (`CG-542`). They aren't kept for later if the address is down.
 
@@ -594,7 +619,13 @@ A build that fails, a copy or timed bring-in that stops working, and damage a he
 
 The Repositories page has a search box. It looks for the words you type, in any case, in the files of every repository's default branch, and in file names. It reads the files as they are at that moment, so nothing is kept on the side and nothing needs rebuilding. Each repository shows up to 40 matches, and a search stops after 20 seconds and says so. Binary files are left out.
 
+On the **Files** tab, the menu beside the branch downloads the files at that branch, tag or commit as a `.zip` or a `.tar.gz`, without the history.
+
 A text file's page has **Show blame**. It puts beside each line the person who last changed it and when, and links to that commit. Files over 1 MiB have no blame.
+
+## Git profile
+
+**Git profile**, from the Repositories page, is yours alone. It holds the name and e-mail addresses that merges, edits and tags made in the panel carry; commits you push keep what `git config user.name` says on your computer. Add every address you commit with, so those commits count as yours. The page shows a calendar of commits for the last year or a year you pick, your figures (commits, busiest day, longest run of days), each repository's share, and the latest commits, each under the default branch when that branch holds it. Nothing on it gives anyone access.
 
 ## Health check
 
@@ -656,7 +687,7 @@ What it doesn't do:
 
 ## Changes and undo
 
-Every change on the Git page is confirmed first and written to Activity, with an **Undo** where one is possible:
+Every change to a repository on the Git page is confirmed first and written to Activity, with an **Undo** where one is possible:
 
 | Change | Undo |
 |---|---|
@@ -683,6 +714,17 @@ Every change on the Git page is confirmed first and written to Activity, with an
 Pushes are written to Activity too, with who pushed (or which token)
 and what changed: `Pushed to notes: main, new tag v1.2, side (history
 rewritten)`.
+
+A few things aren't asked about first, because they change no repository
+and are easy to take back: making an access token (revoking one is
+confirmed), a to-do, a note on a pull request, and opening a pull request.
+Making and revoking a token are still written to Activity, with the
+token's name and never the token.
+
+A repository's builds, with their logs, kept files and signed records,
+follow it: through a rename, into Deleted repositories and back out with a
+restore. They are deleted with it when it is deleted for good. A new
+repository never gets the builds of an earlier one of the same name.
 
 These changes run on the gateway, so they work while the server sleeps.
 

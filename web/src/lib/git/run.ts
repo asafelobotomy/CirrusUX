@@ -63,6 +63,7 @@ export function confirmCancel(run: BuildRun, done: (b: BuildRun) => void): void 
       if (!mode.live) return toast('Demo: nothing was stopped', 'info');
       try {
         done(await cancelBuild(run.id));
+        toast(waiting ? 'Build cancelled' : 'Stopping the build', 'ok');
       } catch (e) {
         toast((e as Error).message, 'warn');
       }

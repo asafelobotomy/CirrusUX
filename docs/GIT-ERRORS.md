@@ -15,6 +15,18 @@ report a problem.
   remote: More: https://homeserver.example.ts.net/#/git/-/errors/CG-201
   ```
 
+  That is a push the server refused. When git can't sign in, or asks for
+  something that isn't there, the answer is one line with the code at its
+  end and no link:
+
+  ```
+  remote: This access token isn't accepted (CG-102)
+  fatal: Authentication failed for 'https://homeserver.example.ts.net/git/notes.git/'
+  ```
+
+  A protected tag (`CG-210`) is refused inside git's own line for it:
+  `! [remote rejected] v1.0 -> v1.0 (… (CG-210))`.
+
 - **In the panel**, in messages on the Git page. The code is a link to what
   it means. **Error codes** at the foot of the Git page lists them all.
 - **In Activity**, for a push that was refused in part or whole:
@@ -31,10 +43,12 @@ report a problem.
 
 A message without a code comes from the git on your own computer, which
 stops some pushes before they reach the server (`rejected ... fetch first`,
-for example), or from Builds, which has no codes yet.
+for example), or from a build: why a build or a step failed is in the
+build's own words and log, and only a build that isn't there has a code.
 
 The first digit says where it went wrong: 1 signing in, 2 pushes, 3
-repositories, 4 importing, 5 GitHub, 9 the server. A code is never used
+repositories, 4 importing, 5 GitHub, 6 builds, 7 pull requests, 9 the
+server. A code is never used
 again for something else.
 
 ## Reporting a problem

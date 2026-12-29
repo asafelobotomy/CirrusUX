@@ -51,6 +51,7 @@
       <label class="c-field">
         Address
         <input class="c-input" type="text" bind:value={url} placeholder="https://github.com/you/project.git" autocomplete="off" spellcheck="false" />
+        {#if url && !urlOk}<span class="c-warn">Only an https:// address can be imported.</span>{/if}
         <small>Copied once, over https. For a private one, use https://user:token@… The token isn't kept.</small>
       </label>
     {/if}

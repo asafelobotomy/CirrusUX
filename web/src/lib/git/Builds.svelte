@@ -5,7 +5,7 @@
   import CodeLine from '../components/CodeLine.svelte';
   import RunTable from './RunTable.svelte';
   import { getStarter, listBuilds, type Repo } from './api';
-  import { isOver, PIPELINE_FILE, type BuildRun } from './builds';
+  import { isOver, PIPELINE_FILE, pipelineFile, type BuildRun } from './builds';
   import { gitData } from './state.svelte';
 
   let { repo }: { repo: Repo } = $props();
@@ -41,12 +41,22 @@
 {:else if list.length}
   <Card><RunTable runs={list} repo={false} /></Card>
 {:else}
-  <Card title="No builds yet" subtitle={repo.empty ? 'Push something first.' : `Add ${PIPELINE_FILE} to say what to run, push it, then press Run build.`}>
-    {#await starter then s}
-      {#if s}
-        <p class="muted c-small">{KINDS[s.kind] ? `A start for a ${KINDS[s.kind]} project:` : 'For example:'}</p>
-        <CodeLine wrap label="Copy pipeline" text={s.text} />
-      {/if}
-    {:catch}<p class="muted">More examples: docs/BUILDS.md.</p>{/await}
-  </Card>
+  {#await starter}
+    <Card title="No builds yet" />
+  {:then s}
+    {#if s?.pipelines?.length}
+      <Card title="No builds yet" subtitle="Press Run build.">
+        <p class="muted c-small">{repo.defaultBranch} has {s.pipelines.map(pipelineFile).join(', ')}.</p>
+      </Card>
+    {:else}
+      <Card title="No builds yet" subtitle={repo.empty ? 'Push something first.' : `Add ${PIPELINE_FILE} to say what to run, push it, then press Run build.`}>
+        {#if s?.text}
+          <p class="muted c-small">{KINDS[s.kind] ? `A start for a ${KINDS[s.kind]} project:` : 'For example:'}</p>
+          <CodeLine wrap label="Copy pipeline" text={s.text} />
+        {/if}
+      </Card>
+    {/if}
+  {:catch}
+    <Card title="No builds yet" subtitle={`Add ${PIPELINE_FILE} to say what to run, push it, then press Run build.`}><p class="muted">Examples: docs/BUILDS.md.</p></Card>
+  {/await}
 {/if}

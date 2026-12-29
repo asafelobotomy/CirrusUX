@@ -5,6 +5,7 @@
   import Card from '../components/Card.svelte';
   import CodeLine from '../components/CodeLine.svelte';
   import PageHead from '../components/PageHead.svelte';
+  import CloneNote from './CloneNote.svelte';
   import Files from './Files.svelte';
   import Commits from './Commits.svelte';
   import CommitView from './CommitView.svelte';
@@ -107,6 +108,7 @@
         <CodeLine wrap label="Copy commands" text={`cd my-project\ngit remote add ${mode.server} ${r.cloneUrl}\ngit push ${mode.server} main`} />
         <p class="muted c-small">Or start fresh:</p>
         <CodeLine text={`git clone ${r.cloneUrl}`} label="Copy clone command" />
+        <CloneNote repo={r} />
       </Card>
     {:else if route.tab === 'files'}
       <Files repo={r} {ref} path={route.path ?? ''} {runs} />
