@@ -353,6 +353,11 @@ func (s *Server) getAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such action", http.StatusNotFound)
 		return
 	}
+	// A key that only looks doesn't read the answer to what it may not ask.
+	if !cliMayAct(r, c.Action, actionSpecs[c.Action]) {
+		problem(w, http.StatusForbidden, "level", onlyLooks)
+		return
+	}
 	writeJSON(w, answerFor(accessOf(r), c))
 }
 

@@ -91,7 +91,8 @@
         <p class="muted">No keys yet. Sign in from a computer to add one.</p>
       {/if}
     </Card>
-    <KeyDialog bind:open={making} label="New command line key" nameLabel="Name" use="Give it to cirrusux login --key, or set it as CIRRUSUX_TOKEN." makeKey={makeCLIKey} />
+    <KeyDialog bind:open={making} label="New command line key" nameLabel="Name" use="Give it to cirrusux login --key, or set it as CIRRUSUX_TOKEN."
+      lookAbout="See status, apps, backups, repositories, builds and Activity. No logs, files, code or conversations, and no changes." makeKey={makeCLIKey} />
   {/if}
 </div>
 

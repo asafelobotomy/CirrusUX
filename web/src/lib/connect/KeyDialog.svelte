@@ -12,9 +12,11 @@
     nameLabel: string;
     /** Where the key goes. */
     use: string;
+    /** What a view only key gets, in a sentence. */
+    lookAbout?: string;
     makeKey: (name: string, may: May, days: number) => Promise<string>;
   }
-  let { open = $bindable(false), label, nameLabel, use, makeKey }: Props = $props();
+  let { open = $bindable(false), label, nameLabel, use, lookAbout = '', makeKey }: Props = $props();
   let name = $state('');
   let may = $state<May>('look');
   let days = $state(90);
@@ -55,6 +57,7 @@
           <option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>A year</option><option value={0}>Never</option>
         </select></label>
       </div>
+      {#if lookAbout}<p class="muted"><b>View only:</b> {lookAbout}</p>{/if}
       {#if problem}<p class="c-warn" role="alert">{problem}</p>{/if}
       <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim()}>Create key</Button></div>
     </form>

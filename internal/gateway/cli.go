@@ -130,11 +130,20 @@ func (s *Server) cliLeave(w http.ResponseWriter, r *http.Request) {
 
 const onlyLooks = "This key is view only. Give it full access in the panel: Settings, Command line"
 
+// cliPrivate are actions that change nothing and still aren't for a key
+// that only looks: logs can hold a password, and the others name folders
+// and files (lookWords).
+var cliPrivate = map[string]bool{"logs": true, "files_places": true, "files_list": true, "transfers": true}
+
+// lookWords says what a view only command line key gets. The approval page
+// and docs/CLI.md say the same; a test keeps them in step.
+const lookWords = "See status, apps, backups, repositories, builds and Activity. No logs, files, code or conversations, and no changes."
+
 // cliMayAct reports whether a key may take an action: one that only looks
-// takes those that change nothing, but for logs, which can hold a password.
+// takes those that change nothing, but for the private ones.
 func cliMayAct(r *http.Request, action string, spec actionSpec) bool {
 	k, ok := cliKeyOf(r)
-	return !ok || k.May == mcpFull || spec.readOnly && action != "logs"
+	return !ok || k.May == mcpFull || spec.readOnly && !cliPrivate[action]
 }
 
 // logCLI writes down a change that went well, with the key's name, unless

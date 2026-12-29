@@ -54,7 +54,7 @@ The browser has to be on the same computer.
 | May | |
 |---|---|
 | **Full access** | Everything below |
-| **View only** | See status, apps, backups, repositories, builds and activity. No logs, files, code or conversations, and no changes |
+| **View only** | See status, apps, backups, repositories, builds and Activity. No logs, files, code or conversations, and no changes. |
 
 For a computer without a browser, or a script, open **Settings → Command
 line** in the panel and press **New key**. Then either

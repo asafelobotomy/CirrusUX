@@ -15,7 +15,7 @@ off until switched on there.
 1. Open **Settings → Connected apps** and press **Switch on**.
 2. Pick your app. The page shows what to paste into it, with your address.
 3. The app opens a page of the panel's. Sign in if it asks, choose what the
-   app may do, and press **Connect**.
+   app may do, and press **Connect**. **View only** is picked to begin with.
 
 | App | How it connects |
 |---|---|

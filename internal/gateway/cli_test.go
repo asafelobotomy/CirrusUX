@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"cirrusux/internal/helperapi"
+	"cirrusux/internal/snapshot"
 )
 
 func addCLIKey(t *testing.T, h http.Handler, may string) (secret, id string) {
@@ -131,9 +135,32 @@ func TestCLIStaysOutOfThePanelsOwn(t *testing.T) {
 	}
 }
 
+// The approval page and docs/CLI.md promise a view only key the same.
+func TestLookWordsMatchDocs(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/CLI.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "| **View only** | "+lookWords+" |") {
+		t.Errorf("docs/CLI.md doesn't say of View only: %s", lookWords)
+	}
+	ui, err := os.ReadFile("../../web/src/pages/CommandLine.svelte")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(ui), lookWords) {
+		t.Errorf("the New key dialog doesn't say of View only: %s", lookWords)
+	}
+}
+
+func withFiles(s snapshot.Snapshot) snapshot.Snapshot {
+	s.Features = []string{helperapi.ModFiles}
+	return s
+}
+
 func TestCLILevels(t *testing.T) {
 	s, h := newTestServer(t)
-	if err := s.store.SaveSnapshot(awakeSnap()); err != nil {
+	if err := s.store.SaveSnapshot(withFiles(awakeSnap())); err != nil {
 		t.Fatal(err)
 	}
 	secret, id := addCLIKey(t, h, mcpLook)
@@ -142,10 +169,27 @@ func TestCLILevels(t *testing.T) {
 		return w.Code, w.Header().Get(problemHeader)
 	}
 	const logs, awake = `{"action":"logs","args":{"source":"container:kavita"}}`, `{"action":"stay_awake","args":{"minutes":"30"}}`
-	for _, body := range []string{logs, awake} {
+	// Folders and file names are files too (lookWords).
+	const list, places, moved = `{"action":"files_list","args":{"file":"/srv/media"}}`, `{"action":"files_places"}`, `{"action":"transfers"}`
+	for _, body := range []string{logs, awake, list, places, moved} {
 		if code, why := act(body); code != http.StatusForbidden || why != "level" {
 			t.Errorf("view only, %s: %d %q", body, code, why)
 		}
+	}
+	if w := do(h, "GET", "/cli/api/git/tokens", "", auth(secret)); w.Code != http.StatusForbidden || w.Header().Get(problemHeader) != "level" {
+		t.Errorf("view only, the access tokens: %d", w.Code)
+	}
+	// Nor the answer to a listing the panel asked for.
+	asked := do(h, "POST", "/api/actions", list, ownerPost)
+	var made struct{ ID string }
+	if err := json.Unmarshal(asked.Body.Bytes(), &made); err != nil || made.ID == "" {
+		t.Fatalf("the panel's listing: %d %s", asked.Code, asked.Body)
+	}
+	if w := do(h, "GET", "/cli/api/actions/"+made.ID, "", auth(secret)); w.Code != http.StatusForbidden {
+		t.Errorf("view only, a listing's answer: %d", w.Code)
+	}
+	if w := do(h, "GET", "/cli/api/changelog", "", auth(secret)); w.Code != http.StatusOK {
+		t.Errorf("view only, Activity: %d", w.Code)
 	}
 	if code, _ := act(`{"action":"os_check"}`); code != http.StatusAccepted {
 		t.Errorf("view only, os_check: %d", code)
@@ -238,7 +282,7 @@ func TestCLISigninRefuses(t *testing.T) {
 	if w.Code != http.StatusSeeOther || !strings.HasPrefix(to, "/oauth/approve?request=") {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	if w := do(h, "GET", to, "", owner); w.Code != 200 || !strings.Contains(w.Body.String(), "Let laptop use") {
+	if w := do(h, "GET", to, "", owner); w.Code != 200 || !strings.Contains(w.Body.String(), "Let laptop use") || !strings.Contains(w.Body.String(), lookWords) {
 		t.Errorf("the page: %d %s", w.Code, w.Body)
 	}
 	if w := do(h, "GET", to, "", nil); w.Code == 200 {
