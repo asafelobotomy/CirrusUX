@@ -1,6 +1,6 @@
 package build
 
-import "fmt"
+import "errors"
 
 // ImagesFresh is images: fresh in a pipeline file: ask the registry for
 // every image before each step, as for a tag that moves (latest). Without
@@ -17,12 +17,12 @@ func readImages(v any) (string, error) {
 	case ImagesFresh:
 		return ImagesFresh, nil
 	}
-	return "", fmt.Errorf(imagesHelp)
+	return "", errors.New(imagesHelp)
 }
 
 func checkImages(v string) error {
 	if v != "" && v != ImagesFresh {
-		return fmt.Errorf(imagesHelp)
+		return errors.New(imagesHelp)
 	}
 	return nil
 }

@@ -113,12 +113,10 @@ func findTermBox() termBox {
 	defer os.RemoveAll(scratch)
 	cmd := exec.Command(b.ssh, "-V")
 	cmd.Dir, cmd.Env = scratch, []string{"HOME=" + scratch}
-	if err := confine.Start(cmd, b.rules(scratch, "", "", "localhost", 22)); err == nil {
-		err = cmd.Wait()
-	} else {
+	if err := confine.Start(cmd, b.rules(scratch, "", "", "localhost", 22)); err != nil {
 		return termBox{why: err.Error()}
 	}
-	if err != nil {
+	if err := cmd.Wait(); err != nil {
 		return termBox{why: "ssh doesn't start in it: " + err.Error()}
 	}
 	return b
