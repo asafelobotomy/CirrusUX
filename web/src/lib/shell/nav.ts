@@ -106,5 +106,11 @@ export function crumbs(route: Route, inside: Crumb[] = []): Crumb[] {
   return [...out, ...inside];
 }
 
+/** The browser tab's name for a page: what is open in it, the page, the server. */
+export function pageTitle(route: Route, server: string, open: Crumb[] = []): string {
+  const page = ALL_NAV.find((n) => n.route === route)?.label ?? 'Page not found';
+  return [open.at(-1)?.label, page, server, 'CirrusUX'].filter(Boolean).join(' · ');
+}
+
 /** Which menu entry is lit for a route. */
 export const navRoute = (route: Route): Route => INNER.find((n) => n.route === route)?.parent ?? route;
