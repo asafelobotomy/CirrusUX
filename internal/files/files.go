@@ -48,6 +48,7 @@ const (
 	WhyArchive = "The Archive is looked after on the Storage page."
 	whySystem  = "Part of the system."
 	whyHidden  = "Hidden files hold settings and keys, so they are left alone."
+	whyName    = "Its name has characters the panel can't send. Rename it on the server."
 )
 
 // systemDirs are never opened, unless a place was set up inside one.
@@ -192,6 +193,9 @@ func (r Rules) at(p string, change bool) (spot, error) {
 		return spot{}, &ErrLocked{p, why}
 	}
 	dir, err := os.OpenRoot(pl.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return spot{}, notYet(pl)
+	}
 	if err != nil {
 		return spot{}, plain(err, pl.Path)
 	}
@@ -211,6 +215,15 @@ func (r Rules) at(p string, change bool) (spot, error) {
 	return spot{path: p, place: pl, dir: dir, name: parts[len(parts)-1]}, nil
 }
 
+// notYet says that a place has no folder so far. The backups folder is made
+// by the first backup.
+func notYet(pl Place) error {
+	if pl.Locked == WhyBackups {
+		return fmt.Errorf("%s isn't there yet. The first backup makes it", pl.Path)
+	}
+	return fmt.Errorf("%s isn't there yet", pl.Path)
+}
+
 var errLink = errors.New("a link is in the way, and links aren't followed")
 
 // step opens a folder in dir. It must be a folder itself, not a link to
@@ -224,7 +237,7 @@ func step(dir *os.Root, name string) (*os.Root, error) {
 		return nil, errLink
 	}
 	if !fi.IsDir() {
-		return nil, fmt.Errorf("%s isn't a folder", name)
+		return nil, fmt.Errorf("%q isn't a folder", name)
 	}
 	next, err := dir.OpenRoot(name)
 	if err != nil {
@@ -249,7 +262,7 @@ func (s spot) folder() (*os.Root, error) {
 func plain(err error, p string) error {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("%s isn't there any more", p)
+		return fmt.Errorf("%s isn't there", p)
 	case errors.Is(err, fs.ErrExist):
 		return fmt.Errorf("there is already something called %s. Nothing was changed", p)
 	case errors.Is(err, errOtherDisk):

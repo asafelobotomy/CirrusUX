@@ -7,10 +7,15 @@
   import NameEdit from './NameEdit.svelte';
   import Thumb from './Thumb.svelte';
   import { mediaOf } from './media';
-  import { join, pickBy, rwx, sorted, toSub, type Entry, type Sort } from './files';
+  import { join, pickBy, rwx, sorted, specialDigit, toSub, type Entry, type Sort } from './files';
   import { forPage } from './keys';
-  let { path, entries, picked = $bindable(), grid = false, counting, cut, renaming, rename, show, menu }: {
+  let { path, entries, picked = $bindable(), grid = false, by, down, sort, shownOf = 0, selectAll, counting, cut, renaming, rename, show, menu }: {
     path: string; entries: Entry[]; picked: string[]; grid?: boolean;
+    /** The order, and what a press on a column's title does about it. */
+    by: Sort; down: boolean; sort: (s: Sort) => void;
+    /** How many the folder holds, when it is more than are shown; else 0. */
+    shownOf?: number;
+    selectAll: () => void;
     /** Folder sizes are on their way. */
     counting: boolean;
     /** Paths waiting to be moved by a paste. */
@@ -24,8 +29,6 @@
   let last = ''; // where a range starts
   let now = ''; // where the arrow keys are
   let box: HTMLElement;
-  let by = $state<Sort>('name');
-  let down = $state(false);
   const rows = $derived(sorted(entries, by, down));
   const free = $derived(entries.filter((e) => !e.locked).map((e) => e.name));
   const when = (iso: string) => {
@@ -33,7 +36,6 @@
     const days = (clock.now - d.getTime()) / 86_400_000;
     return days < 7 && days > -1 ? fmtDayTime(d) : days < 300 ? fmtDay(d) : `${fmtDay(d)} ${d.getFullYear()}`;
   };
-  const sort = (s: Sort) => { if (by === s) down = !down; else { by = s; down = s !== 'name'; } };
   const much = (e: Entry) => (e.type !== 'folder' ? fmtBytes(e.size, true, true) : e.held ? (e.held.more ? 'over ' : '') + fmtBytes(e.size, true, true) : counting ? '…' : '–');
   const held = (e: Entry) => (e.held ? `${fmtNum(e.held.files)} ${e.held.files === 1 ? 'file' : 'files'}${e.held.more ? ' counted so far' : ''}` : undefined);
   const href = (e: Entry) => '#/file-manager/' + toSub(join(path, e.name));
@@ -99,13 +101,13 @@
   </ul>
 {:else}
   <div class="list">
-    <table class="c-table" style:--min-table="600px">
+    <table class="c-table">
       <thead><tr>
-        <th scope="col" class="t"><input type="checkbox" aria-label="Select all" disabled={!free.length} checked={!!free.length && picked.length === free.length} indeterminate={picked.length > 0 && picked.length < free.length} onchange={(e) => (picked = e.currentTarget.checked ? free : [])} /></th>
+        <th scope="col" class="t"><input type="checkbox" aria-label={shownOf ? `Select the ${free.length} shown, of ${shownOf}` : 'Select all'} title={shownOf ? `Selects the ${free.length} shown, of ${shownOf}` : undefined} disabled={!free.length} checked={!!free.length && picked.length === free.length} indeterminate={picked.length > 0 && picked.length < free.length} onchange={(e) => { if (e.currentTarget.checked) selectAll(); else picked = []; }} /></th>
         {#each [['name', 'Name'], ['size', 'Size'], ['modified', 'Changed']] as [k, label]}
-          <th scope="col" aria-sort={by === k ? (down ? 'descending' : 'ascending') : undefined}><button onclick={() => sort(k as Sort)}>{label}{#if by === k}{#if down}<ArrowDown size={12} />{:else}<ArrowUp size={12} />{/if}{/if}</button></th>
+          <th scope="col" aria-sort={by === k ? (down ? 'descending' : 'ascending') : undefined}><button type="button" onclick={() => sort(k as Sort)}>{label}{#if by === k}{#if down}<ArrowDown size={12} />{:else}<ArrowUp size={12} />{/if}{/if}</button></th>
         {/each}
-        <th scope="col">Owner</th><th scope="col">Permissions</th>
+        <th scope="col" class="own">Owner</th><th scope="col" class="perm">Permissions</th>
       </tr></thead>
       <tbody>
         {#each rows as e (e.name)}
@@ -114,8 +116,8 @@
             <th scope="row"><span class="n"><Thumb entry={e} path={join(path, e.name)} small />{@render name(e)}</span></th>
             <td class="mono" title={held(e)}>{much(e)}</td>
             <td class="nowrap">{when(e.modified)}</td>
-            <td class="mono">{e.owner}</td>
-            <td class="mono" title={e.mode}>{rwx(e.mode)}</td>
+            <td class="mono own">{e.owner}</td>
+            <td class="mono perm" title={specialDigit(e.special) + e.mode}>{rwx(e.mode, e.special)}</td>
           </tr>
         {/each}
       </tbody>
@@ -129,6 +131,12 @@
   tbody tr, .grid li { user-select: none; cursor: default; }
   thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
   @media (max-width: 1099px) { .list { overflow-x: auto; } }
+  /* Beside the sidebar the list is narrow: the last columns go before any is
+     cut off. The sidebar's Details and Permissions tabs have them. */
+  .list { container-type: inline-size; }
+  table { --min-table: 600px; }
+  @container (max-width: 660px) { .perm { display: none; } table { --min-table: 470px; } }
+  @container (max-width: 520px) { .own { display: none; } table { --min-table: 380px; } }
   .t { width: 34px; }
   input { width: 17px; height: 17px; accent-color: var(--accent); vertical-align: middle; }
   .lock { color: var(--text-faint); display: inline-flex; }

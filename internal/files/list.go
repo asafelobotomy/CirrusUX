@@ -23,6 +23,10 @@ type Entry struct {
 	Owner    string    `json:"owner"`
 	Group    string    `json:"group"`
 	Mode     string    `json:"mode"` // three digits, such as 755
+	// Special is the bits beside those: u (runs as its owner), g (a folder
+	// gives its group to what is put in it) and t (only the owner of
+	// something in the folder may delete it).
+	Special string `json:"special,omitempty"`
 	// Locked says why it can't be changed or downloaded.
 	Locked string `json:"locked,omitempty"`
 }
@@ -39,11 +43,25 @@ type Listing struct {
 	Entries  []Entry `json:"entries"`
 	// Total counts the folder's things that match, shown or not.
 	Total int `json:"total"`
+	// Sort and Down are the order the entries are in, and so which of them
+	// are left out when there are more than fit.
+	Sort string `json:"sort"`
+	Down bool   `json:"down,omitempty"`
 }
 
-// maxListing bounds a listing's size in bytes: it travels to the gateway
-// as an action's result.
-const maxListing = 150 << 10
+// A listing travels to the gateway as an action's result, so it holds at
+// most MaxEntries things, and fewer when their names are long.
+const (
+	MaxEntries = 500
+	maxListing = 150 << 10
+)
+
+// The orders a listing can be in. Folders always come first.
+const (
+	SortName     = "name"
+	SortSize     = "size"
+	SortModified = "modified"
+)
 
 // names turns user and group numbers into names, looking each up once.
 type names struct{ users, groups map[uint32]string }
@@ -76,6 +94,14 @@ func (n *names) group(id uint32) string {
 
 func (n *names) entry(name string, fi fs.FileInfo) Entry {
 	e := Entry{Name: name, Type: "other", Modified: fi.ModTime(), Mode: fmt.Sprintf("%03o", fi.Mode().Perm())}
+	for _, b := range []struct {
+		bit    fs.FileMode
+		letter string
+	}{{fs.ModeSetuid, "u"}, {fs.ModeSetgid, "g"}, {fs.ModeSticky, "t"}} {
+		if fi.Mode()&b.bit != 0 {
+			e.Special += b.letter
+		}
+	}
 	switch m := fi.Mode(); {
 	case m.IsDir():
 		e.Type = "folder"
@@ -90,8 +116,41 @@ func (n *names) entry(name string, fi fs.FileInfo) Entry {
 	return e
 }
 
-// List shows a folder. match keeps only names that hold it, any case.
+// less orders a listing: folders first, then by what was asked for, then by
+// name. Folders have no size here, so they stay in name order by size.
+func less(by string, down bool) func(a, b Entry) bool {
+	return func(a, b Entry) bool {
+		if (a.Type == "folder") != (b.Type == "folder") {
+			return a.Type == "folder"
+		}
+		if down {
+			a, b = b, a
+		}
+		switch {
+		case by == SortSize && a.Size != b.Size:
+			return a.Size < b.Size
+		case by == SortModified && !a.Modified.Equal(b.Modified):
+			return a.Modified.Before(b.Modified)
+		}
+		if x, y := strings.ToLower(a.Name), strings.ToLower(b.Name); x != y {
+			return x < y
+		}
+		return a.Name < b.Name
+	}
+}
+
+// List shows a folder by name. match keeps only names that hold it, any case.
 func (r Rules) List(p, match string) (Listing, error) {
+	return r.ListBy(p, match, SortName, false)
+}
+
+// ListBy shows a folder in an order (SortName, SortSize or SortModified;
+// down turns it round). A folder with more than fit is cut after sorting,
+// so the first of that order are the ones shown.
+func (r Rules) ListBy(p, match, by string, down bool) (Listing, error) {
+	if by != SortSize && by != SortModified {
+		by = SortName
+	}
 	s, err := r.at(p, false)
 	if err != nil {
 		return Listing{}, err
@@ -117,7 +176,7 @@ func (r Rules) List(p, match string) (Listing, error) {
 	}
 	who := newNames()
 	l := Listing{Path: p, Place: s.place.Path, Label: s.place.Label, Locked: s.place.Locked, ReadOnly: r.ReadOnly,
-		Self: who.entry(filepath.Base(p), self), Entries: []Entry{}}
+		Self: who.entry(filepath.Base(p), self), Entries: []Entry{}, Sort: by, Down: down}
 	match = strings.ToLower(match)
 	for _, d := range found {
 		if match != "" && !strings.Contains(strings.ToLower(d.Name()), match) {
@@ -134,14 +193,12 @@ func (r Rules) List(p, match string) (Listing, error) {
 		}
 		l.Entries = append(l.Entries, who.entry(d.Name(), fi))
 	}
-	sort.Slice(l.Entries, func(i, j int) bool {
-		a, b := l.Entries[i], l.Entries[j]
-		if (a.Type == "folder") != (b.Type == "folder") {
-			return a.Type == "folder"
-		}
-		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
-	})
+	order := less(by, down)
+	sort.Slice(l.Entries, func(i, j int) bool { return order(l.Entries[i], l.Entries[j]) })
 	l.Total = len(l.Entries)
+	if len(l.Entries) > MaxEntries {
+		l.Entries = l.Entries[:MaxEntries]
+	}
 	size := 0
 	for i := range l.Entries {
 		e := &l.Entries[i]
@@ -151,6 +208,9 @@ func (r Rules) List(p, match string) (Listing, error) {
 		}
 		if e.Locked == "" && e.Type == "link" {
 			e.Locked = "Links aren't followed."
+		}
+		if e.Locked == "" && ValidName(e.Name) != nil {
+			e.Locked = whyName
 		}
 		if size += 170 + 2*len(e.Name) + len(e.Locked); size > maxListing {
 			l.Entries = l.Entries[:i]

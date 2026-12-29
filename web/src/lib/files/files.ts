@@ -5,6 +5,8 @@ import type { PersonFolder } from '../people/people';
 export interface Entry {
   name: string; type: 'folder' | 'file' | 'link' | 'other'; size: number; modified: string;
   owner: string; group: string; mode: string; locked?: string;
+  /** Bits beside the mode: u (runs as its owner), g (a folder gives its group to what is put in it), t (only its owner may delete something in the folder). */
+  special?: string;
   /** What a folder holds, once counted (withSizes). */
   held?: Size;
 }
@@ -13,6 +15,8 @@ export interface Listing {
   self: Entry; entries: Entry[];
   /** Everything there, shown or not. */
   total: number;
+  /** The order the server put them in before it left any out. */
+  sort?: Sort; down?: boolean;
 }
 export type Reach = 'read' | 'change';
 export interface Drive {
@@ -66,6 +70,7 @@ export function nameProblem(name: string, taken: string[]): string {
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(name)) return 'That name has invisible characters.';
   if (new TextEncoder().encode(name).length > 255) return 'That name is too long.';
+  if (name.startsWith('.')) return 'Names that start with a dot are hidden and locked.';
   if (taken.includes(name)) return 'That name is taken here.';
   return '';
 }
@@ -105,9 +110,24 @@ export function kindOf(e: Pick<Entry, 'name' | 'type'>): Kind {
   return KINDS.find(([, all]) => all.split(' ').includes(ext))?.[0] ?? 'file';
 }
 
-/** 644 as rw-r--r--. */
-export const rwx = (mode: string): string =>
-  [...mode].map((d) => ['r', 'w', 'x'].map((c, i) => (Number(d) & (4 >> i) ? c : '-')).join('')).join('');
+/** 644 as rw-r--r--. With special bits as ls shows them: 775 and g as rwxrwsr-x. */
+export function rwx(mode: string, special = ''): string {
+  const out = [...mode].flatMap((d) => ['r', 'w', 'x'].map((c, i) => (Number(d) & (4 >> i) ? c : '-')));
+  for (const [bit, at, on] of [['u', 2, 's'], ['g', 5, 's'], ['t', 8, 't']] as const) {
+    if (special.includes(bit)) out[at] = out[at] === 'x' ? on : on.toUpperCase();
+  }
+  return out.join('');
+}
+/** The digit chmod puts before the other three for special bits, or ''. */
+export const specialDigit = (special = ''): string =>
+  String((special.includes('u') ? 4 : 0) + (special.includes('g') ? 2 : 0) + (special.includes('t') ? 1 : 0)).replace('0', '');
+/** What a special bit means, for whoever is about to change permissions. */
+export function specialNote(special = '', folder: boolean): string {
+  if (folder) {
+    return [special.includes('g') ? 'New things in this folder get its group (set-group).' : '', special.includes('t') ? 'Only its owner can delete something in it (sticky).' : ''].filter(Boolean).join(' ') + (/[gt]/.test(special) ? ' That is kept.' : '');
+  }
+  return /[ug]/.test(special) ? 'This program runs as its owner or group (setuid). Changing its permissions here takes that away.' : '';
+}
 
 export const WHO = ['owner', 'group', 'others'] as const;
 export const mayRead = (mode: string, who: number): boolean => !!(Number(mode[who]) & 4);

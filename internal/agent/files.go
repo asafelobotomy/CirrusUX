@@ -46,6 +46,7 @@ var fileOps = map[string]string{
 func fileRequest(c command) files.Request {
 	num := func(k string) int64 { n, _ := strconv.ParseInt(c.Args[k], 10, 64); return n }
 	return files.Request{Job: c.ID, Op: fileOps[c.Action], Path: c.Args["file"], To: c.Args["to"], Match: c.Args["match"],
+		Sort: c.Args["sort"], Down: c.Args["down"] == "1",
 		Was: c.Args["was"], Mode: c.Args["mode"], Trash: c.Args["trash"], Confirm: c.Args["confirm"],
 		By: c.Args["by"], Move: c.Args["move"] == "1", Size: num("size"), From: num("from"), Length: num("length")}
 }
@@ -163,11 +164,10 @@ func (a *Agent) moveFile(ctx context.Context, c command) error {
 	default:
 		err = a.fetchToHelper(ctx, c.ID, cmd)
 	}
-	if said := strings.TrimSpace(stderr.String()); said != "" && err != nil {
-		// The helper's own words say more than "exit status 1".
-		return errors.New(strings.TrimPrefix(strings.TrimPrefix(said, "cirrusux-helper: "), sub+": "))
+	if err != nil {
+		return helperSaid(err, stderr.String(), sub)
 	}
-	return err
+	return nil
 }
 
 func (a *Agent) sendFromHelper(ctx context.Context, c command, cmd *exec.Cmd) error {

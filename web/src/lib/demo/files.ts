@@ -39,7 +39,7 @@ const wait = <T>(v: T): Promise<T> => new Promise((r) => setTimeout(() => r(stru
 const get = (p: string): Entry | undefined => tree[dirOf(p)]?.find((e) => e.name === baseOf(p));
 const take = (p: string): Entry => {
   const e = get(p);
-  if (!e) throw new ApiError(409, `${baseOf(p)} isn't there any more`);
+  if (!e) throw new ApiError(409, `${baseOf(p)} isn't there`);
   tree[dirOf(p)] = tree[dirOf(p)].filter((x) => x !== e);
   return e;
 };
@@ -79,7 +79,7 @@ export async function change({ action, args = {} }: ActionReq): Promise<void> {
     kept.set(id, e);
     deleted = [{ id, place: drives.find((x) => within(file, x.path))!.path, path: file, type: e.type, size: held, counted: true, by: 'alice', at: new Date(at('20:41')).toISOString() }, ...deleted];
   }
-  if (action === 'files_restore') put(file, kept.get(args.trash)!);
+  if (action === 'files_restore') put(to || file, kept.get(args.trash)!);
   if (action === 'files_restore' || action === 'files_purge') deleted = deleted.filter((x) => x.id !== args.trash);
 }
 export async function copy(from: string, to: string, move: boolean): Promise<{ done: number; size: number; ended: boolean; renamed: boolean }> {

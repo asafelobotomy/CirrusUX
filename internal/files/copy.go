@@ -66,7 +66,7 @@ func (r Rules) Copy(from, to, job string, move bool, tell func(Progress) error) 
 		return plain(err, from)
 	}
 	if !fi.IsDir() && !fi.Mode().IsRegular() {
-		return fmt.Errorf("%s isn't a file or a folder", a.name)
+		return fmt.Errorf("%q isn't a file or a folder", a.name)
 	}
 	if _, err := b.dir.Lstat(b.name); err == nil {
 		return plain(fs.ErrExist, b.name)
@@ -144,6 +144,9 @@ func (c *copier) put(from *os.Root, name string, to *os.Root, as string) error {
 		where, err := from.Readlink(name)
 		if err == nil {
 			err = to.Symlink(where, as)
+		}
+		if err == nil {
+			err = linkOwner(to, as, fi)
 		}
 		if err == nil {
 			c.keep(fi)
@@ -233,6 +236,20 @@ func (c *copier) putFile(from *os.Root, name string, to *os.Root, as string) err
 		return err
 	}
 	return to.Chtimes(as, time.Time{}, fi.ModTime())
+}
+
+// linkOwner gives a copied link the original's owner: without it the copy
+// is root's among files that are somebody else's.
+func linkOwner(dir *os.Root, name string, fi fs.FileInfo) error {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil
+	}
+	// Some disks (exFAT) keep no owners, and refuse.
+	if err := dir.Lchown(name, int(st.Uid), int(st.Gid)); err != nil && !errors.Is(err, fs.ErrPermission) && !errors.Is(err, errors.ErrUnsupported) && !errors.Is(err, syscall.EINVAL) {
+		return err
+	}
+	return nil
 }
 
 // sameAs gives a copy the original's owner and permissions. The special

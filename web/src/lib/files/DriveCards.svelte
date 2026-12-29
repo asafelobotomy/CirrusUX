@@ -19,7 +19,7 @@
   {/each}
   <a href="#/file-manager/~deleted" aria-current={open === '~deleted' ? 'page' : undefined}>
     <b><RotateCcw size={16} />Deleted files</b>
-    <span>{places.deleted.length ? `${places.deleted.length} kept · ${places.deleted.some((d) => d.more || (d.type === 'folder' && !d.counted)) ? 'over ' : ''}${fmtBytes(kept, true)}` : 'Nothing kept'}</span>
+    <span>{places.deleted.length ? `${places.deleted.length} kept · ${places.deleted.some((d) => d.more || (d.type === 'folder' && !d.counted)) ? 'over ' : ''}${fmtBytes(kept, true, true)}` : 'Nothing kept'}</span>
   </a>
 </nav>
 

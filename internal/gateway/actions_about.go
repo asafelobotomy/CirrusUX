@@ -84,12 +84,12 @@ var actionAbouts = map[string]actionAbout{
 
 	"transfers":     {About: "Read the history of file transfers"},
 	"files_places":  {About: "List the drives and the deleted files"},
-	"files_list":    {About: "List a folder", Args: "file"},
+	"files_list":    {About: "List a folder: at most 500 things, the first by sort (name, size or modified; down=1 turns it round)", Args: "file [match] [sort] [down]"},
 	"files_folder":  {About: "Make a folder", Args: "file"},
 	"files_move":    {About: "Move or rename a file or folder", Args: "file to", Undo: true},
 	"files_permit":  {About: "Change who can use a file: three digits now (was) and after (mode), such as 755", Args: "file was mode", Undo: true},
 	"files_delete":  {About: "Delete a file or folder. It is kept in Deleted files", Args: "file", Undo: true},
-	"files_restore": {About: "Put back a deleted file. trash is its number", Args: "trash [file]"},
+	"files_restore": {About: "Put back a deleted file. trash is its number; to is another name in its folder, if its own is taken", Args: "trash [file] [to]"},
 	"files_purge":   {About: "Delete a deleted file for good", Args: "trash file", Final: func(a map[string]string) string { return path.Base(a["file"]) }},
 
 	"git_create":         {About: "Make an empty repository", Args: "name [description]", Undo: true},

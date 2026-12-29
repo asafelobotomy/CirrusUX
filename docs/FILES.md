@@ -23,18 +23,23 @@ and the `CIRRUS_FILES` rules from `deploy/server/sudoers-cirrusux` in
 
 Only the folders root's own config names: `MEDIA_ROOTS` and
 `STORAGE_ROOTS`, which can be changed, and the apps, backups and archive
-folders, which can be looked at and nothing more. To add a drive, add its
-folder to `STORAGE_ROOTS`.
+folders, which can be looked at and nothing more: their files can't be
+downloaded either. The backups folder shows once the first backup has made
+it. To add a drive, add its folder to `STORAGE_ROOTS`.
 
 The helper decides this on the server, whatever the panel asks for:
 
-- System folders, hidden files (names starting with a dot) and CirrusUX's
-  own folders are never opened.
+- System folders and CirrusUX's own folders are never opened.
+- Hidden files and folders (names starting with a dot) are listed, greyed
+  and locked: never opened, downloaded or changed. A new name can't start
+  with a dot.
 - Links are never followed, so one planted in a shared folder can't lead
   anywhere else.
 - Nothing is overwritten. If a name is taken, the action stops and says so.
 - Permissions are the plain owner, group and everyone ones. The special
-  bits (setuid, setgid, sticky) can't be set.
+  bits (setuid, setgid, sticky) are shown, as in `rwxrwsr-x`, and can't be
+  set. A folder keeps the ones it has when its permissions change, such as
+  the shared group of an app's media folder. A program loses them.
 
 ## Over SFTP
 
@@ -59,7 +64,9 @@ Press a picture, a film or a song to open it in the page; the arrows go to
 the next one in the folder. Nothing is copied or converted on the way, so it
 plays if your browser knows that kind of file. MP4, WebM, MP3 and FLAC play
 in most browsers. Many MKV films, HEVC video and HEIC photos don't: download
-those, or use a media app such as Jellyfin.
+those, or use a media app such as Jellyfin. Any other file, such as a text
+or a PDF, isn't shown in the page: Enter or a double click offers
+**Download**.
 
 - **Thumbnails** of JPEG, PNG and GIF pictures are made by the agent, which
   isn't root. Small WebP, AVIF, BMP and SVG pictures are shown as they are.
@@ -86,11 +93,13 @@ drive. A right click has the same choices.
 
 - Pastes, moves and renames happen at once. The message that says so has an
   **Undo**, and so does Activity.
-- Nothing is overwritten. If a name is taken you are asked: **Keep both**
-  adds a number, such as `film (2).mkv`, and **Skip** leaves it out. A copy
-  in the same folder always gets a number.
+- Nothing is overwritten. If a name is taken you are asked, for an upload
+  too: **Keep both** adds a number, such as `film (2).mkv`, and **Skip**
+  leaves it out. A copy in the same folder always gets a number.
 - A copy keeps the owner, permissions and date, so nobody can read it who
-  couldn't read the original. Links are copied as links, never followed.
+  couldn't read the original. Links are copied as links, never followed,
+  with their owner. Pipes, devices and other special files are left out, and
+  the message says how many.
 - A move within a disk is instant. To another disk, everything is copied
   first and only then is the original deleted, for good and without an Undo:
   move it back instead. A file that changed meanwhile stays in the old place
@@ -118,13 +127,24 @@ counts once, and the folder of deleted files isn't included.
 ## Deleting
 
 Deleting moves the file to a folder on the same disk that only root can
-read (`.cirrusux-deleted`), and **Undo** or **Deleted files** puts it back.
-It still takes up space there. Deleting for good asks you to type the name.
-Nothing empties it by itself.
+read (`.cirrusux-deleted`). **Undo** on the message, Activity or **Deleted
+files** puts it back. If its name was taken meanwhile, **Restore** asks:
+**Keep both** puts it back with a number, such as `note (2).txt`.
+
+It still takes up space there. **Delete for good…** asks you to type the
+name, and **Empty…** deletes everything listed for good after you type
+`empty`. Nothing empties it by itself.
 
 ## Limits
 
 - One upload may be up to 64 GB. A folder can't be downloaded in one go.
+- A folder shows at most 500 things at once, and fewer when their names are
+  very long. The page says so under the list. The server sorts before it
+  leaves any out, so sorting by size or date shows the largest or newest of
+  the whole folder, and search looks through all of it. **Select all** takes
+  only what is shown.
+- A file whose name has a line break or another character that can't be
+  typed is listed and locked. Rename it on the server.
 - A copy needs room for all of it, with 256 MB to spare.
 - Deleting and permission changes are confirmed first. Every change is
   written to Activity.

@@ -20,10 +20,10 @@
   import { fromSub, join, sumOf, toSub, trail, withSizes, type Entry, type Size } from '../lib/files/files';
   import { forPage, withCtrl } from '../lib/files/keys';
   import { mediaOf } from '../lib/files/media';
-  import { moves, paste, rename, send as put, take, thingsOf } from '../lib/files/moves.svelte';
+  import { moves, paste, rename, send as put, take, thingsOf, upload } from '../lib/files/moves.svelte';
   import { merged, type Transfer } from '../lib/files/transfers';
-  import { download, fixed, fm, loadPlaces, makeFolder, openFolder, permit, picked, reload, remove, send, show as openAt, stopCounting } from '../lib/files/manager.svelte';
-  import { fmtBytes } from '../lib/format';
+  import { download, fixed, fm, hidden, loadPlaces, makeFolder, openFolder, permit, picked, reload, remove, show as openAt, sortBy, stopCounting } from '../lib/files/manager.svelte';
+  import { fmtBytes, fmtNum } from '../lib/format';
   import { has, mode } from '../lib/api.svelte';
   import { power } from '../lib/state/power.svelte';
   import { settings } from '../lib/state/settings.svelte';
@@ -85,17 +85,24 @@
     const items = [...e.dataTransfer.items].filter((i) => i.kind === 'file');
     const files = items.filter((i) => !i.webkitGetAsEntry()?.isDirectory).map((i) => i.getAsFile()).filter((f) => !!f);
     if (files.length < items.length) toast("Folders can't be uploaded. Make the folder here, then drop its files in.", 'warn');
-    void send(files);
+    void upload(files);
   }
 
   function open(e: Entry): void {
     if (e.type === 'folder') return openAt(join(path, e.name));
-    if (!mediaOf(e)) return;
+    // Only pictures, films and songs open in the page: say so, and offer the file.
+    if (!mediaOf(e)) return e.type === 'file' && !e.locked ? toast(`${e.name} can't be shown here. Download it to open it.`, 'info', { label: 'Download', run: () => download(e) }) : undefined;
     if (mode.live) viewing = e.name;
     else toast("Sample files can't be opened", 'info');
   }
   const openName = (n: string) => { const e = entries.find((x) => x.name === n); if (e) open(e); };
-  const selectAll = () => (fm.picked = entries.filter((e) => !e.locked).map((e) => e.name));
+  // A folder with more than fit: what isn't shown, and why it comes first.
+  const more = $derived(hidden());
+  const FIRST = { name: ['first by name', 'last by name'], size: ['smallest', 'largest'], modified: ['oldest', 'newest'] };
+  function selectAll(): void {
+    fm.picked = entries.filter((e) => !e.locked).map((e) => e.name);
+    if (more) toast(`Selected the ${fmtNum(fm.picked.length)} shown. ${fmtNum(more)} more are in this folder: sort or search to reach them.`, 'info');
+  }
   function details(): void {
     if (wide) settings.files.side = !settings.files.side;
     else drawer = true;
@@ -171,7 +178,7 @@
 <svelte:window onkeydown={keys} />
 
 <div class="c-page">
-  <PageHead title="File manager" lede={mode.may.files === 'own' ? `The folders on ${mode.server} you may use.` : undefined} info="Deleted things stay in Deleted files until you empty it. Renames, copies, deletes and permission changes can be undone in Activity. App folders and system files are locked: change those from the app's own page." />
+  <PageHead title="File manager" lede={mode.may.files === 'own' ? `The folders on ${mode.server} you may use.` : undefined} info="Deleted things stay in Deleted files until you delete them for good there. Renames, copies, deletes and permission changes can be undone in Activity. App folders and system files are locked: change those from the app's own page." />
 
   {#if !on}
     <Card title="Off" subtitle="It can read and change files as root, so you have to switch it on.">
@@ -203,7 +210,7 @@
               {#if pick.length}
                 <!-- In place of the folder's buttons, so the list doesn't jump. -->
                 <Button size="sm" variant="ghost" label="Clear selection" onclick={() => (fm.picked = [])}>{#snippet icon()}<X />{/snippet}</Button>
-                <span class="c-small"><b>{pick.length} selected</b> · {say(sumOf(chosen))}</span>
+                <span class="c-small"><b>{pick.length}{more ? ` of ${fmtNum(fm.list?.total ?? 0)}` : ''} selected</b> · {say(sumOf(chosen))}</span>
                 {#if pick.length === 1 && pick[0].type === 'file'}<Button size="sm" variant="ghost" label="Download" onclick={() => download(pick[0])}>{#snippet icon()}<Download />{/snippet}</Button>{/if}
                 {#if !why}
                   <Button size="sm" variant="ghost" label="Copy" onclick={() => take(pick, false)}>{#snippet icon()}<Copy />{/snippet}</Button>
@@ -214,21 +221,22 @@
                   <Button size="sm" variant="danger" label="Delete…" disabled={fm.busy} onclick={() => remove(pick)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
                 {/if}
               {:else}
-                <Button size="sm" variant="primary" disabled={!!why} title={why || undefined} onclick={() => input.click()}>{#snippet icon()}<Upload />{/snippet}Upload</Button>
+                <Button size="sm" variant={why ? 'secondary' : 'primary'} disabled={!!why} title={why || undefined} onclick={() => input.click()}>{#snippet icon()}<Upload />{/snippet}Upload</Button>
                 <Button size="sm" disabled={!!why || fm.busy} title={why || undefined} onclick={() => (newFolder = true)}>{#snippet icon()}<Plus />{/snippet}New folder</Button>
               {/if}
               {#if clip}<Button size="sm" disabled={!!why} title={why || undefined} onclick={() => void paste()}>{#snippet icon()}<ClipboardPaste />{/snippet}Paste {clip.things.length}</Button>{/if}
               {#if !pick.length}<Button size="sm" variant="ghost" label="Refresh" onclick={() => void reload()}>{#snippet icon()}<RefreshCw />{/snippet}</Button>{/if}
             </div>
-            <input bind:this={input} type="file" multiple hidden onchange={() => { void send([...(input.files ?? [])]); input.value = ''; }} />
+            <input bind:this={input} type="file" multiple hidden onchange={() => { void upload([...(input.files ?? [])]); input.value = ''; }} />
             {#if fm.error}<p class="c-warn" role="alert">{fm.error}</p>
             {:else if fm.list}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- Esc does the same, and the menu's items are in the toolbar -->
               <div class="scroll" class:loading={fm.loading} oncontextmenu={(e) => { if (!(e.target as Element).closest('input, [data-row], thead')) { fm.picked = []; menu(e); } }} onclick={(e) => { if (!(e.target as Element).closest('[data-row], thead')) fm.picked = []; }}>
-                {#if fm.list.entries.length}<FileTable path={fm.list.path} {entries} bind:picked={fm.picked} {grid} counting={fm.counting} cut={clip?.cut ? clip.things.map((t) => t.path) : []} renaming={moves.renaming} rename={(f, to) => void rename(f, to)} show={open} {menu} />
+                {#if fm.list.entries.length}<FileTable path={fm.list.path} {entries} bind:picked={fm.picked} {grid} by={fm.by} down={fm.down} sort={sortBy} shownOf={more ? fm.list.total : 0} {selectAll} counting={fm.counting} cut={clip?.cut ? clip.things.map((t) => t.path) : []} renaming={moves.renaming} rename={(f, to) => void rename(f, to)} show={open} {menu} />
                 {:else}<div class="c-empty"><FolderPlus size={22} /><p>{fm.match ? `Nothing here has “${fm.match}” in its name.` : 'This folder is empty.'}</p></div>{/if}
               </div>
-              <p class="c-small faint">{fm.list.total === 1 ? '1 item' : `${fm.list.total} items`} · {say(all)}{fm.list.total > fm.list.entries.length ? `. The first ${fm.list.entries.length} are shown. Search for the rest` : ''}{why ? '' : ' · drop files here to upload'}</p>
+              <p class="c-small faint">{fm.list.total === 1 ? '1 item' : `${fmtNum(fm.list.total)} items`} · {say(all)}{why ? '' : ' · drop files here to upload'}</p>
+              {#if more}<p class="c-small c-warn" role="status">Only {fmtNum(fm.list.entries.length)} of {fmtNum(fm.list.total)} are shown: the {FIRST[fm.list.sort ?? 'name'][fm.list.down ? 1 : 0]}. Sorting and Select all work on those. Sort another way or search to see others.</p>{/if}
             {:else}<p class="muted">Loading…</p>{/if}
           </div>
         {/if}
