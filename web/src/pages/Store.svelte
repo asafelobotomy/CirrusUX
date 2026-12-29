@@ -15,7 +15,7 @@
   import * as Icons from '../lib/icons';
   import { can, mode } from '../lib/api.svelte';
   import { clock, fmtAgo } from '../lib/time.svelte';
-  import { appKey, BUILT_IN, OWN, needsMessage, sourceLabel } from '../lib/catalogue';
+  import { appKey, needsMessage, sourceNote } from '../lib/catalogue';
   import { isInstalled, loadCatalogue, store } from '../lib/state/store.svelte';
   import { appSub, checkStore, loadSources } from '../lib/state/cirrusstore.svelte';
   import { go, ui } from '../lib/state/ui.svelte';
@@ -69,7 +69,7 @@
               {#if a.needsVersion}<Badge tone="warn">Needs {a.needsVersion}</Badge>{:else if a.unavailable}<Badge tone="warn">Not available</Badge>{:else if isInstalled(a.id)}<Badge tone="ok">{#snippet icon()}<Icons.Check size={12} />{/snippet}Installed</Badge>{/if}
             </span>
             <span class="d">{a.needsVersion ? needsMessage(a.needsVersion) : (a.unavailable ?? a.description)}</span>
-            <span class="meta">{a.group} · <code>{a.tag}</code>{#if a.source && a.source !== BUILT_IN}{' · '}{a.source === OWN ? 'your own' : `from ${sourceLabel(a.source)}`}{/if}</span>
+            <span class="meta">{a.group} · <code>{a.tag}</code>{#if sourceNote(a.source)}{' · '}{sourceNote(a.source)}{/if}</span>
           </a>
         </li>
       {/each}

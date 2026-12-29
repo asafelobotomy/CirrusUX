@@ -83,6 +83,7 @@ export function confirmRemove(app: CatalogueApp): void {
     title: `Remove ${app.name}?`,
     body: `Its settings and data move to the archive on the Storage page, until you delete them there.${d3()}`,
     command: `cirrusux-helper app-job (remove ${app.id})`,
+    noUndo: `Installing ${app.name} again starts it empty. Putting the archived folder back needs a terminal.`,
     confirmLabel: 'Remove',
     danger: true,
     changelog: `Started removing ${app.name} (its folder is archived)`,
@@ -106,6 +107,8 @@ export function confirmUpdate(app: CatalogueApp, from: string, tag: string, dige
   ask({
     title: rollback ? `Put ${app.name} back to ${tag}?` : `Update ${app.name} to ${what}?`,
     body:
+      // Going back on today's data is the risky way when a copy from before exists.
+      (rollback && rec?.previousData && rec.previousTag === tag ? `${tag} may not work with today's data: ${from} may have changed it. Back with old data is the safe way. ` : '') +
       (definition
         ? `Uses the newer settings and ports signed by ${sourceLabel(definition.source)}. `
         : '') +
@@ -115,13 +118,13 @@ export function confirmUpdate(app: CatalogueApp, from: string, tag: string, dige
     command: `cirrusux-helper app-job (update ${app.id}: ${from} → ${tag})`,
     undo: tag === from ? undefined : `Update ${app.name} back to ${from}`,
     confirmLabel: rollback ? 'Go back' : 'Update',
-    changelog: `Started updating ${app.name} to ${tag}`,
+    changelog: rollback ? `Started putting ${app.name} back to ${tag}` : `Started updating ${app.name} to ${tag}`,
     run: () => {
       if (!mode.live) return demoJob('update', app, tag);
       const args: Record<string, string> = { app: app.id, tag, digest };
       if (definition) args.store = definition.source;
       if (Object.keys(folders).length) args.options = JSON.stringify({ media: folders });
-      void sendAction({ action: 'app_update', args }, `Started updating ${app.name} to ${tag}`).then(() => refreshSoon());
+      void sendAction({ action: 'app_update', args }, rollback ? `Started putting ${app.name} back to ${tag}` : `Started updating ${app.name} to ${tag}`).then(() => refreshSoon());
     },
   });
 }
@@ -190,7 +193,7 @@ export function confirmArchiveDelete(e: ArchiveEntry, what: string): void {
 export async function checkOS(): Promise<void> {
   if (offline()) return;
   if (!mode.live) {
-    const job = demoOSJob('os-check', ['Refreshing the package lists', 'Listing upgradable packages'], '3 package update(s) available');
+    const job = demoOSJob('os-check', ['Refreshing the package lists', 'Listing upgradable packages'], '3 package updates available');
     setTimeout(() => {
       store.os = {
         checked: now(),
@@ -221,7 +224,7 @@ export function confirmOSUpgrade(count: number): void {
     run: () => {
       if (!mode.live) {
         const n = store.os?.packages.length ?? 0;
-        const at = demoOSJob('os-upgrade', ['Refreshing the package lists', `Installing ${n} packages`, 'Listing upgradable packages'], `Installed ${n} package update(s)`);
+        const at = demoOSJob('os-upgrade', ['Refreshing the package lists', `Installing ${n} packages`, 'Listing upgradable packages'], `Installed ${n} package update${n === 1 ? '' : 's'}`);
         setTimeout(() => (store.os = { checked: now(), packages: [], rebootRequired: true, upgraded: now(), upgradedCount: n }), at);
         return;
       }

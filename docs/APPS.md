@@ -409,6 +409,10 @@ Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
 An app that needs a database or a worker of its own lists them in
 `services`. [examples/immich.json](examples/immich.json) is a whole one.
 
+No app in CirrusStore's catalogue uses this yet: each of them is one
+container. It is there for apps of [your own](#your-own-images) and for
+publishers, and the tests install, update and remove such an app.
+
 ```json
 "services": [
   {
@@ -579,12 +583,24 @@ An update stops the app, copies its settings and data aside, and starts
 the new version. It is refused beforehand if the disk has no room for the
 copy.
 
-**Back to** the version before keeps today's data. If the new version changed
-its data so the old one can't read it, use **Back with old data** instead: it
-puts back the copy from just before the update. What was added since goes to
-the archive, and undoing it brings that back. The copy holds the app's
-settings and data, not its cache or your media folders. The choice is there
-until the next update, or until you delete the copy from the archive.
+After an update the Updates page offers two ways back. **Back with old
+data** is the one to use: it puts back the copy from just before the update,
+so the old version gets data it can read. What was added since goes to the
+archive, and undoing it brings that back. The copy holds the app's settings
+and data, not its cache or your media folders. The choice is there until the
+next update, or until you delete the copy from the archive.
+
+**Back to** the version before keeps today's data. That may not work: a new
+version often changes its data, and the old one then can't read it. The page
+and the dialog say so. CirrusUX only checks that the old version starts and
+answers, so look at the app afterwards.
+
+### Removing
+
+**Remove** stops the app and moves its folder to the archive, where it stays
+until you delete it on the Storage page. The panel has no undo for it:
+installing the app again starts it empty, and putting the archived folder
+back in its place needs a terminal.
 
 The index has its own serial, one up each time it's rebuilt.
 

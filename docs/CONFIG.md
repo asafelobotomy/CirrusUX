@@ -42,7 +42,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_DATA_DIR` | `/var/lib/cirrusux-gateway` | Snapshot cache, settings, audit log |
 | `CIRRUS_AGENT_TOKEN` | — (required) | Shared secret with the agent, 32+ characters |
 | `CIRRUS_SERVER_NAME` | `server` | The server's name in the UI and the audit log |
-| `CIRRUS_SERVER_HOST` | the server name | Host name or address app tiles open on |
+| `CIRRUS_SERVER_HOST` | the server name | Host name or address app tiles open on. When it isn't set, a panel opened on the local address of a single machine uses the host it was opened on, so a link works where the server's name doesn't resolve |
 | `CIRRUS_GATEWAY_NAME` | this machine's host name | Shown in notices about the gateway itself |
 | `CIRRUS_SETUP` | `single` | `single` or `split` (above) |
 | `CIRRUS_TZ` | this machine's zone | IANA zone for every time shown, e.g. `Europe/London` |

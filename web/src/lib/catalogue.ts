@@ -52,6 +52,10 @@ export const appKey = (a: { id: string; source?: string }) => `${a.source || BUI
 /** A source's name as the panel shows it. */
 export const sourceLabel = (name?: string) => (!name || name === BUILT_IN ? 'Built in' : name === OFFICIAL ? 'CirrusStore' : name === OWN ? 'Your own' : name);
 
+/** What a list says after an app's name about where it is from: nothing for
+ *  CirrusStore's own apps, whether they came with CirrusUX or from a check. */
+export const sourceNote = (name?: string) => (!name || name === BUILT_IN || name === OFFICIAL ? '' : name === OWN ? 'your own' : `from ${name}`);
+
 /** One source as the Sources card shows it (gateway.SourceStatus). */
 export interface StoreSource {
   name: string;

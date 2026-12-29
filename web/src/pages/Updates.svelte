@@ -36,7 +36,9 @@
     store.installed.map((a) => ({ a, u: store.updates.apps.find((u) => u.app === a.id && u.current === a.tag) })),
   );
   const waiting = $derived(rows.filter((r) => r.u?.latest).length);
-  const updateJobs = $derived(store.jobs.filter((j) => j.action === 'update' || j.action.startsWith('os-') || j.action.startsWith('self-')));
+  // Only updates belong here: installs and removals have their own lists.
+  const UPDATE_JOBS = ['update', 'os-check', 'os-upgrade', 'self-upgrade', 'self-rollback'];
+  const updateJobs = $derived(store.jobs.filter((j) => UPDATE_JOBS.includes(j.action)));
   const osJob = $derived(store.jobs.find((j) => j.app === 'os' && j.state === 'running'));
   const security = $derived(store.os?.packages.filter((p) => p.security).length ?? 0);
   // Updates need the server awake; checking doesn't.
@@ -52,7 +54,7 @@
   <PageHead {title} info="Only finished releases are offered, never betas or :latest." />
 
   {#if updateJobs.length}
-    <Card title={updateJobs.some((j) => j.state === 'running') ? 'In progress' : 'Recent updates'}><JobList /></Card>
+    <Card title={updateJobs.some((j) => j.state === 'running') ? 'In progress' : 'Recent updates'}><JobList actions={UPDATE_JOBS} /></Card>
   {/if}
 
   <ReleaseCard />
@@ -85,10 +87,15 @@
                   <Button size="sm" disabled={!canApp || !cat} title={needsAgent('app_update')} onclick={() => cat && confirmUpdate(cat, a.tag, u.latest!, u.digest!)}>Update…</Button>
                 {:else if u}<Badge tone="ok">Up to date</Badge>{/if}
                 {#if a.previousTag && a.previousDigest && cat && !runningJob(a.id)}
-                  <Button size="sm" variant="ghost" disabled={!canApp} title={needsAgent('app_update')} onclick={() => confirmUpdate(cat, a.tag, a.previousTag!, a.previousDigest!, true)}>Back to {a.previousTag}…</Button>
-                  {#if a.previousData}<Button size="sm" variant="ghost" disabled={!canApp} title={needsAgent('app_update') || `Its settings and data from ${fmtDayTime(a.previousData)}`} onclick={() => confirmBackWithData(cat, a)}>Back with old data…</Button>{/if}
+                  <!-- With a copy of its data from before, going back with it is the safe choice. -->
+                  {#if a.previousData}<Button size="sm" disabled={!canApp} title={needsAgent('app_update')} onclick={() => confirmBackWithData(cat, a)}>Back with old data…</Button>{/if}
+                  <!-- The version an update offers is no way back: Update… goes there. -->
+                  {#if u?.latest !== a.previousTag}<Button size="sm" variant="ghost" disabled={!canApp} title={needsAgent('app_update')} onclick={() => confirmUpdate(cat, a.tag, a.previousTag!, a.previousDigest!, true)}>Back to {a.previousTag}…</Button>{/if}
                 {/if}
               </div>
+              {#if a.previousTag && a.previousDigest && a.previousData && cat && !runningJob(a.id)}
+                <p class="back c-small muted">Without its old data, {a.previousTag} may not work: {a.tag} may have changed the data.</p>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -128,6 +135,7 @@
 </div>
 
 <style>
+  .back { flex-basis: 100%; margin: 0; }
   summary { cursor: pointer; color: var(--text-muted); font-size: 0.867rem; }
   .pkgs { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.867rem; max-height: 280px; overflow: auto; }
   .pkgs li { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

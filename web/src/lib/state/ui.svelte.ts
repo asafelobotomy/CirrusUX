@@ -75,6 +75,8 @@ export interface Confirm {
   undo?: string;
   /** What undoing means here, in words; without it the undo line is general. */
   undoNote?: string;
+  /** Without an undo: what is left to do instead, in the place of the general line. */
+  noUndo?: string;
   confirmLabel: string;
   danger?: boolean;
   /** When set, the user must type this word to confirm. */

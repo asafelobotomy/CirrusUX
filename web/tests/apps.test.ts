@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addressOf, appName, tilesFor } from '../src/lib/apps.ts';
+import { addressOf, appHost, appName, containerCommand, containerLabel, tilesFor } from '../src/lib/apps.ts';
 
 test('container names map to app names', () => {
   const cases: Record<string, string> = {
@@ -48,4 +48,32 @@ test('an app opens at its HTTPS address, and one closed to the network without i
   assert.equal(addressOf(a, 'homeserver'), 'https://homeserver.example.ts.net:8443/');
   assert.equal(addressOf(b, 'homeserver'), '');
   assert.equal(addressOf(c, 'homeserver'), 'http://homeserver:8088/');
+});
+
+test('on the local address apps open on the host the panel was opened on', () => {
+  const m = { live: true, local: true, setup: 'single', server: 'homeserver', serverHost: 'homeserver' };
+  assert.equal(appHost(m, '192.0.2.10'), '192.0.2.10');
+  assert.equal(appHost(m, '[2001:db8::1]'), '[2001:db8::1]');
+  // A tunnel to the panel alone, a tailnet sign-in, a set host and a split setup keep the server's.
+  for (const here of ['localhost', '127.0.0.1', '[::1]', '']) assert.equal(appHost(m, here), 'homeserver', here);
+  assert.equal(appHost({ ...m, local: false }, 'homeserver.example.ts.net'), 'homeserver');
+  assert.equal(appHost({ ...m, serverHost: 'media.example.net' }, '192.0.2.10'), 'media.example.net');
+  assert.equal(appHost({ ...m, setup: 'split' }, '192.0.2.20'), 'homeserver');
+  assert.equal(appHost({ ...m, live: false }, '192.0.2.10'), 'homeserver');
+});
+
+test('a container is called by its app\'s name', () => {
+  const installed = [{ id: 'uptime-kuma', name: 'Uptime Kuma' }];
+  assert.equal(containerLabel('uptime-kuma', installed), 'Uptime Kuma');
+  assert.equal(containerLabel('uptime-kuma.db', installed), 'Uptime Kuma: db');
+  assert.equal(containerLabel('uptime-kuma', []), 'Uptime-kuma');
+});
+
+test('a dialog names the command the server runs', () => {
+  const installed = [{ id: 'immich', runtime: 'podman' }];
+  assert.equal(containerCommand('stop', 'immich', 'podman', installed), 'systemctl stop cirrusux-immich');
+  assert.equal(containerCommand('start', 'immich.db', 'podman', installed), 'systemctl start cirrusux-immich.db');
+  assert.equal(containerCommand('stop', 'other', 'podman', installed), 'podman stop other');
+  assert.equal(containerCommand('restart', 'immich', 'docker', [{ id: 'immich', runtime: 'docker' }]), 'docker restart immich');
+  assert.equal(containerCommand('stop', 'x', undefined, []), 'docker stop x');
 });

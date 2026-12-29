@@ -20,7 +20,8 @@
   import { fmtBytes } from '../format';
   import { appUrl } from '../installed/open';
   import { findApp, isInstalled, runningJob, store } from '../state/store.svelte';
-  import { agentCan, needsAgent, UPDATE_HINT } from '../state/live.svelte';
+  import { agentCan, live, needsAgent, UPDATE_HINT } from '../state/live.svelte';
+  import { portProblem, takenPorts } from './ports';
   import { power } from '../state/power.svelte';
   import { useCrumbs } from '../shell/crumbs.svelte';
   import { go, ui } from '../state/ui.svelte';
@@ -62,12 +63,18 @@
       preview = null;
     } else if (!app) lastId = '';
   });
+  // A port that is out of range or taken says so at its field, not only when the job fails.
+  const taken = $derived(app ? takenPorts(app.id, store.installed, live.containers, mode.live && mode.local && mode.setup === 'single' ? Number(globalThis.location?.port) || undefined : undefined) : []);
+  const portHint = (p: { name: string }) =>
+    portProblem(options.ports?.[p.name], [...taken, ...(app?.ports ?? []).filter((q) => q.name !== p.name).map((q) => ({ port: options.ports?.[q.name] ?? 0, by: `Its ${q.name} port` }))]);
+  const badPort = $derived(!!app && app.ports.some((p) => portHint(p)));
   const changed = $derived(!!app && !!running && JSON.stringify(cleanOptions(app, $state.snapshot(options))) !== JSON.stringify(cleanOptions(app, $state.snapshot(running))));
   const cantChange = $derived.by(() => {
     if (!agentCan('app_configure')) return needsAgent('app_configure') ?? UPDATE_HINT;
     if (job) return 'Wait for the job to finish';
     if (mode.live && !awake) return `${mode.server} is asleep: wake it first`;
     if (!changed) return 'Nothing changed';
+    if (badPort) return 'Choose another port first';
     return '';
   });
 
@@ -96,6 +103,7 @@
     if (!agentCan('app_install')) return needsAgent('app_install') ?? UPDATE_HINT;
     if (job) return 'Wait for the job to finish';
     if (mode.live && !awake) return `${mode.server} is asleep. Wake it first`;
+    if (badPort) return 'Choose another port first';
     if (mode.live && (previewing || !preview)) return 'Checking…';
     if (preview?.error) return 'Fix the choices above first';
     return '';
@@ -150,7 +158,7 @@
         {#if !installed && may && !app.unavailable && !app.needsVersion}
           <Card title="Your choices" subtitle="The defaults fit most servers.">
             <div class="c-grid" style:--min="240px">
-              {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} /></label>{/each}
+              {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} aria-invalid={portHint(p) ? 'true' : undefined} /><small class:c-bad={!!portHint(p)} role={portHint(p) ? 'alert' : undefined}>{portHint(p) || '1024 to 65535.'}</small></label>{/each}
               {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'} Made if missing.</small></label>{/each}
               {#each places as v}<label class="c-field">{placeLabel(app, v)}<select class="c-input mono" bind:value={options.places![v.name]}>{#each defaults.now?.places ?? [] as p}<option value={p.path} disabled={!!p.problem}>{p.path} ({p.problem ? 'not usable now' : `${fmtBytes(p.free)} free`})</option>{/each}</select><small>{defaults.now?.places.find((p) => p.path === options.places?.[v.name])?.backedUp || v.kind === 'cache' ? 'Stays there once installed.' : 'Stays there once installed. Not in the nightly backup.'}</small></label>{/each}
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
@@ -169,7 +177,7 @@
         {#if installed && running && may && (app.ports.length || media.length || choices.length || extras.length)}
           <Card title="Settings" subtitle="Changing them restarts {app.name}. Its version and data stay.">
             <div class="c-grid" style:--min="240px">
-              {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} /></label>{/each}
+              {#each app.ports as p}<label class="c-field">Port{app.ports.length > 1 ? `: ${p.name}` : ''}<input class="c-input mono" type="number" min="1024" max="65535" bind:value={options.ports![p.name]} aria-invalid={portHint(p) ? 'true' : undefined} /><small class:c-bad={!!portHint(p)} role={portHint(p) ? 'alert' : undefined}>{portHint(p) || '1024 to 65535.'}</small></label>{/each}
               {#each media as v}<label class="c-field">{v.label ?? v.name}<input class="c-input mono" bind:value={options.media![v.name]} spellcheck="false" /><small>{v.writable ? 'It may change what is in this folder.' : 'It may only read this folder.'} Made if missing.</small></label>{/each}
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
@@ -234,4 +242,5 @@
   @media (max-width: 1099px) { .aside { order: -1; } }
   summary { cursor: pointer; font-size: 0.9rem; color: var(--text-muted); }
   details pre { margin-top: 10px; }
+  small.c-bad { color: var(--bad); }
 </style>
