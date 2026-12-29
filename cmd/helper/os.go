@@ -48,9 +48,9 @@ func osRun(what, job string) (helperapi.Result, error) {
 	case err != nil:
 		st.State, st.Error = "failed", err.Error()
 	case what == "upgrade":
-		st.State, st.Step = "done", fmt.Sprintf("Installed %d package update(s)", res.UpgradedCount)
+		st.State, st.Step = "done", "Installed "+packageUpdates(res.UpgradedCount)
 	default:
-		st.State, st.Step = "done", fmt.Sprintf("%d package update(s) available", len(res.Packages))
+		st.State, st.Step = "done", packageUpdates(len(res.Packages))+" available"
 	}
 	if what == "upgrade" && err == nil && len(res.Changes) > 0 {
 		st.Detail = osupdate.Summary(res.Changes, 25)
@@ -69,4 +69,12 @@ func aptExec(ctx context.Context, env []string, name string, args ...string) (st
 		return string(out), fmt.Errorf("%s %s: %v: %s", name, args[0], err, lines[len(lines)-1])
 	}
 	return string(out), nil
+}
+
+// packageUpdates counts package updates in words: "1 package update".
+func packageUpdates(n int) string {
+	if n == 1 {
+		return "1 package update"
+	}
+	return fmt.Sprintf("%d package updates", n)
 }

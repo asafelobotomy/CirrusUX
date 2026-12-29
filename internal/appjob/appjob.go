@@ -336,6 +336,8 @@ func (e *Env) finish(st *Status, err error) error {
 	st.State = "done"
 	if err != nil {
 		st.State, st.Error = "failed", err.Error()
+	} else if st.done != "" {
+		st.Step = st.done
 	} else {
 		st.Step = st.Name + map[string]string{"install": " is installed", "update": " is updated", "remove": " is removed", "configure": " has its new settings", "restore": " is restored"}[st.Action]
 	}

@@ -11,7 +11,7 @@
   import * as Icons from '../lib/icons';
   import { can, has } from '../lib/api.svelte';
   import { ownerOf, tilesFor, type AppTile } from '../lib/apps';
-  import { OWN, sourceLabel } from '../lib/catalogue';
+  import { sourceNote } from '../lib/catalogue';
   import { fmtBytes } from '../lib/format';
   import { countWords } from '../lib/git/people';
   import { appState, appUrl, openApp } from '../lib/installed/open';
@@ -76,7 +76,7 @@
   <div class="c-grid" style:--min="220px">
     <Card><div class="c-stat"><h2 class="c-eyebrow">Running</h2><strong>{live.containers.filter((c) => c.health !== 'exited').length} of {live.containers.length}</strong><span>{live.containers.some((c) => c.health === 'exited') ? `${countWords(live.containers.filter((c) => c.health === 'exited').length, 'container has', 'containers have')} exited.` : 'All containers are up.'}</span></div></Card>
     {#if memMb}<Card><div class="c-stat"><h2 class="c-eyebrow">Memory in use</h2><strong>{fmtBytes(memMb * 1e6, true)}</strong><span>All containers. <a href="#/resources">Resources</a></span></div></Card>{/if}
-    {#if has('apps')}<Card><div class="c-stat"><h2 class="c-eyebrow">Updates</h2><strong>{!store.updates.checked ? 'Not checked' : waiting.length ? `${waiting.length} waiting` : 'Up to date'}</strong><span>{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : 'Checked only when you ask.'}</span></div></Card>{/if}
+    {#if has('apps')}<Card><div class="c-stat"><h2 class="c-eyebrow">Updates</h2><strong>{waiting.length ? `${waiting.length} waiting` : store.updates.checked ? 'Up to date' : 'Not checked'}</strong><span>{store.updates.checked ? `Checked ${fmtAgo(store.updates.checked)}.` : waiting.length ? 'Found when CirrusStore was checked.' : 'Checked only when you ask.'}</span></div></Card>{/if}
   </div>
 
   <Card title="Apps" info="Each app runs in containers of its own{store.host ? ` under ${store.host.runtime === 'podman' ? 'Podman' : 'Docker'}` : ''}.">
@@ -93,7 +93,7 @@
             {@const u = waiting.find((x) => x.app === t.id)}
             {@const items = menu(t)}
             <tr>
-              <th scope="row"><span class="n"><IconTile color={t.color} size={32}><Icon /></IconTile><span class="c-item"><span>{t.name}</span>{#if rec?.source}<span>{rec.source === OWN ? 'your own' : `from ${sourceLabel(rec.source)}`}</span>{/if}{#if rec?.services?.length}<span>{rec.services.length + 1} containers</span>{/if}</span></span></th>
+              <th scope="row"><span class="n"><IconTile color={t.color} size={32}><Icon /></IconTile><span class="c-item"><span>{t.name}</span>{#if sourceNote(rec?.source)}<span>{sourceNote(rec?.source)}</span>{/if}{#if rec?.services?.length}<span>{rec.services.length + 1} containers</span>{/if}</span></span></th>
               <td><span class="st" title={c?.upSince && awake ? `Up for ${fmtDuration(clock.now - c.upSince.getTime())}` : undefined}><StatusDot tone={s.tone} />{runningJob(t.id) ? 'Working' : awake && c?.health === 'healthy' ? 'Healthy' : s.word}</span></td>
               <td><code>{rec?.tag ?? c?.tag ?? '–'}</code>{#if u}<small><a href="#/updates">{u.latest === rec?.tag ? 'new definition' : `${u.latest} is out`}</a></small>{:else if c?.tag === 'latest'}<small class="c-warn">not pinned</small>{/if}</td>
               <td><code>:{t.port}</code>{#if t.url}<small>{t.url.replace(/^.*:/, 'HTTPS on :')}</small>{/if}{#if t.local}<small>closed to the network</small>{/if}</td>

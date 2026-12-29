@@ -113,6 +113,12 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	// Only the version before this one is kept, to go back to: the one
 	// before that has no use any more.
 	e.dropImages(ctx, e.previousImages(rec), append(images(current), images(next)...))
+	if tag == rec.PreviousTag && tag != rec.Tag {
+		st.done = fmt.Sprintf("%s is back on %s", app.Name, tag)
+		if withData {
+			st.done += ", with its data from then"
+		}
+	}
 	rec.PreviousTag, rec.PreviousDigest = rec.Tag, prevDigest
 	rec.PreviousSource, rec.PreviousSerial, rec.PreviousDefinition = rec.Source, rec.Serial, rec.Definition
 	rec.PreviousCopy = ""

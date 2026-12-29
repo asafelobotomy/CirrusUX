@@ -59,7 +59,7 @@
     {#if c.undo || c.undoNote}
       <p class="c-note note ok"><Undo2 />{c.undoNote ?? 'You can undo this in Activity.'}</p>
     {:else if !forGood}
-      <p class="c-note note"><TriangleAlert />There's no undo for this.</p>
+      <p class="c-note note"><TriangleAlert />{c.noUndo ?? "There's no undo for this."}</p>
     {/if}
 
     <div class="row">

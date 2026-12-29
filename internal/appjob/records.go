@@ -25,6 +25,9 @@ type Status struct {
 	Error    string     `json:"error,omitempty"`
 	Started  time.Time  `json:"started"`
 	Finished *time.Time `json:"finished,omitempty"`
+	// done is the last step's wording when the usual one would be wrong:
+	// going back to a version isn't "updated".
+	done string
 }
 
 // Record is an installed app, kept in RecordsDir/<id>.json.
