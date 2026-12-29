@@ -74,7 +74,7 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 	h := s.LocalHandler()
 	b := newBrowser(t, h)
 	b.post("/signin", "password", testPassword)
-	if _, got := b.api("GET", "/api/me/signin", ""); !strings.Contains(got, `"canMake":true`) {
+	if _, got := b.api("GET", "/api/me/signin", ""); !strings.Contains(got, `"canMake":true`) || !strings.Contains(got, `"needsCode":true`) {
 		t.Fatal(got)
 	}
 	for _, bad := range []string{`{"id":"local","password":"` + samPassword + `"}`, `{"id":"ana","password":"short"}`, `{"id":"","password":"` + samPassword + `"}`} {
@@ -101,6 +101,11 @@ func TestOwnerMakesTheirAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := b.want(b.do("GET", "/signin/next", "", nil).Body.String(), "Set up sign-in codes")
+	// What the app is, and a way back that keeps the session they have.
+	b.want(b.want(page, "An authenticator app is"), `<a href="/">Not now</a>`)
+	if code, got := b.api("GET", "/api/me", ""); code != 200 || !strings.Contains(got, `"user":"local"`) {
+		t.Fatalf("the way back: %d %s", code, got)
+	}
 	secret := strings.ReplaceAll(secretRe.FindStringSubmatch(page)[1], " ", "")
 	b.post("/signin/next", "code", codeNow(t, secret, 0))
 	if _, got := b.post("/signin/next", "saved", "1"); got != "signed in" {

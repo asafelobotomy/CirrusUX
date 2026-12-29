@@ -19,6 +19,9 @@ type signView struct {
 	SharedUser, Stay string
 	QR, Secret       string
 	Codes            []string
+	// Made: the owner has just made this account, and is still signed in
+	// with the home network password.
+	Made bool
 
 	Server string
 }
@@ -144,6 +147,7 @@ code,.codes{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
 {{else if eq .Page "setup"}}
 <h1>Set up sign-in codes</h1>
 <p>This server asks for a code after your password. Scan this with an authenticator app.</p>
+<p class="soft">An authenticator app is a phone app that shows a new 6-digit code every 30 seconds, such as Aegis, 2FAS or Google Authenticator. Many password managers do it too.</p>
 {{template "msg" .}}
 <div class="qr" role="img" aria-label="QR code for your authenticator app">{{.Picture}}</div>
 <p class="soft">Can't scan? Type this key instead:<br><code>{{.Secret}}</code></p>
@@ -152,6 +156,8 @@ code,.codes{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
 <input class="code" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus>
 <button type="submit">Turn on codes</button>
 </form>
+{{if .Made}}<p class="soft"><a href="/">Not now</a>. Your account is saved. The home network password works until you finish here.</p>
+{{else}}<p class="soft"><a href="/signin">Start again</a></p>{{end}}
 
 {{else if eq .Page "recovery"}}
 <h1>Save your recovery codes</h1>

@@ -21,6 +21,17 @@ type signStep struct {
 	codes   []string // recovery codes they are looking at
 }
 
+// afterLastTry says what follows the last wrong try, as the rules have it.
+func afterLastTry(rule string) string {
+	switch rule {
+	case "lock":
+		return "then the account is locked"
+	case "1h":
+		return "then you wait an hour"
+	}
+	return "then you wait 5 minutes"
+}
+
 func newSecret() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)

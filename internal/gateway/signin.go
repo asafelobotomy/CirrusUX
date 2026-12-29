@@ -228,7 +228,7 @@ func (s *Server) stepPage(w http.ResponseWriter, r *http.Request) {
 
 // showStep shows the next page, or ends the sign-in.
 func (s *Server) showStep(w http.ResponseWriter, r *http.Request, id string, st signStep, p people.Person, code int, msg string) {
-	v := signView{Page: s.stage(st, p), Msg: msg, Name: cmp.Or(p.Name, p.ID), ID: p.ID, Codes: st.codes}
+	v := signView{Page: s.stage(st, p), Msg: msg, Name: cmp.Or(p.Name, p.ID), ID: p.ID, Codes: st.codes, Made: st.made}
 	switch v.Page {
 	case "done":
 		s.local.drop(id)
@@ -302,7 +302,7 @@ func (s *Server) stepPost(w http.ResponseWriter, r *http.Request) {
 			s.refusedLocal(r, false, p.ID, "wrong two-step code")
 			msg := "Wrong or expired code."
 			if left > 0 {
-				msg += fmt.Sprintf(" %s left.", count(left, "try", "tries"))
+				msg += fmt.Sprintf(" %s left, %s.", count(left, "try", "tries"), afterLastTry(s.people.Rules().Wrong))
 			}
 			bad(http.StatusUnauthorized, msg)
 			return
