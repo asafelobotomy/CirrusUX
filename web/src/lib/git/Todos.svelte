@@ -79,7 +79,7 @@
             <!-- svelte-ignore a11y_autofocus -->
             <input class="c-input" bind:value={words} maxlength="500" aria-label="The to-do's words" autofocus onkeydown={(e) => { if (e.key === 'Escape') editing = 0; }} />
             <Button type="submit" size="sm" disabled={!words.trim()}>Save</Button>
-            <Button size="sm" onclick={() => (editing = 0)}>Cancel</Button>
+            <Button type="button" size="sm" onclick={() => (editing = 0)}>Cancel</Button>
           </form>
         {:else}
           <span class="c-wrap words"><Linked text={t.text} {repo} {rules} /></span>

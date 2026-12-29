@@ -33,7 +33,7 @@ var errArtifactsNotWanted = errors.New("that build has no files to take")
 
 func (s *Server) agentBuildArtifacts(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	b, ok := s.builds.get(id)
+	b, ok := s.builds.peek(id)
 	switch {
 	case !ok:
 		http.Error(w, "no such build", http.StatusNotFound)
@@ -83,7 +83,7 @@ func (s *Server) agentBuildArtifacts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.builds.pruneArtifacts(b.Repo)
-	if kept, ok := s.builds.get(id); ok {
+	if kept, ok := s.builds.get(id); ok { // not of a repository deleted meanwhile
 		// Signing and publishing read the whole pack, so the agent isn't kept waiting.
 		go func() {
 			if s.signRecord(kept) {

@@ -130,6 +130,9 @@ test('elapsed times read in plain words', () => {
   assert.equal(ago(2 * 3600_000), '2 h ago');
   assert.equal(ago(2 * 3600_000 + 30 * 60_000), '2 h 30 min ago');
   assert.equal(ago(50 * 3600_000), '2 d ago');
+  assert.equal(ago(59 * 86_400_000), '59 d ago');
+  assert.equal(ago(200 * 86_400_000), '7 months ago');
+  assert.equal(ago(3154 * 86_400_000), '8 years ago');
   assert.equal(fmtDuration(-5), '0 min');
   assert.equal(fmtDuration(45 * 60_000), '45 min');
   assert.equal(fmtDuration(3600_000), '1 h');

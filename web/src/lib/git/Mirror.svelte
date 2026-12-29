@@ -160,14 +160,14 @@
     {#if url && isGitHub(url)}<div class="opts"><label><input type="checkbox" bind:checked={report} disabled={!all} /><span>Show build results on GitHub<br /><span class="muted c-small">The token needs write access to commit statuses.</span></span></label></div>{/if}
     {#if all}<div class="c-row">
       <Button type="submit" variant="primary" disabled={!repoChanged || !repoOK}>Save…</Button>
-      {#if saved}<Button onclick={copyNow} disabled={busy || !view?.canCopy}>Copy now…</Button><Button variant="ghost" onclick={bringIn} disabled={busy}>Bring in…</Button>{/if}
+      {#if saved}<Button type="button" onclick={copyNow} disabled={busy || !view?.canCopy}>Copy now…</Button><Button type="button" variant="ghost" onclick={bringIn} disabled={busy}>Bring in…</Button>{/if}
     </div>{/if}
   </form>
   {#if all && saved}
     <form class="c-row own" onsubmit={(e) => { e.preventDefault(); if (ownToken.trim().length >= 8) saveOwn(); }}>
       <label class="c-field">Sign-in name<input class="c-input mono" bind:value={ownUser} placeholder="Often not needed" maxlength="100" spellcheck="false" autocomplete="off" /></label>
       <label class="c-field grow">Token for {where}{view?.ownSet ? `, set ${fmtDay(new Date(view.ownSet))}` : ''}<input class="c-input mono" type="password" bind:value={ownToken} placeholder={view?.ownSet ? 'A new one, to replace it' : isGitHub(saved) ? 'Only if this repository needs its own' : ''} autocomplete="off" /></label>
-      <Button type="submit" disabled={ownToken.trim().length < 8}>Save…</Button>{#if view?.ownSet}<Button variant="danger" onclick={dropOwn}>Delete…</Button>{/if}
+      <Button type="submit" disabled={ownToken.trim().length < 8}>Save…</Button>{#if view?.ownSet}<Button type="button" variant="danger" onclick={dropOwn}>Delete…</Button>{/if}
     </form>
   {/if}
   {#if saved && !view?.canCopy}<p class="c-warn c-small">To start copying, add a token for {where}.</p>{/if}
@@ -188,7 +188,7 @@
       </form>
       <form class="c-tight" onsubmit={(e) => { e.preventDefault(); if (token.trim().length >= 20) saveToken(); }}>
         <label class="c-field">GitHub token{view?.tokenSet ? `, set ${fmtDay(new Date(view.tokenSet))}` : ''}<input class="c-input mono" type="password" bind:value={token} placeholder={view?.tokenSet ? 'New token' : ''} autocomplete="off" /></label>
-        <div class="c-row"><Button type="submit" disabled={token.trim().length < 20}>Save…</Button>{#if view?.tokenSet}<Button variant="danger" onclick={dropToken}>Delete…</Button>{/if}</div>
+        <div class="c-row"><Button type="submit" disabled={token.trim().length < 20}>Save…</Button>{#if view?.tokenSet}<Button type="button" variant="danger" onclick={dropToken}>Delete…</Button>{/if}</div>
       </form>
     </div>
   </Card>

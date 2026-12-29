@@ -9,7 +9,7 @@
   import BuildIcon from './BuildIcon.svelte';
   import { artifactsUrl, getBuild, getBuildLog, getBuildKey, recordUrl, type BuildKey } from './api';
   import { gitHref } from './diff';
-  import { isOver, pipelineFile, splitLog, startedBy, stateText, stillChanging, took, type BuildRun } from './builds';
+  import { failedStep, isOver, pipelineFile, splitLog, startedBy, stateText, stillChanging, took, type BuildRun } from './builds';
   import { confirmAgain, confirmCancel } from './run';
   import TestResults from './TestResults.svelte';
   import { askAssistant } from '../state/assistant.svelte';
@@ -72,7 +72,7 @@
   };
 
 
-  const failed = $derived(b?.steps.findIndex((s) => s.state === 'failed') ?? -1);
+  const failed = $derived(b ? failedStep(b) : -1);
   const doing = $derived(b?.steps.findIndex((s) => s.state === 'running') ?? -1);
   const parts = $derived(splitLog(log));
   // The failed step, else the running one, else the last with something to read.
@@ -138,7 +138,7 @@
             </button></li>
           {/each}
         </ol>
-        {#if failed >= 0 && failed < b.steps.length - 1}<p class="c-note"><Info />After a failure, only steps marked always and the same matrix still run.</p>{/if}
+        {#if b.state === 'failed' && failed >= 0 && failed < b.steps.length - 1}<p class="c-note"><Info />After a failure, only steps marked always and the same matrix still run.</p>{/if}
       </Card>
 
       <Card>
@@ -163,7 +163,7 @@
       <Card title="Files">
         <ul class="c-list">
           {#if b.artifacts}
-            <li><div class="c-item"><span>{plural(b.artifacts.files, 'file')} kept</span><span>{fmtBytes(b.artifacts.bytes)} packed{b.artifactsReady ? '' : ` · on the way from ${mode.server}`}</span></div>
+            <li><div class="c-item"><span>{plural(b.artifacts.files, 'file')} kept</span><span>{fmtBytes(b.artifacts.bytes, false, true)} packed{b.artifactsReady ? '' : ` · on the way from ${mode.server}`}</span></div>
               {#if b.artifactsReady && mode.live}<Button size="sm" variant="ghost" label="Download" aria-label="Download the files" onclick={() => (location.href = artifactsUrl(id))}>{#snippet icon()}<Download />{/snippet}</Button>{/if}</li>
           {/if}
           {#if b.record}

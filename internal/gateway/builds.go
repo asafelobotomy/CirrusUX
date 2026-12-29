@@ -88,6 +88,9 @@ type buildStore struct {
 	dir  string
 	mu   sync.Mutex
 	runs map[string]*BuildRun
+	// exists says whether a repository is there; a build of one that
+	// isn't is hidden (builds_move.go).
+	exists func(repo string) bool
 }
 
 var buildIDRe = helperapi.JobRe
@@ -166,12 +169,7 @@ func (b *buildStore) prune(repo string) {
 	slices.SortFunc(mine, func(x, y *BuildRun) int { return y.Created.Compare(x.Created) })
 	for _, r := range mine[min(len(mine), keepBuilds):] {
 		if build.Finished(r.State) {
-			delete(b.runs, r.ID)
-			os.Remove(filepath.Join(b.dir, r.ID+".json"))
-			os.Remove(b.logPath(r.ID))
-			os.Remove(b.artifactsPath(r.ID))
-			os.Remove(b.recordPath(r.ID))
-			os.Remove(b.recordPath(r.ID) + ".sig")
+			b.remove(r.ID)
 		}
 	}
 }
@@ -194,11 +192,17 @@ func (b *buildStore) list(repo string) []BuildRun {
 	return out
 }
 
-func (b *buildStore) get(id string) (BuildRun, bool) {
+// get is a build of a repository that is there. The server's own
+// reports on a build use peek, which finds it wherever its repository is.
+func (b *buildStore) get(id string) (BuildRun, bool) { return b.find(id, false) }
+
+func (b *buildStore) peek(id string) (BuildRun, bool) { return b.find(id, true) }
+
+func (b *buildStore) find(id string, any bool) (BuildRun, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	r, ok := b.runs[id]
-	if !ok {
+	if !ok || !any && b.hidden(r) {
 		return BuildRun{}, false
 	}
 	if expire(r, time.Now()) {

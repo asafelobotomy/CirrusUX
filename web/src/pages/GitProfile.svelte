@@ -146,7 +146,7 @@
 <Dialog bind:open={editing} label="Edit profile">
   <form class="c-stack" onsubmit={rename}>
     <h2>Edit profile</h2>
-    <label class="c-field">Name<input class="c-input" bind:value={name} maxlength="80" /><small>Only in this panel. The name on commits comes from git config user.name on your computer.</small></label>
+    <label class="c-field">Name<input class="c-input" bind:value={name} maxlength="80" /><small>On merges, edits and tags made in this panel. Commits you push keep git config user.name.</small></label>
     <div class="end"><Button type="button" onclick={() => (editing = false)}>Cancel</Button><Button variant="primary" type="submit">Save</Button></div>
   </form>
 </Dialog>

@@ -13,7 +13,7 @@
   import { plural } from './people';
   import { Download, History, Pencil } from '../icons';
 
-  let { repo, ref, blob, href, tip }: { repo: string; ref: string; blob: Blob; href: (path: string) => string; /** The commit ref is at when it is a branch this person may change: the file can then be edited. */ tip?: string } = $props();
+  let { repo, ref, blob, href, tip, needsBuilds = false }: { repo: string; ref: string; blob: Blob; href: (path: string) => string; /** The commit ref is at when it is a branch this person may change: the file can then be edited. */ tip?: string; /** The branch only takes commits that passed their builds, so an edit here would be refused (CG-220). */ needsBuilds?: boolean } = $props();
   const lines = $derived(blob.text.replace(/\n$/, '').split('\n'));
   const numbers = $derived(lines.map((_, i) => i + 1).join('\n'));
   const md = $derived(/\.md$/i.test(blob.path) && !blob.binary && !blob.tooLarge);
@@ -72,7 +72,7 @@
     <div class="c-row">
       {#if md}<Segmented label="Show as" bind:value={as} options={[{ value: 'page', label: 'Page' }, { value: 'text', label: 'Text' }]} />{/if}
       {#if mode.live && text}<Button size="sm" disabled={asking} onclick={() => { as = 'text'; toggleBlame(); }}>{#snippet icon()}<History />{/snippet}{blame ? 'Hide blame' : 'Show blame'}</Button>{/if}
-      {#if mode.live && text && tip && !editing}<Button size="sm" variant="ghost" label="Edit" onclick={edit}>{#snippet icon()}<Pencil />{/snippet}</Button>{/if}
+      {#if mode.live && text && tip && !editing}<Button size="sm" variant="ghost" label="Edit" disabled={needsBuilds} title={needsBuilds ? `${ref} only takes commits that passed their builds. Edit on another branch, then open a pull request.` : undefined} onclick={edit}>{#snippet icon()}<Pencil />{/snippet}</Button>{/if}
       {#if mode.live}<Button size="sm" variant="ghost" label="Download" onclick={() => (location.href = rawUrl(repo, ref, blob.path))}>{#snippet icon()}<Download />{/snippet}</Button>{/if}
     </div>
   </div>
@@ -81,7 +81,7 @@
     <form class="c-stack" onsubmit={(e) => { e.preventDefault(); if (message.trim() && draft !== blob.text) commit(); }}>
       <textarea class="c-input mono edit" bind:value={draft} rows={Math.min(Math.max(lines.length + 2, 8), 32)} spellcheck="false" aria-label="The file's text"></textarea>
       <label class="c-field">What changed<input class="c-input" bind:value={message} maxlength="200" /></label>
-      <div class="c-row"><Button type="submit" variant="primary" disabled={!message.trim() || draft === blob.text}>Commit…</Button><Button onclick={() => (editing = false)}>Cancel</Button></div>
+      <div class="c-row"><Button type="submit" variant="primary" disabled={!message.trim() || draft === blob.text}>Commit…</Button><Button type="button" onclick={() => (editing = false)}>Cancel</Button></div>
     </form>
   {:else if blob.binary}
     <p class="muted">Not a text file. Download it to open it.</p>

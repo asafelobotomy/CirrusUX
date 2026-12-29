@@ -52,8 +52,8 @@ export interface BuildRun {
   compared?: Comparison;
 }
 
-/** A first pipeline for a repository without one (GET .../starter). */
-export interface Starter { kind: string; file: string; text: string }
+/** A first pipeline for a repository without one (GET .../starter). One that has pipelines gets their names instead. */
+export interface Starter { kind: string; file: string; text: string; pipelines?: string[] }
 
 export interface BuildSettings { onPush: boolean; wake: boolean; onSchedule?: boolean; tagFrom?: string; /** The default branch only takes commits that passed. */ require?: boolean }
 
@@ -170,7 +170,8 @@ export function scheduleWords(s: string): string {
 export function startsWords(p: Pipeline): string[] {
   const out: string[] = [];
   const wake = p.settings.wake ? ', waking the server' : ', once the server is awake';
-  if (p.settings.onPush && !(p.tags?.length && !p.branches?.length)) out.push(`On every push${p.branches?.length ? ` to ${p.branches.join(', ')}` : ''}${wake}`);
+  // A push builds build.yml on every branch, or on those it lists. Any other pipeline only on branches it lists.
+  if (p.settings.onPush && (p.name === 'build' || p.branches?.length)) out.push(`On every push${p.branches?.length ? ` to ${p.branches.join(', ')}` : ''}${wake}`);
   if (p.settings.onPush && p.tags?.length) out.push(`When a ${p.tags.join(' or ')} tag is pushed${wake}`);
   if (p.schedule?.length) out.push(p.settings.onSchedule ? p.schedule.map(scheduleWords).join('; ') + wake : 'Scheduled, but switched off');
   return out.length ? out : ['By hand'];
@@ -189,6 +190,20 @@ export function worstStep(runs: BuildRun[]): { step: string; n: number } | null 
   let best: { step: string; n: number } | null = null;
   for (const [step, n] of by) if (!best || n > best.n) best = { step, n };
   return best;
+}
+
+/**
+ * The step that failed a build, or -1. A step that was allowed to fail
+ * (allow_failure) shows as failed too, so the build's own reason, which
+ * names its step, decides; without one it is the first failed step.
+ */
+export function failedStep(b: Pick<BuildRun, 'state' | 'steps' | 'error'>): number {
+  const failed = b.steps.map((s, i) => (s.state === 'failed' ? i : -1)).filter((i) => i >= 0);
+  if (!failed.length) return -1;
+  if (b.state !== 'failed') return failed[0];
+  const named = /^Step (\S+?):? /.exec(b.error ?? '')?.[1];
+  const byName = failed.find((i) => b.steps[i].name === named);
+  return byName ?? (named ? failed[0] : failed.at(-1)!);
 }
 
 export interface LogLine { n: number; text: string; tone: '' | 'ok' | 'bad' | 'cmd' }

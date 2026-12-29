@@ -29,7 +29,7 @@
   <form class="c-row" onsubmit={(e) => { e.preventDefault(); run(); }}>
     <input class="c-input grow" bind:value={q} maxlength="200" placeholder="Words to find" aria-label="Words to find" spellcheck="false" autocomplete="off" />
     <Button type="submit" variant="primary" disabled={q.trim().length < 2 || busy}>{#snippet icon()}<Search />{/snippet}{busy ? 'Searching…' : 'Search'}</Button>
-    {#if found || error}<Button onclick={clear}>Clear</Button>{/if}
+    {#if found || error}<Button type="button" onclick={clear}>Clear</Button>{/if}
   </form>
   {#if error}
     <p class="c-warn"><CodeText text={error} /></p>
@@ -43,7 +43,7 @@
         <h3><a href={gitHref({ repo: r.repo, tab: 'files' })}>{r.repo}</a></h3>
         <ul>
           {#each r.matches as m, i (i)}
-            <li><a href={gitHref({ repo: r.repo, tab: 'files', ref: r.commit, path: m.path })}><span class="path">{m.path}{m.line ? `:${m.line}` : ''}</span>{#if m.line}<code>{m.text}</code>{:else}<span class="muted">File name</span>{/if}</a></li>
+            <li><a href={gitHref({ repo: r.repo, tab: 'files', ref: r.branch || r.commit, path: m.path })}><span class="path">{m.path}{m.line ? `:${m.line}` : ''}</span>{#if m.line}<code>{m.text}</code>{:else}<span class="muted">File name</span>{/if}</a></li>
           {/each}
         </ul>
         {#if r.more}<p class="muted c-small">More matches aren't listed. Add a word to narrow it.</p>{/if}

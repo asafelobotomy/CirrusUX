@@ -168,6 +168,10 @@ func importFailed(stderr string) *Error {
 	case has("not found", "not valid: is this a git repository"):
 		code = CodeImportNoRepo
 	}
+	if code == CodeImportSignIn && has("could not read username", "could not read password") {
+		// No sign-in was given, and git only says it couldn't ask for one.
+		return Errf(code, "The import failed: there's no repository at that address, or it is private. For a private one, put a token in the address: https://user:token@…")
+	}
 	return Errf(code, "The import failed: %s", lastLine(stderr))
 }
 
