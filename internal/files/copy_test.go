@@ -187,3 +187,23 @@ func TestMoveToAnotherDisk(t *testing.T) {
 	}
 	left(t, other)
 }
+
+func TestCopiedLinksKeepTheirOwner(t *testing.T) {
+	r, top := tree(t)
+	m := top + "/media"
+	if err := os.Symlink("a.mkv", m+"/Films/link"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Copy(m+"/Films", m+"/Films (2)", testJob, false, func(Progress) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	was, _ := os.Lstat(m + "/Films/link")
+	now, err := os.Lstat(m + "/Films (2)/link")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := was.Sys().(*syscall.Stat_t), now.Sys().(*syscall.Stat_t)
+	if a.Uid != b.Uid || a.Gid != b.Gid {
+		t.Errorf("the link is %d:%d, its copy %d:%d", a.Uid, a.Gid, b.Uid, b.Gid)
+	}
+}

@@ -87,9 +87,21 @@ func init() {
 			return &ActionReq{Action: "files_restore", Args: map[string]string{"trash": a["trash"], "file": a["file"]}}
 		},
 	})
-	add("files_restore", actionSpec{check: trash, label: func(a map[string]string) string {
-		return "Put back " + cmp.Or(a["file"], "a deleted file")
-	}})
+	// to: another name in the same folder, when its own was taken meanwhile.
+	add("files_restore", actionSpec{
+		check: func(a map[string]string, snap *snapshot.Snapshot) error {
+			if to := a["to"]; to != "" && (files.CleanPath(to) != nil || files.CleanPath(a["file"]) != nil || path.Dir(to) != path.Dir(a["file"])) {
+				return errors.New("a deleted file goes back to the folder it was in")
+			}
+			return trash(a, snap)
+		},
+		label: func(a map[string]string) string {
+			if a["to"] != "" && a["to"] != a["file"] {
+				return "Put back " + a["file"] + " as " + path.Base(a["to"])
+			}
+			return "Put back " + cmp.Or(a["file"], "a deleted file")
+		},
+	})
 	// Like the archive's, a real deletion: the name typed again, no undo.
 	add("files_purge", actionSpec{
 		check: func(a map[string]string, snap *snapshot.Snapshot) error {

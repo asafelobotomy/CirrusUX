@@ -213,6 +213,7 @@ func (s *Server) fileDownload(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		d := &download{w: w, name: path.Base(p)}
 		d.start()
+		w.Header().Set("Content-Disposition", attachment(d.name))
 		n, err := io.Copy(d, in.body)
 		if err == nil && n != in.size {
 			err = errors.New("it stopped before all of it arrived")
@@ -284,6 +285,29 @@ func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, t)
+}
+
+// attachment is the header that has a browser save a download under name.
+// The name goes twice: plainly, for old browsers, and spelled out byte by
+// byte (RFC 5987), which every current one takes first and as it is. The
+// plain form alone loses a name like "50%20off.txt": browsers read its %20
+// as a space.
+func attachment(name string) string {
+	const keep = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$&+-.^_`|~"
+	plain, exact := make([]byte, 0, len(name)), make([]byte, 0, len(name))
+	for i := range len(name) {
+		c := name[i]
+		if strings.IndexByte(keep, c) >= 0 {
+			plain, exact = append(plain, c), append(exact, c)
+			continue
+		}
+		exact = fmt.Appendf(exact, "%%%02X", c)
+		if c < ' ' || c > '~' || c == '"' || c == '\\' || c == '%' {
+			c = '_'
+		}
+		plain = append(plain, c)
+	}
+	return `attachment; filename="` + string(plain) + `"; filename*=UTF-8''` + string(exact)
 }
 
 // sentence starts a message with a capital letter.

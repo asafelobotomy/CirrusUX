@@ -94,7 +94,7 @@ func (r Rules) Move(from, to string) error {
 		return plain(err, from)
 	}
 	if !fi.IsDir() && !fi.Mode().IsRegular() {
-		return fmt.Errorf("%s isn't a file or a folder", a.name)
+		return fmt.Errorf("%q isn't a file or a folder", a.name)
 	}
 	if err := rename(a.dir, a.name, b.dir, b.name); err != nil {
 		if errors.Is(err, fs.ErrExist) {
@@ -133,10 +133,16 @@ func (r Rules) Permit(p, was, mode string) error {
 	}
 	n, _ := strconv.ParseUint(mode, 8, 32)
 	m := fs.FileMode(n)
+	// A folder keeps its shared group and its sticky bit; nothing here sets them.
+	keep := fs.FileMode(0)
 	if fi.IsDir() {
-		m |= fi.Mode() & (fs.ModeSetgid | fs.ModeSticky)
+		keep = fi.Mode() & (fs.ModeSetgid | fs.ModeSticky)
 	}
-	return f.Chmod(m)
+	err = f.Chmod(m | keep)
+	if errors.Is(err, fs.ErrPermission) && keep&fs.ModeSetgid != 0 {
+		err = permOnly(f, m)
+	}
+	return err
 }
 
 // open opens a file or folder by name: never a link, a device or a pipe.
@@ -146,7 +152,7 @@ func open(dir *os.Root, name string) (*os.File, fs.FileInfo, error) {
 		return nil, nil, err
 	}
 	if !was.IsDir() && !was.Mode().IsRegular() {
-		return nil, nil, fmt.Errorf("%s isn't a file or a folder", name)
+		return nil, nil, fmt.Errorf("%q isn't a file or a folder", name)
 	}
 	f, err := dir.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {

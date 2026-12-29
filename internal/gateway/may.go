@@ -256,7 +256,8 @@ var actionNeeds = map[string]actionNeed{
 	// The helper puts back by number, wherever the file came from, so only
 	// what this panel itself saw deleted from their folders.
 	"files_restore": func(s *Server, a people.Access, args map[string]string) bool {
-		return a.At(people.Files, people.All) || a.MayChange(args["file"]) && s.undoes("", "files_restore", args["trash"], args["file"])
+		return a.At(people.Files, people.All) || a.MayChange(args["file"]) && (args["to"] == "" || a.MayChange(args["to"])) &&
+			s.undoes("", "files_restore", args["trash"], args["file"])
 	},
 	"files_purge": allFiles,
 
