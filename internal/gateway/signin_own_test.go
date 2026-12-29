@@ -24,6 +24,12 @@ func TestOwnSignIn(t *testing.T) {
 	if code, _ := b.api("PUT", "/api/me/password", `{"current":"wrong","new":"my next password"}`); code != http.StatusForbidden {
 		t.Errorf("without the current one: %d", code)
 	}
+	if code, got := b.api("PUT", "/api/me/password", `{"current":"`+samPassword+`","new":"`+samPassword+`"}`); code != http.StatusBadRequest || !strings.Contains(got, "Choose another") {
+		t.Errorf("the same password again: %d %s", code, got)
+	}
+	if code, _ := other.api("GET", "/api/me", ""); code != 200 {
+		t.Error("a refused change signed the other device out")
+	}
 	if code, got := b.api("PUT", "/api/me/password", `{"current":"`+samPassword+`","new":"my next password"}`); code != http.StatusNoContent {
 		t.Fatal(code, got)
 	}

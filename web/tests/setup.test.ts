@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clockText, current, featureBlocked, fromDraft, hostChanges, howOften, nameError, nextRun, ordinal, pageLines, panelChanges, scheduleError, scheduleText, serverLines, toDraft, wallClock, withFeature } from '../src/lib/setup/plan.ts';
+import { clockText, current, featureBlocked, fromDraft, hostChanges, howOften, nameError, nextRun, ordinal, featureOn, pageLines, panelChanges, scheduleError, scheduleText, serverLines, serverTopics, signinLine, toDraft, wallClock, withFeature } from '../src/lib/setup/plan.ts';
 import type { SetupView } from '../src/lib/setup/types.ts';
 
 const view = (): SetupView => ({
@@ -55,7 +55,7 @@ test('only what differs is sent, and a schedule is tidied first', () => {
   a.backup = { every: 'week', days: ['Sun', 'Mon'], day: 3, times: ['15:00', '03:30'] };
   a.updateCheck = false;
   a.pages = withFeature(a.pages, 'files', true);
-  assert.deepEqual(hostChanges(a, v), { sleep: 0, backup: { every: 'week', days: ['Mon', 'Sun'], times: ['03:30', '15:00'] }, pages: ['accounts', 'files', 'git'] });
+  assert.deepEqual(hostChanges(a, v), { sleep: 0, backup: { every: 'week', days: ['Mon', 'Sun'], times: ['03:30', '15:00'] }, pages: ['files', 'git'] });
   assert.deepEqual(panelChanges(a, v), { updateCheck: 'off' });
   a.backup = { every: 'day', days: ['Mon'], times: ['03:30'] };
   assert.equal('backup' in hostChanges(a, v), false, 'days left from another choice are not a change');
@@ -95,4 +95,31 @@ test('builds need Git hosting, and pages need an open window', () => {
 test('the server’s name follows the gateway’s rule', () => {
   for (const ok of ['homeserver', "Ana's box", 'höme 2']) assert.equal(nameError(ok), '', ok);
   for (const bad of ['', ' ', '-x', '<b>', 'x'.repeat(41)]) assert.notEqual(nameError(bad), '', bad);
+});
+
+test('the review says which sign-in there is, not what the step offers', () => {
+  assert.equal(signinLine({ account: true, password: true, twoStep: true }, true), 'Account, password and codes: already saved');
+  assert.equal(signinLine({ account: true, password: true, twoStep: false }, true), 'Account and password: already saved');
+  assert.match(signinLine({ account: false, password: false, twoStep: false }, true), /^No account of your own yet/);
+  assert.match(signinLine({ account: false, password: false, twoStep: false }, false), /^No account of your own:/);
+  assert.equal(signinLine(null, true), 'Saved as you went');
+});
+
+test('the Server step names only what this server has', () => {
+  const h = view().server!;
+  assert.equal(serverTopics(h, 'checks'), 'Sleep, backups and checks');
+  assert.equal(serverTopics({ ...h, sleeps: false }, 'checks'), 'Backups and checks');
+  assert.equal(serverTopics({ ...h, sleeps: false, backups: false }, 'update checks'), 'Update checks');
+  assert.equal(serverTopics(null, 'checks'), 'Sleep, backups and checks', 'before the first report');
+});
+
+test('file transfer and the file manager are told apart', () => {
+  const v = view();
+  v.pages.on = ['git', 'accounts'];
+  const a = current(v);
+  assert.equal(featureOn(a.pages, 'accounts'), true);
+  assert.equal(featureOn(a.pages, 'files'), false);
+  const lines = pageLines(a, v, []).map((l) => l.text);
+  assert.ok(lines.includes('Git hosting, Accounts and File transfer stay on'), lines.join(' | '));
+  assert.ok(lines.some((l) => l.includes('File manager') && l.endsWith('stay off')), lines.join(' | '));
 });

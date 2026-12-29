@@ -90,7 +90,8 @@ After applying, setup finishes the rest:
 
 - If your tailnet doesn't allow HTTPS certificates yet, it shows a link that
   switches them on, and waits.
-- It asks for the local address's password.
+- It asks for the home network password, which opens the panel's local
+  address.
 - In a split setup, the gateway prints a join code, and the server asks for
   it. The code holds the token the two share, so don't post it anywhere. The
   server reports its MAC address, so the gateway can wake it with nothing
@@ -414,8 +415,11 @@ gateway's own local address (below):
   only reach TCP can use 127.0.0.1:8064 without `CIRRUS_SOCKET`.
 
 The login in `CIRRUS_ALLOWED_USERS` is the owner's, and the panel is for
-that one person ([PEOPLE.md](PEOPLE.md)). Anyone else gets 403. Over HTTPS the browser offers
-to install CirrusUX as an app.
+that one person ([PEOPLE.md](PEOPLE.md)). Anyone else gets 403.
+
+Over HTTPS with a certificate the browser trusts (Tailscale's, your
+proxy's), the browser offers to install CirrusUX as an app, and the panel
+then opens without a connection, showing what it last saw.
 
 ### Without Tailscale: the local address
 
@@ -429,13 +433,18 @@ It works beside Tailscale or a proxy, or on its own.
    `CIRRUS_LOCAL_LISTEN=:8443` to `gateway.env` and restarts the gateway.
    By hand, add that line yourself. A new gateway.env needs no
    `CIRRUS_ALLOWED_USERS` then.
-2. Run `sudo cirrusux-setup panel-passwd` and choose a password of at
-   least 12 characters. It prints the address, e.g.
+2. Run `sudo cirrusux-setup panel-passwd` and choose the home network
+   password, of at least 12 characters. It prints the address, e.g.
    `https://192.0.2.10:8443/`.
 3. Open it. The certificate is self-signed, so the browser warns once on
    each device: accept it only if the SHA-256 fingerprint it shows is the
    one `panel-passwd` printed (the gateway's log has it too, as
    `certificate-sha256`).
+
+On the self-signed certificate, Chrome and Edge don't offer to install the
+panel as an app, and it doesn't open without a connection; Firefox keeps
+the offline copy once you have accepted the certificate. For both
+everywhere, use Tailscale or a certificate of your own (below).
 
 How it is kept safe:
 
@@ -445,7 +454,7 @@ How it is kept safe:
   module lets in what `FIREWALL_ALLOW` lists, so list your LAN there.
 - Nothing on this address believes an identity header, and the agent's
   routes aren't on it.
-- The password is kept only as a PBKDF2-SHA256 hash, in
+- The home network password is kept only as a PBKDF2-SHA256 hash, in
   `/var/lib/cirrusux-gateway/local-password`. After 5 wrong passwords a
   device waits, from 30 seconds up to 15 minutes. A new password signs
   everyone out; a session otherwise lasts 30 days, or 7 unused.
@@ -455,9 +464,10 @@ How it is kept safe:
 - Don't forward the port on your router: the local address is for your
   own network. For the panel away from home, use Tailscale.
 
-The shared password can do everything and asks for no code. Once you're in,
-make your own account on the People page, with a password and a code, and
-switch the shared one off there ([PEOPLE.md](PEOPLE.md)).
+The home network password can do everything and asks for no code. Once
+you're in, make your own account on the People page, with a password and a
+code. The home network password is switched off the first time you sign in
+with that account ([PEOPLE.md](PEOPLE.md)).
 
 Sign out on your own sign-in page (Server → People). To turn the local address off, remove
 `CIRRUS_LOCAL_LISTEN` from `gateway.env` (and `CIRRUS_LOCAL` from

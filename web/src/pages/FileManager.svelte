@@ -176,7 +176,7 @@
   {#if !on}
     <Card title="Off" subtitle="It can read and change files as root, so you have to switch it on.">
       {#snippet actions()}<Button size="sm" onclick={() => go('settings')}>Settings</Button>{/snippet}
-      <p class="muted">In Settings, run setup and choose File transfer and File manager under Pages and apps. If setup can't switch it on, run this on {mode.server} first (it lasts 7 days):</p>
+      <p class="muted">In Settings, run setup and choose File manager under Pages and apps. If setup can't switch it on, run this on {mode.server} first (it lasts 7 days):</p>
       <CodeLine text="sudo cirrusux-setup panel-setup" label="Copy" wrap />
       <p class="muted">To choose folders or make it view only, see docs/FILES.md.</p>
     </Card>

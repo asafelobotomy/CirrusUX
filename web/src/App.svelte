@@ -40,6 +40,8 @@
   import ConnectedApps from './pages/ConnectedApps.svelte';
   import CommandLine from './pages/CommandLine.svelte';
   import { fullScreen } from './lib/shell/full.svelte';
+  import { pageTitle } from './lib/shell/nav';
+  import { inside } from './lib/shell/crumbs.svelte';
   import { ui, assistantModal } from './lib/state/ui.svelte';
   import { applyTheme, settings } from './lib/state/settings.svelte';
   import { activeBoard } from './lib/state/layout.svelte';
@@ -68,6 +70,12 @@
   const PAGES = { chat: Chat, models: Models, installed: Installed, apps: Store, updates: Updates, logs: Logs, storage: Storage, git: Git, 'git-profile': GitProfile, builds: Builds, backups: Backups, activity: Activity, notices: Notices, resources: Resources, security: Security, people: People, 'my-sign-in': MySignIn, accounts: Accounts, network: Network, files: FileTransfer, 'file-manager': FileManager, terminal: Terminal, settings: Settings, 'connected-apps': ConnectedApps, 'command-line': CommandLine, 'theme-editor': ThemeEditor, gallery: Gallery };
   const Page = $derived(PAGES[ui.route as keyof typeof PAGES] ?? NotFound);
   const Full = $derived(fullScreen());
+
+  // Each page names its tab, so tabs, history and bookmarks can be told apart.
+  // What takes the whole screen (setup) names its own.
+  $effect(() => {
+    if (!Full) document.title = pageTitle(ui.route, mode.server, inside.path);
+  });
 </script>
 
 <Wallpaper />

@@ -28,6 +28,9 @@ func (s *Server) mySignin(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.people.Get(userOf(r))
 	rules := s.people.Rules()
 	left := 0
+	if !ok {
+		p.Role = people.Owner // the account they can make here is the owner's
+	}
 	if p.TOTP != nil {
 		left = len(p.TOTP.Recovery)
 	}
@@ -84,6 +87,10 @@ func (s *Server) myPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Current, New string }
 	p, ok := s.own(w, r)
 	if !ok || !s.needLocal(w) || !readBody(w, r, &body) || !s.prove(w, r, p, body.Current) {
+		return
+	}
+	if p.Password != "" && verifyLocalPassword(p.Password, body.New) {
+		http.Error(w, "That is the password you have now. Choose another.", http.StatusBadRequest)
 		return
 	}
 	h, err := HashLocalPassword(body.New)

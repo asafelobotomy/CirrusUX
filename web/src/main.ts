@@ -4,7 +4,8 @@ import '@fontsource-variable/jetbrains-mono';
 import './lib/styles/base.css';
 import './lib/styles/kit.css';
 import App from './App.svelte';
-import { detectGateway } from './lib/api.svelte';
+import { detectGateway, mode } from './lib/api.svelte';
+import { takePage } from './lib/afterSignin';
 import { startLive } from './lib/sync.svelte';
 import { startDemoStore } from './lib/state/store.svelte';
 import { loadSetup } from './lib/setup/wizard.svelte';
@@ -14,13 +15,21 @@ import './lib/setup/screen.svelte';
 // it runs the design prototype on sample data. A gateway that can't answer
 // gets a plain message instead: sample data there would look like the server.
 const found = await detectGateway();
-if (found === 'live') await startLive();
+if (found === 'live') {
+  // Sent to sign in from another page: back to it, not to Home.
+  const back = takePage(sessionStorage);
+  if (back && /^#?\/?$/.test(location.hash)) location.hash = back;
+  await startLive();
+}
 else if (found === 'demo') startDemoStore();
 if (typeof found === 'string') await loadSetup();
 
 // Installable app with an offline shell (PLAN §4.6). Production builds only:
-// in development the worker's caching would hide changes.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// in development the worker's caching would hide changes. Chromium browsers
+// refuse a worker on a certificate they don't trust, with an error in the
+// console on every page: there it isn't asked for.
+const refused = mode.ownCert && 'userAgentData' in navigator;
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !refused) {
   navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(__CIRRUSUX_VERSION__)}`).catch(() => {
     /* the panel works without it */
   });

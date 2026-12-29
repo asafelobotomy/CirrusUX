@@ -15,7 +15,8 @@
   import { strength } from './people';
   import { Check, Download, Printer } from '../icons';
 
-  let { onready }: { onready?: (m: MySignIn) => void } = $props();
+  // onmade: the owner's account was made, and the browser is about to leave for its sign-in.
+  let { onready, onmade }: { onready?: (m: MySignIn) => void; onmade?: () => void } = $props();
   let my = $state<MySignIn | null>(null);
   let error = $state('');
   let busy = $state(false);
@@ -84,10 +85,10 @@
   }
 </script>
 
-{#if error}<p class="err" role="alert">{error}</p>{/if}
+{#if error && !asking}<p class="err" role="alert">{error}</p>{/if}
 {#if my && !my.account}
-  {#if my.canMake && my.passwords}<MakeMine />
-  {:else}<Card title="You're using the home network password"><p class="muted">{my.canMake ? 'To create your own account, allow passwords in your sign-in rules.' : 'To change a password or codes, sign in with your own account.'}</p></Card>{/if}
+  {#if my.canMake && my.passwords}<MakeMine needsCode={my.needsCode} {onmade} />
+  {:else}<Card title="You're using the home network password"><p class="muted">{my.canMake ? 'To create your own account, allow passwords in your sign-in rules.' : 'To change a password or codes, sign out, then sign in with your own account.'}</p></Card>{/if}
 {:else if my && !my.passwords}
   <Card title="Nothing to set up here"><p class="muted">You sign in{my.tailscale ? ` as ${my.tailscale}` : ''} through the service in front of the panel. Passwords are only for the panel's home address, which is off.</p></Card>
 {:else if my}
@@ -110,7 +111,7 @@
     {#snippet actions()}{#if my?.twoStep}<Badge tone="ok">{#snippet icon()}<Check size={12} />{/snippet}On</Badge>{/if}{/snippet}
     {#if my.twoStep}
       {#if asking === 'off'}{@render ask('Turn off codes', 'A code from the app, or a recovery code')}
-      {:else}<div><Button onclick={() => { asking = 'off'; code = ''; }} disabled={my.needsCode} title={my.needsCode ? 'Your sign-in rules ask for a code' : undefined}>Turn off codes…</Button></div>{/if}
+      {:else}<div><Button onclick={() => { asking = 'off'; code = error = ''; }} disabled={my.needsCode} title={my.needsCode ? 'Your sign-in rules ask for a code' : undefined}>Turn off codes…</Button></div>{/if}
     {:else if setup}
       <form class="setup" onsubmit={saveCodes}>
         <img src="data:image/svg+xml;base64,{btoa(setup.qr)}" alt="QR code for your authenticator app" width="168" height="168" />
@@ -136,7 +137,7 @@
         <ul class="codes">{#each codes as c}<li><code>{c}</code></li>{/each}</ul>
         <label class="saved"><input type="checkbox" bind:checked={saved} onchange={() => { if (saved) { codes = []; saved = false; } }} /> I saved these codes</label>
       {:else if asking === 'recovery'}{@render ask('Make new codes', 'A code from the app. The old recovery codes stop working')}
-      {:else}<div><Button onclick={() => { asking = 'recovery'; code = ''; }}>New codes…</Button></div>{/if}
+      {:else}<div><Button onclick={() => { asking = 'recovery'; code = error = ''; }}>New codes…</Button></div>{/if}
     </Card>
   {/if}
 
@@ -150,8 +151,8 @@
 
 {#snippet ask(label: string, hint: string)}
   <form class="c-row" onsubmit={prove}>
-    <label class="c-field">{hint}<input class="c-input mono" bind:value={code} autocomplete="one-time-code" maxlength="20" required /></label>
-    <Button type="submit" disabled={busy || !code}>{label}</Button><Button variant="ghost" onclick={() => (asking = '')}>Cancel</Button>
+    <label class="c-field">{hint}<input class="c-input mono" bind:value={code} autocomplete="one-time-code" maxlength="20" required aria-invalid={!!error} />{#if error}<small class="c-bad" role="alert">{error}</small>{/if}</label>
+    <Button type="submit" disabled={busy || !code}>{label}</Button><Button variant="ghost" onclick={() => { asking = error = ''; }}>Cancel</Button>
   </form>
 {/snippet}
 

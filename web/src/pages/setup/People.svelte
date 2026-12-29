@@ -5,7 +5,7 @@
   import TailscaleSignin from './TailscaleSignin.svelte';
   import OwnSignIn from '../../lib/people/OwnSignIn.svelte';
   import { loadPeople } from '../../lib/people/api';
-  import { wizard } from '../../lib/setup/wizard.svelte';
+  import { keepStep, stepAfter, wizard } from '../../lib/setup/wizard.svelte';
 
   // Kept, because making the owner's account loads the panel again.
   const SKIPPED = 'cirrus.setup.noTailscale';
@@ -30,7 +30,8 @@
   <TailscaleSignin onskip={skip} />
 {:else}
   <Head title="How will you sign in?" lede="Only you can use this panel. This step saves as you go." />
-  <OwnSignIn />
+  <!-- Making the account signs in again: setup then goes on with the next step. -->
+  <OwnSignIn onmade={() => keepStep(stepAfter('people'))} />
   {#if without && !ts.on}<button class="c-link" onclick={() => (without = false)}>Connect to Tailscale instead</button>{/if}
   <p class="c-small muted">SSH and file transfer logins are separate, on the Accounts page.</p>
 {/if}
