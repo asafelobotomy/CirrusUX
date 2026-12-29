@@ -59,8 +59,9 @@ S
 printf '#!/bin/sh\n[ "$1" = set-timezone ] && ln -sfn /usr/share/zoneinfo/$2 $ROOT/etc/localtime\necho Europe/Paris\n' > $T/stub/timedatectl
 printf '#!/bin/sh\necho box\n' > $T/stub/hostname
 printf '#!/bin/sh\necho "192.0.2.0/24 proto kernel src 192.0.2.10"; echo "192.168.7.0/24 proto kernel src 192.168.7.10"\n' > $T/stub/ip
-printf '#!/bin/sh\ncase "$*" in cirrusux) exit 0 ;; *cirrusux-apps) grep -q "useradd.*cirrusux-apps" "$STUBDIR/calls" && echo 990; exit ;; esac\nexec /usr/bin/id "$@"\n' > $T/stub/id
+printf '#!/bin/sh\ncase "$*" in cirrusux) exit 0 ;; "-u ada") echo 1000; exit ;; "-u svc") echo 998; exit ;; ada) exit 0 ;; "-nG ada") grep -q "usermod.*ada" "$STUBDIR/calls" && echo "ada cirrusux-apps" || echo ada; exit ;; "-gn cirrusux-apps") echo cirrusux-apps; exit ;; *cirrusux-apps) grep -q "useradd.*cirrusux-apps" "$STUBDIR/calls" && echo 990; exit ;; esac\nexec /usr/bin/id "$@"\n' > $T/stub/id
 printf '#!/bin/sh\necho "useradd $*" >> "$STUBDIR/calls"\n' > $T/stub/useradd
+printf '#!/bin/sh\necho "usermod $*" >> "$STUBDIR/calls"\n' > $T/stub/usermod
 chmod +x $T/stub/* $T/late/*
 printf 'Iface\tDestination\tGateway\nenp3s0\t00000000\t0102A8C0\n' > $T/route
 # A PATH without the machine's own tailscale, if it has one.
@@ -81,9 +82,10 @@ typed() { python3 -I "$H/tests/typed.py" "$@" > $T/out 2>&1; }
 
 use box
 touch $T/refuse
-typed $H/cirrusux-setup init <<'A' || { cat $T/out; fail "init at a terminal"; }
+SUDO_USER=ada typed $H/cirrusux-setup init <<'A' || { cat $T/out; fail "init at a terminal"; }
 Choose 1, 2 or 3 => 7
 Choose 1, 2 or 3 => 1
+Time zone => London
 Time zone => 
 Set up Tailscale? => y
 Try again? => y
@@ -123,6 +125,10 @@ grep -q "Open https://box.example.ts.net/" $T/out || fail "the address isn't sho
 grep -rq "THISISNOTAREALKEY" $ROOT && fail "the private backup key was written to disk"
 [ -d $ROOT/srv/media ] || fail "no /srv/media"
 [ -s $ROOT/var/lib/cirrusux/setup-window ] && grep -q "takes you through the rest" $T/out || fail "a new machine's panel can't finish setup"
+grep -q "they look like Europe/London" $T/out || fail "a wrong time zone gets no example"
+grep -q "local network too, with a password of its own (no Tailscale needed)" $T/out || fail "the local network question, with Tailscale"
+# Whoever ran setup with sudo may add files to the media it makes.
+grep -qx 'APPS_MEDIA_USERS="ada"' $CONFIG && grep -q "usermod -aG cirrusux-apps ada" $T/calls && [ "$(stat -c %a $ROOT/srv/media)" = 2775 ] || fail "the account that ran setup can't add files to /srv/media: $(cat $CONFIG)"
 echo "2 host.env from the answers, wrong ones asked again; the private backup key is nowhere on disk"
 
 grep -qx "CIRRUS_GIT=1" $ROOT/etc/cirrusux/gateway.env && grep -qx "CIRRUS_TERMINAL=on" $ROOT/etc/cirrusux/gateway.env &&
@@ -162,7 +168,6 @@ last 6 characters =>
 Which ones => 
 Apply these changes => 
 at least 12 characters => short
-The same again => short
 Try again? => n
 Turn it on now? => y
 Your local network => 
@@ -174,6 +179,9 @@ nft list table inet cirrusux >/dev/null 2>&1 && fail "the firewall is still load
 grep -q "^Open https://.*:8443/ from a device on your local network" $T/out || fail "no address at the end: $(tail -5 $T/out)"
 sed '/Apply these changes/q' $T/out | grep -q "^network:" || fail "with the local address, the list of changes is cut short"
 grep -q "thrown away" $T/out || fail "an unconfirmed backup key wasn't refused"
+grep -q "local network, with a password of its own?" $T/out && ! grep -q "local network too" $T/out || fail "\"too\" and \"no Tailscale needed\" without Tailscale"
+grep -q "The same again" $T/out && fail "a password that is too short was asked for twice"
+grep -q "^  files  " $T/out && [ "$(grep -n "^  builds\|^  git \|^  terminal" $T/out | wc -l)" = 2 ] || fail "the pages offered: $(grep "^  [a-z]* " $T/out)"
 echo "5 no Tailscale: nothing of it is touched; an unconfirmed key and firewall are dropped"
 
 # Later, on that machine: one command adds Tailscale. HTTPS isn't on in the

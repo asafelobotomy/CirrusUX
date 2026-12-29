@@ -83,8 +83,8 @@ them: yes to Tailscale, and `new` for a backup key.
    can't be opened without it, and setup keeps no copy. Or paste a public
    key you made elsewhere (`age-keygen`), so the private half never touches
    the server.
-6. **Optional pages:** Git hosting, builds, the terminal, accounts and
-   network changes, all off unless you name them.
+6. **Optional pages:** Git hosting, builds, the terminal, accounts, the
+   file manager and network changes, all off unless you name them.
 
 After applying, setup finishes the rest:
 
@@ -259,7 +259,8 @@ server's router only through a proxy (Tailscale's own
 one module at a time, and can be re-run whenever you change `host.env`.
 After the first run it's also on the PATH, as `sudo cirrusux-setup`.
 
-Every change goes to `/var/lib/cirrusux/setup.log` with its undo, and replaced
+Every change goes to `/var/lib/cirrusux/setup.log` with its undo (read it
+with `sudo`; its times are UTC), and replaced
 files keep a dated `.bak-` copy; programs keep just the version before the
 last update, in `/var/lib/cirrusux/previous/`. Config files are created once (with a shared
 token in the single setup) and then left to you; services start once nothing
@@ -273,7 +274,7 @@ The modules:
 - **network:** Wake-on-LAN that survives reboots, and a check that
   Tailscale starts at boot and is logged in.
 - **features:** the optional pages named in `CIRRUS_FEATURES`: `git`,
-  `builds`, `terminal`, `accounts`, `network`.
+  `builds`, `terminal`, `accounts`, `files`, `network`.
 - **backup:** age-encrypted system backups on a timer that wakes a sleeping
   server. `init` can make the key pair for you; or make it on another
   machine (`age-keygen -o key.txt`) and put only the public key (`age1…`) in `BACKUP_AGE_RECIPIENT`: the
@@ -286,8 +287,9 @@ The modules:
   folder an app asks for inside them is made when it's missing. One that is
   there must be open to the apps' user: `sudo chown cirrusux-apps:
   /srv/media/sync`, or set `APPS_MEDIA_UID` and `APPS_MEDIA_GID` to the
-  media's owner before the first apply. For another disk for apps' data,
-  see `APPS_PLACES`.
+  media's owner before the first apply. The accounts in `APPS_MEDIA_USERS`
+  may add files to `/srv/media`, over SFTP for one; `init` names the
+  account that ran it. For another disk for apps' data, see `APPS_PLACES`.
 - **sleep** (split setup, server only): CirrusUX's own sleep manager, with
   optional fixes after each resume and devices kept from waking it.
 - **firewall:** below.

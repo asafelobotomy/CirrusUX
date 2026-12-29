@@ -100,8 +100,8 @@ setup_init() {
 	if unit_active cirrusux-gateway.service || unit_active cirrusux-agent.service; then new=no; fi
 
 	local tz login="" server_name="" serve=no local_access=no iface="" age="" apps=no security=no
-	local ts=no media="" media_ids="" features=""
-	_ask_ok tz _ok_tz "not a time zone" "Time zone:" "$(_detect_tz)"
+	local ts=no media="" media_ids="" media_user="" features=""
+	_ask_ok tz _ok_tz "not a time zone (they look like Europe/London; 'timedatectl list-timezones' lists them)" "Time zone:" "$(_detect_tz)"
 
 	_init_tailscale "$role"
 	if [ "$role" != server ]; then
@@ -110,9 +110,10 @@ setup_init() {
 				"Your Tailscale login, the only one that opens the panel (Enter takes the one in brackets):" "$(ts_login)"
 			[ -z "$login" ] || { _yes "Publish the panel on your tailnet with tailscale serve?" y && serve=yes; }
 		fi
-		local def_local=n
+		local def_local=n too=" too" needs=" (no Tailscale needed)"
 		[ "$serve" = yes ] || def_local=y
-		_yes "Open the panel straight from your local network too, with a password of its own (no Tailscale needed)?" "$def_local" && local_access=yes
+		[ "$ts" = yes ] || too="" needs=""
+		_yes "Open the panel straight from your local network$too, with a password of its own$needs?" "$def_local" && local_access=yes
 		if [ "$serve" = no ] && [ "$local_access" = no ] && [ -z "$login" ]; then
 			_ask_ok login _ok_login "not one login (letters, digits and . _ @ + - only)" \
 				"Then your own reverse proxy signs people in. Your login there, the only one that opens the panel:"
@@ -125,6 +126,7 @@ setup_init() {
 	if [ "$role" != gateway ]; then
 		_yes "Install apps from CirrusStore (Podman)?" y && apps=yes
 		[ "$apps" = no ] || _init_media
+		[ "$apps" = no ] || _init_media_user
 		_yes "Add fail2ban for SSH and a weekly virus scan?" y && security=yes
 		_init_backup_key
 	fi
@@ -159,6 +161,7 @@ setup_init() {
 		[ "$ts" = yes ] || echo "NET_TAILSCALE=no"
 		[ -z "$media" ] || [ "$media" = /srv/media ] || echo "APPS_MEDIA_ROOTS=\"$media\""
 		[ -z "$media_ids" ] || printf 'APPS_MEDIA_UID=%s\nAPPS_MEDIA_GID=%s\n' "${media_ids%:*}" "${media_ids#*:}"
+		[ -z "$media_user" ] || echo "APPS_MEDIA_USERS=\"$media_user\""
 		[ -z "$features" ] || echo "CIRRUS_FEATURES=\"$features\""
 		[ -z "$iface" ] || echo "NET_WOL_IFACE=$iface"
 		[ -z "$age" ] || echo "BACKUP_AGE_RECIPIENT=$age"
@@ -228,6 +231,17 @@ _init_media() {
 	[[ $media_ids =~ ^[1-9][0-9]{3,}:[1-9][0-9]{3,}$ ]] || media_ids=""
 }
 
+# _init_media_user: the account that runs setup with sudo is the one that
+# adds files to the media, over SFTP for one. Sets media_user for the
+# /srv/media setup makes; a folder with an owner of its own is left to them.
+_init_media_user() {
+	local u=${SUDO_USER:-}
+	[ "$media" = /srv/media ] && [ -z "$media_ids" ] || return 0
+	[[ $u =~ ^[a-z_][a-z0-9_-]*$ ]] && [ "$(id -u "$u" 2>/dev/null || echo 0)" -ge 1000 ] || return 0
+	media_user=$u
+	say "$u will be able to add files to $media, over SFTP too (APPS_MEDIA_USERS in host.env)."
+}
+
 # _init_backup_key: a public key to encrypt backups to. Sets age.
 _init_backup_key() {
 	local def=none
@@ -278,11 +292,11 @@ _new_backup_key() {
 _init_features() {
 	local _offered f all=""
 	case "$1" in
-	single) _offered="git terminal accounts network" ;;
-	server) _offered="accounts network" ;;
+	single) _offered="git builds terminal accounts files network" ;;
+	server) _offered="builds accounts files network" ;;
 	gateway) _offered="git terminal" ;;
 	esac
-	[ "$apps" = no ] || _offered="$_offered builds"
+	[ "$apps" != no ] || _offered=${_offered/builds /} # builds run in the apps' containers
 	say ""
 	say "Optional pages, off unless you name them:"
 	for f in $_offered; do
@@ -291,6 +305,7 @@ _init_features() {
 		builds) say "  builds    build and test those repositories in containers" ;;
 		terminal) say "  terminal  SSH and SFTP to the server in the browser" ;;
 		accounts) say "  accounts  manage login accounts, SSH keys and file transfer" ;;
+		files) say "  files     the file manager: browse, upload, move and delete files" ;;
 		network) say "  network   change DNS and Tailscale settings" ;;
 		esac
 	done
@@ -300,7 +315,7 @@ _init_features() {
 		features="git $features" # builds needs the repositories
 	fi
 	# In a fixed order, each once ("none" is no page's name).
-	for f in git builds terminal accounts network; do
+	for f in git builds terminal accounts files network; do
 		[[ " $features " != *" $f "* ]] || all="$all $f"
 	done
 	features=${all# }
