@@ -154,7 +154,8 @@ export function confirmBackup(o: Opts = {}): void {
   });
 }
 
-export function confirmScan(o: Opts = {}): void {
+/** started: the server took it, so a scan runs from now. */
+export function confirmScan(o: Opts = {}, started?: () => void): void {
   if (offline('av_run')) return;
   ask({
     ...o,
@@ -164,7 +165,7 @@ export function confirmScan(o: Opts = {}): void {
     confirmLabel: 'Scan now',
     changelog: 'Started a virus scan',
     run: () => {
-      if (mode.live) void sendAction({ action: 'av_run' }, 'Started a virus scan');
+      if (mode.live) void sendAction({ action: 'av_run' }, 'Started a virus scan').then((c) => { if (c?.state === 'done') started?.(); });
     },
   });
 }

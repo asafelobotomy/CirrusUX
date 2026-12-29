@@ -246,7 +246,7 @@ setting; each module's file in `deploy/host/modules/` describes its own.
 | `FTPS_HOME` | `/mnt/media` | ftps: where the user lands, and all it can see |
 | `FTPS_PASSIVE_PORTS` | `39000 40000` | ftps: the passive data ports, first and last. The firewall module already allows every port from the LAN and the tailnet. If `SLEEP_WATCH_PORTS` is set, add `21` to it |
 | `FTPS_UID`, `FTPS_GID` | `APPS_MEDIA_UID`, `APPS_MEDIA_GID` | ftps: the IDs files uploaded over FTPS get |
-| `SEC_AV` | `yes` | security: weekly ClamAV scan; signatures update just before it |
+| `SEC_AV` | `yes` | security: weekly ClamAV scan; signatures update just before it. ClamAV needs over 1 GB of memory while it runs, so the scan has the lowest priority, is slowed down above three quarters of the server's memory, and is the first thing to end if memory runs out. A scan missed while the server was off runs once it has been up 10 minutes |
 | `SEC_AV_PATHS` | `/home /srv /usr/local /tmp /var/tmp` | security: what the scan covers |
 | `SEC_AV_SCHEDULE` | `Sun *-*-* 04:00` | security: when it runs, as systemd `OnCalendar`; `off`: only when you ask |
 | `APPS_RUNTIME` | `podman` | apps: `podman` (Quadlet units) or `docker` (compose) |

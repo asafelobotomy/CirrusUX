@@ -112,13 +112,27 @@ func (s *Server) serverTroubles(snap *snapshot.Snapshot) []trouble {
 	out = append(out, passwordTroubles(snap)...)
 	if sec := snap.Security; sec != nil {
 		if c := sec.ClamAV; c != nil && c.Infected > 0 {
-			add("infected:"+c.At.UTC().Format(time.RFC3339), NoticeSecurity, fmt.Sprintf("The virus scan of %s found %d infected file(s)", name, c.Infected), "Scanned "+stampIn(s.zone, c.At)+".", "#/security")
+			add("infected:"+c.At.UTC().Format(time.RFC3339), NoticeSecurity, "The virus scan of "+name+" found "+count(c.Infected, "infected file", "infected files"),
+				infectedText(c)+"Scanned "+stampIn(s.zone, c.At)+".", "#/security")
 		}
 		for _, chain := range sec.FirewallFailing() {
 			add("firewall:"+chain, NoticeSecurity, "A firewall rule is missing on "+name, chain+" changed since setup.", "#/security")
 		}
 	}
 	return append(append(out, fullDisks(snap)...), ailingDisks(snap)...)
+}
+
+// infectedText names the first infected file, and says what the scan
+// did about it: nothing.
+func infectedText(c *snapshot.ClamAV) string {
+	if len(c.Found) == 0 {
+		return "Nothing was deleted. "
+	}
+	first := cut(strings.Join(strings.Fields(c.Found[0]), " "), 200)
+	if more := c.Infected - 1; more > 0 {
+		return first + " and " + count(more, "other", "others") + ". Nothing was deleted. "
+	}
+	return first + ". Nothing was deleted. "
 }
 
 // passwordsStale is how long without a good copy is worth telling.

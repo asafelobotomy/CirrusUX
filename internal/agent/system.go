@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -30,12 +31,16 @@ func nextWakes(ctx context.Context, units []string, errf func(string, ...any)) [
 		errf("timers: %v", err)
 		return wakes
 	}
-	want := map[string]bool{}
-	for _, u := range units {
-		want[u] = true
-	}
+	return upcoming(timers, units, time.Now())
+}
+
+// upcoming are the next runs of these timers. One that is running, or has
+// just run, can still name a time that has passed (the time the machine
+// started, for one that catches up on a missed run): that isn't a next run.
+func upcoming(timers []sysinfo.Timer, units []string, now time.Time) []snapshot.Wake {
+	wakes := []snapshot.Wake{}
 	for _, t := range timers {
-		if want[t.Unit] {
+		if slices.Contains(units, t.Unit) && t.Next.After(now) {
 			wakes = append(wakes, snapshot.Wake{At: t.Next, Unit: t.Unit})
 		}
 	}

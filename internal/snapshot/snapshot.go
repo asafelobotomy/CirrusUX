@@ -248,7 +248,15 @@ type ClamAV struct {
 	At       time.Time `json:"at"`
 	Files    int       `json:"files"`
 	Infected int       `json:"infected"`
+	// Found are the paths of the infected files, the first MaxFound of them.
+	Found []string `json:"found,omitempty"`
+	// Running is set while the next scan runs. The first scan has no result
+	// to carry it, so the panel doesn't see that one run.
+	Running bool `json:"running,omitempty"`
 }
+
+// MaxFound is how many infected files a report names.
+const MaxFound = 20
 
 type Segment struct {
 	From   time.Time  `json:"from"`

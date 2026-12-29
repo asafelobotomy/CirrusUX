@@ -3,6 +3,7 @@ package gateway
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,6 +92,25 @@ func TestAlertsLeaveAloneWhatWasMeant(t *testing.T) {
 	report(35*time.Minute, gone)
 	if got := titles(s); !slices.Equal(got, []string{"c has stopped"}) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+func TestInfectedNoticeNamesTheFile(t *testing.T) {
+	s, _ := newTestServer(t)
+	at := time.Now()
+	snap := snapshot.Snapshot{TakenAt: at, Security: &snapshot.Security{ClamAV: &snapshot.ClamAV{At: at, Infected: 3, Found: []string{"/srv/media/a\tb/eicar.com", "/srv/x"}}}}
+	s.alertsFrom(&snap)
+	list := s.notices.view().List
+	if len(list) != 1 || !strings.HasSuffix(list[0].Title, "found 3 infected files") || !strings.HasPrefix(list[0].Text, "/srv/media/a b/eicar.com and 2 others. Nothing was deleted. Scanned ") {
+		t.Fatalf("got %+v", list)
+	}
+	one := snapshot.ClamAV{Infected: 1, Found: []string{"/srv/x"}}
+	if got := infectedText(&one); got != "/srv/x. Nothing was deleted. " {
+		t.Errorf("got %q", got)
+	}
+	// An older agent names no file.
+	if got := infectedText(&snapshot.ClamAV{Infected: 1}); got != "Nothing was deleted. " {
+		t.Errorf("got %q", got)
 	}
 }
 
