@@ -58,6 +58,14 @@ type gitCaller struct {
 	key     *CLIKey // the command line key it signed in through, if one
 }
 
+// gitSignsIn reports whether a git client coming the way this request
+// did is signed in with no token: only through Tailscale, which names
+// the person on every request (and in dev mode). With a password or a
+// reverse proxy's login, git needs a token.
+func (s *Server) gitSignsIn(r *http.Request) bool {
+	return s.cfg.Dev || (s.cfg.Auth == "tailscale" && s.fromTrustedProxy(r) && r.Header.Get("Tailscale-User-Login") != "")
+}
+
 // gitCaller signs a git client in: Tailscale's identity header first,
 // then a token as the Basic password. A reverse proxy's header (header
 // mode) isn't believed here: /git/ is usually let through without the

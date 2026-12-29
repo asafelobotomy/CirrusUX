@@ -27,6 +27,8 @@ export const mode = $state({
   features: ['sleep', 'stay-awake', 'backup', 'av', 'security', 'egress', 'apps', 'os', 'storage', 'files', 'access', 'disks', 'backup-copy', 'restore', 'passwords'] as string[],
   /** Git hosting is on (CIRRUS_GIT on the gateway). */
   git: true,
+  /** git can't sign in the way this person did, so it needs an access token. */
+  gitToken: false,
   /** Why git runs without its sandbox there, '' when it has it. */
   gitNoSandbox: '',
   /** The browser terminal is on (CIRRUS_TERMINAL on the gateway). */
@@ -83,6 +85,7 @@ interface Me {
   gitNoSandbox?: string;
   terminal?: boolean;
   local?: boolean;
+  gitToken?: boolean;
   onePerson?: boolean;
   name?: string;
   role?: Role;
@@ -102,7 +105,7 @@ export async function detectGateway(): Promise<'live' | 'demo' | { unreachable: 
     Object.assign(mode, {
       live: true, user: me.user, dev: me.dev, version: me.version, server: me.server, serverHost: me.serverHost,
       gateway: me.gateway, setup: me.setup, tz: me.tz || 'UTC', wake: me.wake, wakeVia: me.wakeVia ?? 'wol', assistant: me.assistant,
-      features: [], git: me.git ?? false, gitNoSandbox: me.gitNoSandbox ?? '', terminal: me.terminal ?? false, local: me.local ?? false, onePerson: me.onePerson ?? true,
+      features: [], git: me.git ?? false, gitToken: me.gitToken ?? false, gitNoSandbox: me.gitNoSandbox ?? '', terminal: me.terminal ?? false, local: me.local ?? false, onePerson: me.onePerson ?? true,
       name: me.name ?? '', role: me.role ?? 'owner', may: me.may ?? { ...FULL }, folders: me.folders ?? [], cannot: me.cannot ?? [],
     });
     return 'live';

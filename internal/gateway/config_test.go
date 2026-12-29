@@ -113,6 +113,9 @@ func TestHeaderAuth(t *testing.T) {
 		t.Errorf("Tailscale header accepted in header mode: %d", w.Code)
 	}
 	w := do(h, "GET", "/api/me", "", map[string]string{"Remote-User": "owner@example.com"})
+	if !strings.Contains(w.Body.String(), `"gitToken":true`) {
+		t.Errorf("a reverse proxy's sign-in doesn't reach git, so it needs a token: %s", w.Body)
+	}
 	var me struct {
 		User, Server, Setup, TZ string
 		Assistant               struct{ Enabled bool }

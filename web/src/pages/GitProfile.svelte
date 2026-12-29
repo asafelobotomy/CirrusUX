@@ -133,7 +133,7 @@
       </Card>
       <Card title="Tokens and keys">
         <ul class="c-list">
-          <li><IconTile tone="neutral"><KeyRound size={16} /></IconTile><div class="c-item"><span>{plural(tokens.length, 'access token')}</span><span>{tokens.map((t) => t.name).join(', ') || 'Git signs in through the panel instead'}</span></div><Button size="sm" onclick={() => (location.hash = '#/git')}>Manage</Button></li>
+          <li><IconTile tone="neutral"><KeyRound size={16} /></IconTile><div class="c-item"><span>{plural(tokens.length, 'access token')}</span><span>{tokens.map((t) => t.name).join(', ') || (mode.gitToken ? 'git needs one to clone and push' : 'Git signs in through the panel instead')}</span></div><Button size="sm" onclick={() => (location.hash = '#/git')}>Manage</Button></li>
           {#if key}
             <li><IconTile tone="ok"><ShieldCheck size={16} /></IconTile><div class="c-item"><span>Signing key for build records</span><span>The server signs every build's record with it.</span></div><Button size="sm" onclick={() => (showKey = true)}>Show key</Button></li>
           {/if}

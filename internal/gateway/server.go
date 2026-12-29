@@ -279,6 +279,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"setup": c.Setup, "tz": c.TZName, "wake": s.power.CanWake(), "wakeVia": c.Wake,
 		"assistant": map[string]any{"enabled": s.assistantLevel() != "off", "name": s.assistantName(), "logs": s.assistantLevel() == "logs"},
 		"git":       s.git != nil,
+		// git can't sign in the way this person did: it needs an access token.
+		"gitToken": !s.gitSignsIn(r),
 		// Why git runs without its sandbox, "" when it has it.
 		"gitNoSandbox": s.gitNoSandbox(),
 		"terminal":     c.Terminal.On,

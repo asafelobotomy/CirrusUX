@@ -54,4 +54,22 @@ func TestGitTokens(t *testing.T) {
 			t.Errorf("Create(%q, %q) accepted", c[0], c[1])
 		}
 	}
+	// A person's tokens each have a name of their own; someone else may
+	// use the same one, and so may they once the first is revoked.
+	_, first, err := ts.Create("owner@example.com", "ci", "read", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ts.Create("owner@example.com", " ci ", "read-write", "", 0); err == nil || !strings.Contains(err.Error(), "You have a token called ci") || !strings.Contains(err.Error(), "CG-105") {
+		t.Errorf("a second token called ci: %v", err)
+	}
+	if _, _, err := ts.Create("kim@example.com", "ci", "read", "", 0); err != nil {
+		t.Errorf("someone else's ci: %v", err)
+	}
+	if _, err := ts.Revoke("owner@example.com", first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ts.Create("owner@example.com", "ci", "read", "", 0); err != nil {
+		t.Errorf("ci again after revoking: %v", err)
+	}
 }

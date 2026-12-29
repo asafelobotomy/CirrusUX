@@ -76,6 +76,10 @@ git remote add homeserver https://homeserver.example.ts.net/git/notes.git
 git push homeserver main
 ```
 
+`homeserver` here is the name your clone gives the server. An empty
+repository's page shows these commands with your server's name made into
+one git takes: lower case, with dashes for spaces.
+
 Shallow clones (`--depth 1`) and partial clones (`--filter=blob:none`,
 which leaves file contents on the server until you need them) both work.
 
@@ -98,7 +102,8 @@ repository unless you make it for **only one**: to such a token the others
 don't exist. It follows its repository through a rename, and is deleted
 if a new repository later takes the name. A token can also have an **end
 date** (30 days, 90 days or a year), after which it is refused; make
-tokens for scripts and other machines this way.
+tokens for scripts and other machines this way. Each of your tokens has a
+name of its own (`CG-105`); the list shows when each was made.
 
 A token is shown once, when you make it; only a hash of it is kept. Revoke
 a token on the Git page when you no longer need it. A token stops working
@@ -158,7 +163,7 @@ copied, and a release would no longer match its tag.
 
 Small changes need no clone. Each is confirmed first, written to Activity, and counts as a push afterwards: builds start, pull requests follow, copies go.
 
-- **New branch**, on the **Branches** tab: a name, and the branch it starts from.
+- **New branch**, on the **Branches** tab: a name, and the branch it starts from. The form says why a name can't be used: one git refuses, `HEAD` (`CG-307`), or one in the way of a branch that is there, as `feature` is beside `feature/one` (`CG-308`). A push can't make a branch or tag called `HEAD` either (`CG-207`).
 - **Edit**, on a text file's page while a branch is shown: change the text, say what changed, and it is committed to that branch in your name (your Git profile needs a name and an e-mail address). Text files up to 1 MiB. If the branch got new commits while you were editing, nothing is changed and you are asked to reload (`CG-714`).
 - **Revert**, on a commit's page: adds a commit to the branch you choose that takes back what that commit did. Nothing is lost, and reverting the new commit undoes it. A merge can't be reverted here, nor a commit whose lines were changed again since (`CG-711`).
 - **Rebase**, beside a branch on the **Branches** tab: replays the branch's own commits on top of the default branch, each kept in its author's name, so the branch follows straight on from it. This replaces the branch's commits, so a clone of it must be reset afterwards. Activity keeps the old commit's id and the command that goes back to it. A branch with a merge in it, with more than 200 commits of its own, or that clashes, is left as it was.
@@ -189,7 +194,7 @@ With a **Secret**, each message carries `X-Cirrus-Signature: sha256=` followed b
 echo -n "$BODY" | openssl dgst -sha256 -hmac "$SECRET"
 ```
 
-An address can hold a key of its own, so the panel shows only its host again. A message is tried once, waits 10 seconds at most, and follows no redirect; the card shows how the last one went (`CG-542`). They aren't kept for later if the address is down.
+An address can hold a key of its own, so the panel shows only its host again. Give a webhook a **Name** to tell apart two on the same host. A message is tried once, waits 10 seconds at most, and follows no redirect; the card shows how the last one went (`CG-542`). A receiver that took longer may have got the message all the same, and the card says so. They aren't kept for later if the address is down.
 
 ## Signed commits
 

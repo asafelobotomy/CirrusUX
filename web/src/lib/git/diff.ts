@@ -146,3 +146,23 @@ export function gitHref(r: GitRoute): string {
 export function validRepoName(name: string): boolean {
   return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(name) && !name.endsWith('.git');
 }
+
+/**
+ * The name the panel gives this server in git commands. A server can be
+ * called anything ("Home Box"), but git takes a remote's name only without
+ * spaces and the like: lower case, dashes for what git refuses, or cirrus.
+ */
+export function remoteName(server: string): string {
+  const name = server.toLowerCase().normalize('NFKD').replace(/[^a-z0-9._-]+/g, '-').replace(/\.{2,}/g, '.').replace(/^[-.]+|[-.]+$/g, '');
+  return name && !name.endsWith('.lock') && name.length <= 40 ? name : 'cirrus';
+}
+
+/**
+ * What a webhook is called in its list: its name, or its host. Only the
+ * host of an address comes back, so nameless ones on one host are numbered.
+ */
+export function hookTitle(h: { id: string; host: string; name?: string }, list: { id: string; host: string; name?: string }[]): string {
+  if (h.name) return h.name;
+  const same = list.filter((x) => !x.name && x.host === h.host);
+  return same.length > 1 ? `${h.host} (${same.findIndex((x) => x.id === h.id) + 1})` : h.host;
+}

@@ -2,6 +2,7 @@ package githost
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -139,4 +140,15 @@ func IsHookCall(args []string) (string, bool) {
 		return args[2], true
 	}
 	return "", false
+}
+
+// overSize says how large a file over the limit is, so that it never
+// reads the same as the limit: tenths of a MiB, rounded down, and "just
+// over" when even that is the limit's own number.
+func overSize(size int64, limitMB int) string {
+	tenths := size * 10 >> 20
+	if tenths <= int64(limitMB)*10 {
+		return fmt.Sprintf("just over %d MiB", limitMB)
+	}
+	return fmt.Sprintf("%d.%d MiB", tenths/10, tenths%10)
 }

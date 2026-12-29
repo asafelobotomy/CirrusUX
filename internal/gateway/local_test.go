@@ -85,6 +85,10 @@ func TestLocalSignIn(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"user":"local"`) || !strings.Contains(w.Body.String(), `"local":true`) {
 		t.Errorf("me: %d %s", w.Code, w.Body)
 	}
+	// git can't sign in with the password, so the panel says a token is needed.
+	if !strings.Contains(w.Body.String(), `"gitToken":true`) {
+		t.Errorf("me, signed in with a password: %s", w.Body)
+	}
 	// State changes still need the CSRF header and the same origin.
 	post := map[string]string{"Cookie": sess["Cookie"], "X-Cirrus-Request": "1", "Origin": "http://evil.example"}
 	if w := do(h, "POST", "/api/wake", "", post); w.Code != http.StatusForbidden {
