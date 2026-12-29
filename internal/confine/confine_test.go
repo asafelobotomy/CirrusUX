@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"unsafe"
 )
 
 // The test program is also the confined one: it tries what its arguments
@@ -53,6 +55,18 @@ func try(what, arg string) error {
 			c.Close()
 		}
 		return err
+	case "control":
+		// A terminal's own controls: which one a new one would be.
+		f, err := os.OpenFile(arg, os.O_RDWR|syscall.O_NOCTTY, 0)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		var n uint32
+		if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TIOCGPTN, uintptr(unsafe.Pointer(&n))); errno != 0 {
+			return errno
+		}
+		return nil
 	case "raised":
 		raw, err := os.ReadFile("/proc/self/status")
 		if err == nil && strings.Contains(string(raw), "NoNewPrivs:\t1") {
@@ -134,6 +148,9 @@ func TestSockets(t *testing.T) {
 	if got := attempt(t, Rules{Write: []string{dir}}, tries...); got != "unix no tcp no tcp no" {
 		t.Error("without ports:", got)
 	}
+	if got := attempt(t, Rules{Unix: true}, tries...); got != "unix yes tcp no tcp no" {
+		t.Error("with Unix sockets:", got)
+	}
 	want := "unix no tcp yes tcp no"
 	if abi() < 4 {
 		want = "unix no tcp yes tcp yes" // no rules for ports yet
@@ -141,6 +158,26 @@ func TestSockets(t *testing.T) {
 	port := uint16(open.Addr().(*net.TCPAddr).Port)
 	if got := attempt(t, Rules{Write: []string{dir}, Ports: []uint16{port}}, tries...); got != want {
 		t.Errorf("with one port: got %s, want %s", got, want)
+	}
+}
+
+// A terminal that is only readable and writable can't be told to stop
+// echoing a password; one named as a device can.
+func TestDevices(t *testing.T) {
+	if !Supported() {
+		t.Skip("no Landlock here")
+	}
+	if _, err := os.Stat("/dev/ptmx"); err != nil {
+		t.Skip("no terminals here")
+	}
+	if got := attempt(t, Rules{Devices: []string{"/dev/ptmx"}}, "control=/dev/ptmx"); got != "control yes" {
+		t.Error("as a device:", got)
+	}
+	if abi() < 5 {
+		return // the kernel has no rule for controls yet
+	}
+	if got := attempt(t, Rules{Write: []string{"/dev/ptmx"}}, "control=/dev/ptmx"); got != "control no" {
+		t.Error("as a file:", got)
 	}
 }
 

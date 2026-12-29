@@ -58,7 +58,7 @@ type instruction struct {
 
 // filter is the program. Each test that fails returns on the spot, so no
 // jump is longer than two instructions.
-func filter(m numbers, network bool) []instruction {
+func filter(m numbers, network, unix bool) []instruction {
 	refuse := func(e syscall.Errno) instruction { return instruction{code: bpfRet, k: retErrno | uint32(e)} }
 	p := []instruction{
 		{code: bpfLoad, k: atArch},
@@ -72,9 +72,16 @@ func filter(m numbers, network bool) []instruction {
 		p = append(p, instruction{bpfJeq, 0, 1, nr}, refuse(syscall.EPERM))
 	}
 	p = append(p, instruction{bpfJeq, 1, 0, m.socket}, instruction{code: bpfRet, k: retAllow})
+	var families []uint32
 	if network {
+		families = []uint32{syscall.AF_INET, syscall.AF_INET6, syscall.AF_NETLINK}
+	}
+	if unix {
+		families = append(families, syscall.AF_UNIX)
+	}
+	if len(families) > 0 {
 		p = append(p, instruction{code: bpfLoad, k: atArg0})
-		for _, family := range []uint32{syscall.AF_INET, syscall.AF_INET6, syscall.AF_NETLINK} {
+		for _, family := range families {
 			p = append(p, instruction{bpfJeq, 0, 1, family}, instruction{code: bpfRet, k: retAllow})
 		}
 	}
@@ -83,8 +90,8 @@ func filter(m numbers, network bool) []instruction {
 
 // filterCalls puts the filter on the calling thread, which must have
 // no_new_privs already.
-func filterCalls(network bool) error {
-	p := filter(machines[runtime.GOARCH], network)
+func filterCalls(network, unix bool) error {
+	p := filter(machines[runtime.GOARCH], network, unix)
 	prog := struct {
 		n uint16
 		p *instruction
