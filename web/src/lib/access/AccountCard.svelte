@@ -3,10 +3,10 @@
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import { confirmAddKey, confirmLock, confirmRemoveAccount, confirmRemoveKey } from '../state/actions';
-  import { agentCan, needsAgent } from '../state/live.svelte';
+  import { agentCan, live, needsAgent } from '../state/live.svelte';
   import { power } from '../state/power.svelte';
   import { mode } from '../api.svelte';
-  import { keyProblem, loginMethods, sshAllowed, type Account, type SSHInfo } from '../access';
+  import { keyProblem, lastKeyRefusal, lockRefusal, loginMethods, sshAllowed, type Account, type SSHInfo } from '../access';
   import { KeyRound, Lock, Plus, SquareTerminal, Trash2 } from '../icons';
 
   let { user, ssh, panelKey = '' }: { user: Account; ssh: SSHInfo; panelKey?: string } = $props();
@@ -18,10 +18,15 @@
   const methods = $derived(loginMethods(ssh, user));
   const panelKeyAdded = $derived(user.keys.some((k) => isPanel(k.public)));
   const editable = $derived(user.uid >= 1000 && user.canLogin);
+  // What the server would refuse is refused here first, with the reason.
+  const noLock = $derived(live.access ? lockRefusal(live.access, user) : undefined);
+  const noRemove = $derived(lastKeyRefusal(ssh, user));
+  const forced = $derived(user.keys.filter((k) => k.forced).length);
 
   const sentence = $derived(
     user.locked ? "Locked: no login works."
       : methods.length ? `Logs in with ${methods.join(' and ')}.`
+        : forced && forced === user.keys.length ? `No SSH login: its ${forced === 1 ? 'key only runs' : 'keys only run'} a set command.`
         : user.uid === 0 ? `No SSH login. Root logins are ${ssh.rootLogin === 'no' ? 'off' : ssh.rootLogin === 'yes' ? 'on, but no key or password is set' : 'keys only, and none is added'}.`
           : 'No SSH login yet. Add a key.',
   );
@@ -64,11 +69,11 @@
           <div class="c-item"><span>{k.comment || 'A key with no name'}</span><span><code class="fp">{k.fingerprint}</code> · {k.type.replace('@openssh.com', '')}</span></div>
           <div class="c-end">
             {#if k.securityKey}<Badge tone="ok">Security key</Badge>{/if}
-            {#if k.options}<Badge tone="warn">Has options</Badge>{/if}
+            {#if k.forced}<Badge>Runs one command only</Badge>{:else if k.options}<Badge tone="warn">Has options</Badge>{/if}
             {#if isPanel(k.public)}<Badge tone="info">This panel's terminal</Badge>{/if}
             {#if editable}
-              <Button size="sm" variant="danger" label="Remove…" aria-label={`Remove ${k.comment || k.fingerprint}`} title={needsAgent('ssh_key_remove')}
-                disabled={asleep || !agentCan('ssh_key_remove')} onclick={() => confirmRemoveKey(user.name, k)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
+              <Button size="sm" variant="danger" label="Remove…" aria-label={`Remove ${k.comment || k.fingerprint}`} title={needsAgent('ssh_key_remove') ?? noRemove}
+                disabled={asleep || !agentCan('ssh_key_remove') || !!noRemove} onclick={() => confirmRemoveKey(user.name, k)}>{#snippet icon()}<Trash2 />{/snippet}</Button>
             {/if}
           </div>
         </li>
@@ -111,7 +116,7 @@
           <Button size="sm" variant="ghost" title={needsAgent('account_remove') ?? 'Keeps the home folder and its files'} disabled={asleep || !agentCan('account_remove')} onclick={() => confirmRemoveAccount(user.name)}>Remove…</Button>
         {/if}
         {#if !user.locked}
-          <Button size="sm" variant="danger" disabled={asleep || !agentCan('account_lock')} title={needsAgent('account_lock')} onclick={() => confirmLock(user.name, true)}>Lock…</Button>
+          <Button size="sm" variant="danger" disabled={asleep || !agentCan('account_lock') || !!noLock} title={needsAgent('account_lock') ?? noLock} onclick={() => confirmLock(user.name, true)}>Lock…</Button>
         {/if}
       </div>
     </div>

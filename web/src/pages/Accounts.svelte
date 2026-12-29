@@ -90,7 +90,7 @@
     {/if}
 
     {#if mode.onePerson}
-      <p class="c-note"><Info /><span>To add an account, run <code>sudo adduser NAME</code> on {mode.server}. Removing one here keeps its files.</span></p>
+      <p class="c-note"><Info /><span>Accounts are added and removed on {mode.server}: <code>sudo adduser NAME</code>, <code>sudo deluser NAME</code>.{shown.some((u) => u.createdByPanel) ? ' One this panel made can be removed here, and its files are kept.' : ''}</span></p>
     {:else}
     <Card title="Add an account" subtitle="For SSH and SFTP. Nobody can log in until you add a key. A removed account's name gets its old files and keys back.">
       <form class="c-stack" onsubmit={(e) => { e.preventDefault(); create(); }}>

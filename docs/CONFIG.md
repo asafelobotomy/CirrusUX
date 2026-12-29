@@ -151,7 +151,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | security | `FAIL2BAN_JAIL`, `FIREWALL_CHECKS` | fail2ban bans; firewall rule checks: `CHAIN:pattern` passes when `iptables -S CHAIN` contains the pattern, `family/table/chain:pattern` when `nft list chain …` does (e.g. `inet/cirrusux/input:drop` for the firewall module) |
 | egress | `EGRESS_REPORT` | The outbound-traffic report on the Security page |
 | storage | any of the folders above, `STORAGE_ROOTS` | The Storage page: folder sizes on request, and archive review |
-| disks | none: on when `smartctl` is installed | Disk health on the Storage page, and a notice when a disk starts to fail |
+| disks | none: on when `smartctl` is installed | Disk health on the Storage page, and a notice when a disk starts to fail. Virtual disks and memory cards are listed but report no health. A disk that nothing uses (not mounted, not swap, not part of an encrypted, LVM, RAID or btrfs volume) is marked "not in use"; to use one, see [FILES.md](FILES.md), "To add a drive" |
 | apps | `CONTAINER_RUNTIME`, `APPS_DIR`, `APPS_USER`, `MEDIA_ROOTS` (`APPS_ARCHIVE`, `APPS_PLACES`, `APPS_BIND`, `APPS_OWN`) | CirrusStore: installs and removals as background jobs |
 | builds | `BUILDS=yes` and the apps module's `CONTAINER_RUNTIME` (`BUILD_MEMORY_MB`, `BUILD_CPUS`, `BUILD_MAX_MINUTES`, `BUILD_MAX_PARALLEL`, `BUILD_SUBNET`, `BUILD_CACHE_MB`, `BUILD_ARTIFACTS_MB`, `BUILD_ROOT`, `BUILD_PRIVILEGED`) | Builds of the gateway's Git repositories, each step in a locked-down container ([BUILDS.md](BUILDS.md)) |
 | store | `STORE_OFFICIAL` (`yes`), and the sources in `/etc/cirrusux/store.d/` | CirrusStore's online catalogues: the keys every app from one is checked against before it runs |
@@ -170,8 +170,14 @@ options), RSA under 2048 bits and DSA are refused. Locking sets the
 account's expiry date to 2 January 1970, which stops every login, keys
 included; unlocking only clears that date, never one set by hand. The last
 unlocked admin can't be locked, and an account's last key can't be removed
-while sshd has password logins off. Creating and deleting accounts, and
-setting passwords and one-time codes, stay on the server. The panel makes
+while sshd has password logins off. The Accounts page says so on the
+button instead of asking first, and checks a pasted key (one at a time,
+whole, RSA of 2048 bits or more) before it is sent; the helper checks
+all of it again. root is shown, with its keys, but has no buttons: change
+it on the server. A key whose options hold `command=`, like the one cloud
+images put on root to say "log in as another user", is marked "Runs one
+command only" and isn't counted as a way to log in. Creating and deleting
+accounts, and setting passwords and one-time codes, stay on the server. The panel makes
 no accounts, as it is for one person ([PEOPLE.md](PEOPLE.md)). One it made
 before 0.15.0 (marked "CirrusUX panel" in its comment) can be removed
 (`userdel`, home folder kept), never the last admin who can log in.

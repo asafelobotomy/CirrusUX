@@ -1,17 +1,57 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyProblem, loginMethods, people, sshAllowed, terminalKeyAsk, type Account, type SSHInfo } from '../src/lib/access.ts';
+import { keyProblem, lastKeyRefusal, lockRefusal, loginMethods, people, sshAllowed, terminalKeyAsk, type Account, type SSHInfo } from '../src/lib/access.ts';
 
 const ssh: SSHInfo = { installed: true, running: true, ports: [22], passwordAuth: false, pubkeyAuth: true, kbdInteractive: true, rootLogin: 'prohibit-password', sftp: true, totp: true };
 const user = (o: Partial<Account>): Account => ({ name: 'alice', uid: 1000, home: '/home/alice', shell: '/bin/bash', canLogin: true, admin: false, password: true, locked: false, keys: [], totp: false, ...o });
 const key = (sk = false) => ({ type: sk ? 'sk-ssh-ed25519@openssh.com' : 'ssh-ed25519', fingerprint: 'SHA256:x', public: 'x', securityKey: sk });
 
+/** A public key line of the given type whose body is n bytes of nothing. */
+function pub(type: string, n: number, comment = ''): string {
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(type.length);
+  return `${type} ${Buffer.concat([head, Buffer.from(type), Buffer.alloc(n)]).toString('base64')}${comment && ' ' + comment}`;
+}
+const ed = pub('ssh-ed25519', 36, 'alice@laptop');
+
 test('a pasted key is checked before it is sent', () => {
-  assert.equal(keyProblem('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGx alice@laptop'), null);
+  assert.equal(keyProblem(ed), null);
+  assert.equal(keyProblem(pub('ssh-rsa', 268)), null);
   assert.match(keyProblem('-----BEGIN OPENSSH PRIVATE KEY-----') ?? '', /private key/);
   assert.match(keyProblem('ssh-dss AAAA') ?? '', /starts with/);
-  assert.match(keyProblem('ssh-ed25519 AAAA x"; rm -rf /') ?? '', /Comment/);
+  assert.match(keyProblem(`command="date" ${ed}`) ?? '', /starts with/);
+  assert.match(keyProblem(pub('ssh-ed25519', 36, 'x"; rm -rf /')) ?? '', /Comment/);
   assert.match(keyProblem('') ?? '', /Paste/);
+});
+
+test('what the server would refuse in a key is said in the form', () => {
+  assert.match(keyProblem(`${ed}\n${pub('ssh-ed25519', 36, 'bob@desk')}`) ?? '', /one key at a time/);
+  assert.match(keyProblem(`${ed} ${ed}`) ?? '', /one key at a time/);
+  assert.match(keyProblem(pub('ssh-rsa', 140)) ?? '', /under 2048 bits/);
+  // Cut short: not whole base64, or not the type it says it is.
+  assert.match(keyProblem(`ssh-ed25519 ${ed.split(' ')[1].slice(0, 30)}`) ?? '', /incomplete/);
+  assert.match(keyProblem('ssh-ed25519 AAAA') ?? '', /incomplete/);
+  assert.match(keyProblem(`ssh-rsa ${ed.split(' ')[1]}`) ?? '', /incomplete/);
+  assert.match(keyProblem('ssh-ed25519') ?? '', /incomplete/);
+});
+
+test('the only administrator who can log in is not offered for locking', () => {
+  const admin = user({ admin: true, password: false, keys: [key()] });
+  const info = (...users: Account[]) => ({ ssh, users });
+  assert.match(lockRefusal(info(admin, user({ name: 'bob', uid: 1001 })), admin) ?? '', /only administrator/);
+  assert.equal(lockRefusal(info(admin, user({ name: 'bob', uid: 1001 })), user({ name: 'bob', uid: 1001 })), undefined);
+  const second = (o: Partial<Account>) => user({ name: 'carol', uid: 1002, admin: true, password: false, keys: [key()], ...o });
+  assert.equal(lockRefusal(info(admin, second({})), admin), undefined);
+  // An admin who is locked, or has only a password sshd won't take, is no way back in.
+  assert.ok(lockRefusal(info(admin, second({ locked: true })), admin));
+  assert.ok(lockRefusal(info(admin, second({ keys: [], password: true })), admin));
+  assert.ok(lockRefusal(info(admin, user({ name: 'root', uid: 0, admin: true, keys: [key()] })), admin));
+});
+
+test('a last key stays while password logins are off', () => {
+  assert.match(lastKeyRefusal(ssh, user({ keys: [key()] })) ?? '', /last key/);
+  assert.equal(lastKeyRefusal(ssh, user({ keys: [key(), key(true)] })), undefined);
+  assert.equal(lastKeyRefusal({ ...ssh, passwordAuth: true }, user({ keys: [key()] })), undefined);
 });
 
 test('AllowUsers and locks decide who may use SSH', () => {
@@ -33,6 +73,8 @@ test('login methods follow what sshd allows', () => {
   assert.deepEqual(loginMethods(ssh, user({ keys: [key(), key(true)], totp: true })), ['2 keys (1 security key)', 'one-time code']);
   assert.deepEqual(loginMethods({ ...ssh, passwordAuth: true }, user({})), ['password']);
   assert.deepEqual(loginMethods(ssh, user({})), []);
+  // A key that only runs a set command, as cloud images put on root, is no login.
+  assert.deepEqual(loginMethods(ssh, user({ keys: [{ ...key(), options: true, forced: true }] })), []);
 });
 
 test('people are login accounts from UID 1000', () => {
