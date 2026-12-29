@@ -21,7 +21,7 @@
   import Todos from './Todos.svelte';
   import { getRepo, listBuilds, listPulls, type Repo } from './api';
   import type { BuildRun } from './builds';
-  import { gitHref, type GitRoute, type GitTab } from './diff';
+  import { gitHref, remoteName, type GitRoute, type GitTab } from './diff';
   import { gitData } from './state.svelte';
   import { codeHref } from './codes';
   import { has, mode } from '../api.svelte';
@@ -104,7 +104,7 @@
       </Card>
     {:else if r.empty && (active === 'files' || active === 'commits')}
       <Card title="Empty repository" subtitle="Push a project from your computer:">
-        <CodeLine wrap label="Copy commands" text={`cd my-project\ngit remote add ${mode.server} ${r.cloneUrl}\ngit push ${mode.server} main`} />
+        <CodeLine wrap label="Copy commands" text={`cd my-project\ngit remote add ${remoteName(mode.server)} ${r.cloneUrl}\ngit push ${remoteName(mode.server)} main`} />
         <p class="muted c-small">Or start fresh:</p>
         <CodeLine text={`git clone ${r.cloneUrl}`} label="Copy clone command" />
       </Card>
@@ -117,7 +117,7 @@
     {:else if route.tab === 'pulls'}
       <Pulls repo={r} {pulls} error={pullsError} mayChange={change} />
     {:else if route.tab === 'pull-new'}
-      <NewPull repo={r} from={route.ref ?? ''} pulls={pulls ?? []} {runs} />
+      {#key route.ref}<NewPull repo={r} from={route.ref ?? ''} pulls={pulls ?? []} {runs} />{/key}
     {:else if route.tab === 'pull' && route.pull}
       {#key route.pull}<PullView repo={r} number={route.pull} view={route.view} {runs} mayChange={change} />{/key}
     {:else if route.tab === 'todo'}

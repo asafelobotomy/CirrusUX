@@ -11,6 +11,14 @@ import (
 	"cirrusux/internal/people"
 )
 
+// called is a webhook's name for a line in Activity, if it has one.
+func called(name string) string {
+	if name == "" {
+		return ""
+	}
+	return ` ("` + name + `")`
+}
+
 func (s *Server) webhookRoutes(api routes, on func(http.HandlerFunc) http.HandlerFunc) {
 	repo := func(h func(w http.ResponseWriter, r *http.Request, name string)) http.HandlerFunc {
 		return on(func(w http.ResponseWriter, r *http.Request) {
@@ -27,18 +35,19 @@ func (s *Server) webhookRoutes(api routes, on func(http.HandlerFunc) http.Handle
 	}
 	api.HandleFunc("GET /api/git/repos/{name}/webhooks", repo(func(w http.ResponseWriter, _ *http.Request, name string) { list(w, name) }))
 	api.HandleFunc("POST /api/git/repos/{name}/webhooks", repo(func(w http.ResponseWriter, r *http.Request, name string) {
-		var body struct{ URL, Secret string }
+		var body struct{ URL, Secret, Name string }
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
 			gitError(w, errBadBody())
 			return
 		}
 		addr := strings.TrimSpace(body.URL)
-		if err := s.webhooks.add(name, addr, body.Secret); err != nil {
+		label := strings.TrimSpace(body.Name)
+		if err := s.webhooks.add(name, addr, body.Secret, label); err != nil {
 			gitError(w, err)
 			return
 		}
 		u, _ := url.Parse(addr)
-		s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Added a webhook to " + name + ", to " + u.Host})
+		s.record(AuditEntry{Who: userOf(r), Area: people.Code, What: "Added a webhook to " + name + ", to " + u.Host + called(label)})
 		list(w, name)
 	}))
 	api.HandleFunc("DELETE /api/git/repos/{name}/webhooks/{id}", repo(func(w http.ResponseWriter, r *http.Request, name string) {

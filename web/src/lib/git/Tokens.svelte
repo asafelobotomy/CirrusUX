@@ -32,10 +32,22 @@
   let secret = $state('');
   let shown = $state(false);
   let making = $state(false);
+  let mine = $state.raw<GitToken[]>([]);
+  $effect(() => { tokens.then((l) => (mine = l), () => {}); });
+  // Two tokens with one name can't be told apart later, so the gateway refuses the second.
+  const twin = $derived(mine.some((t) => t.name === name.trim() && (!mode.live || t.owner === mode.user)));
+  // Each new token starts from the same choices, not the last one's.
+  function open() {
+    name = '';
+    scope = 'read-write';
+    repo = '';
+    days = 0;
+    making = true;
+  }
 
   async function make(e: SubmitEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || twin) return;
     try {
       const made = await createToken(name.trim(), scope, repo, days);
       secret = made.secret;
@@ -51,7 +63,7 @@
   function revoke(t: GitToken) {
     ask({
       title: `Revoke the token "${t.name}"?`,
-      body: 'Anything using it stops working. This can\'t be undone.',
+      body: `Made ${fmtDay(new Date(t.created))}, ${t.lastUsed ? `last used ${fmtAgo(new Date(t.lastUsed))}` : 'never used'}. Anything using it stops working. This can't be undone.`,
       command: `revoke token ${t.name}`,
       confirmLabel: 'Revoke',
       danger: true,
@@ -62,7 +74,7 @@
 </script>
 
 <Card title="Access tokens" subtitle="Passwords for git on your other machines.">
-  {#snippet actions()}<Button size="sm" onclick={() => (making = true)}>{#snippet icon()}<Plus />{/snippet}New token</Button>{/snippet}
+  {#snippet actions()}<Button size="sm" onclick={open}>{#snippet icon()}<Plus />{/snippet}New token</Button>{/snippet}
   {#await tokens then list}
     {#if list.length}
       <div class="c-scroll">
@@ -71,10 +83,10 @@
           <tbody>
             {#each list as t (t.id)}
               <tr>
-                <th scope="row">{t.name}{#if mode.live && t.owner !== mode.user}<small>Made as {t.owner}</small>{/if}{#if t.expires}<small class:c-warn={ended(t)}>{ended(t) ? 'Ended' : 'Works until'} {fmtDay(new Date(t.expires))}</small>{/if}</th>
+                <th scope="row">{t.name}{#if mode.live && t.owner !== mode.user}<small>Made as {t.owner}</small>{/if}<small>Made {fmtDay(new Date(t.created))}</small>{#if t.expires}<small class:c-warn={ended(t)}>{ended(t) ? 'Ended' : 'Works until'} {fmtDay(new Date(t.expires))}</small>{/if}</th>
                 <td><Badge tone={t.scope === 'read' ? 'neutral' : 'accent'}>{t.scope === 'read' ? 'Read only' : 'Read and write'}</Badge></td>
                 <td>{#if t.repo}<code>{t.repo}</code>{:else}All repositories{/if}</td>
-                <td title="Made {fmtDay(new Date(t.created))}">{t.lastUsed ? fmtAgo(new Date(t.lastUsed)) : 'Never'}</td>
+                <td>{t.lastUsed ? fmtAgo(new Date(t.lastUsed)) : 'Never'}</td>
                 <td class="r"><Button size="sm" variant="danger" aria-label="Revoke {t.name}" onclick={() => revoke(t)}>Revoke…</Button></td>
               </tr>
             {/each}
@@ -82,7 +94,7 @@
         </table>
       </div>
     {:else}
-      <p class="muted">No tokens. Over <code>tailscale serve</code>, git signs in without one.</p>
+      <p class="muted">{#if mode.gitToken}No tokens. git needs one as its password to clone and push.{:else}No tokens. Over <code>tailscale serve</code>, git signs in without one.{/if}</p>
     {/if}
   {:catch e}
     <p class="c-warn"><CodeText text={e.message} /></p>
@@ -92,7 +104,7 @@
 <Dialog bind:open={making} label="New token">
   <form class="c-stack" onsubmit={make}>
     <h2>New token</h2>
-    <label class="c-field">Name<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" /></label>
+    <label class="c-field">Name<input class="c-input" bind:value={name} placeholder="Laptop" maxlength="60" />{#if twin}<span class="c-warn">You have a token called {name.trim()}. Pick another name.</span>{/if}</label>
     <div class="c-grid" style="--min: 150px">
       <label class="c-field">Access<select class="c-input" bind:value={scope}><option value="read">Read only</option><option value="read-write">Read and write</option></select></label>
       <label class="c-field">Repositories<select class="c-input" bind:value={repo}>
@@ -103,7 +115,7 @@
         <option value={0}>Never</option><option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>A year</option>
       </select></label>
     </div>
-    <div class="end"><Button type="button" onclick={() => (making = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim()}>Create token</Button></div>
+    <div class="end"><Button type="button" onclick={() => (making = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim() || twin}>Create token</Button></div>
   </form>
 </Dialog>
 

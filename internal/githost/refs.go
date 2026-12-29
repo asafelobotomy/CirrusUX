@@ -94,8 +94,11 @@ func (h *Host) pruneKeeps(ctx context.Context, p string) error {
 // RestoreRef puts a deleted branch or tag back at sha, if that is still
 // in the repository and the name is free.
 func (h *Host) RestoreRef(ctx context.Context, name, ref, sha string) error {
-	_, short, err := splitRef(ref)
+	kind, short, err := splitRef(ref)
 	if err != nil {
+		return err
+	}
+	if err := validNewRef(short); err != nil {
 		return err
 	}
 	if err := validCommit(sha); err != nil {
@@ -113,11 +116,36 @@ func (h *Host) RestoreRef(ctx context.Context, name, ref, sha string) error {
 	if _, err := h.run(ctx, p, 4096, "rev-parse", "--verify", "--quiet", "--end-of-options", ref); err == nil {
 		return Errf(CodeRefExists, "%s already exists", short)
 	}
+	if err := h.roomFor(ctx, p, kind, short); err != nil {
+		return err
+	}
 	if _, err := h.run(ctx, p, 4096, "cat-file", "-e", sha+"^{commit}"); err != nil {
 		return Errf(CodeCommitGone, "The commit %s is gone, so %s can't be restored", sha[:min(len(sha), 12)], short)
 	}
 	_, err = h.run(ctx, p, 4096, "update-ref", ref, sha, "")
 	return err
+}
+
+// roomFor refuses a new branch or tag whose name can't be kept beside
+// one that is there (feature beside feature/one). git would refuse it
+// too, but only with words of its own (CG-904).
+func (h *Host) roomFor(ctx context.Context, p, kind, short string) error {
+	dir := "refs/heads/"
+	if kind == "tag" {
+		dir = "refs/tags/"
+	}
+	out, err := h.run(ctx, p, refsLimit, "for-each-ref", "--format=%(refname)", strings.TrimSuffix(dir, "/"))
+	if err != nil {
+		return err
+	}
+	var there []string
+	for _, r := range strings.Fields(string(out)) {
+		there = append(there, strings.TrimPrefix(r, dir))
+	}
+	if clash := nameClash(short, there); clash != "" {
+		return Errf(CodeRefExists, "The name %s can't be used while the %s %s exists", short, kind, clash)
+	}
+	return nil
 }
 
 // Refs is every branch and tag of a repository, by its full name

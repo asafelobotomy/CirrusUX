@@ -4,6 +4,7 @@ import { api, mode, sleeps } from '../api.svelte';
 import { expectJob, loadChangelog, refreshSoon } from '../sync.svelte';
 import { agentCan, needsAgent, notAllowed, UPDATE_HINT } from './live.svelte';
 import { pollCommand, type Command } from './poll';
+import { doing, failedText } from './doing';
 
 export type { Command };
 export type Opts = { source?: 'assistant' };
@@ -47,20 +48,20 @@ export async function sendAction(req: ActionReq, label: string, quiet = false, o
   }
   try {
     const { id } = await api<{ id: string }>(`/api/actions${suggestedQuery()}`, { method: 'POST', body: JSON.stringify(req) });
-    if (!quiet) toast(`${label}: sent to ${opts.where ?? mode.server}…`, 'info');
+    if (!quiet) toast(`${doing(label) || label}: sent to ${opts.where ?? mode.server}…`, 'info');
     if (startsJob(req.action)) expectJob();
     const r = await pollCommand(() => api<Command>(`/api/actions/${id}`), { waitMs: opts.waitMs ?? 5 * 60_000 });
     void loadChangelog();
     refreshSoon();
     if (r.kind === 'lost') {
       // The action may well have run: don't say it failed.
-      if (!quiet) toast(`${label}: lost contact with the gateway. Check Activity to see if it worked.`, 'warn');
+      if (!quiet) toast(`${doing(label) || label}: lost contact with the gateway. Check Activity to see if it worked.`, 'warn');
       return null;
     }
     const c = r.command;
     if (!quiet) {
       if (c.state === 'done') toast(`${label}. Saved in Activity.`, 'ok');
-      else toast(`${label} failed: ${c.error ?? `no answer from ${opts.where ?? mode.server}`}`, 'warn');
+      else toast(failedText(label, c.error ?? `no answer from ${opts.where ?? mode.server}`), 'warn');
     }
     return c;
   } catch (e) {

@@ -174,6 +174,10 @@ func TestMeReportsGit(t *testing.T) {
 	if getJSON(t, h, "/api/me", &me); me["git"] != true {
 		t.Errorf("on: %v", me["git"])
 	}
+	// Through Tailscale, git is signed in as the panel is: no token needed.
+	if me["gitToken"] != false {
+		t.Errorf("gitToken through Tailscale: %v", me["gitToken"])
+	}
 }
 
 func TestGitAPIOff(t *testing.T) {

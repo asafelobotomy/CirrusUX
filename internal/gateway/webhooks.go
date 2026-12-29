@@ -14,8 +14,11 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"cirrusux/internal/build"
 	"cirrusux/internal/githost"
@@ -44,6 +47,8 @@ type Webhook struct {
 	ID     string `json:"id"`
 	URL    string `json:"url"`
 	Secret string `json:"secret,omitempty"`
+	// Name is what the person calls it, to tell apart two on one host.
+	Name string `json:"name,omitempty"`
 	// How the last message went.
 	LastAt    *time.Time `json:"lastAt,omitempty"`
 	LastEvent string     `json:"lastEvent,omitempty"`
@@ -54,6 +59,7 @@ type Webhook struct {
 type WebhookView struct {
 	ID        string     `json:"id"`
 	Host      string     `json:"host"`
+	Name      string     `json:"name,omitempty"`
 	Signed    bool       `json:"signed"`
 	LastAt    *time.Time `json:"lastAt,omitempty"`
 	LastEvent string     `json:"lastEvent,omitempty"`
@@ -110,7 +116,7 @@ func (st *webhookStore) view(repo string) []WebhookView {
 	defer st.mu.Unlock()
 	out := []WebhookView{}
 	for _, h := range st.f.Repos[repo] {
-		v := WebhookView{ID: h.ID, Signed: h.Secret != "", LastAt: h.LastAt, LastEvent: h.LastEvent, LastError: h.LastError}
+		v := WebhookView{ID: h.ID, Name: h.Name, Signed: h.Secret != "", LastAt: h.LastAt, LastEvent: h.LastEvent, LastError: h.LastError}
 		if u, err := url.Parse(h.URL); err == nil {
 			v.Host = u.Host
 		}
@@ -147,7 +153,13 @@ func (st *webhookStore) drop(repo string) {
 	}
 }
 
-func (st *webhookStore) add(repo, addr, secret string) error {
+// maxHookName is the longest name a webhook can be given.
+const maxHookName = 40
+
+func (st *webhookStore) add(repo, addr, secret, name string) error {
+	if utf8.RuneCountInString(name) > maxHookName || strings.ContainsFunc(name, unicode.IsControl) {
+		return githost.Errf(githost.CodeHookAddress, "A webhook's name is one line of up to %d characters", maxHookName)
+	}
 	if checkNoticeURL(addr) != nil {
 		return githost.Errf(githost.CodeHookAddress, "Write the address as https://host/path, with no name or password in it")
 	}
@@ -161,7 +173,7 @@ func (st *webhookStore) add(repo, addr, secret string) error {
 	if len(st.f.Repos[repo]) >= maxWebhooks {
 		return githost.Errf(githost.CodeHookAddress, "A repository can have up to %d webhooks. Remove one first", maxWebhooks)
 	}
-	st.f.Repos[repo] = append(st.f.Repos[repo], Webhook{ID: hex.EncodeToString(id), URL: addr, Secret: secret})
+	st.f.Repos[repo] = append(st.f.Repos[repo], Webhook{ID: hex.EncodeToString(id), URL: addr, Secret: secret, Name: name})
 	st.save()
 	return nil
 }
@@ -214,6 +226,11 @@ func (st *webhookStore) post(ctx context.Context, h Webhook, event string, body 
 		req.Header.Set("X-Cirrus-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	}
 	res, err := st.client.Do(req)
+	var slow interface{ Timeout() bool }
+	if errors.As(err, &slow) && slow.Timeout() {
+		// The message may have arrived: only the answer is missing.
+		return githost.Errf(githost.CodeHookSend, "The webhook's address didn't answer within %d seconds. It may have got the message all the same", int(st.client.Timeout/time.Second))
+	}
 	if err != nil {
 		return githost.Errf(githost.CodeHookSend, "The webhook's address couldn't be reached")
 	}

@@ -74,9 +74,9 @@ A push was tried with a token that was made for reading.
 
 ### CG-105: The token can't be made as asked
 
-Its name is empty, longer than 60 characters or more than one line, or it asks for something other than reading, or reading and writing.
+Its name is empty, longer than 60 characters or more than one line, you have a token with that name already, or it asks for something other than reading, or reading and writing.
 
-**What to do:** Give it a short name on one line, and choose what it may do.
+**What to do:** Give it a short name of its own on one line, and choose what it may do.
 
 ### CG-106: There's no such token
 
@@ -130,7 +130,7 @@ Another push changed it at the same moment, or its name clashes with one that ex
 
 ### CG-207: The push uses a name git doesn't allow
 
-The branch, tag or other ref has a name the server's git refuses to make.
+The branch, tag or other ref has a name the server's git refuses to make, or is a branch or tag called HEAD, which git keeps for itself.
 
 **What to do:** Rename the branch or tag in your clone, then push it.
 
@@ -224,11 +224,11 @@ It was deleted or never pushed, or its name is mistyped.
 
 git doesn't allow the name, or no name was given.
 
-**What to do:** Use a name without spaces, two dots in a row or any of ~ ^ : ? * [ \, and don't start it with a dash.
+**What to do:** Use a name without spaces, two dots in a row or any of ~ ^ : ? * [ \, and don't start it with a dash, nor it or a part after a slash with a dot. HEAD is git's own name.
 
 ### CG-308: The branch or tag already exists
 
-There is one with that name in the repository, and it isn't overwritten.
+There is one with that name in the repository, and it isn't overwritten. Or the name is a folder of one that is there: feature can't be made beside feature/one, nor the other way round.
 
 **What to do:** Delete or rename the one that is there first.
 
@@ -496,7 +496,7 @@ A webhook goes to an http or https address with a host, without a name or passwo
 
 ### CG-542: The webhook wasn't taken
 
-The address couldn't be reached from the gateway's machine within 10 seconds, or answered with something other than success. Redirects aren't followed.
+The address couldn't be reached from the gateway's machine, didn't answer within 10 seconds, or answered with something other than success. One that was slow to answer may have got the message all the same. Redirects aren't followed.
 
 **What to do:** Check the address and that the gateway's machine can reach it, then press Send a test.
 

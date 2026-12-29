@@ -4,7 +4,7 @@
   import Button from '../components/Button.svelte';
   import type { Repo } from './api';
   import { confirmGit } from './actions';
-  import { nextTag, validRefName } from './tagName';
+  import { nextTag, refNameProblem } from './tagName';
   import { reload } from './state.svelte';
 
   let { open = $bindable(false), repo }: { open?: boolean; repo: Repo } = $props();
@@ -14,8 +14,7 @@
   $effect(() => {
     if (open) { tag = ''; message = ''; ref = repo.defaultBranch; }
   });
-  const taken = $derived(repo.tags.some((t) => t.name === tag));
-  const bad = $derived(tag !== '' && !validRefName(tag));
+  const problem = $derived(refNameProblem(tag, repo.tags.map((t) => t.name)));
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -28,12 +27,12 @@
   <form class="c-stack" onsubmit={submit}>
     <h2>New tag</h2>
     <label class="c-field">Name<input class="c-input mono" bind:value={tag} placeholder={nextTag(repo.tags.map((t) => t.name)) || 'v1.0.0'} autocomplete="off" spellcheck="false" />
-      {#if taken}<span class="c-warn">{tag} already exists.</span>{:else if bad}<span class="c-warn">Git doesn't allow spaces or ~ ^ : ? * [ in names.</span>{/if}
+      {#if problem}<span class="c-warn">{problem}</span>{/if}
     </label>
     <label class="c-field">At<input class="c-input mono" bind:value={ref} list="tag-at" autocomplete="off" spellcheck="false" /><small>Branch, tag or commit ID.</small></label>
     <datalist id="tag-at">{#each repo.branches as b (b.name)}<option value={b.name}></option>{/each}</datalist>
     <label class="c-field">Message (optional)<textarea class="c-input" rows="3" maxlength="2000" bind:value={message}></textarea><small>Also records who made the tag, and when.</small></label>
-    <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!tag || bad || taken || !ref.trim()}>Create…</Button></div>
+    <div class="end"><Button type="button" onclick={() => (open = false)}>Cancel</Button><Button variant="primary" type="submit" disabled={!tag || !!problem || !ref.trim()}>Create…</Button></div>
   </form>
 </Dialog>
 

@@ -153,3 +153,31 @@ func TestPushOptionSkipsBuilds(t *testing.T) {
 		t.Fatalf("%d builds after a push that asked for none", n)
 	}
 }
+
+// A branch or tag called HEAD can't be pushed: git's server side would
+// keep it, and no clone could check it out. One that is already there
+// can be deleted by a push.
+func TestGitPushRefusesHEADAsAName(t *testing.T) {
+	s, work, remote := pushedRepo(t)
+	main := runGit(t, work, "rev-parse", "main")
+	for _, ref := range []string{"refs/heads/HEAD", "refs/tags/HEAD"} {
+		out, ok := tryGit(t, work, "push", remote, "main:"+ref)
+		if ok || !strings.Contains(out, "git keeps the name HEAD for itself") || !strings.Contains(out, "CG-207") {
+			t.Fatalf("pushing %s: %s", ref, out)
+		}
+	}
+	if got := lastAudit(s).What; got != "Pushed to notes: tag HEAD (refused, CG-207)" {
+		t.Errorf("audit: %q", got)
+	}
+	runGit(t, work, "commit", "-q", "--allow-empty", "-m", "three")
+	if out, ok := tryGit(t, work, "push", remote, "main", "main:refs/heads/HEAD"); ok || !strings.Contains(out, "the same push makes a branch or tag called HEAD") {
+		t.Fatalf("with main: %s", out)
+	}
+	if r, _ := s.git.Refs(t.Context(), "notes"); len(r) != 1 || r["refs/heads/main"] != main {
+		t.Fatalf("after refused pushes: %v", r)
+	}
+	runGit(t, filepath.Join(s.cfg.GitDir, "notes.git"), "update-ref", "refs/heads/HEAD", main)
+	if out, ok := tryGit(t, work, "push", remote, ":refs/heads/HEAD"); !ok {
+		t.Fatalf("deleting an old HEAD branch: %s", out)
+	}
+}
