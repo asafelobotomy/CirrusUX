@@ -25,6 +25,18 @@
     !connect.loaded ? 'Connected apps' : !connect.on ? 'Connected apps are off' : !n ? 'Ready for your first app' : n === 1 ? '1 app connected' : `${n} apps connected`,
   );
 
+  function on() {
+    ask({
+      title: 'Let apps connect?',
+      body: `Apps can then ask to use ${mode.server}. None gets in until you approve it and choose what it may do.`,
+      command: 'switch connected apps on',
+      undoNote: 'Switch it off here at any time.',
+      confirmLabel: 'Switch on',
+      changelog: 'Let apps connect to the panel',
+      run: () => void setOn(true),
+    });
+  }
+
   function off() {
     ask({
       title: 'Switch connected apps off?',
@@ -48,11 +60,11 @@
   {:else if connect.loaded && !connect.on}
     <Card title="Let apps connect" subtitle="You approve each app, and choose what it may do." info="Apps connect over MCP, the way most AI apps reach outside tools.">
       <p class="c-note"><TriangleAlert /><span>An app with a hosted model sends what it reads here to that company. Recognised passwords and keys are masked. Names, logs and files are not.</span></p>
-      <div><Button variant="primary" onclick={() => void setOn(true)}>Switch on</Button></div>
+      <div><Button variant="primary" onclick={on}>Switch on…</Button></div>
     </Card>
   {:else if connect.loaded}
     <Card title="Set up an app" subtitle="Its computer must be on your network or tailnet.">
-      {#if connect.selfSigned}<p class="c-note"><TriangleAlert /><span>Most apps refuse this local address, because its certificate is self-made. Open the panel at its Tailscale or proxy address and copy that one.</span></p>{/if}
+      {#if connect.selfSigned}<p class="c-note"><TriangleAlert /><span>Most apps refuse this local address, because its certificate is self-made. Open the panel at its Tailscale or proxy address and copy that one. Without one, give this address a certificate your computer trusts: docs/MCP.md says how.</span></p>{/if}
       <CodeLine text={connect.url} label="Copy address" />
       <label class="c-field app">App<select class="c-input" bind:value={picked}>{#each SETUPS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select></label>
       <p class="muted">{setup.steps}</p>

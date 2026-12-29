@@ -281,7 +281,10 @@ func (s *Server) call(ctx context.Context, p params) (map[string]any, *rpcError)
 	if len(args) == 0 || string(args) == "null" {
 		args = json.RawMessage("{}")
 	}
-	text, err := s.Tools[i].Run(ctx, args)
+	text, err := "", fits(s.Tools[i], args)
+	if err == nil {
+		text, err = s.Tools[i].Run(ctx, args)
+	}
 	if err != nil {
 		text = strings.TrimSpace(text + "\n" + err.Error())
 	}
