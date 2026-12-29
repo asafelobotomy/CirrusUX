@@ -157,7 +157,6 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, tools []T
 		}
 		msgs = append(msgs, message{Role: "assistant", Content: m.Content, ToolCalls: m.ToolCalls})
 		for _, call := range m.ToolCalls {
-			reply.Tools = append(reply.Tools, call.Function.Name)
 			out := c.runTool(byName, call, &reply)
 			msgs = append(msgs, message{Role: "tool", ToolCallID: call.ID, Content: c.data(out)})
 		}
@@ -167,6 +166,9 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, tools []T
 
 var errTooManyTools = fmt.Errorf("the assistant used too many tool calls without answering")
 
+// runTool runs one call and returns what the model is told. A call that
+// worked is added to the reply's tools; one that failed looked at nothing
+// and logged nothing, so the answer isn't said to rest on it.
 func (c *Client) runTool(byName map[string]Tool, call toolCall, reply *Reply) string {
 	t, ok := byName[call.Function.Name]
 	if !ok {
@@ -190,12 +192,14 @@ func (c *Client) runTool(byName map[string]Tool, call toolCall, reply *Reply) st
 			p.Label = t.Description
 		}
 		reply.Proposal = &p
+		reply.Tools = append(reply.Tools, t.Name)
 		return `{"status":"proposed; the user will be asked to confirm in the panel"}`
 	}
 	v, err := t.Run(json.RawMessage(call.Function.Arguments))
 	if err != nil {
 		return fmt.Sprintf(`{"error":%q}`, err.Error())
 	}
+	reply.Tools = append(reply.Tools, t.Name)
 	b, _ := json.Marshal(v)
 	return string(b)
 }

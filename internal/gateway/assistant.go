@@ -52,8 +52,9 @@ func (s *Server) systemPrompt(chat bool) string {
 }
 
 // askAssistant answers one question from the side panel, whole, with the
-// model the panel uses first. Everything sent is masked, the person's own
-// words included: the panel is where log lines are sent from.
+// model the panel uses first. The person's own words are masked like the
+// server's data: the panel is where log lines are sent from. For a model on
+// the owner's network that is passwords and keys, for a hosted one all of it.
 func (s *Server) askAssistant(w http.ResponseWriter, r *http.Request) {
 	client, conn := s.defaultClient()
 	if client == nil {
@@ -176,7 +177,7 @@ func (s *Server) assistantTools(a people.Access, snap *snapshot.Snapshot, view P
 			}
 			return segs
 		})},
-		{Name: "containers", Description: "Docker containers: name, pinned image tag, health, uptime, ports.", Run: none(func() any {
+		{Name: "containers", Description: "Containers: name, pinned image tag, health, uptime, ports.", Run: none(func() any {
 			var out []map[string]any
 			for _, c := range snap.Containers {
 				out = append(out, map[string]any{"name": c.Name, "image": c.Image + ":" + c.Tag, "health": c.Health, "status": c.Status, "ports": c.Ports})

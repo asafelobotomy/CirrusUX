@@ -69,7 +69,6 @@ func (c *Client) Stream(ctx context.Context, system string, turns []Turn, tools 
 		}
 		msgs = append(msgs, m)
 		for _, call := range m.ToolCalls {
-			reply.Tools = append(reply.Tools, call.Function.Name)
 			emit(Event{Type: "tool", Tool: call.Function.Name})
 			msgs = append(msgs, message{Role: "tool", ToolCallID: call.ID, Content: c.data(c.runTool(byName, call, &reply))})
 		}
