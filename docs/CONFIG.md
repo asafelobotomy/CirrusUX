@@ -100,14 +100,43 @@ codes, security keys. Nothing on the server changes to allow it.
   page ("Allow Terminal"), which is an undoable action like any
   other; without it, the session asks for the account's password.
 - The first connection shows the server's host key: check it before you
-  type `yes`. It is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
+  type `yes`. The form you connect from lists the server's own host keys
+  (the agent reads them on the server), so the two can be compared; with
+  `CIRRUS_TERMINAL_HOST` set to another machine, compare with what
+  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints there. The key
+  is then kept in `CIRRUS_DATA_DIR/terminal/known_hosts`.
+- If a session ends with `Permission denied (publickey)`, the account
+  hasn't allowed the panel's key and the server takes no passwords. The
+  page says so, before connecting and after; **Allow Terminal** on the
+  Accounts page is the way in.
+- **Files (sftp)** is OpenSSH's `sftp` prompt: `ls`, `cd`, `rename`, `rm`,
+  `mkdir`, `chmod` and `df` on the server, by typed commands. It has no
+  side for "this machine". An ordinary `sftp` has one (`get`, `put`, `lls`,
+  `lcd`, `!command`), but here that machine would be the gateway, not your
+  computer, so those commands are refused. To move files to or from your
+  computer, use the File manager, or an SFTP program on your computer (the
+  File transfer page has the address).
+- `ssh` and `sftp` run in a sandbox on the gateway (Landlock and seccomp,
+  as git does): they can run each other and nothing else, read the
+  system's libraries, the panel's public key and the server's host keys,
+  and connect to the server's SSH port. `CIRRUS_DATA_DIR`, `/etc/cirrusux`
+  and every other folder on the gateway are out of reach, and the session's
+  working folder is an empty one that is removed when it ends. So a
+  terminal is a shell on the server as the account you chose, and never a
+  way into the gateway itself. Where the gateway's kernel has no Landlock
+  (before Linux 5.19), Shell still works, since `ssh` has no such side with
+  the options the gateway gives it, and Files (sftp) is refused with a
+  message that says why. `ssh`'s own `~C` command line is off where
+  OpenSSH has the setting (9.2 and newer), and on no version can it run a
+  program on the gateway.
 - Every terminal call needs the panel's sign-in and the panel's own request
   header, reads included, so another site can't open or read a session.
   A session belongs to whoever opened it. It goes on when the page is
   reloaded, left or cut off, and the page shows it again with its newest
   output (up to 512 KB, kept in the gateway's memory only). It closes after
   30 minutes with nothing typed and no output reaching an open page (12
-  hours at most, whatever it's doing), and at most 4 are open at once.
+  hours at most, whatever it's doing), and at most 4 are open at once on
+  the whole gateway. Closing a tab whose session is running asks first.
   Opening and closing go in the audit log; what is typed doesn't.
 - Colors, text size, copying and pasting, shortcuts and saved commands are
   under **Terminal settings** and **Saved commands** on the page, saved with

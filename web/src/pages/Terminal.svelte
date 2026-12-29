@@ -18,13 +18,17 @@
   import { settings } from '../lib/state/settings.svelte';
   import { again, arrive, current, restore, restyle, scheme, screenOf, select, takeOver, terms } from '../lib/terminal/sessions.svelte';
   import { DO, events, fromAddress, fullScreen, key, paste, saveOutput, view } from '../lib/terminal/page.svelte';
+  import { hasPanelKey } from '../lib/terminal/hints';
   import { keysOf } from '../lib/terminal/keys';
+  import { live } from '../lib/state/live.svelte';
   import { Bookmark, Download, Eraser, Maximize, Minimize, Play, Search, Settings, X } from '../lib/icons';
 
   let host = $state<HTMLDivElement>();
   let form = $state<{ kind: 'ssh' | 'sftp'; user: string }>({ kind: 'ssh', user: '' });
   const asleep = $derived(mode.live && power.state !== 'awake');
   const tab = $derived(current());
+  // It ended with the panel's key refused, and the account hasn't allowed it.
+  const needsKey = $derived(!!tab?.noKey && !hasPanelKey(live.access?.users.find((u) => u.name === tab.user), terms.panelKey));
   const colors = $derived(scheme().theme);
   const keys = $derived(keysOf(settings.terminal.keys));
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -92,7 +96,7 @@
       {/if}
       {#if tab?.state === 'lost'}<p class="note" role="status">Connection lost. Reconnecting…</p>
       {:else if tab?.state === 'elsewhere'}<p class="note" role="status">This terminal is open in another window. <Button size="sm" onclick={() => takeOver(tab)}>Use it here</Button></p>
-      {:else if tab?.state === 'ended'}<p class="note" role="status">{tab.error || 'The session has ended.'} <Button size="sm" disabled={asleep} title={asleep ? 'The server is asleep.' : undefined} onclick={() => again(tab)}>{#snippet icon()}<Play />{/snippet}Connect again</Button></p>{/if}
+      {:else if tab?.state === 'ended'}<p class="note" role="status"><span>{tab.error || 'The session has ended.'}{#if needsKey} {mode.server} didn't take the panel's key for {tab.user}. Allow it on the <a href="#/accounts">Accounts</a> page: <strong>Allow Terminal</strong>.{/if}</span> <Button size="sm" disabled={asleep} title={asleep ? 'The server is asleep.' : undefined} onclick={() => again(tab)}>{#snippet icon()}<Play />{/snippet}Connect again</Button></p>{/if}
       <div class="box" class:off={!tab} id="term-panel" role="tabpanel" aria-labelledby={tab ? `term-tab-${tab.key}` : undefined}>
         {#if view.find && tab}<FindBar onclose={endFind} />{/if}
         <div class="host" bind:this={host}></div>
@@ -109,7 +113,7 @@
   {#if view.asking}
     <div class="ask">
       <h2>{view.asking.title}</h2>
-      <pre class="mono">{view.asking.text}</pre>
+      {#if view.asking.plain}<p>{view.asking.text}</p>{:else}<pre class="mono">{view.asking.text}</pre>{/if}
       <div class="c-row end"><Button onclick={() => answer()}>Cancel</Button><Button variant="primary" onclick={() => answer(view.asking?.run)}>{view.asking.yes}</Button></div>
     </div>
   {/if}

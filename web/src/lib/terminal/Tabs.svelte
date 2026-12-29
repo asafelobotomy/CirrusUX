@@ -1,7 +1,8 @@
 <script lang="ts">
   // One tab per open terminal, with what each program calls itself.
   import { Plus, X } from '../icons';
-  import { closeTab, select, step, terms, type Tab } from './sessions.svelte';
+  import { askClose } from './page.svelte';
+  import { select, step, terms, type Tab } from './sessions.svelte';
   let { onnew }: { onnew: () => void } = $props();
 
   const STATE = { connecting: 'connecting', open: '', lost: 'reconnecting', elsewhere: 'open in another window', ended: 'ended' };
@@ -22,13 +23,13 @@
       <div class="tab" class:on={t.key === terms.at}>
         <button type="button" role="tab" id="term-tab-{t.key}" aria-selected={t.key === terms.at} aria-controls="term-panel" tabindex={t.key === terms.at || !terms.at ? 0 : -1}
           title="{t.user}, {t.kind === 'sftp' ? 'files' : 'shell'}{STATE[t.state] ? `, ${STATE[t.state]}` : ''}" onclick={() => select(t.key)}
-          onauxclick={(e) => { if (e.button === 1) closeTab(t); }}>
+          onauxclick={(e) => { if (e.button === 1) askClose(t); }}>
           <span class="dot {t.state}" class:news={!!t.news}></span>
           <span class="name">{name(t)}</span>
           {#if t.news}<span class="sr">{t.news === 'bell' ? 'the bell rang' : 'new output'}</span>{/if}
           {#if STATE[t.state]}<span class="sr">{STATE[t.state]}</span>{/if}
         </button>
-        <button type="button" class="x" aria-label="End {name(t)}" title={t.state === 'ended' ? 'Close' : 'End session'} onclick={() => closeTab(t)}><X size={14} /></button>
+        <button type="button" class="x" aria-label="End {name(t)}" title={t.state === 'ended' ? 'Close' : 'End session'} onclick={() => askClose(t)}><X size={14} /></button>
       </div>
     {/each}
   </div>
