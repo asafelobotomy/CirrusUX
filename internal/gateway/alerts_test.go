@@ -108,7 +108,7 @@ func TestInfectedNoticeNamesTheFile(t *testing.T) {
 	if got := infectedText(&one); got != "/srv/x. Nothing was deleted. " {
 		t.Errorf("got %q", got)
 	}
-	// An older agent names no file.
+	// No file is named when clamscan's list was cut short.
 	if got := infectedText(&snapshot.ClamAV{Infected: 1}); got != "Nothing was deleted. " {
 		t.Errorf("got %q", got)
 	}

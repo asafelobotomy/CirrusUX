@@ -3,10 +3,9 @@
 # `cirrusux-setup upgrade` accept it. Run it once the release is
 # published; until then the release installs nowhere.
 #
-# It downloads the release, checks every file against SHA256SUMS and against
-# GitHub's build attestation (so what gets signed is what the workflow built
-# from this repository), signs SHA256SUMS with the release key and uploads
-# the signature as SHA256SUMS.sig.
+# It downloads the release, checks every file against SHA256SUMS,
+# signs SHA256SUMS with the release key and uploads the signature as
+# SHA256SUMS.sig. Sign only what you built yourself (release-local.sh).
 #
 # The private key never touches this machine's disk: an SSH agent holds it
 # and does the signing. Which key is the one in install.sh (RELEASE_KEY).
@@ -22,8 +21,6 @@
 #   CIRRUS_REPO     another repository than asafelobotomy/CirrusUX
 #   CIRRUS_SIGNERS  another allowed-signers line than install.sh's (tests,
 #                   or a fork's own key)
-#   --no-attestation  skip the attestation check (a private repository
-#                   keeps none)
 #   --check-agent   only check that the agent offers the release key
 #
 # Needs gh (signed in), ssh-add, ssh-keygen, sha256sum and curl.
@@ -37,11 +34,10 @@ die() {
 	exit 1
 }
 
-usage="usage: scripts/sign-release.sh vX.Y.Z [--no-attestation] | --check-agent"
-version="" attest=yes check_only=no
+usage="usage: scripts/sign-release.sh vX.Y.Z | --check-agent"
+version="" check_only=no
 for a; do
 	case "$a" in
-	--no-attestation) attest=no ;;
 	--check-agent) check_only=yes ;;
 	v[0-9]*) version=$a ;;
 	*) die "$usage" ;;
@@ -126,13 +122,6 @@ for f in "$tmp"/r/*; do
 	case "${f##*/}" in SHA256SUMS | SHA256SUMS.sig) continue ;; esac
 	grep -q "  ${f##*/}\$" "$tmp/r/SHA256SUMS" || die "${f##*/} is in the release but not in SHA256SUMS: not signed"
 done
-if [ "$attest" = yes ]; then
-	for f in "$tmp"/r/*.tar.gz "$tmp/r/install.sh"; do
-		gh attestation verify "$f" -R "$REPO" >/dev/null || die "${f##*/} has no build attestation from $REPO: not signed"
-	done
-	echo "Attestations: the release workflow built these files."
-fi
-
 rm -f "$tmp/r/SHA256SUMS.sig"
 # A password manager's agent may ask you to approve this signature.
 if ! out=$(ssh-keygen -Y sign -U -f "$tmp/release.pub" -n "$SIGN_NS" "$tmp/r/SHA256SUMS" 2>&1); then

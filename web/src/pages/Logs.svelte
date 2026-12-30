@@ -19,7 +19,6 @@
   import { askAssistant } from '../lib/state/assistant.svelte';
   import { go, toast, ui } from '../lib/state/ui.svelte';
   import { reportLine, useLine, type ModelReport, type ModelUse } from '../lib/modelReports';
-  import { plainLine } from '../lib/format';
   import { fmtTime } from '../lib/time.svelte';
   import { Play, RefreshCw, Sparkles, Square } from '../lib/icons';
 
@@ -96,7 +95,7 @@
     } else {
       const c = await sendAction({ action: 'logs', args: { source, lines: String(count) } }, 'Logs', true);
       if (asked !== source) return; // the person has moved on to another source
-      if (c?.state === 'done') lines = (c.output ?? []).map(plainLine);
+      if (c?.state === 'done') lines = c.output ?? [];
       else if (c) toast(`Couldn't read the logs: ${c.error ?? 'no answer'}`, 'warn');
     }
     fetched = new Date();

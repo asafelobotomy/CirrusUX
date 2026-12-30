@@ -93,7 +93,11 @@ func (b *Box) OpenEnv(path, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return b.Open(name, envfile.Map(string(raw))[name])
+	v := envfile.Map(string(raw))[name]
+	if !Sealed(v) {
+		return v, nil // typed in by hand: the next apply locks it
+	}
+	return b.Open(name, v)
 }
 
 // OpenEnviron opens the locked settings of this process's environment.
@@ -112,20 +116,6 @@ func (b *Box) OpenEnviron() error {
 		}
 	}
 	return nil
-}
-
-// UnlockFile writes a file's secrets back plain, for a release from before
-// they were locked. write makes of a secret what belongs in such a file.
-func (b *Box) UnlockFile(path string, write func(string) string) (changed bool, err error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return false, err
-	}
-	text, err := b.OpenAll(string(raw), write)
-	if err != nil || text == string(raw) {
-		return false, err
-	}
-	return true, rewrite(path, text)
 }
 
 // rewrite replaces a file and keeps its owner and mode.

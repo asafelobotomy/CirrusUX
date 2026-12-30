@@ -112,12 +112,11 @@ func main() {
 	case helperapi.CmdRegistry:
 		registryCommand(os.Args[2:])
 		return
-	}
-	c, err := loadAll(configPath, confDir)
-	if os.Args[1] == helperapi.CmdKeys {
-		keysCommand(c, err, os.Args[2:])
+	case helperapi.CmdKeys:
+		keysCommand(os.Args[2:])
 		return
 	}
+	c, err := loadAll(configPath, confDir)
 	if err != nil {
 		fail("%v", err)
 	}

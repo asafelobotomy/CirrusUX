@@ -34,7 +34,7 @@ func TestMinimalSnapshotKeepsUIFields(t *testing.T) {
 	// Fields the web UI (web/src/lib/sync.svelte.ts) reads without a guard
 	// are always present; the optional ones are omitted when empty.
 	m := asMap(t, Snapshot{})
-	want := []string{"backups", "bootAt", "containers", "features", "host", "power", "takenAt", "temps", "timeline"}
+	want := []string{"actions", "backups", "bootAt", "containers", "features", "host", "power", "protocol", "takenAt", "temps", "timeline"}
 	if got := keys(m); !slices.Equal(got, want) {
 		t.Errorf("keys of an empty snapshot = %v, want %v", got, want)
 	}
@@ -177,12 +177,6 @@ func TestRoundTrip(t *testing.T) {
 	}
 	if !reflect.DeepEqual(in, out) {
 		t.Errorf("round trip changed the snapshot:\n in: %+v\nout: %+v", in, out)
-	}
-	// An agent that predates Protocol/Actions sends neither: they decode as
-	// zero, which the gateway reads as "allow everything".
-	var old Snapshot
-	if err := json.Unmarshal([]byte(`{"host":"h"}`), &old); err != nil || old.Protocol != 0 || old.Actions != nil {
-		t.Errorf("old agent snapshot: %+v, %v", old, err)
 	}
 }
 

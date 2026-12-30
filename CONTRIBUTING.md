@@ -54,7 +54,7 @@ git tag -a vX.Y.Z -m 'CirrusUX X.Y.Z'
 git push origin main vX.Y.Z
 make release-local V=x.y.z              # builds dist/ and stops: look it over, then clear dist/
 make release-local V=x.y.z PUBLISH=1 NOTES=notes.md  # the same, then creates the GitHub release
-scripts/sign-release.sh vX.Y.Z --no-attestation
+scripts/sign-release.sh vX.Y.Z
 scripts/verify-release.sh vX.Y.Z        # what install.sh will check, from GitHub
 ```
 
@@ -66,10 +66,9 @@ deploy/, install.sh and the docs), the command line tool's downloads with
 `cirrusux-setup upgrade` download. `NOTES` is a file with the release's text;
 without it the text is a general one.
 
-`--no-attestation` because GitHub attests only what its own workflows
-build, and since 0.12.0 releases are built on the maintainer's machine. The
-release key's signature is what `install.sh` checks, so sign only what you
-built yourself from a checkout you trust.
+Releases are built on the maintainer's machine, and the release key's
+signature is what `install.sh` checks, so sign only what you built yourself
+from a checkout you trust.
 
 A release installs nowhere until it is signed: `install.sh` and the panel's
 Upgrade button accept it only with a `SHA256SUMS.sig` made by the release
@@ -105,7 +104,7 @@ the private key never leaves Proton Pass.
    as it is.
    Only public keys are read (`ssh-add -L`).
 2. **Tag and push**, then build and publish with `make release-local`.
-3. **Sign:** `scripts/sign-release.sh vX.Y.Z --no-attestation`. It checks the agent again,
+3. **Sign:** `scripts/sign-release.sh vX.Y.Z`. It checks the agent again,
    downloads the release, checks it against `SHA256SUMS`, has the agent sign `SHA256SUMS`, verifies the signature
    locally, uploads `SHA256SUMS.sig` and then checks the copy GitHub serves.
 4. **Verify:** `scripts/verify-release.sh vX.Y.Z` downloads the release as
@@ -150,7 +149,7 @@ nowhere until it is signed, so waiting is safe.
 (before 1.0.0, one minor version per plan phase). From 1.0.0, what a
 release must keep working is listed in docs/ROADMAP.md, "What 1.0 keeps
 stable"; breaking it needs a new major version or a migration that runs by
-itself.
+itself. Until then the first of the house rules applies.
 
 The official CirrusStore catalogue lives in its own repository,
 `asafelobotomy/cirrusstore`, published with GitHub Pages. It is signed
@@ -159,6 +158,13 @@ maintainer runs it.
 
 ## House rules
 
+- **Nothing for older installs yet.** CirrusUX hasn't run on real hardware.
+  Until the maintainer says it has, code reads and writes only today's
+  formats: no migrations, no fallbacks for files, settings, requests or
+  releases from before, no "on a server that is already set up" steps.
+  Change a format outright and delete what the old one needed. Upgrading and
+  going back a release stay features, and a gateway and an agent of
+  different releases still say so.
 - **Go uses only the standard library.** No new Go modules.
 - **No source file over 400 lines**, comments and blank lines included;
   `make test` checks (`scripts/check-file-length.sh`). Split a long file

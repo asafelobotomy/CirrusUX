@@ -77,19 +77,6 @@ func (t *tool) keep(s server) (server, error) {
 	return s, nil
 }
 
-// fromFile moves a key that an earlier version left in the settings file to
-// the password store. Until there is one it goes on working from there.
-func (t *tool) fromFile(set settings, name string) {
-	kept, err := t.keep(set.Servers[name])
-	if err == nil {
-		set.Servers[name] = kept
-		err = t.save(set)
-	}
-	if err != nil {
-		fmt.Fprintf(t.err, "Warning: your key for %s is unencrypted in %s, and can't move to the password store: %v\n", name, t.file(), err)
-	}
-}
-
 // withKey is a server with its key, wherever that is kept.
 func (t *tool) withKey(s server) (server, error) {
 	if s.Keep != inSystem || s.Key != "" {

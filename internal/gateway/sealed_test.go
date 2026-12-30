@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"encoding/json"
 	"io/fs"
 	"net"
 	"os"
@@ -11,41 +12,54 @@ import (
 	"testing"
 	"time"
 
+	"cirrusux/internal/people"
 	"cirrusux/internal/seal"
 	"cirrusux/internal/sshsig"
 )
 
-// oldSecrets fills a data folder the way 0.16.0 left one, with each secret
-// saying PLAIN, and returns the terminal's key.
-func oldSecrets(t *testing.T, dir string) string {
+// putSecrets fills a data folder with one of each secret, locked with
+// testBox and saying PLAIN inside, and returns the terminal's key.
+func putSecrets(t *testing.T, dir string) string {
 	t.Helper()
 	key, err := sshsig.NewPrivateKey()
 	if err != nil {
 		t.Fatal(err)
 	}
 	private := string(sshsig.MarshalPrivateKey(key, "PLAIN"))
-	for name, text := range map[string]string{
-		"build-secrets.json": `{"site":{"DEPLOY":{"value":"PLAIN-build"}}}`,
-		"git-mirror.json":    `{"token":"PLAIN-git","default":{"mode":"off"},"own":{"site":{"token":"PLAIN-own"}},"repos":{"site":{"url":"https://example.com/x"}}}`,
-		"models.json":        `{"connections":[{"id":"m1","kind":"openai","base":"https://api.openai.com/v1","key":"PLAIN-model"}]}`,
-		"git-webhooks.json":  `{"repos":{"site":[{"id":"h1","url":"https://example.com/PLAIN-hook","secret":"PLAIN-sign"}]}}`,
-		"notices.json":       `{"url":"https://ntfy.example/PLAIN-topic","format":"ntfy"}`,
-		"mcp.json":           `{"on":true,"secret":"PLAIN-mcp"}`,
-		"people.json": `{"people":[{"id":"me@example.com","name":"Me","role":"owner","tailscale":"me@example.com","totp":{"secret":"PLAINPLAINPLAINPLAINPLAINPLAINPL"}}],` +
-			`"rules":{},"owner":"me@example.com","imported":["me@example.com"]}`,
-		"build-signing-key":       strings.Repeat("ab", 32),
-		"terminal/id_ed25519":     private,
-		"terminal/id_ed25519.pub": "ssh-ed25519 AAAA x\n",
+	box, at := testBox(), func(name string) string { return filepath.Join(dir, name) }
+	for _, err := range []error{
+		os.MkdirAll(at("terminal"), 0o700),
+		putStore(box, at("build-secrets.json"), `{"site":{"DEPLOY":{"value":"PLAIN-build"}}}`, (*buildSecrets).each),
+		putStore(box, at("git-mirror.json"), `{"token":"PLAIN-git","default":{"mode":"off"},"own":{"site":{"token":"PLAIN-own"}},"repos":{"site":{"url":"https://example.com/x"}}}`, (*mirrorFile).each),
+		putStore(box, at("models.json"), `{"connections":[{"id":"m1","kind":"openai","base":"https://api.openai.com/v1","key":"PLAIN-model"}]}`, (*modelDoc).each),
+		putStore(box, at("git-webhooks.json"), `{"repos":{"site":[{"id":"h1","url":"https://example.com/PLAIN-hook","secret":"PLAIN-sign"}]}}`, (*webhookFile).each),
+		putStore(box, at("notices.json"), `{"url":"https://ntfy.example/PLAIN-topic","format":"ntfy"}`, (*noticeFile).each),
+		putStore(box, at("mcp.json"), `{"on":true,"secret":"PLAIN-mcp"}`, (*mcpDoc).each),
+		box.WriteFile(at("build-signing-key"), secretBuildKey, []byte(strings.Repeat("ab", 32))),
+		box.WriteFile(at("terminal/id_ed25519"), secretTerminalKey, []byte(private)),
+		os.WriteFile(at("terminal/id_ed25519.pub"), []byte("ssh-ed25519 AAAA x\n"), 0o600),
 	} {
-		p := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
+	st := people.Load(at("people.json"), box, []string{"me@example.com"}, true)
+	if err := st.Update("me@example.com", func(p *people.Person) error {
+		p.TOTP = &people.TOTP{Secret: "PLAINPLAINPLAINPLAINPLAINPLAINPL"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	return private
+}
+
+// putStore writes a store's file as the gateway does.
+func putStore[T any](box *seal.Box, path, text string, each func(*T, eachSecret)) error {
+	var doc T
+	if err := json.Unmarshal([]byte(text), &doc); err != nil {
+		return err
+	}
+	return writeSealed(box, path, doc, each)
 }
 
 func sealedServer(t *testing.T, dir string, box *seal.Box) *Server {
@@ -89,11 +103,11 @@ func checkOpened(t *testing.T, s *Server) {
 	}
 }
 
-// Every secret an older gateway left plain is locked at the first start,
-// and all of them still work, then and after a restart.
-func TestOldSecretsAreLocked(t *testing.T) {
+// No secret is on the disk in the open, and all of them work, then and
+// after a restart. One somebody put there unlocked isn't used.
+func TestSecretsAreLocked(t *testing.T) {
 	dir := t.TempDir()
-	private := oldSecrets(t, dir)
+	private := putSecrets(t, dir)
 	checkOpened(t, sealedServer(t, dir, testBox()))
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -102,7 +116,7 @@ func TestOldSecretsAreLocked(t *testing.T) {
 		raw, err := os.ReadFile(p)
 		for _, plain := range []string{"PLAIN", strings.Repeat("ab", 32), "PRIVATE KEY", strings.Split(private, "\n")[2]} {
 			if strings.Contains(string(raw), plain) {
-				t.Errorf("%s still has a plain secret", p)
+				t.Errorf("%s has a plain secret", p)
 			}
 		}
 		return err
@@ -111,13 +125,17 @@ func TestOldSecretsAreLocked(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkOpened(t, sealedServer(t, dir, testBox()))
+	os.WriteFile(filepath.Join(dir, "build-secrets.json"), []byte(`{"site":{"DEPLOY":{"value":"in the open"}}}`), 0o600)
+	if _, missing := sealedServer(t, dir, testBox()).secrets.values("site", []string{"DEPLOY"}); len(missing) != 1 {
+		t.Error("a secret in the open was used")
+	}
 }
 
 // Started without its key, the gateway says so and saves nothing new plain;
 // with the key back everything is as it was, also what was saved meanwhile.
 func TestKeyMissingForAWhile(t *testing.T) {
 	dir := t.TempDir()
-	oldSecrets(t, dir)
+	putSecrets(t, dir)
 	sealedServer(t, dir, testBox())
 
 	s := sealedServer(t, dir, &seal.Box{})
@@ -169,24 +187,6 @@ func TestTerminalKeyThroughAgent(t *testing.T) {
 	s.Close()
 	if _, err := os.Stat(sock); err == nil {
 		t.Error("the agent's socket is still there")
-	}
-}
-
-// Secrets of what is switched off are locked too.
-func TestSecretsLockedWithGitOff(t *testing.T) {
-	dir := t.TempDir()
-	oldSecrets(t, dir)
-	cfg := testConfig()
-	cfg.DataDir, cfg.Git, cfg.Box = dir, false, testBox()
-	store, err := OpenStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	NewServer(cfg, store, NewPower(PowerOptions{}), nil).Close()
-	for _, f := range []string{"build-secrets.json", "git-mirror.json", "git-webhooks.json"} {
-		if raw, _ := os.ReadFile(filepath.Join(dir, f)); strings.Contains(string(raw), "PLAIN") || !strings.Contains(string(raw), "sealed:1:") {
-			t.Errorf("%s: %s", f, raw)
-		}
 	}
 }
 

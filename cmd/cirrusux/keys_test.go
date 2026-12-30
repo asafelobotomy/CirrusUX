@@ -84,21 +84,6 @@ func TestPasswordStore(t *testing.T) {
 		t.Errorf("a key was made with nowhere to go: %s", body)
 	}
 	r.keys = f
-	// One that an earlier version left in the file moves.
-	key := f.has[r.URL]
-	host := strings.TrimPrefix(r.URL, "https://")
-	left := strings.Replace(string(was), `"keep": "system"`, `"key": "`+key+`"`, 1)
-	if left == string(was) {
-		t.Fatalf("settings: %s", was)
-	}
-	os.WriteFile(file, []byte(left), 0o600)
-	f.locked = true
-	r.want(r.run("", "repos"), 0, "", "Warning: your key for "+host+" is unencrypted")
-	f.locked, f.has = false, map[string]string{}
-	r.want(r.run("", "repos"), 0, "", "None.")
-	if inFile() || f.has[r.URL] != key {
-		t.Error("the key stayed in the file")
-	}
 	r.want(r.run("", "repos"), 0, "", "None.")
 	r.login()
 	r.want(r.run("", "logout"), 0, "", "Signed out")

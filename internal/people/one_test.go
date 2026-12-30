@@ -4,8 +4,6 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
-
-	"cirrusux/internal/fsutil"
 )
 
 func TestOnePerson(t *testing.T) {
@@ -50,7 +48,7 @@ func TestOnePerson(t *testing.T) {
 }
 
 // Only the first login in the settings opens the panel. The rest are kept
-// out, whatever an earlier version made of them.
+// out, also when the file has accounts for them.
 func TestOnlyTheFirstLogin(t *testing.T) {
 	const ana, bo = "ana@example.com", "bo@example.com"
 	in := func(st *Store, login string) bool { _, ok := st.ByLogin(login); return ok }
@@ -66,7 +64,7 @@ func TestOnlyTheFirstLogin(t *testing.T) {
 	// Root puts another first: that one is the owner now.
 	only(Load(file, box, []string{bo, ana}, true), bo, ana)
 
-	// From 0.14.0, which let both in as owners.
+	// The file has both as owners, as with one switched off.
 	file = filepath.Join(t.TempDir(), "people.json")
 	old := Load(file, box, []string{ana, bo}, false)
 	must(t, old.Update(bo, func(p *Person) error { p.Password = "x"; return nil }))
@@ -94,26 +92,19 @@ func TestOnlyTheFirstLogin(t *testing.T) {
 // The owner made an account with the home network password, and joined
 // Tailscale later: one person, so one account.
 func TestLoginJoinsTheAccount(t *testing.T) {
-	for _, written := range []bool{true, false} { // 0.14.0 didn't write the owner down
-		file := filepath.Join(t.TempDir(), "people.json")
-		st := Load(file, box, nil, true)
-		must(t, st.AddFirst(Person{ID: "ana", Role: Owner, Password: "x"}))
-		if !written {
-			st.d.Owner = ""
-			must(t, fsutil.WriteJSON(file, st.d, 0o600))
-		}
-		st = Load(file, box, []string{"ana@example.com"}, true)
-		if a, ok := st.ByLogin("ana@example.com"); !ok || a.ID != "ana" || len(st.People()) != 1 {
-			t.Errorf("%+v %v, %d accounts", a, ok, len(st.People()))
-		}
-		// Another login in its place is someone root names: only they get in.
-		st = Load(file, box, []string{"kim@example.com"}, true)
-		if a, ok := st.ByLogin("kim@example.com"); !ok || a.ID == "ana" {
-			t.Errorf("%+v %v", a, ok)
-		}
-		if _, ok := st.Access("ana"); ok {
-			t.Error("the one before still has access")
-		}
+	file := filepath.Join(t.TempDir(), "people.json")
+	must(t, Load(file, box, nil, true).AddFirst(Person{ID: "ana", Role: Owner, Password: "x"}))
+	st := Load(file, box, []string{"ana@example.com"}, true)
+	if a, ok := st.ByLogin("ana@example.com"); !ok || a.ID != "ana" || len(st.People()) != 1 {
+		t.Errorf("%+v %v, %d accounts", a, ok, len(st.People()))
+	}
+	// Another login in its place is someone root names: only they get in.
+	st = Load(file, box, []string{"kim@example.com"}, true)
+	if a, ok := st.ByLogin("kim@example.com"); !ok || a.ID == "ana" {
+		t.Errorf("%+v %v", a, ok)
+	}
+	if _, ok := st.Access("ana"); ok {
+		t.Error("the one before still has access")
 	}
 }
 

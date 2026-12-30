@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pollCommand, type Command } from '../src/lib/state/poll.ts';
 import { createSaveQueue } from '../src/lib/saveQueue.ts';
-import { migrateBoards } from '../src/lib/state/boards.ts';
 import { agoText, fmtDuration } from '../src/lib/timefmt.ts';
 import { fmtBytes, fmtGb, fmtNum } from '../src/lib/format.ts';
 import { agentRuns } from '../src/lib/state/agentActions.ts';
@@ -90,23 +89,6 @@ test('a waiting save is dropped when the first one says to', async () => {
   assert.deepEqual(sent, ['v1', 'v4']);
 });
 
-test('old widget names are renamed in place', () => {
-  const item = (type: string) => ({ id: type, type, w: 1, h: 1 });
-  const boards = [{ id: 'b', name: 'B', layouts: { desktop: [item('grok'), item('power')], tablet: [item('grok')], phone: [] } }];
-  const out = migrateBoards(boards as never);
-  assert.equal(out[0], boards[0] as never);
-  assert.deepEqual(out[0].layouts.desktop.map((i) => i.type), ['assistant', 'power']);
-  assert.equal(out[0].layouts.tablet[0].type, 'assistant');
-});
-
-test('the old Home board goes only if nobody changed it', () => {
-  const items = (...l: string[]) => l.map((s) => ({ id: s, type: s.split(' ')[0], w: Number(s.split(' ')[1][0]), h: Number(s.split('x')[1]) }));
-  const phone = items('power 4x4', 'apps 4x3', 'timeline 4x2', 'backups 4x2', 'security 4x2', 'containers 4x5', 'storage 4x3', 'temps 4x2', 'grok 4x2', 'changelog 4x3');
-  const home = (p: unknown[]) => [{ id: 'home', name: 'Home', layouts: { phone: p } }] as never;
-  assert.equal(migrateBoards(home(phone)).length, 0);
-  assert.equal(migrateBoards(home(phone.slice(1))).length, 1);
-});
-
 test('sizes read the way the panel shows them', () => {
   assert.equal(fmtBytes(554e9), '554 GB');
   assert.equal(fmtBytes(1.92e12), '1.9 TB');
@@ -161,14 +143,14 @@ test('an empty answer is undefined, JSON is parsed', () => {
 });
 
 test('an action is offered only when the agent lists it', () => {
-  assert.equal(agentRuns([], false, 'backup_run'), true, 'an older agent lists nothing: allow all');
+  assert.equal(agentRuns([], false, 'backup_run'), false);
   assert.equal(agentRuns(['allow_sleep'], false, 'backup_run'), false);
   assert.equal(agentRuns(['backup_run'], false, 'backup_run'), true);
   assert.equal(agentRuns([], true, 'backup_run'), false, 'a protocol mismatch turns actions off');
 });
 
 test("CirrusUX's own upgrade needs an agent that lists it, and works across a mismatch", () => {
-  assert.equal(agentRuns([], false, 'self_upgrade'), false, 'an agent that lists nothing predates panel upgrades');
+  assert.equal(agentRuns([], false, 'self_upgrade'), false);
   assert.equal(agentRuns(['backup_run'], false, 'self_upgrade'), false);
   assert.equal(agentRuns(['self_upgrade'], true, 'self_upgrade'), true, 'upgrading is the way out of a mismatch');
   assert.equal(agentRuns(['self_upgrade'], true, 'self_rollback'), false);

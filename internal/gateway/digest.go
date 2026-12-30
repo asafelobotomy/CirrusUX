@@ -14,7 +14,7 @@ import (
 	"cirrusux/internal/snapshot"
 )
 
-// The daily digest (PLAN §3.6): a morning summary built on the gateway from
+// The daily digest: a morning summary built on the gateway from
 // the cached snapshot and the audit log, so it never wakes a sleeping
 // server. With CIRRUS_DIGEST_ASSISTANT=1 the assistant adds a short written
 // summary on top of the plain facts; without it the digest sends nothing out.

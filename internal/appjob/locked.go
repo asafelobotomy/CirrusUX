@@ -2,9 +2,7 @@ package appjob
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -63,11 +61,6 @@ func lockCompose(text string, secrets map[string]string) string {
 		text = strings.ReplaceAll(text, secrets[n], "${"+placeName(n)+":?start this app from CirrusUX}")
 	}
 	return text
-}
-
-// unlockCompose puts them back, for a release that writes them there.
-func unlockCompose(text string, secrets map[string]string) (string, error) {
-	return fillPlaces(composePlace, text, secrets)
 }
 
 func fillPlaces(re *regexp.Regexp, text string, secrets map[string]string) (string, error) {
@@ -144,18 +137,6 @@ func lockUnit(box, text string, secrets map[string]string) string {
 	return text
 }
 
-// unlockUnit puts them back.
-func unlockUnit(box, text string, secrets map[string]string) (string, error) {
-	container, service := unitLines(box)
-	if !strings.Contains(text, container) {
-		return text, nil
-	}
-	text = strings.Replace(text, container, "", 1)
-	text = strings.Replace(text, service, "", 1)
-	text = strings.ReplaceAll(text, unitSecret, "Environment=")
-	return fillPlaces(unitPlace, text, secrets)
-}
-
 // envOfUnit is what a container's unit wants in its file: NAME=value lines, as
 // they are, which is how podman reads them.
 func envOfUnit(text string, secrets map[string]string) (string, error) {
@@ -199,106 +180,4 @@ func (e *Env) WriteUnitEnv(unitDir, runDir, box string) error {
 		return err
 	}
 	return fsutil.WriteFile(envFile(runDir, box), []byte(text), 0o600)
-}
-
-// Relock rewrites everything of the apps' that holds a secret in the open:
-// the secrets' own files, the files apps are started from, and the copies
-// of those in the archive. With open it does the opposite, for a release
-// from before secrets were locked. It returns what it changed.
-func (e *Env) Relock(unitDir string, open bool) (changed []string, err error) {
-	files, _ := filepath.Glob(filepath.Join(e.SecretsDir, "*.json"))
-	all := map[string]map[string]string{}
-	var errs []error
-	for _, f := range files {
-		id := strings.TrimSuffix(filepath.Base(f), ".json")
-		s, err := e.secrets(id)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		all[id] = s
-	}
-	rewrite := func(file, id string) {
-		text, err := os.ReadFile(file)
-		if errors.Is(err, fs.ErrNotExist) {
-			return
-		}
-		next := ""
-		if err == nil {
-			next, err = reworded(filepath.Base(file), string(text), all[id], open)
-		}
-		if err == nil && next != string(text) {
-			if err = fsutil.WriteFile(file, []byte(next), 0o600); err == nil {
-				changed = append(changed, file)
-			}
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", file, err))
-		}
-	}
-	folder := func(dir, id string) {
-		units, _ := filepath.Glob(filepath.Join(dir, "cirrusux-*.container"))
-		for _, f := range append(units, filepath.Join(dir, "compose.yml")) {
-			rewrite(f, id)
-		}
-	}
-	for id := range all {
-		folder(filepath.Join(e.Host.AppsDir, id), id)
-		if unitDir != "" {
-			rewrite(filepath.Join(unitDir, "cirrusux-"+id+".container"), id)
-			more, _ := filepath.Glob(filepath.Join(unitDir, "cirrusux-"+id+".*.container"))
-			for _, f := range more {
-				rewrite(f, id)
-			}
-		}
-	}
-	entries, _ := os.ReadDir(e.ArchiveDir)
-	for _, d := range entries {
-		// <id>-<when>; an id can hold a dash too, so the longest one wins.
-		id := ""
-		for have := range all {
-			if strings.HasPrefix(d.Name(), have+"-") && len(have) > len(id) {
-				id = have
-			}
-		}
-		if id != "" && d.IsDir() {
-			folder(filepath.Join(e.ArchiveDir, d.Name()), id)
-		}
-	}
-	// The secrets themselves last: until then a stop halfway loses nothing.
-	for id, s := range all {
-		file := e.secretsFile(id)
-		was, err := os.ReadFile(file)
-		if err == nil && strings.Contains(string(was), `"sealed:1:`) != open {
-			continue
-		}
-		if err == nil {
-			if open {
-				err = fsutil.WriteJSON(file, s, 0o600)
-			} else {
-				err = e.saveSecrets(id, s)
-			}
-		}
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		changed = append(changed, file)
-	}
-	slices.Sort(changed)
-	return changed, errors.Join(errs...)
-}
-
-// reworded is a file an app is started from with its secrets out, or in.
-func reworded(name, text string, secrets map[string]string, open bool) (string, error) {
-	box, unit := strings.CutSuffix(strings.TrimPrefix(name, "cirrusux-"), ".container")
-	switch {
-	case unit && open:
-		return unlockUnit(box, text, secrets)
-	case unit:
-		return lockUnit(box, text, secrets), nil
-	case open:
-		return unlockCompose(text, secrets)
-	}
-	return lockCompose(text, secrets), nil
 }

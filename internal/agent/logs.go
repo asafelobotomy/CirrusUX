@@ -19,7 +19,7 @@ import (
 	"cirrusux/internal/snapshot"
 )
 
-// Logs for the panel's Logs page (docs/history/PHASES-4-6 §6b): a container's recent
+// Logs for the panel's Logs page: a container's recent
 // output through the Docker filter, or a CirrusUX unit's journal through the
 // helper. Never followed: each request is one recent window.
 

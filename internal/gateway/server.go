@@ -1,6 +1,6 @@
 // Package gateway serves the panel. It serves the web UI, caches the
 // agent's snapshots, tracks power state, wakes a sleeping server and hosts
-// the assistant (PLAN §3.1).
+// the assistant.
 package gateway
 
 import (
@@ -169,7 +169,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 		s.windowFile = filepath.Join(store.dir, "setup-window")
 	}
 	s.files = openFiles(filepath.Join(cfg.DataDir, "file-transfers.json"))
-	s.warnOpenHosts()
+	s.warnNoHosts()
 	if cfg.TZ != nil {
 		s.zone = cfg.TZ
 		store.zone = cfg.TZ
@@ -190,7 +190,7 @@ func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
 		s.openGit()
 	}
 	if s.local != nil && s.local.sharedTag() != "" && s.local.shared() == "" {
-		s.dropShared() // it was switched off by a version that kept them, or with Git hosting off
+		s.dropShared() // it may have been switched off while Git hosting was off
 	}
 	s.checkSecrets()
 	return s

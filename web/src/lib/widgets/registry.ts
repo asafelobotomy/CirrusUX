@@ -1,4 +1,4 @@
-// Widget catalogue (PLAN §4.4). `live` widgets dim and show "as of" while
+// Widget catalogue. `live` widgets dim and show "as of" while
 // the server sleeps; `bare` widgets draw their own card content edge to edge.
 import type { Component } from 'svelte';
 import * as I from '../icons';

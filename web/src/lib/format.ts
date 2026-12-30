@@ -21,9 +21,3 @@ export const fmtGb = (gb: number, precise = false) => fmtBytes(gb * 1e9, precise
 
 /** A count with thousands separators, in the panel's locale. */
 export const fmtNum = (n: number) => n.toLocaleString('en-GB');
-
-// The colour codes programs write for a terminal.
-const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\^_]/g;
-
-/** A log line as text: without the colour codes an older agent leaves in. */
-export const plainLine = (line: string): string => (line.includes('\x1b') ? line.replace(ANSI, '') : line).replace(/\r$/, '');

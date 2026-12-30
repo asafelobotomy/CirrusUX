@@ -108,8 +108,6 @@ EOF2
 	done
 	_apps_media_users "$roots"
 
-	[ "$rt" != podman ] || _apps_units "$dir $places" "$roots"
-
 	helper_module apps <<EOF2
 # Written by cirrusux-setup (apps module).
 CONTAINER_RUNTIME=$rt
@@ -119,40 +117,8 @@ APPS_USER=cirrusux-apps
 MEDIA_ROOTS=$roots
 ${places:+APPS_PLACES=$places}
 ${APPS_BIND:+APPS_BIND=$APPS_BIND}
-$([ "${APPS_OWN:-no}" = no ] || echo APPS_OWN=yes)
+APPS_OWN=${APPS_OWN:-no}
 EOF2
-}
-
-# _apps_units OWN ROOTS: apps installed by an older release look at their media
-# folders again before each start too. The line is the one the app store
-# writes (mediaCheck in internal/catalogue/files.go); it counts from an
-# app's next start, so nothing is restarted.
-_apps_units() {
-	local own=$1 roots=$2 f host folders o r real inside before=$CHANGES
-	for f in "$ROOT"/etc/containers/systemd/cirrusux-*.container; do
-		[ -f "$f" ] || continue
-		folders=""
-		while IFS= read -r host; do
-			for o in $own; do [[ $host != "$o"/* ]] || continue 2; done
-			folders+=" $host"
-			real=$(readlink -m "$ROOT$host")
-			inside=""
-			[ "$real" != "$ROOT$host" ] || inside=1
-			for r in $roots; do
-				r=$(readlink -m "$ROOT$r")
-				[[ $real/ != "$r"/* ]] || inside=1
-			done
-			[ -n "$inside" ] || warn "$(basename "$f" .container): $host leads out of the media folders, to ${real#"$ROOT"}. The app won't start again until that is put right; if you made the link, add the folder it leads to to APPS_MEDIA_ROOTS"
-		done < <(sed -n 's/^Volume=\([^:]*\):.*/\1/p' "$f")
-		if [ -z "$folders" ] || grep -q "cirrusux-helper media-check" "$f"; then continue; fi
-		# shellcheck disable=SC2016 # $$ is for systemd
-		put_file "${f#"$ROOT"}" "$(file_mode "$f")" root:root < <(
-			sed 's|^\[Service\]$|&\nExecStartPre=/bin/sh -c "/usr/local/sbin/cirrusux-helper media-check'"$folders"' \|\| [ $$? -ne 3 ]"|' "$f"
-		)
-	done
-	if [ "$CHANGES" -ne "$before" ]; then
-		change "reload systemd units" "—" systemctl daemon-reload
-	fi
 }
 
 # _apps_user: the cirrusux-apps user, with the media's IDs when they're set,

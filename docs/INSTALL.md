@@ -117,10 +117,8 @@ folder, then run `sudo bash install.sh --from that-folder` there. Setup still
 gets the system packages it needs with apt, so apt needs a source the machine
 can reach.
 
-To check where a bundle was built, run
-`gh attestation verify cirrusux-vX.Y.Z-linux-amd64.tar.gz --repo asafelobotomy/CirrusUX`.
-Only 0.8.0 to 0.11.1 carry these attestations. Later releases are built on
-the maintainer's machine, and their signature is what vouches for them.
+Releases are built on the maintainer's machine, and their signature is what
+vouches for them.
 
 The rest of this guide has every module, every setting, and the manual
 steps.
@@ -535,14 +533,12 @@ runs, and is logged with its undo. It works for machines installed with
 - In a single setup one button upgrades everything. In a split setup the
   gateway machine and the server each have their own; the server's needs
   it awake. The panel restarts with the gateway, so reload the page after.
-- The panel can upgrade a machine once it runs a release that has this
-  (0.9.0 or newer). Before that, and on a gateway that runs runit instead
-  of systemd, use the terminal.
+- On a gateway that runs runit instead of systemd, use the terminal.
 
 At a terminal, installed with `install.sh`:
 
 ```bash
-sudo cirrusux-setup upgrade           # the latest release; or: upgrade v0.8.0
+sudo cirrusux-setup upgrade           # the latest release; or: upgrade vX.Y.Z
 sudo cirrusux-setup rollback          # back to the release before
 ```
 

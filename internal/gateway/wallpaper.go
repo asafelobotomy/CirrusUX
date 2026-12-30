@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// The wallpaper image (decision D7) is stored on its own, not inside the UI
+// The wallpaper image is stored on its own, not inside the UI
 // settings: those are saved on every change, and an inline 5 MB image made
 // each save, and each of the 20 kept versions, that much bigger.
 
@@ -84,10 +84,7 @@ func (s *Store) Wallpaper(who string) ([]byte, wallpaperMeta, error) {
 	var meta wallpaperMeta
 	dir := s.uiDir(who)
 	if err := readFileJSON(filepath.Join(dir, "wallpaper.json"), &meta); err != nil {
-		dir = s.dir // the one from before there were accounts
-		if err := readFileJSON(filepath.Join(dir, "wallpaper.json"), &meta); err != nil {
-			return nil, meta, err
-		}
+		return nil, meta, err
 	}
 	// Only a type this server accepted is ever served.
 	if !slices.Contains(wallpaperTypes, meta.Type) {

@@ -28,7 +28,7 @@ type app struct {
 	PreviousDigest string `json:"previousDigest"`
 	// PreviousData is when the copy of its data from before was made.
 	PreviousData *time.Time `json:"previousData"`
-	// Options are the choices it runs with; an older one has none.
+	// Options are the choices it runs with.
 	Options *appOptions `json:"options"`
 }
 

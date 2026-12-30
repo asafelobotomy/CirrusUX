@@ -22,14 +22,13 @@ type Store struct {
 	mu  sync.Mutex
 
 	snap  *snapshot.Snapshot
-	ui    UIDoc        // from before there were accounts (ui.go)
 	audit []AuditEntry // the newest auditKeep entries, oldest first
 	// zone dates the audit archive and the daily token count; NewServer
 	// sets it (CIRRUS_TZ). UTC by default.
 	zone *time.Location
 }
 
-// UIDoc is the browser's settings and boards (PLAN §4.5), versioned so two
+// UIDoc is the browser's settings and boards, versioned so two
 // devices editing at once don't overwrite each other silently.
 type UIDoc struct {
 	Version int             `json:"version"`
@@ -75,7 +74,6 @@ func OpenStore(dir string) (*Store, error) {
 	if err := readFileJSON(filepath.Join(dir, "snapshot.json"), &snap); err == nil {
 		s.snap = &snap
 	}
-	_ = readFileJSON(filepath.Join(dir, "ui.json"), &s.ui)
 	s.audit = loadAudit(dir)
 	return s, nil
 }

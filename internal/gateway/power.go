@@ -42,7 +42,7 @@ const (
 
 // Power tracks whether the server is awake without ever contacting it:
 // the local tailscaled's view of the peer plus the age of the last
-// snapshot (PLAN §3.1). In the single setup the gateway runs on the server
+// snapshot. In the single setup the gateway runs on the server
 // itself, so there is no asleep: only awake, or not reporting.
 type Power struct {
 	opt PowerOptions

@@ -11,7 +11,7 @@ import (
 )
 
 // Parsers for the text the idle checker, backup unit and virus scanner
-// write. Formats checked against real output on 1 Nov 2026 (INSTALL.md §0);
+// write. Formats checked against real output on 1 Nov 2026;
 // each parser still skips lines it can't read rather than failing.
 
 // logZone is the zone of log timestamps that carry no offset: the
@@ -229,7 +229,7 @@ func reasonsFromMsg(msg string, extra map[string]string) []string {
 	if !ok {
 		return nil
 	}
-	// CirrusUX's own checker separates reasons with "; "; older checkers
+	// CirrusUX's own checker separates reasons with "; "; others
 	// only with labels ("host conns: …").
 	var parts []string
 	for _, chunk := range strings.Split(strings.TrimSpace(rest), "; ") {

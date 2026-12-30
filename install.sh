@@ -18,8 +18,8 @@
 #   --from DIR  a release already downloaded: DIR holds its .tar.gz,
 #               SHA256SUMS and SHA256SUMS.sig (no network needed)
 #   --no-init   only unpack it; `cirrusux-setup upgrade` uses this
-#   --unsigned  accept a release with no signature (those before signing
-#               began); its checksum is still checked
+#   --unsigned  accept a bundle with no signature, such as one you built
+#               yourself; its checksum is still checked
 #
 # A release is unpacked only if its SHA256SUMS is signed with the CirrusUX
 # release key below (checked with ssh-keygen) and the bundle matches it. The
@@ -73,7 +73,7 @@ check_signature() {
 		return 0
 	fi
 	[ -s "$tmp/SHA256SUMS.sig" ] ||
-		die "CirrusUX $version isn't signed (no SHA256SUMS.sig): not installed. A release from before signing began installs with --unsigned"
+		die "CirrusUX $version isn't signed (no SHA256SUMS.sig): not installed. If you built it yourself, add --unsigned"
 	command -v ssh-keygen >/dev/null || die "needs ssh-keygen to check the release's signature: sudo apt-get install openssh-client"
 	printf '%s\n' "$SIGNERS" >"$tmp/signers"
 	ssh-keygen -Y verify -f "$tmp/signers" -I "$SIGN_AS" -n "$SIGN_NS" -s "$tmp/SHA256SUMS.sig" <"$tmp/SHA256SUMS" >/dev/null 2>&1 ||

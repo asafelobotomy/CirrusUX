@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"cirrusux/internal/agent"
 	"cirrusux/internal/build"
 	"cirrusux/internal/githost"
 	"cirrusux/internal/helperapi"
@@ -243,7 +244,7 @@ func TestReleases(t *testing.T) {
 // subject says "breaks" fails.
 func (r *rig) builder() {
 	now := time.Now()
-	r.agent("POST", "/agent/snapshot", snapshot.Snapshot{Host: "atlas", TakenAt: now, Power: snapshot.Power{Since: now}, Features: []string{helperapi.ModBuilds}})
+	r.agent("POST", "/agent/snapshot", snapshot.Snapshot{Host: "atlas", TakenAt: now, Protocol: snapshot.Protocol, Actions: agent.Actions(), Power: snapshot.Power{Since: now}, Features: []string{helperapi.ModBuilds}})
 	go func() {
 		for r.t.Context().Err() == nil {
 			var c struct {

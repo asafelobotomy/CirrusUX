@@ -62,30 +62,19 @@ echo "binary cli v2" > $T/rel/bin/cirrusux
 $H/cirrusux-setup apply cirrusux > $T/out 2>&1
 grep -q v2 $ROOT/usr/local/bin/cirrusux || fail "command line tool not replaced"
 grep -q restart $T/calls && fail "a new command line tool restarted a service"
-rm $T/rel/bin/cirrusux
-$H/cirrusux-setup check cirrusux > $T/out 2>&1 || { cat $T/out; fail "a release without the command line tool"; }
-echo "4b command line tool: replaced without a restart; a release may lack it"
+echo "4b command line tool: replaced without a restart"
 
 printf 'CIRRUS_ROLE=single\nCIRRUS_ACTIONS=no\n' > $CONFIG
 $H/cirrusux-setup apply cirrusux > /dev/null 2>&1
 tail -1 $ROOT/etc/sudoers.d/cirrusux | grep -q "NOPASSWD: CIRRUS_READ$" || fail "read-only sudoers"
 echo "5 CIRRUS_ACTIONS=no: read-only sudoers rule"
 
-# An older gateway kept its files in /var/lib/cirrusux, which is root's.
-sed -i 's|^CIRRUS_DATA_DIR=.*|CIRRUS_DATA_DIR=/var/lib/cirrusux|' $E/gateway.env
-echo '{"version":3}' > $ROOT/var/lib/cirrusux/ui.json
-$H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail "apply with old data"; }
-grep -qx "CIRRUS_DATA_DIR=/var/lib/cirrusux-gateway" $E/gateway.env && grep -q "me@example.com" $E/gateway.env || fail "data dir not moved in gateway.env, or the rest lost"
-[ -f $ROOT/var/lib/cirrusux-gateway/ui.json ] && [ ! -e $ROOT/var/lib/cirrusux/ui.json ] || fail "gateway files not moved"
-$H/cirrusux-setup check cirrusux > /dev/null 2>&1 || fail "re-check after the move"
-echo "6 an older gateway's files move to its own folder"
-
 # sudo-rs (Ubuntu 26.04's sudo) rejects a whole file over one setting it
 # doesn't know, such as requiretty, so setup would stop at visudo.
 for f in $H/../server/sudoers-cirrusux $H/../gateway/sudoers-cirrusux-*; do
 	grep -q requiretty "$f" && fail "$(basename "$f") uses requiretty, which sudo-rs rejects"
 done
-echo "7 the sudoers files use only settings sudo-rs knows too"
+echo "6 the sudoers files use only settings sudo-rs knows too"
 
 # A split setup's gateway machine gets the helper and one rule, so the
 # panel can upgrade CirrusUX there; CIRRUS_ACTIONS=no takes the rule away.
@@ -103,7 +92,7 @@ ROOT=$G CONFIG=$G/etc/cirrusux/host.env $H/cirrusux-setup check cirrusux > /dev/
 printf 'CIRRUS_ROLE=gateway\nCIRRUS_ALLOWED_USERS=me@example.com\nCIRRUS_ACTIONS=no\n' > $G/etc/cirrusux/host.env
 ROOT=$G CONFIG=$G/etc/cirrusux/host.env $H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail "apply with CIRRUS_ACTIONS=no"; }
 [ ! -e $U ] || fail "CIRRUS_ACTIONS=no left the upgrade rule"
-echo "8 a gateway machine gets the helper and only the upgrade rule; CIRRUS_ACTIONS=no removes it"
+echo "7 a gateway machine gets the helper and only the upgrade rule; CIRRUS_ACTIONS=no removes it"
 
 # CIRRUS_LOCAL=yes: the panel on the local network with its own password,
 # so a new gateway.env needs no Tailscale login and the gateway starts.
@@ -120,4 +109,4 @@ ROOT=$L CONFIG=$L/etc/cirrusux/host.env $H/cirrusux-setup panel-passwd < /dev/nu
 grep -q "run it in a terminal" $T/out || fail "panel-passwd's refusal: $(cat $T/out)"
 printf 'CIRRUS_ROLE=single\nCIRRUS_LOCAL=yes\nCIRRUS_LOCAL_PORT=80\n' > $L/etc/cirrusux/host.env
 ROOT=$L CONFIG=$L/etc/cirrusux/host.env $H/cirrusux-setup check cirrusux > $T/out 2>&1 && fail "port 80 accepted"
-echo "9 CIRRUS_LOCAL=yes opens the local address once, needs no login, asks for a password"
+echo "8 CIRRUS_LOCAL=yes opens the local address once, needs no login, asks for a password"

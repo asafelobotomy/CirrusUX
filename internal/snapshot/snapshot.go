@@ -29,10 +29,9 @@ const Protocol = 1
 type Snapshot struct {
 	Host string `json:"host"`
 	// Protocol and Actions say what the agent can do, so a newer gateway
-	// doesn't offer what an older agent would refuse. Both are empty from an
-	// agent that predates them; the gateway then allows everything, as before.
-	Protocol int      `json:"protocol,omitempty"`
-	Actions  []string `json:"actions,omitempty"`
+	// doesn't offer what an older agent would refuse.
+	Protocol int      `json:"protocol"`
+	Actions  []string `json:"actions"`
 	// Version of the agent that took it, to spot a mismatch with the gateway.
 	AgentVersion string `json:"agentVersion,omitempty"`
 	// Install is the server's own CirrusUX install: the release in use,

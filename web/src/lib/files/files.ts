@@ -23,7 +23,7 @@ export interface Drive {
   path: string; label: string; locked?: string; diskSize: number; diskFree: number;
   owner: string; group: string; mode: string; reach: Record<string, Reach> | null;
 }
-export interface Deleted { id: string; place: string; path: string; type: string; size: number; by: string; at: string; /** At least size. */ more?: boolean; /** Size is known; a folder deleted before 0.16.0 has none. */ counted?: boolean }
+export interface Deleted { id: string; place: string; path: string; type: string; size: number; by: string; at: string; /** At least size. */ more?: boolean; }
 export interface Places { readOnly?: boolean; drives: Drive[]; deleted: Deleted[] }
 
 /** What a folder holds; more: at least this. */

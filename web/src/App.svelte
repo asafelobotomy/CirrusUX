@@ -52,7 +52,7 @@
   // Re-applies whenever any theme input changes (theme, accent, draft, density…).
   $effect(applyTheme);
 
-  // Custom CSS (PLAN §4.5 level 4) goes in its own style element.
+  // Custom CSS goes in its own style element.
   $effect(() => {
     let el = document.getElementById('custom-css');
     if (!el) {

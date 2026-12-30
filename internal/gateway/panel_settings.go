@@ -81,9 +81,9 @@ func (s *Server) panelSettings() PanelSettings {
 }
 
 // startAssistantLow has a machine without an assistant start at summaries
-// when it gets one: log lines are then a choice. One that has an assistant
-// already keeps what it could do before setup existed. Adding the first
-// model on the Models page counts as getting one.
+// when it gets one: log lines are then a choice. One whose model
+// is set in gateway.env isn't lowered. Adding the first model on the Models
+// page counts as getting one.
 func (s *Server) startAssistantLow() {
 	if s.hasModel() || s.panelSettings().Assistant != "" {
 		return

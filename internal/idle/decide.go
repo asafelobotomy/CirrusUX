@@ -1,4 +1,4 @@
-// Package idle is CirrusUX's sleep manager (docs/history/PHASES-4-6 §4c): once a minute
+// Package idle is CirrusUX's sleep manager: once a minute
 // it looks for activity, and suspends the server after IDLE_MIN quiet
 // minutes. It writes the state files and log the agent already reads, so
 // the panel shows it like any idle checker.

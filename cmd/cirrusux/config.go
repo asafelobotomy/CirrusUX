@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 
 	"cirrusux/internal/fsutil"
@@ -16,13 +15,14 @@ import (
 
 // The servers this computer is signed in to, in cirrusux/config.json in
 // the person's own settings folder. The keys are in the password store
-// (keys.go); earlier versions could leave one here.
+// (keys.go).
 
 type server struct {
 	URL string `json:"url"`
 	// Name is what the server called itself when this computer signed in.
 	Name string `json:"name,omitempty"`
-	Key  string `json:"key,omitempty"`
+	// Key is only in memory: keep and withKey (keys.go).
+	Key string `json:"-"`
 	// Keep is inSystem when the password store has the key.
 	Keep string `json:"keep,omitempty"`
 	// Fingerprint is the certificate to accept, when it is one no
@@ -50,9 +50,6 @@ func (t *tool) load() (settings, error) {
 	}
 	if err != nil {
 		return s, err
-	}
-	if fi, err := os.Stat(t.file()); err == nil && runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
-		return s, fmt.Errorf("others can read your keys in %s. Run chmod 600 on it", t.file())
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return s, fmt.Errorf("%s isn't readable: %w", t.file(), err)
@@ -95,9 +92,6 @@ func (t *tool) pick() (string, server, error) {
 	v, ok := s.Servers[name]
 	if !ok {
 		return "", server{}, errNoServer
-	}
-	if v.Key != "" {
-		t.fromFile(s, name)
 	}
 	v, err = t.withKey(v)
 	return name, v, err

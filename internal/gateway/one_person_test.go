@@ -52,8 +52,8 @@ func TestOnlyTheOwner(t *testing.T) {
 	}
 }
 
-// An account from when there were roles can't sign in with its password.
-func TestOldAccountsStayOut(t *testing.T) {
+// Another account in the file can't sign in with its password.
+func TestOtherAccountsStayOut(t *testing.T) {
 	s, _ := onePanel(t, "owner@example.com")
 	s.people.One = false
 	person(t, s, "sam", func(p *people.Person) { p.Role = people.Admin })

@@ -20,7 +20,6 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -44,20 +43,19 @@ var (
 	ErrNoKey = errors.New("there is no key to lock secrets with on this machine: run sudo cirrusux-setup apply")
 	// ErrLocked: a secret is there, but this key doesn't open it.
 	ErrLocked = errors.New("a stored secret can't be opened with this machine's key")
+	// ErrPlain: what is there isn't locked, so CirrusUX didn't put it there.
+	ErrPlain = errors.New("a stored secret isn't locked, so it isn't used")
 
 	sealedRe = regexp.MustCompile(`sealed:1:([A-Za-z0-9._/@+%-]*):([A-Za-z0-9+/]+=*)`)
 	b64      = base64.StdEncoding
 )
 
 // Box locks and opens secrets with one part's key. The zero Box has no key:
-// it still reads secrets that were stored plain, and lets those be written
-// back as they were, but locks and stores nothing new.
+// it opens nothing and stores nothing.
 type Box struct {
 	aead cipher.AEAD
 
 	mu sync.Mutex
-	// plain are the hashes of secrets read unlocked while there is no key.
-	plain map[[32]byte]bool
 	// lost are the locked secrets that couldn't be opened, by name.
 	lost map[string]string
 }
@@ -112,13 +110,6 @@ func (b *Box) Seal(name, secret string) (string, error) {
 		return b.lost[cleanName(name)], nil
 	}
 	if !b.Ready() {
-		if b != nil {
-			b.mu.Lock()
-			defer b.mu.Unlock()
-			if b.plain[sha256.Sum256([]byte(secret))] {
-				return secret, nil // it was there like this already
-			}
-		}
 		return "", ErrNoKey
 	}
 	name = cleanName(name)
@@ -139,10 +130,10 @@ func (b *Box) Lost() []string {
 	return slices.Sorted(maps.Keys(b.lost))
 }
 
-// Open is the secret in text, which may also be one that was never locked.
+// Open is the secret in text, which must be locked. Nothing ("") is nothing.
 func (b *Box) Open(name, text string) (string, error) {
 	s, err := b.openText(name, text)
-	if err != nil && b != nil {
+	if err != nil && b != nil && Sealed(text) {
 		b.mu.Lock()
 		if b.lost == nil {
 			b.lost = map[string]string{}
@@ -154,16 +145,11 @@ func (b *Box) Open(name, text string) (string, error) {
 }
 
 func (b *Box) openText(name, text string) (string, error) {
+	if text == "" {
+		return "", nil
+	}
 	if !Sealed(text) {
-		if !b.Ready() && b != nil && text != "" {
-			b.mu.Lock()
-			if b.plain == nil {
-				b.plain = map[[32]byte]bool{}
-			}
-			b.plain[sha256.Sum256([]byte(text))] = true
-			b.mu.Unlock()
-		}
-		return text, nil
+		return "", fmt.Errorf("%s: %w", name, ErrPlain)
 	}
 	m := sealedRe.FindStringSubmatch(text)
 	if m == nil || m[0] != text {
@@ -203,38 +189,12 @@ func (b *Box) WriteFile(path, name string, secret []byte) error {
 	return fsutil.WriteFile(path, []byte(text), 0o600)
 }
 
-// ReadFile opens a secret that has a file of its own. One that was stored
-// plain is locked where it is.
+// ReadFile opens a secret that has a file of its own.
 func (b *Box) ReadFile(path, name string) ([]byte, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	if !Sealed(string(raw)) {
-		if b.Ready() && len(raw) > 0 {
-			if err := b.WriteFile(path, name, raw); err != nil {
-				return nil, fmt.Errorf("locking %s: %w", path, err)
-			}
-			return raw, nil
-		}
-		_, err := b.Open(name, string(raw))
-		return raw, err
-	}
 	s, err := b.Open(name, strings.TrimSpace(string(raw)))
 	return []byte(s), err
-}
-
-// OpenAll replaces every locked secret in text by what write makes of it,
-// for a release that can't read them (keys.go).
-func (b *Box) OpenAll(text string, write func(secret string) string) (string, error) {
-	var bad error
-	out := sealedRe.ReplaceAllStringFunc(text, func(s string) string {
-		v, err := b.open(sealedRe.FindStringSubmatch(s))
-		if err != nil {
-			bad = errors.Join(bad, err)
-			return s
-		}
-		return write(v)
-	})
-	return out, bad
 }

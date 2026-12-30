@@ -26,7 +26,6 @@ It checks the release's signature, then asks a few questions. To read the script
 - `docs/GIT.md` — Git hosting in the gateway
 - `docs/BUILDS.md` — building and testing those repositories on the server
 - `docs/ROADMAP.md` — the status of every phase and what comes next
-- `docs/history/` — the original design, how phases 4–6 were built, the Git hosting design and plan, and the November 2026 audit
 - `CONTRIBUTING.md` — building, testing, house rules and the release steps
 - `web/` — the UI (Svelte 5); runs on sample data when no gateway answers
 - `cmd/gateway` — serves the UI, caches reports, wakes a sleeping server, runs the assistant, hosts Git

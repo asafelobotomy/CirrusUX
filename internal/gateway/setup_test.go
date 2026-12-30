@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"cirrusux/internal/agent"
 	"cirrusux/internal/appjob"
 	"cirrusux/internal/hostsetup"
 	"cirrusux/internal/snapshot"
@@ -44,7 +45,7 @@ func setupServer(t *testing.T, open bool) (*Server, http.Handler) {
 func reportSetup(t *testing.T, s *Server, jobs ...snapshot.Job) {
 	t.Helper()
 	st := hostsetup.ParseStatus("HOST_MODULES=\"base cirrusux backup security apps\"\n", nil)
-	if err := s.store.SaveSnapshot(snapshot.Snapshot{TakenAt: time.Now(), Setup: &st, Jobs: jobs}); err != nil {
+	if err := s.store.SaveSnapshot(snapshot.Snapshot{TakenAt: time.Now(), Protocol: snapshot.Protocol, Actions: agent.Actions(), Setup: &st, Jobs: jobs}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -248,7 +249,7 @@ func TestSetupSplit(t *testing.T) {
 	setupPoll = 5 * time.Millisecond
 	t.Cleanup(func() { setupPoll = poll })
 	st := hostsetup.ParseStatus("CIRRUS_ROLE=server\nHOST_MODULES=\"sleep apps\"\n", window)
-	if err := s.store.SaveSnapshot(snapshot.Snapshot{TakenAt: time.Now(), Setup: &st}); err != nil {
+	if err := s.store.SaveSnapshot(snapshot.Snapshot{TakenAt: time.Now(), Protocol: snapshot.Protocol, Actions: agent.Actions(), Setup: &st}); err != nil {
 		t.Fatal(err)
 	}
 	pages := []string{"git", "builds", "files"}

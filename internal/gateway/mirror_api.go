@@ -235,8 +235,7 @@ func mirrorAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, []string
 		}
 		r := MirrorRepo{URL: a["url"], MirrorRule: ruleOf(a)}
 		r.Pull, r.PullMinutes, _ = mirrorPullEvery(a)
-		// A request that doesn't say keeps what is set, as from a panel left
-		// open from before an upgrade.
+		// A request that doesn't say keeps what is set.
 		r.Report = a["report"] == "yes" || a["report"] == "" && old.Report && githost.IsGitHub(a["url"])
 		st.f.Repos[a["name"]] = r
 		if old.URL != a["url"] {

@@ -19,11 +19,7 @@ func (e *Env) running(rec Record, fallback catalogue.App) catalogue.App {
 	if err != nil {
 		current = fallback // its definition is gone from the catalogue: the best guess
 	}
-	digest := rec.Digest
-	if digest == "" && rec.Tag == current.Tag {
-		digest = current.Digest // installed before records kept the digest
-	}
-	return current.WithPin(rec.Tag, digest)
+	return current.WithPin(rec.Tag, rec.Digest)
 }
 
 // fitOptions keeps the choices that still mean something in a definition:

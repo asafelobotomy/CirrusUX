@@ -60,9 +60,6 @@ a file shown or sent by mistake. With a security chip also a stolen disk.
 - Docker and Podman write down what an app was started with, its passwords
   included, in folders of their own for root (`/var/lib/docker`,
   `/var/lib/containers`).
-- What earlier versions stored unencrypted can stay on the disk in places
-  that are free but not overwritten yet, and in old backups. Replace the
-  tokens that matter most.
 - Keys of other programs are theirs: the server's SSH host keys, Tailscale's
   state, the FTPS certificate's key, and a file you name in
   `CIRRUS_LOCAL_TLS_KEY`.
@@ -109,12 +106,6 @@ which key it is. Delete the unpacked backup afterwards.
 If the keys are lost for good, enter the secrets again. The panel's Notices
 page says when some can't be opened.
 
-## Going back a version
-
-Releases before 0.17.0 can't read locked secrets. `cirrusux-setup rollback` to
-one of them writes them back unencrypted first, and says so. The next upgrade
-locks them again.
-
 ## By hand
 
 `sudo cirrusux-helper keys …`, for root only:
@@ -124,10 +115,9 @@ locks them again.
 | `where PART` | How a part's key is protected, and its file. A part is `root`, `gateway` or `agent` |
 | `make PART` | Makes its key, if it has none |
 | `plain FILE` | Names the settings of an env file that aren't locked |
-| `lock PART FILE`, `unlock PART FILE` | Locks or opens an env file's secrets, in the file |
+| `lock PART FILE` | Locks an env file's secrets, in the file and its dated copies |
 | `seal PART NAME`, `open PART NAME` | The same for one value, from standard input to standard output |
-| `plain-data`, `lock-data` | Names, or locks, what root's side has unencrypted |
 | `export FOLDER`, `import FOLDER` | The keys themselves, unencrypted. Use a folder in `/run` |
 
-A gateway without a key (installed without `cirrusux-setup`) goes on using
-what is stored already, but saves no new secret.
+A gateway without a key (installed without `cirrusux-setup`) can't
+save or open a secret, and says so in its log.

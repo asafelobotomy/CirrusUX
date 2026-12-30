@@ -69,13 +69,9 @@ func imageName(ref string) string {
 	return ref
 }
 
-// images are the images an app runs, as image@digest. One whose digest
-// isn't known (an old record) is left out.
+// images are the images an app runs, as image@digest.
 func images(app catalogue.App) []string {
-	var out []string
-	if app.Digest != "" {
-		out = append(out, app.Image+"@"+app.Digest)
-	}
+	out := []string{app.Image + "@" + app.Digest}
 	for _, s := range app.Services {
 		out = append(out, s.Image+"@"+s.Digest)
 	}

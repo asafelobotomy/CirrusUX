@@ -54,17 +54,19 @@ func TestHostGateSubdomainsAndGitURL(t *testing.T) {
 	}
 }
 
-// Header mode used to answer on any name; until CIRRUS_HOSTS is set it
-// still does, so an upgrade doesn't lock anyone out.
-func TestHostGateHeaderModeWithoutHosts(t *testing.T) {
+// A reverse proxy's name has to be listed, like any other.
+func TestHostGateHeaderMode(t *testing.T) {
 	cfg := testConfig()
 	cfg.Auth, cfg.Hosts = "header", nil
 	_, h := newTestServerWith(t, cfg)
-	if w := doHost(h, "panel.example.org", "/api/state", map[string]string{"Remote-User": "owner@example.com"}); w.Code != 200 {
+	if w := doHost(h, "panel.example.org", "/api/state", map[string]string{"Remote-User": "owner@example.com"}); w.Code != 421 {
 		t.Errorf("header mode, no CIRRUS_HOSTS: %d", w.Code)
 	}
 	cfg.Hosts = []string{"panel.example.org"}
 	_, h = newTestServerWith(t, cfg)
+	if w := doHost(h, "panel.example.org", "/api/state", map[string]string{"Remote-User": "owner@example.com"}); w.Code != 200 {
+		t.Errorf("header mode, listed: %d", w.Code)
+	}
 	if w := doHost(h, "other.example.org", "/api/state", map[string]string{"Remote-User": "owner@example.com"}); w.Code != 421 {
 		t.Errorf("header mode, not listed: %d", w.Code)
 	}

@@ -29,7 +29,7 @@
 </script>
 
 {#if !pull.merge}
-  <!-- An older gateway, or the demo: merged on a computer. -->
+  <!-- The demo: merged on a computer. -->
 {:else if pull.wait}
   <div class="c-tight">
     <p><strong>Merges {mergeHow(pull.wait.method)} once its builds pass.</strong></p>

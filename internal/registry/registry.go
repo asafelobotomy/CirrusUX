@@ -1,5 +1,5 @@
-// Package registry asks container registries what versions exist (docs/history/PHASES-4-6
-// §6a), only when the owner checks for updates. It speaks the standard
+// Package registry asks container registries what versions exist,
+// only when the owner checks for updates. It speaks the standard
 // registry API (Docker Hub, GHCR, Quay, lscr.io…) with anonymous tokens:
 // no account, nothing sent but the image name. Only root's helper signs in,
 // for a private image (signin.go).

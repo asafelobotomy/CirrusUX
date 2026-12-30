@@ -19,7 +19,7 @@ func TestUsageHistory(t *testing.T) {
 	add(0)
 	add(10 * time.Second) // a job's quick reports are thinned out
 	add(5 * time.Minute)
-	h.add(&snapshot.Snapshot{TakenAt: at.Add(time.Hour)}) // an older agent says nothing
+	h.add(&snapshot.Snapshot{TakenAt: at.Add(time.Hour)}) // one without usage
 	if l := h.all(); len(l) != 2 || *l[0].CPU != 12.3 || *l[0].Temp != 41.3 || l[0].In != nil {
 		t.Fatalf("%+v", l)
 	}

@@ -1,4 +1,4 @@
-// Every action the panel can take, as a confirmation (PLAN §3.3, rules 2–3).
+// Every action the panel can take, as a confirmation.
 // Buttons, the command palette, Undo and the assistant all go through these.
 // Live, the gateway queues the action for the server's agent and logs it; in demo
 // mode it's simulated.

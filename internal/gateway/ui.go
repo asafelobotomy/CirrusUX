@@ -17,8 +17,7 @@ import (
 
 // Each person has their own panel settings, boards and wallpaper: a page's
 // own CSS and links come from there, so nobody may choose them for someone
-// else. Everyone starts from the ones in the data folder itself, which are
-// from before there were accounts.
+// else.
 
 // uiDir is where a person's settings are.
 func (s *Store) uiDir(who string) string {
@@ -35,9 +34,7 @@ func (s *Store) UIOf(who string) UIDoc {
 
 func (s *Store) uiOf(who string) UIDoc {
 	var doc UIDoc
-	if err := readFileJSON(filepath.Join(s.uiDir(who), "ui.json"), &doc); err != nil {
-		return s.ui
-	}
+	_ = readFileJSON(filepath.Join(s.uiDir(who), "ui.json"), &doc) // none yet
 	return doc
 }
 
@@ -86,8 +83,7 @@ func (s *Server) putUI(w http.ResponseWriter, r *http.Request) {
 		Data        json.RawMessage `json:"data"`
 	}
 	// Settings and boards only; the wallpaper image has its own endpoint.
-	// The limit still allows a wallpaper inlined by an older version.
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&body); err != nil || !json.Valid(body.Data) {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil || !json.Valid(body.Data) {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}

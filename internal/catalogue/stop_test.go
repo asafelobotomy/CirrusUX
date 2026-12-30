@@ -7,7 +7,7 @@ import (
 )
 
 func TestStopSeconds(t *testing.T) {
-	for _, bad := range []string{`"minVersion":"0.17.0","stopSeconds":601`, `"minVersion":"0.17.0","stopSeconds":-1`, `"minVersion":"0.16.0","stopSeconds":60`} {
+	for _, bad := range []string{`"minVersion":"0.17.0","stopSeconds":601`, `"minVersion":"0.17.0","stopSeconds":-1`} {
 		if _, err := Parse([]byte(strings.Replace(everyField, `"minVersion":"0.17.0","stopSeconds":60`, bad, 1))); err == nil {
 			t.Errorf("%s accepted", bad)
 		}

@@ -55,7 +55,7 @@ Examples: `deploy/gateway/gateway.env.example`,
 | `CIRRUS_LOCAL_ALLOW` | private networks | Addresses or prefixes that may open the local address at all: by default loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fe80::/10, fc00::/7. Others get 403 |
 | `CIRRUS_LOCAL_TLS_CERT`, `CIRRUS_LOCAL_TLS_KEY` | — (self-signed) | A certificate and key of your own (PEM) for the local address, read again when they change. Without them the gateway makes a self-signed one in `CIRRUS_DATA_DIR/local-tls/` and logs its fingerprint |
 | `CIRRUS_LOCAL_USER` | `local` | The name people signed in on the local address get in the audit log |
-| `CIRRUS_HOSTS` | — | Names the panel answers on, besides addresses, short names (`homeserver`), `*.ts.net`, this machine's name and `CIRRUS_GIT_URL`'s host. A name starting with `.` takes every name under it. Other names get 421, which stops a web page that points its own name at 127.0.0.1 (DNS rebinding) from using the panel. Header mode: list your reverse proxy's name here; until you do, any name is answered and the gateway warns at start |
+| `CIRRUS_HOSTS` | — | Names the panel answers on, besides addresses, short names (`homeserver`), `*.ts.net`, this machine's name and `CIRRUS_GIT_URL`'s host. A name starting with `.` takes every name under it. Other names get 421, which stops a web page that points its own name at 127.0.0.1 (DNS rebinding) from using the panel. Header mode: list your reverse proxy's name here, or the panel won't answer on it |
 | `CIRRUS_WAKE` | `none` (`command` if a command is set) | Split only: `wol`, `command` or `none` |
 | `CIRRUS_WAKE_MAC` | — (the agent reports it) | `wol`, optional: the server's MAC address. Without it the gateway uses the one the agent last reported; set it only to override that, or if the agent hasn't reported yet |
 | `CIRRUS_WAKE_BROADCAST` | `255.255.255.255:9` | `wol`: where the magic packet goes |
@@ -172,7 +172,7 @@ The helper reads `helper.env`, then every `helper.d/*.env` in name order
 | Module | Settings | Adds |
 |---|---|---|
 | sleep | `IDLE_STATE_DIR`, `IDLE_LOG` | Sleep countdown, activity reasons, the sleep timeline |
-| stay-awake | `STAY_AWAKE_FILE`, `STAY_AWAKE_BIN`, `ALLOW_SLEEP_BIN` | Stay awake / Allow sleep; actions keep the server up 10 minutes (D3) |
+| stay-awake | `STAY_AWAKE_FILE`, `STAY_AWAKE_BIN`, `ALLOW_SLEEP_BIN` | Stay awake / Allow sleep; actions keep the server up 10 minutes |
 | backup | `BACKUP_UNIT`, `BACKUP_DIR`, `BACKUP_PREFIX` | Backups page and widget, Back up now |
 | backup-copy, restore | none: on with the backup module when `rclone` and `age` are installed | Copies in a second place, and checking and restoring backups ([BACKUPS.md](BACKUPS.md)) |
 | passwords | none: on once `apply backup` has installed `cirrusux-passwords.service`, as each upgrade does | Encrypted copies of Proton Pass ([BACKUPS.md](BACKUPS.md#a-copy-of-your-password-manager)) |
@@ -207,9 +207,7 @@ it on the server. A key whose options hold `command=`, like the one cloud
 images put on root to say "log in as another user", is marked "Runs one
 command only" and isn't counted as a way to log in. Creating and deleting
 accounts, and setting passwords and one-time codes, stay on the server. The panel makes
-no accounts, as it is for one person ([PEOPLE.md](PEOPLE.md)). One it made
-before 0.15.0 (marked "CirrusUX panel" in its comment) can be removed
-(`userdel`, home folder kept), never the last admin who can log in.
+no accounts, as it is for one person ([PEOPLE.md](PEOPLE.md)).
 
 The agent's service can't see home folders or write to `/etc`, and neither
 can what it starts. So the helper runs these commands, and the ones that

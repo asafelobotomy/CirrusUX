@@ -9,14 +9,10 @@ export type Route =
   | 'resources' | 'git' | 'git-profile' | 'builds' | 'security' | 'accounts' | 'network' | 'terminal'
   | 'people' | 'my-sign-in' | 'updates' | 'logs' | 'activity' | 'notices' | 'settings' | 'connected-apps' | 'command-line' | 'theme-editor' | 'gallery' | 'setup';
 
-/** Pages that moved: old addresses, in bookmarks and saved links, still work. */
-const MOVED: Record<string, Route> = { services: 'installed', media: 'installed', changelog: 'activity' };
-
 /** The page is the address's first part; the rest (ui.sub) is for the
  *  page itself, e.g. #/git/notes/commits. */
 function routeFromHash(): Route {
-  const r = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return MOVED[r] ?? ((r || 'home') as Route);
+  return (location.hash.replace(/^#\/?/, '').split('/')[0] || 'home') as Route;
 }
 
 function subFromHash(): string {
@@ -49,7 +45,7 @@ export function go(route: Route, sub = ''): void {
   location.hash = '/' + route + (sub ? '/' + sub : '');
 }
 
-// ---- device class, used for per-device layouts (PLAN §4.3) ----
+// ---- device class, used for per-device layouts ----
 
 export type Device = 'phone' | 'tablet' | 'desktop';
 const phoneQ = matchMedia('(max-width: 639px)');

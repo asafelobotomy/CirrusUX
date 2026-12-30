@@ -42,8 +42,7 @@ Only the owner, signed in like anywhere else in the panel. Nothing in setup work
 without signing in. On a new machine the owner is the login you gave `init`,
 or whoever has the home network password it made you choose.
 
-It opens by itself only on a machine `init` has just set up. A server that
-already ran CirrusUX isn't sent into it by an upgrade.
+It opens by itself only on a machine `init` has just set up.
 
 ## The setup window
 

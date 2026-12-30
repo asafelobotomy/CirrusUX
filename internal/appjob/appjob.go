@@ -1,5 +1,5 @@
-// Package appjob installs, updates and removes CirrusStore apps (docs/history/PHASES-4-6
-// §5b). It runs as root inside the helper, as a background job. The request
+// Package appjob installs, updates and removes CirrusStore apps. It runs as
+// root inside the helper, as a background job. The request
 // file comes from the agent, whose run folder (/run/cirrusux-agent) is the
 // agent's own, so every request is checked again here, whatever the agent
 // sent: against the built-in catalogue, or a signed definition verified
@@ -201,7 +201,7 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 		if r.Definition != nil {
 			// The definition's own pin, or the installed one when that is
 			// what stays: a newer definition never moves an app backwards.
-			keeps := r.Tag == rec.Tag && (rec.Digest == "" || r.Digest == rec.Digest)
+			keeps := r.Tag == rec.Tag && r.Digest == rec.Digest
 			if (app.Tag != r.Tag || app.Digest != r.Digest) && !keeps {
 				return app, o, fmt.Errorf("the definition pins %s, not %s", app.Tag, r.Tag)
 			}
@@ -216,7 +216,7 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 				// Its containers are made for each other: one can't move alone.
 				return app, o, fmt.Errorf("%s has several containers: it updates with a newer definition", app.Name)
 			}
-			if rec.Tag == r.Tag && (rec.Digest == "" || rec.Digest == r.Digest) {
+			if rec.Tag == r.Tag && rec.Digest == r.Digest {
 				return app, o, fmt.Errorf("%s is already at %s", app.Name, r.Tag)
 			}
 		}

@@ -45,10 +45,6 @@ func TestAddressChoices(t *testing.T) {
 			t.Errorf("HTTPS port %d accepted", port)
 		}
 	}
-	old := strings.Replace(strings.Replace(everyField, `"env":[`, `"env":[{"name":"PUBLIC_URL","value":"{{url:web}}"},`, 1), `"minVersion":"0.17.0","stopSeconds":60`, `"minVersion":"0.16.0"`, 1)
-	if _, err := Parse([]byte(old)); err == nil || !strings.Contains(err.Error(), "0.17.0") {
-		t.Errorf("without minVersion: %v", err)
-	}
 	if _, err := Parse([]byte(strings.Replace(everyField, `"env":[`, `"env":[{"name":"PUBLIC_URL","value":"{{url:nothing}}"},`, 1))); err == nil {
 		t.Error("the address of a port it doesn't have")
 	}

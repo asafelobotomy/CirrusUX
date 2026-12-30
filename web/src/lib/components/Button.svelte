@@ -76,7 +76,7 @@
   .secondary:hover:not(:disabled, [aria-disabled]) { background: var(--surface-3); }
   .ghost { background: transparent; color: var(--text-muted); }
   .ghost:hover:not(:disabled, [aria-disabled]) { background: var(--hover); color: var(--text); }
-  /* Destructive actions never look like the main action (PLAN §4.1.6). */
+  /* Destructive actions never look like the main action. */
   .danger { background: transparent; border-color: color-mix(in oklab, var(--bad) 55%, transparent); color: var(--bad); }
   .danger.icon-only { border-color: transparent; }
   .danger:hover:not(:disabled, [aria-disabled]) { background: var(--bad-soft); }

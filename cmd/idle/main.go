@@ -1,4 +1,4 @@
-// cirrusux-idle is CirrusUX's sleep manager (docs/history/PHASES-4-6 §4c). A timer runs
+// cirrusux-idle is CirrusUX's sleep manager. A timer runs
 // `cirrusux-idle check` every minute; it suspends the server after
 // IDLE_MIN quiet minutes. Runs as root.
 //

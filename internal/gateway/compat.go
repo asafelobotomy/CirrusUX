@@ -22,12 +22,10 @@ type Compat struct {
 	GatewayTooOld bool `json:"gatewayTooOld,omitempty"`
 }
 
-// compatOf compares the latest snapshot with this gateway. An agent from
-// before the protocol field existed reports nothing, so it is not flagged.
-// protocol is the gateway's own (snapshot.Protocol outside tests).
+// compatOf compares the latest snapshot with this gateway. protocol is the gateway's own (snapshot.Protocol outside tests).
 func compatOf(protocol int, snap *snapshot.Snapshot) Compat {
 	c := Compat{Protocol: protocol}
-	if snap == nil || snap.Protocol == 0 {
+	if snap == nil {
 		return c
 	}
 	c.AgentTooOld = snap.Protocol < protocol
@@ -49,7 +47,7 @@ func (s *Server) agentRefuses(action string, snap *snapshot.Snapshot) string {
 	if isSelfAction(action) {
 		// Upgrading is the way out of a mismatch, so it isn't held back by
 		// one: it only needs an agent that knows the action.
-		if snap != nil && len(snap.Actions) > 0 && !slices.Contains(snap.Actions, action) {
+		if snap != nil && !slices.Contains(snap.Actions, action) {
 			return "The server's CirrusUX is too old to be upgraded from the panel: run " + upgradeCmd + " there once."
 		}
 		return ""
@@ -59,7 +57,7 @@ func (s *Server) agentRefuses(action string, snap *snapshot.Snapshot) string {
 		return "The gateway's CirrusUX is too old for " + s.serverName() + "'s: update it on " + s.cfg.GatewayName + " (" + upgradeCmd + "), then try again."
 	case c.AgentTooOld:
 		return "The server's CirrusUX is too old for this: update it there (" + upgradeCmd + "), then try again."
-	case snap != nil && len(snap.Actions) > 0 && !slices.Contains(snap.Actions, action):
+	case snap != nil && !slices.Contains(snap.Actions, action):
 		return "The server's CirrusUX is too old for this: update it there (" + upgradeCmd + "), then try again."
 	}
 	return ""
@@ -72,10 +70,9 @@ var sleepModules = map[string]string{"stay_awake": helperapi.ModStayAwake, "allo
 const noSleep = "Sleep isn't set up on this server."
 
 // notSetUp says so for an action about sleep on a server that never
-// sleeps, so it isn't offered, tried and logged as failed. A report that
-// names no modules at all isn't judged.
+// sleeps, so it isn't offered, tried and logged as failed.
 func notSetUp(action string, snap *snapshot.Snapshot) string {
-	if mod, ok := sleepModules[action]; ok && snap != nil && len(snap.Features) > 0 && !slices.Contains(snap.Features, mod) {
+	if mod, ok := sleepModules[action]; ok && snap != nil && !slices.Contains(snap.Features, mod) {
 		return noSleep
 	}
 	return ""

@@ -79,8 +79,7 @@ The account that ran `cirrusux-setup init` with `sudo` may add files to
 `/srv/media`: setup puts it in the apps' group (`cirrusux-apps`) and lets
 that group write there. For another account, add its name to
 `APPS_MEDIA_USERS` in `host.env` and run `sudo cirrusux-setup apply apps`;
-it counts from the account's next login. A server set up before this has
-no account there until you name one.
+it counts from the account's next login.
 
 Inside `/srv/media`, a folder an app made belongs to the app. To add files
 to it over SFTP, use the file manager's permissions to let the group

@@ -77,7 +77,7 @@ export async function change({ action, args = {} }: ActionReq): Promise<void> {
     const e = take(file);
     const id = `demo-${deleted.length + 1}`;
     kept.set(id, e);
-    deleted = [{ id, place: drives.find((x) => within(file, x.path))!.path, path: file, type: e.type, size: held, counted: true, by: 'alice', at: new Date(at('20:41')).toISOString() }, ...deleted];
+    deleted = [{ id, place: drives.find((x) => within(file, x.path))!.path, path: file, type: e.type, size: held, by: 'alice', at: new Date(at('20:41')).toISOString() }, ...deleted];
   }
   if (action === 'files_restore') put(to || file, kept.get(args.trash)!);
   if (action === 'files_restore' || action === 'files_purge') deleted = deleted.filter((x) => x.id !== args.trash);

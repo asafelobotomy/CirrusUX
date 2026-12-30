@@ -19,7 +19,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"cirrusux/internal/agent"
 	"cirrusux/internal/gateway"
+	"cirrusux/internal/helperapi"
 	"cirrusux/internal/seal"
 	"cirrusux/internal/snapshot"
 )
@@ -69,7 +71,7 @@ func newRig(t *testing.T) *rig {
 func (r *rig) report() {
 	r.t.Helper()
 	now := time.Now()
-	snap := snapshot.Snapshot{Host: "atlas", TakenAt: now, Power: snapshot.Power{Since: now.Add(-time.Hour)},
+	snap := snapshot.Snapshot{Host: "atlas", TakenAt: now, Protocol: snapshot.Protocol, Actions: agent.Actions(), Features: []string{helperapi.ModStayAwake, helperapi.ModSleep}, Power: snapshot.Power{Since: now.Add(-time.Hour)},
 		Containers: []snapshot.Container{{Name: "kavita", State: "running", Health: "healthy", Status: "Up \x1b[2J1 hour"}, {Name: "stuck", State: "exited", Health: "exited"}},
 		Disk:       &snapshot.Disk{TotalBytes: 4e12, FreeBytes: 1.5e12}}
 	if r.more != nil {

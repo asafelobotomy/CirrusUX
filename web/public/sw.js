@@ -1,4 +1,4 @@
-// CirrusUX service worker (PLAN §4.6). The panel opens without a connection,
+// CirrusUX service worker. The panel opens without a connection,
 // showing the last data the gateway sent, marked as saved. Only reads are
 // cached; anything that changes state always goes to the network.
 //

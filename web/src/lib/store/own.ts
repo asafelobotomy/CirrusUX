@@ -22,9 +22,6 @@ export interface OwnForm {
   runAsUser: boolean;
 }
 
-/** The first CirrusUX that makes passwords for apps and runs several containers. */
-const SINCE = '0.16.0';
-
 export const emptyForm = (): OwnForm => ({ name: '', image: '', tag: '', port: null, https: false, folders: [], env: [], runAsUser: false });
 
 /** "My App 2" as an id: my-app-2. */
@@ -65,7 +62,6 @@ export function definitionFrom(f: OwnForm, image: string, digest: string, base?:
     env,
     runAsUser: f.runAsUser,
   };
-  if (env.some((e) => e.value.includes('{{secret:')) && (app.minVersion ?? '').localeCompare(SINCE, undefined, { numeric: true }) < 0) app.minVersion = SINCE;
   return app;
 }
 

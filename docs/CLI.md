@@ -14,8 +14,8 @@ cirrusux apps restart kavita
 
 Setup installs it on the server as `/usr/local/bin/cirrusux`. For another
 computer, download it from the
-[latest release](https://github.com/asafelobotomy/CirrusUX/releases/latest),
-from v0.16.0 on. It is a single file:
+[latest release](https://github.com/asafelobotomy/CirrusUX/releases/latest).
+It is a single file:
 `cirrusux-cli-vX.Y.Z-SYSTEM-ARCH.tar.gz`, where SYSTEM is `linux`, `macos`
 or `windows`, and ARCH is `arm64` for Apple silicon and other ARM
 processors, `amd64` for the rest.
@@ -263,8 +263,6 @@ access tokens, because those would go on working after the key is removed.
   in to unlock it (a server, a scheduled script), make a key in the panel
   and give it in `CIRRUSUX_TOKEN`, with the panel's address in
   `CIRRUSUX_URL`. Let the script read it from wherever you keep secrets.
-- Version 0.16 could leave a key in its settings file. The tool moves it
-  to the password store the next time you use it, and warns if it can't.
 - If the computer is lost, remove its key in the panel.
 - With full access it can change the server as you can. Give scripts that
   only look a **View only** key.

@@ -20,23 +20,18 @@ func newBox(b byte) *seal.Box {
 	return x
 }
 
-// The two-step secret is never plain in the file, also one from before, and
-// a file it can't be opened in lets nobody skip the second step.
+// The two-step secret is never plain in the file, and a
+// file it can't be opened in lets nobody skip the second step.
 func TestTwoStepSecretLocked(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "people.json")
 	secret := NewSecret()
-	old := `{"people":[{"id":"ana","name":"Ana","role":"owner","tailscale":"ana@example.com","totp":{"secret":"` + secret + `"}}],"rules":{}}`
-	if err := os.WriteFile(file, []byte(old), 0o600); err != nil {
-		t.Fatal(err)
+	must(t, Load(file, box, nil, false).Add(Person{ID: "ana", Name: "Ana", Role: Owner, Tailscale: "ana@example.com", TOTP: &TOTP{Secret: secret}}))
+	raw, _ := os.ReadFile(file)
+	if strings.Contains(string(raw), secret) || !strings.Contains(string(raw), "sealed:1:two-step/ana:") {
+		t.Fatalf("on disk: %s", raw)
 	}
-	for range 2 {
-		st := Load(file, box, nil, false)
-		if st.Broken() != nil || st.d.People[0].TOTP.Secret != secret {
-			t.Fatalf("%v, %+v", st.Broken(), st.d.People)
-		}
-		if raw, _ := os.ReadFile(file); strings.Contains(string(raw), secret) || !strings.Contains(string(raw), "sealed:1:two-step/ana:") {
-			t.Fatalf("on disk: %s", raw)
-		}
+	if st := Load(file, box, nil, false); st.Broken() != nil || st.d.People[0].TOTP.Secret != secret {
+		t.Fatalf("%v, %+v", st.Broken(), st.d.People)
 	}
 	if st := Load(file, newBox(2), nil, false); st.Broken() == nil {
 		t.Error("another key: the accounts were used without the second step")

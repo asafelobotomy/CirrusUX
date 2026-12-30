@@ -97,7 +97,7 @@ func TestDockerGetsSecretsFromMemory(t *testing.T) {
 	}
 }
 
-func TestUnitsLockAndOpen(t *testing.T) {
+func TestUnitsLock(t *testing.T) {
 	secrets := map[string]string{"db": plainSecret, "api-key": "Z" + plainSecret}
 	unit := "[Unit]\nDescription=x\n\n[Container]\nEnvironment=TZ=UTC\nEnvironment=DB=" + plainSecret +
 		"\nEnvironment=\"URL=pg://a \\\"b\\\" c\\\\d 100%%:" + "Z" + plainSecret + "@db\"\nPublishPort=1:1\n\n[Service]\nRestart=always\n"
@@ -117,62 +117,7 @@ func TestUnitsLockAndOpen(t *testing.T) {
 	if err != nil || env != "DB="+plainSecret+"\nURL=pg://a \"b\" c\\d 100%:Z"+plainSecret+"@db\n" {
 		t.Errorf("env: %v\n%s", err, env)
 	}
-	if back, err := unlockUnit("demo.db", locked, secrets); err != nil || back != unit {
-		t.Errorf("opened: %v\n%s", err, back)
-	}
 	if _, err := envOfUnit(locked, map[string]string{"db": plainSecret}); err == nil {
 		t.Error("a missing secret went unnoticed")
-	}
-}
-
-// What 0.16.0 left in the open is locked, and comes back for it.
-func TestRelock(t *testing.T) {
-	e, _, _ := testEnv(t)
-	root := filepath.Dir(e.SecretsDir)
-	units := filepath.Join(root, "units")
-	p := immichPlan(t, e.Host.AppsDir)
-	write := func(path, text string) {
-		os.MkdirAll(filepath.Dir(path), 0o755)
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	files := map[string]string{
-		filepath.Join(e.SecretsDir, "immich.json"):                                "{\n  \"db\": \"" + plainSecret + "\"\n}",
-		filepath.Join(e.SecretsDir, "im.json"):                                    `{"db":"Q123456789012345678901234567890123456789"}`,
-		filepath.Join(e.Host.AppsDir, "immich", "compose.yml"):                    p.Compose(),
-		filepath.Join(e.ArchiveDir, "immich-20260101-000000", "compose.yml"):      p.Compose(),
-		filepath.Join(e.Host.AppsDir, "immich", "data", "compose.yml"):            "the app's own",
-		filepath.Join(e.ArchiveDir, "immich-20260101-000000", "data", "note.txt"): "the app's own",
-	}
-	for _, u := range p.Units() {
-		files[filepath.Join(units, u.Name)] = u.Text
-		files[filepath.Join(e.Host.AppsDir, "immich", u.Name)] = u.Text
-	}
-	for f, text := range files {
-		write(f, text)
-	}
-	changed, err := e.Relock(units, false)
-	if err != nil || len(changed) < 8 {
-		t.Fatalf("Relock: %v %v", changed, err)
-	}
-	noPlain(t, root)
-	if again, err := e.Relock(units, false); err != nil || len(again) != 0 {
-		t.Errorf("a second time: %v %v", again, err)
-	}
-	run := filepath.Join(root, "run")
-	if err := e.WriteUnitEnv(units, run, "immich.database"); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(run, "immich.database.env")); !strings.Contains(string(b), "POSTGRES_PASSWORD="+plainSecret+"\n") {
-		t.Errorf("env: %s", b)
-	}
-	if _, err := e.Relock(units, true); err != nil {
-		t.Fatal(err)
-	}
-	for f, text := range files {
-		if b, _ := os.ReadFile(f); strings.Join(strings.Fields(string(b)), "") != strings.Join(strings.Fields(text), "") {
-			t.Errorf("%s didn't come back:\n%s", f, b)
-		}
 	}
 }

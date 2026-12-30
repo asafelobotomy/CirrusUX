@@ -1,4 +1,4 @@
-// The app launcher's tiles (PLAN §4.3). Apps the app store installed come
+// The app launcher's tiles. Apps the app store installed come
 // from its own records: name, port, scheme, icon and colour, no guessing.
 // Any other container that publishes a port gets a tile too, named and
 // coloured from a small list of well-known apps.

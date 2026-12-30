@@ -39,8 +39,8 @@ L=$ROOT/var/lib/cirrusux/setup.log
 [ "$(stat -c %a $L)" = 640 ] || fail "setup.log is open to other accounts ($(stat -c %a $L))"
 grep -qv '^....-..-.. ..:.. UTC base: ' $L && fail "a log line without a UTC time: $(cat $L)"
 chmod 644 $L
-$H/cirrusux-setup check base > $T/out; [ $? = 2 ] && grep -q "close /var/lib/cirrusux/setup.log to other accounts" $T/out || { cat $T/out; fail "an older, open log isn't noticed"; }
-$H/cirrusux-setup apply base > /dev/null && [ "$(stat -c %a $L)" = 640 ] || fail "an older, open log isn't closed"
+$H/cirrusux-setup check base > $T/out; [ $? = 2 ] && grep -q "close /var/lib/cirrusux/setup.log to other accounts" $T/out || { cat $T/out; fail "an open log isn't noticed"; }
+$H/cirrusux-setup apply base > /dev/null && [ "$(stat -c %a $L)" = 640 ] || fail "an open log isn't closed"
 echo "2b the log is for root and cirrusux only, with times in UTC"
 printf 'HOST_TZ=Mars/Olympus\n' > $CONFIG
 $H/cirrusux-setup check base > /dev/null 2>&1 && fail "bad zone accepted"

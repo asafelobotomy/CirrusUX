@@ -1,4 +1,4 @@
-// Package storage measures folders and keeps the archive (docs/history/PHASES-4-6 §6c).
+// Package storage measures folders and keeps the archive.
 // Measuring reads every file under a folder, which keeps a disk busy for a
 // while, so it runs only when the owner asks, as a job, and the result is
 // kept. The archive is where CirrusUX puts what it would otherwise delete:
