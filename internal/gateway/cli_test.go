@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"cirrusux/internal/helperapi"
+	"cirrusux/internal/people"
 	"cirrusux/internal/snapshot"
 )
 
@@ -188,8 +189,11 @@ func TestCLILevels(t *testing.T) {
 	if w := do(h, "GET", "/cli/api/actions/"+made.ID, "", auth(secret)); w.Code != http.StatusForbidden {
 		t.Errorf("view only, a listing's answer: %d", w.Code)
 	}
-	if w := do(h, "GET", "/cli/api/changelog", "", auth(secret)); w.Code != http.StatusOK {
-		t.Errorf("view only, Activity: %d", w.Code)
+	// Activity, without what was done with files: it names them.
+	s.record(AuditEntry{Who: "owner@example.com", What: "Viewed /srv/media/letter.pdf", Area: people.Files})
+	s.record(AuditEntry{Who: "owner@example.com", What: "Checked for updates"})
+	if w := do(h, "GET", "/cli/api/changelog", "", auth(secret)); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "letter.pdf") || !strings.Contains(w.Body.String(), "Checked for updates") {
+		t.Errorf("view only, Activity: %d %s", w.Code, w.Body)
 	}
 	if code, _ := act(`{"action":"os_check"}`); code != http.StatusAccepted {
 		t.Errorf("view only, os_check: %d", code)

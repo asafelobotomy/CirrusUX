@@ -341,6 +341,24 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **The browser forgets what it saved for offline use once the sign-in has
   ended**, not only after Sign out: the last state and Activity it kept could
   still be opened without a connection.
+- **Bringing in or copying a repository connects only to the address that
+  was checked.** The check that the other server isn't inside your network
+  looked the name up once and git looked it up again, so a name that answered
+  differently the second time could lead git inside. Git is now given the
+  checked addresses.
+- **An installed app keeps its source.** Root's helper refuses a newer
+  definition from another source you trust, whatever asks. Built-in apps
+  still take theirs from the official catalogue.
+- **An app's devices bring only the groups for graphics, sound and serial
+  ports** (and those the built-in apps name). A definition from a source, or
+  one of your own, could name any group on the server.
+- **A View only command line key** no longer sees what was done with files in
+  Activity, which names them.
+- **A flood of sign-in requests from connected apps** can't push out the one
+  you are about to answer: when the list is full, the address with the most
+  waiting loses its oldest.
+- docs/INSTALL.md says that your own reverse proxy must set
+  `X-Forwarded-Host` itself.
 - **The Terminal's Files (sftp) could run commands on the gateway machine**
   and read or write files there as the gateway's own user (`!command`, `lls`,
   `get`, `put`), the panel's keys included. `ssh` and `sftp` now run in a

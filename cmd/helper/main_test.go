@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cirrusux/internal/catalogue"
 	"fmt"
 	"os"
 	"os/user"
@@ -221,6 +222,15 @@ func TestHostGroups(t *testing.T) {
 	g := hostGroups(p)
 	if g["video"] != 44 || g["render"] != 105 || len(g) != 3 {
 		t.Errorf("groups = %v", g)
+	}
+}
+
+func TestDeviceGroups(t *testing.T) {
+	all := map[string]int{"root": 0, "docker": 990, "video": 44, "render": 105, "plugdev": 46}
+	cat := []catalogue.App{{Devices: []catalogue.Device{{Path: "/dev/ttyUSB0", HostGroups: []string{"plugdev", "missing"}}}}}
+	g := deviceGroups(all, cat)
+	if len(g) != 3 || g["video"] != 44 || g["render"] != 105 || g["plugdev"] != 46 {
+		t.Errorf("groups = %v: only the device groups and what built-in apps name", g)
 	}
 }
 

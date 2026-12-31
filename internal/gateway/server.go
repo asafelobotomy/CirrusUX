@@ -365,7 +365,7 @@ func (s *Server) changelog(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 {
 		n = min(v, 1000) // the Activity page asks for more than the pages that show the latest few
 	}
-	writeJSON(w, s.auditFor(accessOf(r), n))
+	writeJSON(w, cliActivity(r, s.auditFor(accessOf(r), n)))
 }
 
 // ---- static UI ----

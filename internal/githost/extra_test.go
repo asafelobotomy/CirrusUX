@@ -2,6 +2,7 @@ package githost
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -155,6 +156,26 @@ func TestImportRefusesPrivateAddresses(t *testing.T) {
 		if !isKind(err, Invalid) || !strings.Contains(err.Error(), "CIRRUS_GIT_IMPORT_PRIVATE") {
 			t.Errorf("Import(%q): %v", u, err)
 		}
+	}
+}
+
+// Git is told the addresses that were checked, so a name that answers
+// differently the second time leads nowhere.
+func TestVettedAddresses(t *testing.T) {
+	h := newHost(t)
+	at := func(s string) *url.URL { u, _ := url.Parse(s); return u }
+	if _, err := h.vetted(ctx, at("https://localhost:8443/x.git")); err != errInside {
+		t.Errorf("a name for this machine: %v", err)
+	}
+	if _, err := h.vetted(ctx, at("https://nowhere.invalid/x.git")); err == nil || !strings.Contains(err.Error(), "couldn't be found") {
+		t.Errorf("a name nothing answers for: %v", err)
+	}
+	if conf, err := h.vetted(ctx, at("https://198.51.100.7/x.git")); err != nil || conf != nil {
+		t.Errorf("an outside address needs no pin: %v %v", conf, err)
+	}
+	h.AllowPrivateImport = true
+	if conf, err := h.vetted(ctx, at("https://localhost/x.git")); err != nil || conf != nil {
+		t.Errorf("with inside addresses allowed: %v %v", conf, err)
 	}
 }
 

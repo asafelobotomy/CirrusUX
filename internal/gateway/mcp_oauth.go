@@ -213,6 +213,8 @@ func redirectOK(want string, registered []string) bool {
 type mcpAsk struct {
 	client, name, redirect, state, challenge, scope, issuer string
 	made                                                    time.Time
+	// from is the address that asked.
+	from string
 	// cli: it is the command line tool (cli_signin.go), not a connected app.
 	cli bool
 	// Once approved:
@@ -229,16 +231,28 @@ func putAsk(m *map[string]mcpAsk, id string, a mcpAsk, keep time.Duration) {
 	if *m == nil {
 		*m = map[string]mcpAsk{}
 	}
-	oldest := ""
+	// When it is full, the one to go is the oldest from whoever has the
+	// most waiting: a flood of requests from one address pushes out its
+	// own, not the one a person is about to answer.
+	count, oldest := map[string]int{}, map[string]string{}
 	for k, x := range *m {
 		if time.Since(x.made) > keep {
 			delete(*m, k)
-		} else if oldest == "" || x.made.Before((*m)[oldest].made) {
-			oldest = k
+			continue
+		}
+		count[x.from]++
+		if o, ok := oldest[x.from]; !ok || x.made.Before((*m)[o].made) {
+			oldest[x.from] = k
 		}
 	}
 	if len(*m) >= maxMCPPending {
-		delete(*m, oldest)
+		most := a.from
+		for from, n := range count {
+			if n > count[most] {
+				most = from
+			}
+		}
+		delete(*m, oldest[most])
 	}
 	a.made = time.Now()
 	(*m)[id] = a
@@ -289,7 +303,7 @@ func (s *Server) mcpAuthorize(w http.ResponseWriter, r *http.Request) {
 		s.appPage(w, http.StatusBadRequest, appView{Page: "problem", Msg: "The app asked to be sent back to an address it didn't register."})
 		return
 	}
-	a := mcpAsk{client: hashToken(q.Get("client_id")), name: c.Name, redirect: back, state: q.Get("state"), challenge: q.Get("code_challenge"), scope: q.Get("scope"), issuer: s.mcpBase(r)}
+	a := mcpAsk{client: hashToken(q.Get("client_id")), name: c.Name, redirect: back, state: q.Get("state"), challenge: q.Get("code_challenge"), scope: q.Get("scope"), issuer: s.mcpBase(r), from: askedFrom(r)}
 	refuse := func(kind, msg string) {
 		http.Redirect(w, r, a.back(url.Values{"error": {kind}, "error_description": {msg}}), http.StatusFound)
 	}
@@ -342,4 +356,12 @@ func (a mcpAsk) back(v url.Values) string {
 	q.Set("iss", a.issuer)
 	u.RawQuery = q.Encode()
 	return u.String()
+}
+
+// askedFrom is the address a request came from, without its port.
+func askedFrom(r *http.Request) string {
+	if ap, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
+		return ap.Addr().Unmap().String()
+	}
+	return r.RemoteAddr
 }

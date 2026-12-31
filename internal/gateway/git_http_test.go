@@ -8,9 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"cirrusux/internal/people"
 )
@@ -241,5 +243,18 @@ func TestGitCloneAndPush(t *testing.T) {
 	runGit(t, again, "clone", "-q", u.String(), ".")
 	if got := runGit(t, again, "rev-parse", "HEAD"); got != sha {
 		t.Errorf("clone got %s, want %s", got, sha)
+	}
+}
+
+// A flood of requests from one address pushes out its own, not the one a
+// person elsewhere is about to answer.
+func TestPendingAsksFlood(t *testing.T) {
+	var m map[string]mcpAsk
+	putAsk(&m, "mine", mcpAsk{from: "100.64.0.2"}, time.Minute)
+	for i := range 3 * maxMCPPending {
+		putAsk(&m, "flood"+strconv.Itoa(i), mcpAsk{from: "100.64.0.9"}, time.Minute)
+	}
+	if _, ok := m["mine"]; !ok || len(m) > maxMCPPending {
+		t.Errorf("the real request was pushed out, or the list grew: %d kept", len(m))
 	}
 }
