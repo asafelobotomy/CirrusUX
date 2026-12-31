@@ -51,6 +51,9 @@ func TestServicesRender(t *testing.T) {
 	if names[0] != "cirrusux-immich.net.network" || names[len(names)-1] != "cirrusux-immich.container" || len(names) != 5 {
 		t.Fatalf("units: %v", names)
 	}
+	if n := units[names[0]]; !strings.HasSuffix(n, "\nNetworkName=cirrusux-immich\nOptions=isolate=true\n") {
+		t.Errorf("apps on other networks reach its database by address:\n%s", n)
+	}
 	db := units["cirrusux-immich.database.container"]
 	for _, want := range []string{"PartOf=cirrusux-immich.service", "Network=cirrusux-immich.net.network", "PodmanArgs=--network-alias=database", "PodmanArgs=--shm-size=128m"} {
 		if !strings.Contains(db, want) {

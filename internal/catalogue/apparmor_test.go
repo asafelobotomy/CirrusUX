@@ -35,3 +35,17 @@ func TestAppArmor(t *testing.T) {
 		t.Errorf("the profile setup installs has another name: %v", err)
 	}
 }
+
+// The network apps share is closed to the others.
+func TestSharedNetworkApart(t *testing.T) {
+	p := Plan{App: App{Name: "Demo"}, Name: "demo", Network: "cirrusux.media"}
+	for _, u := range p.Units() {
+		if u.Name == "cirrusux.media.network" {
+			if !strings.HasSuffix(u.Text, "\nNetworkName=cirrusux.media\nOptions=isolate=true\n") {
+				t.Errorf("%s:\n%s", u.Name, u.Text)
+			}
+			return
+		}
+	}
+	t.Error("no unit for the shared network")
+}

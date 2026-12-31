@@ -353,7 +353,9 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   run without the rule.
 - **A shared network stays within its source.** An app from a third-party
   source, or one of your own, that names `media` gets a network of that
-  source's, not the official apps'.
+  source's, not the official apps'. With Podman, the networks CirrusUX makes
+  are also closed to each other, as Docker's are: before, an app could reach
+  another network's apps, or an app's database, by address.
 - **Version checks don't ask a registry inside your network** unless
   `CIRRUS_REGISTRY_PRIVATE=1` is set in `gateway.env`. A trusted catalogue
   is no longer followed to another host, and **Add a source** behind
