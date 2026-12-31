@@ -220,6 +220,9 @@ type Job struct {
 
 type Security struct {
 	ClamAV *ClamAV `json:"clamav,omitempty"`
+	// Scanning is set while a virus scan runs, the first one too, which has
+	// no earlier result to say so on.
+	Scanning bool `json:"scanning,omitempty"`
 	// Addresses banned by the fail2ban jail; nil without one.
 	Banned   *int            `json:"banned,omitempty"`
 	Firewall []FirewallCheck `json:"firewall"`

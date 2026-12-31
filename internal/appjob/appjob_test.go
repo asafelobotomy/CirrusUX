@@ -278,7 +278,7 @@ func TestUpdateAndRollback(t *testing.T) {
 	if rec.Tag != "0.65.0" || rec.Digest != newDigest || rec.PreviousTag != "0.64.2" || !strings.HasPrefix(rec.PreviousDigest, "sha256:38dc") || rec.Options.Media["music"] == "" {
 		t.Errorf("record = %+v", rec)
 	}
-	backups, _ := filepath.Glob(filepath.Join(e.ArchiveDir, "navidrome-before-0.64.2-*", "data", "navidrome.db"))
+	backups, _ := filepath.Glob(filepath.Join(e.ArchiveDir, "navidrome-from-0.64.2-*", "data", "navidrome.db"))
 	if len(backups) != 1 {
 		t.Fatal("settings not backed up before the update")
 	}

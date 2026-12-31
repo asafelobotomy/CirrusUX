@@ -39,7 +39,7 @@ interface Snap {
   backups: { files: { name: string; at: string; bytes: number; encrypted: boolean }[]; lastRun?: { start: string; end: string; ok: boolean; summary: string }; nextRun?: string; runningSince?: string; copy?: WireCopy; passwords?: WirePasswords };
   disk?: { totalBytes: number; freeBytes: number; linkMbps: number };
   temps: number[];
-  security?: { banned?: number; firewall: { chain: string; ok: boolean }[]; clamav?: { at: string; files: number; infected: number } };
+  security?: { banned?: number; firewall: { chain: string; ok: boolean }[]; scanning?: boolean; clamav?: { at: string; files: number; infected: number } };
   features?: string[];
   timeline: { from: string; to?: string; state: 'awake' | 'asleep'; reason?: string }[];
   errors?: string[];
@@ -127,7 +127,7 @@ function apply(st: StateResp): void {
   live.usage = s.usage ?? null;
   live.disks = s.disks ?? [];
   live.security = s.security
-    ? { banned: s.security.banned ?? null, firewall: s.security.firewall ?? [],
+    ? { banned: s.security.banned ?? null, firewall: s.security.firewall ?? [], scanning: !!s.security.scanning,
         clamav: s.security.clamav ? { ...s.security.clamav, at: new Date(s.security.clamav.at) } : null }
     : null;
   live.access = s.access ? { ...s.access, users: s.access.users ?? [] } : null;

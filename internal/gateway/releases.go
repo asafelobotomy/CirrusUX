@@ -223,7 +223,7 @@ func (s *Server) recordRelease(who, what, undo string, args gitArgs) {
 	e := AuditEntry{Who: who, Area: people.Code, What: what}
 	if undo != "" {
 		e.UndoAction = &ActionReq{Action: undo, Args: args}
-		e.Undo = s.label(actionSpecs[undo], args)
+		e.Undo = s.undoLabel(e.UndoAction)
 	}
 	s.record(e)
 }

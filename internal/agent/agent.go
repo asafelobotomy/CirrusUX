@@ -27,6 +27,10 @@ type Config struct {
 	// DemoFile replaces the collector with a recorded snapshot whose times
 	// are shifted to now. For running the panel without a server.
 	DemoFile string
+	// AskFile is a file that, once it is there, asks for a report now: setup
+	// makes it when it has changed the server, so the panel doesn't show
+	// the state from before for a whole Interval. The agent removes it.
+	AskFile string
 }
 
 type Agent struct {
@@ -38,8 +42,10 @@ type Agent struct {
 	// jobsRunning: the last report had an app-store job running, so the
 	// next comes sooner and the panel can show its progress.
 	jobsRunning atomic.Bool
-	// backupRuns: a backup was running, whose end the panel should see soon.
-	backupRuns atomic.Bool
+	// otherRuns: a backup, a copy of the backups or a virus scan was
+	// running, whose end the panel should see soon.
+	otherRuns  atomic.Bool
+	otherSince time.Time // when otherRuns turned true; only Run's goroutine reads it
 }
 
 func New(cfg Config, c *Collector) *Agent {
@@ -79,6 +85,9 @@ func (a *Agent) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-tick.C:
+			if a.asked() {
+				nextPush = time.Now()
+			}
 		case <-a.pushNow:
 			nextPush = time.Now()
 		}
@@ -96,8 +105,14 @@ func (a *Agent) Run(ctx context.Context) error {
 			switch {
 			case ok && a.jobsRunning.Load():
 				nextPush, retryUntil = time.Now().Add(10*time.Second), time.Time{}
-			case ok && a.backupRuns.Load():
-				nextPush, retryUntil = time.Now().Add(min(a.cfg.Interval, 30*time.Second)), time.Time{}
+			case ok && a.otherRuns.Load():
+				// Short work (a copy, a small scan) shows its end within
+				// seconds; an hour's backup isn't asked about that often.
+				wait := 30 * time.Second
+				if time.Since(a.otherSince) < 2*time.Minute {
+					wait = 10 * time.Second
+				}
+				nextPush, retryUntil = time.Now().Add(min(a.cfg.Interval, wait)), time.Time{}
 			case ok:
 				nextPush, retryUntil = time.Now().Add(a.cfg.Interval), time.Time{}
 			case time.Now().Before(retryUntil):
@@ -134,7 +149,9 @@ func (a *Agent) cycle(ctx context.Context) bool {
 	for _, e := range s.Errors {
 		slog.Warn("collect", "problem", e)
 	}
-	a.backupRuns.Store(s.Backups.RunningSince != nil)
+	if runs := otherWork(s); runs != a.otherRuns.Swap(runs) && runs {
+		a.otherSince = time.Now()
+	}
 	a.jobsRunning.Store(slices.ContainsFunc(s.Jobs, func(j snapshot.Job) bool { return j.State == "running" }))
 	if err := a.push(ctx, s); err != nil {
 		slog.Warn("push failed", "err", err)
@@ -142,6 +159,18 @@ func (a *Agent) cycle(ctx context.Context) bool {
 	}
 	slog.Info("pushed snapshot", "containers", len(s.Containers), "problems", len(s.Errors))
 	return true
+}
+
+// otherWork reports work a report shows as going on, besides jobs.
+func otherWork(s snapshot.Snapshot) bool {
+	b := s.Backups
+	return b.RunningSince != nil || b.Copy != nil && b.Copy.Running || b.Passwords != nil && b.Passwords.Running ||
+		s.Security != nil && s.Security.Scanning
+}
+
+// asked reports whether AskFile was there, and removes it.
+func (a *Agent) asked() bool {
+	return a.cfg.AskFile != "" && os.Remove(a.cfg.AskFile) == nil
 }
 
 func (a *Agent) snapshot(ctx context.Context) (snapshot.Snapshot, error) {

@@ -82,6 +82,14 @@ if [ -z "${NO_CHOWN:-}" ] && [ "$(id -u)" -ne 0 ]; then
 	die "run as root (sudo cirrusux-setup …)"
 fi
 # init writes the config, so it runs before there is one to load.
+# Whatever this run changes, the panel should show it now, and not the state
+# from before until the agent's next report (5 minutes): leave word in the
+# agent's folder in /run when the run ends.
+ask_report() {
+	local d="$ROOT/run/cirrusux-agent"
+	if [ -d "$d" ]; then : >"$d/report-now" 2>/dev/null || true; fi
+}
+[ "$cmd" = check ] || trap ask_report EXIT
 if [ "$cmd" = init ]; then
 	# shellcheck source=init.sh
 	. "$HERE/init.sh"

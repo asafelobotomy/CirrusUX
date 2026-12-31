@@ -51,14 +51,7 @@ func init() {
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 			days, _ := strconv.Atoi(a["days"])
 			gone, err := s.git.EmptyTrash(ctx, days)
-			s.buildsSweep()
-			for _, name := range gone {
-				// Gone for good: so are its secrets, unless a new
-				// repository has taken the name since.
-				if s.secrets != nil && !s.git.Exists(name) {
-					s.secrets.drop(name)
-				}
-			}
+			s.repoSweep()
 			if len(gone) == 0 {
 				return nil, []string{"Nothing was that old"}, err
 			}

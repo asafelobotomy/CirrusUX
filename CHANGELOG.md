@@ -67,6 +67,28 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **A new repository no longer gets a deleted one's things.** Build secrets,
+  webhooks, build settings, the copy address with its token, waiting release
+  tags and access tokens stay with a repository in Deleted repositories, come
+  back when it is restored, and go when it is deleted for good. A repository
+  made or imported under that name starts with none of them.
+- **The panel shows what setup changed at once.** `cirrusux-setup` asks the
+  agent for a report when a run ends, so a page no longer shows the errors or
+  "Not set up" from before for up to five minutes.
+- **A scan, a copy off the server and a password copy show their end within
+  seconds**, as backups do. A first virus scan shows as running.
+- **`cirrusux updates` and `/api/updates` drop an app once it is updated**, as
+  the Updates page does, without a new check.
+- **`cirrusux-setup check` no longer calls a failed timer "on":** it says so,
+  and `apply` starts it again.
+- **Activity words an undo as what to do** ("to undo: Restore fix/two in
+  demo"), not as something done.
+- **A click on a column in the file manager asks the server once**, and no
+  longer clears the search.
+- **The copy of an app's data made before an update is named for the version
+  it is from** (`navidrome-from-0.64.2-…`); `-before-0.64.2-` read as older
+  than that version.
+
 - **Builds can look up internet names with the firewall on.** Before, a
   build that downloads something failed with "bad address".
 - **The guide's steps for a machine without internet** leave out no file:

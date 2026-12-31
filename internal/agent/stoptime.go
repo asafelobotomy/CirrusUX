@@ -104,17 +104,19 @@ func (a *Agent) lookForJob(ctx context.Context) {
 			return
 		case <-time.After(jobLook):
 		}
-		if a.jobsRunning.Load() {
+		if a.jobsRunning.Load() || a.otherRuns.Load() {
 			return
 		}
 		a.reportNow()
 	}
 }
 
-// startsJob reports an action whose work goes on as a job after its answer.
+// startsJob reports an action whose work goes on after its answer, as a job
+// or in a unit of its own.
 func startsJob(action string) bool {
 	switch action {
-	case "os_check", "os_upgrade", "storage_scan", "archive_delete", "self_upgrade", "self_rollback", "backup_check":
+	case "os_check", "os_upgrade", "storage_scan", "archive_delete", "self_upgrade", "self_rollback", "backup_check",
+		"av_run", "backup_run", "backup_copy_now", "passwords_now":
 		return true
 	}
 	return strings.HasPrefix(action, "app_")

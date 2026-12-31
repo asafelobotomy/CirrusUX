@@ -726,10 +726,12 @@ confirmed), a to-do, a note on a pull request, and opening a pull request.
 Making and revoking a token are still written to Activity, with the
 token's name and never the token.
 
-A repository's builds, with their logs, kept files and signed records,
-follow it: through a rename, into Deleted repositories and back out with a
-restore. They are deleted with it when it is deleted for good. A new
-repository never gets the builds of an earlier one of the same name.
+What is kept for a repository follows it: its builds, with their logs,
+kept files and signed records, and its build secrets, build settings,
+webhooks, copy address with its token, and access tokens. They go with it
+through a rename, into Deleted repositories and back out with a restore,
+and are deleted with it when it is deleted for good. A new repository never
+gets any of them from an earlier one of the same name.
 
 These changes run on the gateway, so they work while the server sleeps.
 
