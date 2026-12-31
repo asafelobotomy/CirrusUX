@@ -1,5 +1,5 @@
 // cirrusux-agent runs on the managed server as the unprivileged user
-// cirrusux and pushes snapshots to the gateway. See docs/history/PLAN.md §3.2.
+// cirrusux and pushes snapshots to the gateway.
 package main
 
 import (

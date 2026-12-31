@@ -14,7 +14,7 @@ import (
 	"cirrusux/internal/snapshot"
 )
 
-// App updates (docs/history/PHASES-4-6 §6a). The gateway asks the registries, only when
+// App updates. The gateway asks the registries, only when
 // the owner checks, so a sleeping server is never woken for it. The result
 // is kept, and an update may only move to a version the check found or
 // back to the app's previous one.
@@ -84,27 +84,17 @@ func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) checkApp(ctx context.Context, a snapshot.App) AppUpdate {
 	res := AppUpdate{App: a.ID, Name: a.Name, Current: a.Tag}
-	// The image its own recorded definition names. An older agent doesn't
-	// report it; then the catalogue's is used, as it always was.
-	image := a.Image
 	if cat, ok := s.findStoreApp("", a.ID); ok {
 		if cat.NeedsVersion != "" {
 			res.NeedsVersion, res.Error = cat.NeedsVersion, catalogue.NeedsMessage(cat.NeedsVersion)
 			return res
 		}
-		if image == "" {
-			image = cat.Image
-		}
-	}
-	if image == "" {
-		res.Error = "not in CirrusStore's catalogue"
-		return res
 	}
 	if len(a.Services) > 0 {
 		return res // its containers move together, with a newer definition
 	}
 	var err error
-	if res.Latest, res.Digest, err = s.newerImage(ctx, image, a.Tag); err != nil {
+	if res.Latest, res.Digest, err = s.newerImage(ctx, a.Image, a.Tag); err != nil {
 		res.Error = err.Error()
 	}
 	return res

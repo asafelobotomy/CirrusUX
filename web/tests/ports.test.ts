@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { portProblem, takenPorts } from '../src/lib/store/ports.ts';
-import { plainLine } from '../src/lib/format.ts';
 import { sourceNote } from '../src/lib/catalogue.ts';
 
 test('a port field says the range and who has a port already', () => {
@@ -22,11 +21,6 @@ test('a port field says the range and who has a port already', () => {
   assert.equal(portProblem(3002, own), '');
   assert.equal(portProblem(5432, own), '');
   assert.equal(portProblem(8443, own), '');
-});
-
-test('log lines lose the colour codes of a terminal', () => {
-  assert.equal(plainLine('\x1b[36m2026-12-28\x1b[0m [\x1b[32mSERVER\x1b[0m] \x1b[36mINFO:\x1b[0m up\r'), '2026-12-28 [SERVER] INFO: up');
-  assert.equal(plainLine('plain [36m text'), 'plain [36m text');
 });
 
 test('only apps from elsewhere say where they are from', () => {

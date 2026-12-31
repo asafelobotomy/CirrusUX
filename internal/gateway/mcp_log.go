@@ -105,9 +105,8 @@ func (s *Server) getFullCommand(w http.ResponseWriter, r *http.Request) {
 }
 
 // auditEnd is a line in the audit file that adds how an earlier entry
-// ended. Its empty time makes versions before this one skip the line.
+// ended.
 type auditEnd struct {
-	At     string `json:"at"`
 	Ends   string `json:"ends"`
 	Result string `json:"result"`
 }

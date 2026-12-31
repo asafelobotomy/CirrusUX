@@ -1,8 +1,7 @@
-// Boards and per-device widget layouts (PLAN §4.3). Order-based grid:
+// Boards and per-device widget layouts. Order-based grid:
 // widgets flow in order and the grid packs them densely.
 import { load, save } from '../demo/store';
 import type { Device } from './ui.svelte';
-import { migrateBoards } from './boards';
 
 export interface Item {
   id: string;
@@ -57,13 +56,10 @@ export const TEMPLATES: { id: string; name: string; make: () => Board }[] = [
   },
 ];
 
-export { migrateBoards };
-
 /** boards.active when Home shows its overview rather than a board. */
 export const OVERVIEW = 'overview';
 
-const saved = load('boards', { list: [] as Board[], active: OVERVIEW });
-export const boards = $state<{ list: Board[]; active: string }>({ ...saved, list: migrateBoards(saved.list) });
+export const boards = $state<{ list: Board[]; active: string }>(load('boards', { list: [], active: OVERVIEW }));
 
 /** The board Home shows; null while it shows the overview. */
 export function activeBoard(): Board | null {

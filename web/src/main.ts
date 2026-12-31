@@ -24,7 +24,7 @@ if (found === 'live') {
 else if (found === 'demo') startDemoStore();
 if (typeof found === 'string') await loadSetup();
 
-// Installable app with an offline shell (PLAN §4.6). Production builds only:
+// Installable app with an offline shell. Production builds only:
 // in development the worker's caching would hide changes. Chromium browsers
 // refuse a worker on a certificate they don't trust, with an error in the
 // console on every page: there it isn't asked for.

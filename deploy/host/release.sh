@@ -95,24 +95,6 @@ setup_rollback() {
 	if _rel_check "$PREFIX/$prev" "${mods[@]}"; then
 		_rel_agree "$yes" || { say "Not rolled back."; return 0; }
 	fi
-	# A release from before stored secrets were locked can't open them. The
-	# services stop first, or they would lock what they write meanwhile.
-	local stopped=() u open=no
-	if [ ! -f "$PREFIX/$prev/deploy/host/keys.sh" ] && keys_ready; then
-		open=yes
-		say "${prev#releases/} can't open locked secrets: writing CirrusUX's stored keys, tokens and passwords back in the open, readable by root and its own services."
-		for u in gateway agent; do
-			if unit_active "cirrusux-$u.service"; then
-				stopped+=("cirrusux-$u.service")
-				stop_unit "cirrusux-$u.service"
-			fi
-		done
-		if ! keys_unlock_all; then
-			for u in "${stopped[@]}"; do restart_unit "$u"; done
-			die "not rolled back: some stored secrets couldn't be opened (above). Services run as before"
-		fi
-		log_line "rollback: stored secrets written back in the open for ${prev#releases/}"
-	fi
 	ln -sfn "$cur" "$PREFIX/previous"
 	ln -sfn "$prev" "$PREFIX/current.new"
 	mv -T "$PREFIX/current.new" "$PREFIX/current"
@@ -120,8 +102,6 @@ setup_rollback() {
 	log_line "rollback: ${cur#releases/} → ${prev#releases/} — undo: cirrusux-setup rollback"
 	local rc=0
 	"$PREFIX/$prev/deploy/host/cirrusux-setup" apply "${mods[@]}" || rc=$?
-	for u in "${stopped[@]}"; do restart_unit "$u"; done
 	[ "$rc" = 0 ] || exit "$rc"
-	[ "$open" = no ] || warn "stored secrets are in the open while you stay on ${prev#releases/}; the next upgrade locks them again"
 	[ ${#lacks[@]} = 0 ] || warn "${prev#releases/} doesn't have: ${lacks[*]}. What they set up stays. While you stay on ${prev#releases/}, take them out of HOST_MODULES in $CONFIG, or its cirrusux-setup apply stops at them"
 }

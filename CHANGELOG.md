@@ -17,9 +17,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Each page names its browser tab**, so tabs, history and bookmarks can be
   told apart.
 - **The account that ran setup can add files to Media over SFTP.** Setup puts
-  it in the apps' group and lets that group write in `/srv/media`. On a server
-  that is already set up, add `APPS_MEDIA_USERS="name"` to `host.env` and run
-  `sudo cirrusux-setup apply apps`; it counts from the account's next login.
+  it in the apps' group and lets that group write in `/srv/media`.
+  `APPS_MEDIA_USERS` in `host.env` names other accounts.
 - **Setup offers the file manager** with the other optional pages, and lists
   builds after git.
 - **docs/INSTALL.md says how to remove CirrusUX:** what to stop, what to
@@ -40,15 +39,36 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **CirrusUX says which systems it needs:** Debian 13 (recommended), or
   Ubuntu 24.04 or 26.04. A new setup stops at the start on older or other
   systems and says why, because apps can't run there. `cirrusux-setup init
-  --any-system` goes on anyway. A server that is already set up only gets a
-  warning.
+  --any-system` goes on anyway. A machine that is already set up only gets
+  a warning.
+- **The panel answers only to names it knows behind a reverse proxy too.**
+  With `CIRRUS_AUTH=header`, put the proxy's name in `CIRRUS_HOSTS`. Before,
+  an empty list let any name in.
+
+### Removed
+
+- **Everything that was only there for earlier releases.** CirrusUX hasn't
+  been installed on real hardware yet, so nothing has to carry on from one.
+  A test machine on an older release is installed afresh, not upgraded.
+  - Setup no longer moves the gateway's files, adds lines to the units of
+    installed apps, or locks what 0.16 stored unencrypted. Going back to a
+    release before 0.17.0 no longer unlocks it.
+  - A stored secret that isn't locked is refused. A value typed into an env
+    file by hand is still locked by the next `cirrusux-setup apply`.
+  - `cirrusux-helper keys` lost `unlock`, `plain-data`, `lock-data` and
+    `unlock-data`.
+  - An agent that doesn't say which actions it runs gets none, and saved
+    boards, addresses and settings from old versions aren't converted.
+  - An app definition no longer needs `minVersion` for the fields there are.
+    The field stays, for later ones.
+  - `scripts/sign-release.sh` no longer checks GitHub's build attestations:
+    releases are built on the maintainer's machine.
+- **The old design papers** (`docs/history/`). They stay in Git's history.
 
 ### Fixed
 
 - **Builds can look up internet names with the firewall on.** Before, a
-  build that downloads something failed with "bad address". On a server
-  that is already set up, run `sudo cirrusux-setup apply firewall`, then
-  `sudo cirrusux-setup firewall-confirm` within two minutes.
+  build that downloads something failed with "bad address".
 - **The guide's steps for a machine without internet** leave out no file:
   `SHA256SUMS.sig` was missing, so the installer refused.
 - **Restart gives an app time to stop with Podman.** It was killed at once,

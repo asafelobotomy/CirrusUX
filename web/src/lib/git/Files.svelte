@@ -15,7 +15,7 @@
   import { pushMode, type BuildRun, type BuildSettings } from './builds';
   import { place, ruleWords, type MirrorView } from './mirror';
   import { gitHref, pathTrail } from './diff';
-  import { ApiError, has, mode } from '../api.svelte';
+  import { has, mode } from '../api.svelte';
   import { fmtAgo, fmtDayTime } from '../time.svelte';
   import { Download, File, FileText, Folder, FolderGit2 } from '../icons';
 
@@ -24,17 +24,11 @@
   type View = { tree: Tree; readme?: Blob } | { file: Blob };
 
   async function load(name: string, ref: string, path: string): Promise<View> {
-    try {
-      const tree = await getTreeOrFile(name, ref, path);
-      if ('file' in tree) return { file: await getBlob(name, ref, path) };
-      const r = tree.entries.find((e) => e.type === 'file' && /^readme(\.md|\.txt)?$/i.test(e.name));
-      const readme = r ? await getBlob(name, ref, path ? `${path}/${r.name}` : r.name).catch(() => undefined) : undefined;
-      return { tree, readme };
-    } catch (e) {
-      // A file's path, as an older gateway answers it: show the file.
-      if (e instanceof ApiError && e.status === 400 && path) return { file: await getBlob(name, ref, path) };
-      throw e;
-    }
+    const tree = await getTreeOrFile(name, ref, path);
+    if ('file' in tree) return { file: await getBlob(name, ref, path) };
+    const r = tree.entries.find((e) => e.type === 'file' && /^readme(\.md|\.txt)?$/i.test(e.name));
+    const readme = r ? await getBlob(name, ref, path ? `${path}/${r.name}` : r.name).catch(() => undefined) : undefined;
+    return { tree, readme };
   }
 
   const view = $derived(load(repo.name, ref, path));

@@ -17,7 +17,7 @@ export interface RepoSummary {
   size: number;
   lastCommit: string | null;
   empty: boolean;
-  /** What the last health check found; absent before the first one and from an older gateway. */
+  /** What the last health check found; absent before the first one. */
   health?: Health;
   /** git couldn't read it (it is damaged): only its name, size and health are known. */
   unreadable?: boolean;
@@ -28,7 +28,7 @@ export interface OtherRef { name: string; commit: string }
 export interface Branch { name: string; commit: string; subject: string; time: string }
 /** annotated: made with a message, which says who made it. signed isn't checked here. */
 export interface Tag { name: string; commit: string; time: string; annotated?: boolean; signed?: boolean; tagger?: string; subject?: string }
-/** protect: which branches a push can't rewrite. Absent from an older gateway, which protects none. */
+/** protect: which branches a push can't rewrite. */
 export interface Repo extends RepoSummary { branches: Branch[]; tags: Tag[]; cloneUrl: string; /** The clone address has the panel's own certificate, which git doesn't trust by itself. */ cloneOwnCert?: boolean; /** Whether this person may push and change its settings; absent in the demo. */ mayChange?: boolean; protect?: 'default' | 'all' | 'off'; protectTags?: 'versions' | 'all' | 'off'; others?: OtherRef[]; /** What a push may bring. */ rules?: { secrets: boolean; maxFileMB: number; blocked: string[] }; /** Words that become links in messages. */ links?: { prefix: string; url: string }[] }
 export interface TreeEntry { name: string; type: 'file' | 'folder' | 'link' | 'submodule'; size: number; mode: string }
 export interface Tree { commit: string; empty: boolean; entries: TreeEntry[] }
@@ -78,7 +78,7 @@ export interface Blame { path: string; spans: { sha: string; lines: number }[]; 
 export const getBlame = (name: string, ref = '', path = ''): Promise<Blame> => api(repoPath(name) + '/blame' + qs({ ref, path }));
 /** line is 0 for a file whose name matched. */
 export interface Match { path: string; line: number; text?: string }
-export interface Found { repos: { repo: string; commit: string; /** The default branch, which was searched; absent from an older gateway. */ branch?: string; matches: Match[]; more?: boolean }[]; partial?: boolean }
+export interface Found { repos: { repo: string; commit: string; /** The default branch, which was searched. */ branch?: string; matches: Match[]; more?: boolean }[]; partial?: boolean }
 export const searchCode = (q: string, repo = ''): Promise<Found> => api('/api/git/search' + qs({ q, repo }));
 /** One repository GitHub listed; name is what it would be called here. */
 export interface GitHubRepo { name: string; url: string; private?: boolean; fork?: boolean; archived?: boolean; description?: string; kb: number; here?: boolean; odd?: boolean }

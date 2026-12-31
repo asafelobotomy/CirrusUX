@@ -41,9 +41,7 @@ func (s *Server) hostAllowed(hostport string) bool {
 			return true
 		}
 	}
-	// A reverse proxy's own name can be anything; until CIRRUS_HOSTS lists
-	// it, header mode keeps working as before (the gateway says so at start).
-	return s.cfg.Auth == "header" && len(s.cfg.Hosts) == 0
+	return false
 }
 
 func isIPLiteral(h string) bool {
@@ -76,9 +74,9 @@ func (s *Server) hostGate(next http.Handler) http.Handler {
 	})
 }
 
-// warnOpenHosts says once, at start, when header mode answers on any name.
-func (s *Server) warnOpenHosts() {
+// warnNoHosts says once, at start, when a reverse proxy's name isn't set.
+func (s *Server) warnNoHosts() {
 	if s.cfg.Auth == "header" && len(s.cfg.Hosts) == 0 && !s.cfg.Dev {
-		slog.Warn("CIRRUS_HOSTS is empty: the panel answers on any address name. Set it to your reverse proxy's name to block DNS-rebinding pages")
+		slog.Warn("CIRRUS_HOSTS is empty: set it to your reverse proxy's name, or the panel won't answer on that name")
 	}
 }

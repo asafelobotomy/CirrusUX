@@ -6,7 +6,7 @@ set -u
 H=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p $T/stub $T/rel/bin
 ln -s "$H/.." $T/rel/deploy
-for b in agent helper dockerfilter gateway idle; do echo "binary $b" > $T/rel/bin/cirrusux-$b; done
+for b in agent helper dockerfilter gateway idle; do echo "binary $b" > $T/rel/bin/cirrusux-$b; done; echo "binary cli" > $T/rel/bin/cirrusux
 cat > $T/stub/systemctl <<'S'
 #!/bin/sh
 f="$STUBDIR/enabled"; touch "$f"; echo "systemctl $*" >> "$STUBDIR/calls"

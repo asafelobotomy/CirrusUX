@@ -1,6 +1,6 @@
 <script lang="ts">
   // The People page while the panel is for one person, its owner: how they
-  // sign in, and accounts left over from a version that let several in.
+  // sign in, and accounts that aren't the owner's.
   import PageHead from '../components/PageHead.svelte';
   import Card from '../components/Card.svelte';
   import Button from '../components/Button.svelte';
@@ -89,7 +89,7 @@
     </Card>
   {/if}
   {#if old.length}
-    <Card tone="warn" title="Unused accounts" subtitle="From an older version. They can't sign in." info="Older versions let in every login in CIRRUS_ALLOWED_USERS. If one of these is yours, put its login first there and restart the gateway.">
+    <Card tone="warn" title="Unused accounts" subtitle="They can't sign in." info="Only the first login in CIRRUS_ALLOWED_USERS is let in. If one of these is yours, put its login first there and restart the gateway.">
       <ul class="c-list">{#each old as p (p.id)}<li class="c-between">{@render about(p)}<Button size="sm" variant="danger" label="Remove…" aria-label="Remove {p.name || p.id}" onclick={() => remove(p)}>{#snippet icon()}<Trash2 />{/snippet}</Button></li>{/each}</ul>
     </Card>
   {/if}

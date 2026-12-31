@@ -1,6 +1,6 @@
 // The assistant. Live mode asks the gateway, which runs the configured model
-// with read tools over the snapshot cache and proposal-only actions (PLAN
-// §3.6); demo mode answers from canned replies.
+// with read tools over the snapshot cache and proposal-only actions;
+// demo mode answers from canned replies.
 import { ui } from './ui.svelte';
 import { power } from './power.svelte';
 import { live } from './live.svelte';

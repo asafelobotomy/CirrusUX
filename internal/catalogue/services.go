@@ -6,13 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"cirrusux/internal/version"
 )
-
-// ServicesSince is the first CirrusUX that knows services. A definition
-// that has any must set minVersion to this or later, as for secrets.
-const ServicesSince = "0.16.0"
 
 const (
 	maxServices = 8
@@ -73,9 +67,6 @@ func (a App) checkServices(vols map[string]bool) error {
 	}
 	if len(a.Services) > maxServices {
 		return fmt.Errorf("at most %d services", maxServices)
-	}
-	if a.MinVersion == "" || !version.AtLeast(a.MinVersion, ServicesSince) {
-		return fmt.Errorf("it has services: set minVersion to %s or later", ServicesSince)
 	}
 	seen := map[string]bool{a.ID: true} // the main container answers to the app's id
 	for _, s := range a.Services {

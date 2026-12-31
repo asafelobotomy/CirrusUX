@@ -62,8 +62,8 @@ export async function loadSetup(): Promise<void> {
   try {
     start(await api<SetupView>('/api/setup'));
   } catch (e) {
-    // Only owners set a server up; an older gateway has no such page.
-    if (!(e instanceof ApiError) || ![403, 404].includes(e.status)) console.warn('Could not read the setup', e);
+    // Only owners set a server up.
+    if (!(e instanceof ApiError) || e.status !== 403) console.warn('Could not read the setup', e);
     return;
   }
   if (!wizard.view?.open) return;

@@ -2,7 +2,7 @@
 
 With a gateway answering on `/api` the UI shows the server's real state (live
 mode); without one it runs on sample data from the 1 Nov 2026 brief (demo
-mode, marked "Demo data"). See `../docs/history/PLAN.md` §4 for the design spec.
+mode, marked "Demo data").
 
 ```bash
 npm ci

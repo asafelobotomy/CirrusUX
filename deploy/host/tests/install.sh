@@ -34,7 +34,7 @@ bundle() {
 	mkdir -p $T/b/$n/bin $T/r$1
 	cp -r $H/.. $T/b/$n/deploy; cp $H/../../install.sh $T/b/$n/
 	echo $1 > $T/b/$n/VERSION
-	for b in agent helper dockerfilter gateway idle; do echo "binary $b $1" > $T/b/$n/bin/cirrusux-$b; done
+	for b in agent helper dockerfilter gateway idle; do echo "binary $b $1" > $T/b/$n/bin/cirrusux-$b; done; echo "binary cli $1" > $T/b/$n/bin/cirrusux
 	tar -C $T/b -czf $T/r$1/$n.tar.gz $n
 	(cd $T/r$1 && sha256sum $n.tar.gz > SHA256SUMS)
 	sign $T/r$1

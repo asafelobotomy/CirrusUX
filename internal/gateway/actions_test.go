@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"cirrusux/internal/agent"
 	"cirrusux/internal/assistant"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/people"
@@ -19,7 +20,8 @@ var actor = map[string]string{"Tailscale-User-Login": "owner@example.com", "X-Ci
 
 func awakeSnap() snapshot.Snapshot {
 	return snapshot.Snapshot{
-		Host: "atlas", TakenAt: time.Now(),
+		Host: "atlas", TakenAt: time.Now(), Protocol: snapshot.Protocol, Actions: agent.Actions(),
+		Features:   []string{helperapi.ModStayAwake, helperapi.ModSleep},
 		Containers: []snapshot.Container{{Name: "kavita", Health: "running"}, {Name: "nginx_server", Health: "exited"}},
 	}
 }

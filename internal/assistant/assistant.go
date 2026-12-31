@@ -1,7 +1,7 @@
 // Package assistant talks to an OpenAI-compatible chat API (xAI, OpenAI,
 // Anthropic's compatibility endpoint, Ollama and other local servers) with a
 // fixed set of tools, either all at once (Ask) or as it is written (Stream). Read tools answer from the gateway's cached data; the one
-// action tool only proposes, and the user confirms in the UI (PLAN §3.6).
+// action tool only proposes, and the user confirms in the UI.
 package assistant
 
 import (

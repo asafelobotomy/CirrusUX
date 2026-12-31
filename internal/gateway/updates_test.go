@@ -34,7 +34,7 @@ func TestUpdates(t *testing.T) {
 	s, h := newTestServer(t)
 	s.registry = &registry.Client{Base: func(string) string { return reg.URL }}
 	snap := awakeSnap()
-	snap.Apps = []snapshot.App{{ID: "navidrome", Name: "Navidrome", Tag: "0.64.2", Digest: oldDigest}}
+	snap.Apps = []snapshot.App{{ID: "navidrome", Name: "Navidrome", Tag: "0.64.2", Digest: oldDigest, Image: "docker.io/deluan/navidrome"}}
 	_ = s.store.SaveSnapshot(snap)
 
 	w := do(h, "POST", "/api/updates/check", "", actor)

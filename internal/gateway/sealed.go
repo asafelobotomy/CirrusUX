@@ -21,27 +21,19 @@ import (
 
 type eachSecret func(name string, v *string)
 
-// readSealed reads a store's file and opens its secrets. Secrets from
-// before they were locked are locked in the file at once. One that can't be
+// readSealed reads a store's file and opens its secrets. One that can't be
 // opened reads as empty, is logged, and stays in the file.
 func readSealed[T any](box *seal.Box, path string, doc *T, secrets func(*T, eachSecret)) error {
 	if err := readFileJSON(path, doc); err != nil {
 		return err
 	}
-	plain := false
 	secrets(doc, func(name string, v *string) {
-		plain = plain || *v != "" && !seal.Sealed(*v)
 		s, err := box.Open(name, *v)
 		if err != nil {
 			slog.Error("a stored secret can't be used until its key is back or it is entered again", "file", filepath.Base(path), "err", err)
 		}
 		*v = s
 	})
-	if plain && box.Ready() {
-		if err := writeSealed(box, path, *doc, secrets); err != nil {
-			slog.Error("stored secrets couldn't be locked", "file", filepath.Base(path), "err", err)
-		}
-	}
 	return nil
 }
 
@@ -92,16 +84,9 @@ const (
 	secretLocalTLS    = "local-tls-key"
 )
 
-// checkSecrets locks the keys in files of their own that are still plain,
-// and tells the owner of anything that can't be opened. NewServer calls it
-// when everything else is read.
+// checkSecrets tells the owner of any stored secret that can't be opened.
+// NewServer calls it when everything else is read.
 func (s *Server) checkSecrets() {
-	if s.git == nil {
-		// Git hosting is off, but may have been on. Opening them locks them.
-		openSecrets(filepath.Join(s.cfg.DataDir, "build-secrets.json"), s.box)
-		openMirror(filepath.Join(s.cfg.DataDir, "git-mirror.json"), s.box)
-		openWebhooks(filepath.Join(s.cfg.DataDir, "git-webhooks.json"), s.box)
-	}
 	for name, path := range map[string]string{
 		secretBuildKey:    filepath.Join(s.cfg.DataDir, "build-signing-key"),
 		secretTerminalKey: s.terminalKeyFile(),

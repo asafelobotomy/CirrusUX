@@ -51,7 +51,7 @@ ssh-add -q "$T/other" 2>/dev/null
 "$H/scripts/sign-release.sh" --check-agent >"$T/out" 2>&1 && fail "--check-agent passed without the key"
 grep -q "doesn't offer the release key" "$T/out" || fail "no clear message for a missing key: $(cat "$T/out")"
 grep -q "ED25519" "$T/out" || fail "it should list what the agent offers: $(cat "$T/out")"
-"$H/scripts/sign-release.sh" v1.2.3 --no-attestation >"$T/out" 2>&1 && fail "signed without the key"
+"$H/scripts/sign-release.sh" v1.2.3 >"$T/out" 2>&1 && fail "signed without the key"
 [ ! -e "$R/SHA256SUMS.sig" ] || fail "a signature was uploaded without the key"
 (unset SSH_AUTH_SOCK; HOME=$T "$H/scripts/sign-release.sh" --check-agent >"$T/out" 2>&1) && fail "--check-agent passed with no agent"
 grep -q "SSH_AUTH_SOCK is unset" "$T/out" || fail "no clear message for no agent: $(cat "$T/out")"
@@ -65,7 +65,7 @@ echo "2 an unsigned release doesn't verify"
 # 3. With the key in the agent: signed, uploaded, and checked from "GitHub".
 ssh-add -q "$T/key" 2>/dev/null
 "$H/scripts/sign-release.sh" --check-agent >"$T/out" 2>&1 || fail "--check-agent with the key: $(cat "$T/out")"
-"$H/scripts/sign-release.sh" v1.2.3 --no-attestation >"$T/out" 2>&1 || fail "signing: $(cat "$T/out")"
+"$H/scripts/sign-release.sh" v1.2.3 >"$T/out" 2>&1 || fail "signing: $(cat "$T/out")"
 [ -s "$R/SHA256SUMS.sig" ] || fail "no SHA256SUMS.sig uploaded"
 grep -q "Signature: SHA256SUMS is signed" "$T/out" || fail "sign-release.sh didn't check the upload: $(cat "$T/out")"
 "$H/scripts/verify-release.sh" v1.2.3 >"$T/out" 2>&1 || fail "verify by version: $(cat "$T/out")"

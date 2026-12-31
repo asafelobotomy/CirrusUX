@@ -76,12 +76,12 @@ keys_lock_env() {
 	local names
 	names=$(_keys plain "$ROOT$2") || die "couldn't read $2"
 	[ -n "$names" ] || return 0
-	change "lock in $2 and its dated copies: $names" "sudo cirrusux-helper keys unlock $1 $2" _keys lock "$1" "$ROOT$2"
+	change "lock in $2 and its dated copies: $names" "write them there again" _keys lock "$1" "$ROOT$2"
 }
 
 # keys_lock_router: the same for router.env. The script that reads it is
-# shell, so the shell says what its values are. An installed copy of the
-# script from before can't open a locked one, so that comes first.
+# shell, so the shell says what its values are. The
+# script itself is copied by hand (docs/INSTALL.md), so it is kept up here.
 keys_lock_router() {
 	keys_ready || return 0
 	local f=$ROOT/etc/cirrusux/router.env script=/usr/local/sbin/cirrusux-router-check
@@ -111,16 +111,6 @@ _keys_router() {
 	_env_set "$1" "$2" "$locked"
 }
 
-# keys_lock_data: what root's side stored in the open: apps' passwords, the
-# files apps start from, and the keys of the backups' second place.
-keys_lock_data() {
-	keys_ready && [ -z "$ROOT" ] || return 0
-	local files
-	files=$(_keys plain-data) || die "couldn't read the stored secrets"
-	[ -n "$files" ] || return 0
-	change "lock what is stored in the open: ${files//$'\n'/, }" "sudo cirrusux-helper keys unlock-data -" _keys lock-data
-}
-
 # keys_seal PART NAME VALUE: the value as it belongs in an env file.
 keys_seal() {
 	if keys_ready && [ "$MODE" = apply ] && [ -n "$3" ]; then
@@ -138,29 +128,6 @@ keys_open() {
 	sealed:1:*) printf '%s' "$v" | _keys open "$1" "$3" || die "couldn't open $3 in $2" ;;
 	*) printf '%s\n' "$v" ;;
 	esac
-}
-
-# keys_unlock_all: back to what a release from before stored secrets were
-# locked can read. It fails when any of them can't be opened.
-keys_unlock_all() {
-	local env data f=$ROOT/etc/cirrusux/router.env n v
-	for env in gateway agent; do
-		[ -f "$ROOT/etc/cirrusux/$env.env" ] || continue
-		_keys unlock "$env" "$ROOT/etc/cirrusux/$env.env" || return 1
-	done
-	if [ -f "$f" ]; then
-		for n in ROUTER_PASSWORD ROUTER_PROXY; do
-			v=$(_router_value "$f" "$n")
-			[[ $v == sealed:1:* ]] || continue
-			v=$(printf '%s' "$v" | _keys open root "$n") || return 1
-			_env_set "$f" "$n" "'${v//\'/\'\\\'\'}'"
-		done
-	fi
-	[ -z "$ROOT" ] || return 0
-	data=$(_env_get /etc/cirrusux/gateway.env CIRRUS_DATA_DIR)
-	data=${data:-/var/lib/cirrusux-gateway}
-	[ -d "$data" ] || data=-
-	_keys unlock-data "$data"
 }
 
 # keys_restore FOLDER (`cirrusux-setup restore-keys`): put back the keys an
@@ -183,13 +150,4 @@ keys_restore() {
 		fi
 	done
 	die "there are no keys in $dir or in $dir/run/cirrusux-backup-keys"
-}
-
-# stop_unit UNIT: until it is started again, or the machine is.
-stop_unit() {
-	if is_runit; then
-		sv down "$ROOT$SV_LINKS/$(sv_name "$1")"
-		return
-	fi
-	systemctl stop "$1"
 }

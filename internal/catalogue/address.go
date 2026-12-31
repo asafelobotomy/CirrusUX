@@ -3,38 +3,15 @@ package catalogue
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
-
-	"cirrusux/internal/version"
 )
 
 // Where an app answers: on its port for the whole network, and if the owner
 // chooses so, over HTTPS on the tailnet (Options.Tailnet) or only on the
 // server itself (Options.Local).
 
-// AddressSince is the first CirrusUX that knows {{url:name}}. A definition
-// that uses it must set minVersion to this or later, as for secrets.
-const AddressSince = "0.17.0"
-
 // loopback is where a port is published that only the server may reach.
 const loopback = "127.0.0.1"
-
-// checkAddress checks the version a definition needs for {{url:name}}.
-func (a App) checkAddress() error {
-	env := slices.Clone(a.Env)
-	for _, s := range a.Services {
-		env = append(env, s.Env...)
-	}
-	for _, e := range env {
-		for _, m := range placeRe.FindAllStringSubmatch(e.Value, -1) {
-			if m[1] == "url" && (a.MinVersion == "" || !version.AtLeast(a.MinVersion, AddressSince)) {
-				return fmt.Errorf("it uses {{url:name}}: set minVersion to %s or later", AddressSince)
-			}
-		}
-	}
-	return nil
-}
 
 // checkAddress checks the owner's choices about it.
 func (o Options) checkAddress(a App) error {

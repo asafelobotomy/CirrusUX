@@ -24,7 +24,7 @@ func recordImmich(t *testing.T, runtime string) catalogue.App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	def.StopSeconds, def.MinVersion = 300, catalogue.StopSince
+	def.StopSeconds = 300
 	signed, err := store.PackOwn(def, 1)
 	if err != nil {
 		t.Fatal(err)

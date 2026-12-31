@@ -4,8 +4,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-
-	"cirrusux/internal/version"
 )
 
 // Generated secrets. A variable's value may use {{secret:name}}: a long
@@ -13,12 +11,6 @@ import (
 // long as the app is there, and never sends to the panel. Every use of one
 // name in an app gets the same value, so two of its variables (a database
 // and the app that signs in to it) can share a password nobody chose.
-
-// SecretsSince is the first CirrusUX that knows {{secret:name}}. Older
-// ones would refuse the definition outright, so one that uses a secret
-// must set minVersion to this or later; they then say it needs a newer
-// CirrusUX instead.
-const SecretsSince = "0.16.0"
 
 // MaskedSecret stands for a secret wherever its value isn't known: the
 // preview the gateway renders, and a check made before the first install.
@@ -72,15 +64,6 @@ func (a App) SecretNames() []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-// secretsNeedVersion reports whether a definition that uses secrets says,
-// with minVersion, that it needs a CirrusUX that has them.
-func (a App) secretsNeedVersion() bool {
-	if len(a.SecretNames()) == 0 {
-		return true
-	}
-	return a.MinVersion != "" && version.AtLeast(a.MinVersion, SecretsSince)
 }
 
 // fill replaces the placeholders of a checked value. A secret the host

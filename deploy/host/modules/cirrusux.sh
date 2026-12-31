@@ -51,10 +51,8 @@ module_cirrusux() {
 	fi
 	local binaries_changed=$((CHANGES - before))
 	# The command line tool (docs/CLI.md). No service runs it, so a new one
-	# restarts nothing. A release before it, put back by a rollback, has none.
-	if [ -f "$rel/bin/cirrusux" ]; then
-		put_file /usr/local/bin/cirrusux 755 root:root <"$rel/bin/cirrusux"
-	fi
+	# restarts nothing.
+	put_file /usr/local/bin/cirrusux 755 root:root <"$rel/bin/cirrusux"
 	if [ "$role" = gateway ]; then
 		# Also without the rule below: root's own scripts here (the router
 		# check, a backup) open stored secrets with it.
@@ -132,7 +130,6 @@ _cx_keys() {
 		fi
 	done
 	[ "$1" = server ] || keys_lock_router
-	[ "$1" = gateway ] || keys_lock_data
 }
 
 # _cx_sudoers checks the rule with visudo before it goes anywhere near
@@ -196,47 +193,12 @@ _cx_configs() {
 		text=$(fill_values "CIRRUS_AGENT_TOKEN=$locked" "CIRRUS_SERVER_NAME=$name" "CIRRUS_SETUP=$setup" \
 			"CIRRUS_ALLOWED_USERS=$users" <"$rel/deploy/gateway/gateway.env.example")
 		put_once /etc/cirrusux/gateway.env 600 cirrusux:cirrusux <<<"$text"
-		_cx_gateway_data
 	fi
 }
 
 # _cx_token PART TOKEN: the token both sides share, locked with the part's
 # own key.
 _cx_token() { if [ -n "$2" ]; then keys_seal "$1" CIRRUS_AGENT_TOKEN "$2"; else echo "<set in env>"; fi; }
-
-# _cx_gateway_data moves an older gateway's files out of /var/lib/cirrusux,
-# which belongs to root, into its own folder (CIRRUS_DATA_DIR's default).
-_cx_gateway_data() {
-	local env="$ROOT/etc/cirrusux/gateway.env" f moved=()
-	if grep -qx 'CIRRUS_DATA_DIR=/var/lib/cirrusux' "$env" 2>/dev/null; then
-		change "point CIRRUS_DATA_DIR at /var/lib/cirrusux-gateway in gateway.env" \
-			"set CIRRUS_DATA_DIR=/var/lib/cirrusux in gateway.env" _cx_new_data_dir "$env"
-	fi
-	for f in snapshot.json ui.json ui-history audit.jsonl digest.json updates.json assistant-usage.json wallpaper.bin wallpaper.json; do
-		[ -e "$STATE_DIR/$f" ] && [ ! -e "$ROOT/var/lib/cirrusux-gateway/$f" ] && moved+=("$f")
-	done
-	[ ${#moved[@]} -eq 0 ] && return 0
-	change "move the gateway's files to /var/lib/cirrusux-gateway: ${moved[*]}" "move them back to /var/lib/cirrusux" \
-		_cx_move_data "${moved[@]}"
-}
-
-_cx_new_data_dir() {
-	backup "$1"
-	local tmp
-	tmp=$(mktemp)
-	fill_values "CIRRUS_DATA_DIR=/var/lib/cirrusux-gateway" <"$1" >"$tmp"
-	cat "$tmp" >"$1" # keeps the file's owner and mode
-	rm -f "$tmp"
-}
-
-_cx_move_data() {
-	local f
-	mkdir -p "$ROOT/var/lib/cirrusux-gateway"
-	for f; do mv "$STATE_DIR/$f" "$ROOT/var/lib/cirrusux-gateway/"; done
-	# systemd (or the runit run script) gives the folder to the gateway's
-	# user when it next starts.
-	if [ -z "${NO_SYSTEMD:-}" ] && unit_active cirrusux-gateway.service; then restart_unit cirrusux-gateway.service; fi
-}
 
 # _cx_service ENVFILE UNIT...: start the units once their config is complete.
 _cx_service() {
@@ -278,7 +240,7 @@ _cx_restart() {
 # can proxy to a Unix socket, the panel moves
 # onto one (CIRRUS_SOCKET) that only root's tailscaled can open, so no other
 # program here can pose as a signed-in person; 127.0.0.1 keeps only the
-# agent's routes. Older Tailscale gets 127.0.0.1, as before.
+# agent's routes. Older Tailscale gets 127.0.0.1.
 _cx_serve() {
 	local env=$ROOT/etc/cirrusux/gateway.env listen sock target
 	if ! command -v tailscale >/dev/null; then

@@ -85,17 +85,13 @@ func TestUpdateCheckWithoutCatalogue(t *testing.T) {
 	snap := awakeSnap()
 	snap.Apps = []snapshot.App{
 		{ID: "gone", Name: "Gone", Tag: "1.0.0", Digest: oldDigest, Source: "cirrusstore", Serial: 3, Image: "docker.io/acme/gone"},
-		{ID: "older-agent", Name: "Older", Tag: "1.0.0", Digest: oldDigest, Source: "cirrusstore", Serial: 3},
 	}
 	_ = s.store.SaveSnapshot(snap)
 	w := do(h, "POST", "/api/updates/check", "", actor)
 	var u Updates
 	_ = json.Unmarshal(w.Body.Bytes(), &u)
-	if len(u.Apps) != 2 || u.Apps[0].Latest != "1.1.0" || u.Apps[0].Digest != newDigest || u.Apps[0].Error != "" {
+	if len(u.Apps) != 1 || u.Apps[0].Latest != "1.1.0" || u.Apps[0].Digest != newDigest || u.Apps[0].Error != "" {
 		t.Fatalf("check: %d %s", w.Code, w.Body)
-	}
-	if u.Apps[1].Latest != "" || !strings.Contains(u.Apps[1].Error, "catalogue") {
-		t.Errorf("without an image: %+v", u.Apps[1])
 	}
 	if w := do(h, "POST", "/api/actions", fmt.Sprintf(`{"action":"app_update","args":{"app":"gone","tag":"1.1.0","digest":%q}}`, newDigest), actor); w.Code != http.StatusAccepted {
 		t.Errorf("update: %d %s", w.Code, w.Body)

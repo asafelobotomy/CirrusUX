@@ -10,7 +10,7 @@ import { demoConfigure, demoJob, demoOwn, store, type ArchiveEntry, type Install
 import { d3, offline, sendAction } from './send';
 
 
-// ---- CirrusStore (docs/history/PHASES-4-6 §5c) ----
+// ---- CirrusStore ----
 
 /** Installs an app: the confirmation shows the exact file the server writes. */
 export function confirmInstall(app: CatalogueApp, options: AppOptions, preview: { file: string; content: string } | null): void {
@@ -150,7 +150,7 @@ export function confirmBackWithData(app: CatalogueApp, a: InstalledApp): void {
   });
 }
 
-// ---- storage and the archive (docs/history/PHASES-4-6 §6c) ----
+// ---- storage and the archive ----
 
 /** Measures the folders and lists the archive: a job, since it reads everything. */
 export async function measureStorage(): Promise<void> {
@@ -187,7 +187,7 @@ export function confirmArchiveDelete(e: ArchiveEntry, what: string): void {
   });
 }
 
-// ---- OS updates (docs/history/PHASES-4-6 §6b) ----
+// ---- OS updates ----
 
 /** Refreshes the package lists and lists what's upgradable: a job on the server. */
 export async function checkOS(): Promise<void> {

@@ -101,7 +101,7 @@ func (p Podman) stopNetworks(ctx context.Context, files []string) {
 }
 
 // lostNetworks are the network units among these whose network is gone, as
-// after an app was removed by a version that left the service running.
+// after `podman network prune` by hand.
 func (p Podman) lostNetworks(ctx context.Context, units []catalogue.UnitFile) []string {
 	var lost []string
 	for _, u := range units {

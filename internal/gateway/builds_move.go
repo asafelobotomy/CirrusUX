@@ -18,8 +18,7 @@ import (
 // repository is restored.
 func trashBuilds(id string) string { return ".trash/" + id }
 
-// hidden says a build belongs to no repository that is there now: its
-// repository was deleted, or renamed before builds followed a rename.
+// hidden says a build belongs to no repository that is there now.
 func (b *buildStore) hidden(r *BuildRun) bool {
 	return b.exists != nil && !b.exists(r.Repo)
 }

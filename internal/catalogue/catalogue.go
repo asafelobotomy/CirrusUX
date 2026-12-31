@@ -1,4 +1,4 @@
-// Package catalogue is the app store's list of apps (docs/history/PHASES-4-6 §5a): one
+// Package catalogue is the app store's list of apps: one
 // JSON definition per app in apps/, checked strictly, and turned into a
 // Docker compose file or a Podman Quadlet unit for the owner's choices.
 //
@@ -305,12 +305,6 @@ func (a App) Validate() error {
 			return bad("env %s: unknown placeholder %s: use {{tz}}, {{uid}}, {{gid}}, {{port:name}}, {{url:name}} (the main port) or {{secret:name}}", e.Name, p)
 		}
 		names[e.Name] = true
-	}
-	if err := a.checkAddress(); err != nil {
-		return bad("%v", err)
-	}
-	if !a.secretsNeedVersion() {
-		return bad("it uses a generated secret: set minVersion to %s or later", SecretsSince)
 	}
 
 	if c := a.Check; c != nil && (!ports[c.Port] || !checkPathRe.MatchString(c.Path)) {

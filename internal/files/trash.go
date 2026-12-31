@@ -23,11 +23,9 @@ type Deleted struct {
 	Type  string `json:"type"`
 	Size  int64  `json:"size"`
 	// More: a folder too big to count in time, so it is at least Size.
-	More bool `json:"more,omitempty"`
-	// Counted: Size is known. Folders deleted before v0.16.0 weren't.
-	Counted bool      `json:"counted,omitempty"`
-	By      string    `json:"by"`
-	At      time.Time `json:"at"`
+	More bool      `json:"more,omitempty"`
+	By   string    `json:"by"`
+	At   time.Time `json:"at"`
 }
 
 // openTrash opens a place's deleted folder, making it if asked. One that
@@ -93,7 +91,7 @@ func (r Rules) Delete(p, id, by string, now time.Time) error {
 	if fi.IsDir() {
 		n = r.sizeOf(s.dir, s.name, p, time.Now().Add(deleteSizeFor))
 	}
-	about, _ := json.Marshal(Deleted{ID: id, Place: s.place.Path, Path: p, Type: e.Type, Size: n.Size, More: n.More, Counted: true, By: by, At: now})
+	about, _ := json.Marshal(Deleted{ID: id, Place: s.place.Path, Path: p, Type: e.Type, Size: n.Size, More: n.More, By: by, At: now})
 	if err = box.WriteFile("about.json", about, 0o600); err == nil {
 		err = rename(s.dir, s.name, box, "item")
 	}

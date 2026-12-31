@@ -37,9 +37,8 @@ const (
 	// CmdRegistry adds, lists and removes those sign-ins, for root at a
 	// terminal only; never sudo from the agent.
 	CmdRegistry = "registry"
-	// CmdMediaCheck <folder>... asks the same of these folders, with
-	// catalogue.MediaRefused for no. Apps' units run it before each start,
-	// never sudo.
+	// CmdMediaCheck <folder>... asks the same of these folders, and
+	// fails for no. Apps' units run it before each start, never sudo.
 	CmdMediaCheck = "media-check"
 )
 
@@ -48,7 +47,7 @@ const (
 const (
 	CmdStayAwake    = "stay-awake"    // 30 | 120 | forever
 	CmdAllowSleep   = "allow-sleep"   // remove the hold
-	CmdNudgeAwake   = "nudge-awake"   // ≥10 min, unless a longer hold exists (decision D3)
+	CmdNudgeAwake   = "nudge-awake"   // ≥10 min, unless a longer hold exists
 	CmdBackupRun    = "backup-run"    // start the backup unit, don't wait
 	CmdEgressReport = "egress-report" // read-only, but slow: on demand only
 	// CmdAppJob <job> takes the request the agent left in RequestsDir as

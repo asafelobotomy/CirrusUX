@@ -82,8 +82,6 @@ func TestDollarInCompose(t *testing.T) {
 func TestServicesChecked(t *testing.T) {
 	good, _ := json.Marshal(immich(t))
 	for name, edit := range map[string]func(a *App, s *Service){
-		"no minVersion":    func(a *App, _ *Service) { a.MinVersion = "" },
-		"old minVersion":   func(a *App, _ *Service) { a.MinVersion = "0.15.0" },
 		"the app's id":     func(_ *App, s *Service) { s.Name = "immich" },
 		"name twice":       func(_ *App, s *Service) { s.Name = "redis" },
 		"dot in a name":    func(_ *App, s *Service) { s.Name = "a.b" },

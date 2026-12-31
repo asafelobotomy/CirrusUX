@@ -51,22 +51,19 @@ func TestSealOpen(t *testing.T) {
 	if s, err := b.Seal("b", ""); s != "" || err != nil {
 		t.Errorf("nothing became %q, %v", s, err)
 	}
-	if s, err := b.Open("a", "from before"); s != "from before" || err != nil {
-		t.Errorf("a plain one: %q, %v", s, err)
+	if s, err := b.Open("a", ""); s != "" || err != nil {
+		t.Errorf("nothing opened as %q, %v", s, err)
+	}
+	if s, err := b.Open("a", "in the open"); s != "" || !errors.Is(err, ErrPlain) {
+		t.Errorf("one that isn't locked: %q, %v", s, err)
 	}
 }
 
-// Without a key nothing new is stored, and what is there keeps working.
+// Without a key nothing is stored, and nothing that is there is lost.
 func TestNoKey(t *testing.T) {
 	b := &Box{}
 	if _, err := b.Seal("a", "new"); !errors.Is(err, ErrNoKey) {
 		t.Errorf("a new secret: %v", err)
-	}
-	if s, err := b.Open("a", "old"); s != "old" || err != nil {
-		t.Fatalf("%q, %v", s, err)
-	}
-	if s, err := b.Seal("a", "old"); s != "old" || err != nil {
-		t.Errorf("the old one back: %q, %v", s, err)
 	}
 	text, _ := testBox(t).Seal("a", "x")
 	if _, err := b.Open("a", text); !errors.Is(err, ErrNoKey) {
@@ -83,24 +80,22 @@ func TestNoKey(t *testing.T) {
 
 func TestFiles(t *testing.T) {
 	b, path := testBox(t), filepath.Join(t.TempDir(), "key")
-	if err := os.WriteFile(path, []byte("PRIVATE\n"), 0o644); err != nil {
+	if err := b.WriteFile(path, "k", []byte("PRIVATE\n")); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 { // the first time it is plain, then locked
-		if s, err := b.ReadFile(path, "k"); err != nil || string(s) != "PRIVATE\n" {
-			t.Fatalf("%q, %v", s, err)
-		}
-		raw, _ := os.ReadFile(path)
-		fi, _ := os.Stat(path)
-		if !Sealed(string(raw)) || fi.Mode().Perm() != 0o600 {
-			t.Fatalf("on disk: %q, %v", raw, fi.Mode())
-		}
+	if s, err := b.ReadFile(path, "k"); err != nil || string(s) != "PRIVATE\n" {
+		t.Fatalf("%q, %v", s, err)
 	}
-	if changed, err := b.UnlockFile(path, func(s string) string { return s }); !changed || err != nil {
-		t.Fatal(changed, err)
+	raw, _ := os.ReadFile(path)
+	fi, _ := os.Stat(path)
+	if !Sealed(string(raw)) || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("on disk: %q, %v", raw, fi.Mode())
 	}
-	if raw, _ := os.ReadFile(path); string(raw) != "PRIVATE\n" {
-		t.Errorf("unlocked: %q", raw)
+	if err := os.WriteFile(path, []byte("PRIVATE\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.ReadFile(path, "k"); !errors.Is(err, ErrPlain) {
+		t.Errorf("one in the open: %v", err)
 	}
 }
 
@@ -112,6 +107,9 @@ func TestEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"CIRRUS_AGENT_TOKEN", "HTTP_PROXY"}
+	if v, err := b.OpenEnv(path, "CIRRUS_AGENT_TOKEN"); v != "abc def" || err != nil {
+		t.Errorf("typed in by hand: %q, %v", v, err)
+	}
 	if got, err := EnvPlain(path); err != nil || !slices.Equal(got, want) {
 		t.Fatalf("%v, %v", got, err)
 	}

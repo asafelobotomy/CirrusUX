@@ -1,13 +1,13 @@
 #!/bin/bash
 # Run by run.sh inside `unshare -r`, with a real helper in $HELPER_BIN: the
-# keys for stored secrets, the env files they lock, and back again, against
-# scratch ROOTs. There systemd's own protection isn't used, so the keys are
-# files for root.
+# keys for stored secrets, the env files they lock, and a backup of the keys,
+# against scratch ROOTs. There systemd's own protection isn't used, so the
+# keys are files for root.
 set -u
 H=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p $T/stub $T/rel/bin
 ln -s "$H/.." $T/rel/deploy
-for b in agent dockerfilter gateway; do echo "binary $b" > $T/rel/bin/cirrusux-$b; done
+for b in agent dockerfilter gateway; do echo "binary $b" > $T/rel/bin/cirrusux-$b; done; echo "binary cli" > $T/rel/bin/cirrusux
 cp "$HELPER_BIN" $T/rel/bin/cirrusux-helper
 cat > $T/stub/systemctl <<'S'
 #!/bin/sh
@@ -44,7 +44,7 @@ grep -rq "$t" $ROOT $T/out && fail "the token is somewhere in the open"
 $H/cirrusux-setup check cirrusux > $T/out 2>&1 || { cat $T/out; fail "a second check isn't clean"; }
 echo "1 a new install makes the keys, hands them to the services and never writes the token in the open"
 
-# What an earlier release left, with a dated copy of it.
+# Secrets typed in by hand, with a dated copy of one file.
 sed -i "s/^CIRRUS_AGENT_TOKEN=.*/CIRRUS_AGENT_TOKEN=$t/" $E/gateway.env
 printf 'ASSISTANT_API_KEY=sk-in-the-open\n' >> $E/gateway.env
 cp $E/gateway.env $E/gateway.env.bak-20251201-1200
@@ -60,13 +60,7 @@ grep -rq "$t\|in the open\|in-the-open" $E $T/out && fail "still in the open: $(
 grep -q "restart cirrusux-gateway.service" $T/calls || fail "the gateway wasn't restarted"
 $H/cirrusux-setup check cirrusux > $T/out 2>&1 || { cat $T/out; fail "check after locking isn't clean"; }
 CIRRUS_HELPER=$T/helper CIRRUS_ROUTER_ENV=$E/router.env sh "$H/../gateway/cirrusux-router-check" > $T/out 2>&1 && fail "no helper, yet it went on"
-echo "2 what an earlier release left in the open is locked, dated copies too; then check is clean"
-
-# Back to a release from before: the shell must read the same password.
-( set -e; HERE=$H MODE=apply; . $H/lib.sh; . $H/keys.sh; keys_unlock_all ) > $T/out 2>&1 || { cat $T/out; fail "unlock"; }
-[ "$(get gateway.env CIRRUS_AGENT_TOKEN)" = "$t" ] && [ "$(. $E/router.env; echo "$ROUTER_PASSWORD")" = "it's \"in\" the open" ] || fail "not written back"
-$H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail "apply again"; }
-echo "3 written back for an older release, and locked again by the next upgrade"
+echo "2 what is typed in by hand is locked, dated copies too; then check is clean"
 
 # The keys come back from an unpacked backup.
 mkdir -p $T/back/run; CIRRUS_KEYS_ROOT=$ROOT $T/rel/bin/cirrusux-helper keys export $T/back/run/cirrusux-backup-keys || fail export
@@ -74,7 +68,7 @@ rm -r $ROOT/var/lib/cirrusux-keys
 $H/cirrusux-setup restore-keys $T/nothing > $T/out 2>&1 && fail "restored from nothing"
 $H/cirrusux-setup restore-keys $T/back > $T/out 2>&1 || { cat $T/out; fail restore-keys; }
 [ "$(opened gateway gateway.env CIRRUS_AGENT_TOKEN)" = "$t" ] || fail "the restored key doesn't open the token"
-echo "4 restore-keys puts a backup's keys back"
+echo "3 restore-keys puts a backup's keys back"
 
 # A split setup: pair and join lock the token on both sides.
 use gw
@@ -91,4 +85,4 @@ $H/cirrusux-setup apply cirrusux > $T/out 2>&1 || { cat $T/out; fail "apply serv
 $H/cirrusux-setup join <<<"$code" > $T/out 2>&1 || { cat $T/out; fail join; }
 [ "$(opened agent agent.env CIRRUS_AGENT_TOKEN)" = "$t" ] && ! grep -rq "$t" $T/gw $T/srv || fail "the token isn't locked on both sides"
 $H/cirrusux-setup join <<<"$code" 2>&1 | grep -q "already reports" || fail "joining again isn't seen"
-echo "5 pair and join lock the token on both machines"
+echo "4 pair and join lock the token on both machines"

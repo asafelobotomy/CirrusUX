@@ -45,7 +45,6 @@ func TestSecretsStayTheSame(t *testing.T) {
 	with := func(serial int64, edit func(map[string]any)) Request {
 		def := sealed(t, sec, serial, later, func(d map[string]any) {
 			d["env"] = append(d["env"].([]any), dbSecret...)
-			d["minVersion"] = catalogue.SecretsSince
 			if edit != nil {
 				edit(d)
 			}

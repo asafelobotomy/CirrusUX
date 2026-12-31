@@ -122,8 +122,7 @@ func buildSettingsAction(s *Server, _ context.Context, a gitArgs) (*ActionReq, [
 	if !s.git.Exists(a["name"]) {
 		return nil, nil, errNoRepo(a["name"])
 	}
-	// A request that doesn't say keeps what is set: a panel left open from
-	// before an upgrade must not switch it off.
+	// A request that doesn't say keeps what is set.
 	require := a["require"] == "yes" || a["require"] == "" && s.buildSettings.get(a["name"]).Require
 	old, err := s.buildSettings.set(a["name"], BuildSettings{OnPush: a["on_push"] == "yes", Wake: a["wake"] == "yes", OnSchedule: a["on_schedule"] == "yes", TagFrom: a["tag_from"], Require: require})
 	undo := gitArgs{"name": a["name"], "on_push": yesNo(old.OnPush), "wake": yesNo(old.Wake), "on_schedule": yesNo(old.OnSchedule), "tag_from": old.TagFrom}

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func withSecrets(t *testing.T, minVersion string, values ...string) (App, error) {
+func withSecrets(t *testing.T, values ...string) (App, error) {
 	t.Helper()
 	b, err := os.ReadFile("apps/navidrome.json")
 	if err != nil {
@@ -20,9 +20,6 @@ func withSecrets(t *testing.T, minVersion string, values ...string) (App, error)
 		env = append(env, map[string]any{"name": "S" + string(rune('A'+i)), "value": v})
 	}
 	def["env"] = env
-	if minVersion != "" {
-		def["minVersion"] = minVersion
-	}
 	raw, _ := json.Marshal(def)
 	var a App
 	if err := json.Unmarshal(raw, &a); err != nil {
@@ -33,18 +30,11 @@ func withSecrets(t *testing.T, minVersion string, values ...string) (App, error)
 
 func TestSecretPlaceholders(t *testing.T) {
 	for _, bad := range []string{"{{secret}}", "{{secret:}}", "{{secret:DB}}", "{{secret:a b}}", "{{tz:x}}", "{{secret:" + strings.Repeat("a", 32) + "}}", "{{nope}}"} {
-		if _, err := withSecrets(t, SecretsSince, bad); err == nil {
+		if _, err := withSecrets(t, bad); err == nil {
 			t.Errorf("%s was accepted", bad)
 		}
 	}
-	// A definition with a secret must say it needs a CirrusUX that has them.
-	if _, err := withSecrets(t, "", "{{secret:db}}"); err == nil || !strings.Contains(err.Error(), "minVersion") {
-		t.Errorf("no minVersion: %v", err)
-	}
-	if _, err := withSecrets(t, "0.15.0", "{{secret:db}}"); err == nil {
-		t.Error("an older minVersion was accepted")
-	}
-	a, err := withSecrets(t, SecretsSince, "{{secret:db}}", "postgres://app:{{secret:db}}@db/{{tz}}", "{{secret:admin-token}}")
+	a, err := withSecrets(t, "{{secret:db}}", "postgres://app:{{secret:db}}@db/{{tz}}", "{{secret:admin-token}}")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +44,7 @@ func TestSecretPlaceholders(t *testing.T) {
 }
 
 func TestSecretsInAPlan(t *testing.T) {
-	a, err := withSecrets(t, SecretsSince, "{{secret:db}}", "postgres://app:{{secret:db}}@db/{{tz}}")
+	a, err := withSecrets(t, "{{secret:db}}", "postgres://app:{{secret:db}}@db/{{tz}}")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +92,7 @@ func TestSecretsInAPlan(t *testing.T) {
 	}
 
 	// An app without one keeps readable files.
-	plain, err := withSecrets(t, "")
+	plain, err := withSecrets(t)
 	if err != nil {
 		t.Fatal(err)
 	}

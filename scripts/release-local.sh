@@ -9,10 +9,9 @@
 # signed in), with the text of the file NOTES if one is given; keep that
 # file outside the checkout. Nothing is signed here: afterwards run
 #
-#   scripts/sign-release.sh vX.Y.Z --no-attestation
+#   scripts/sign-release.sh vX.Y.Z
 #   scripts/verify-release.sh vX.Y.Z
 #
-# --no-attestation because GitHub attests only what its own workflows build.
 # Your signature is what install.sh checks, so sign only a release you built
 # yourself from a checkout you trust.
 #
@@ -76,4 +75,4 @@ text=(--notes "Ready-to-install bundles (static binaries and setup, amd64 and ar
 gh release create "$version" "$dist"/*.tar.gz "$dist/install.sh" "$dist/SHA256SUMS" -R "$REPO" \
 	--title "CirrusUX ${version#v}" --verify-tag "${text[@]}"
 echo "Published $version. It installs nowhere until it is signed:"
-echo "  scripts/sign-release.sh $version --no-attestation && scripts/verify-release.sh $version"
+echo "  scripts/sign-release.sh $version && scripts/verify-release.sh $version"

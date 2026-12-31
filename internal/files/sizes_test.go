@@ -59,7 +59,7 @@ func TestADeletedFolderSaysHowBigItIs(t *testing.T) {
 	if err := r.Delete(top+"/media/Films", testID, "me", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if d := r.Overview(nil).Deleted; len(d) != 1 || d[0].Size != 4 || !d[0].Counted || d[0].More {
+	if d := r.Overview(nil).Deleted; len(d) != 1 || d[0].Size != 4 || d[0].More {
 		t.Errorf("%+v", d)
 	}
 }

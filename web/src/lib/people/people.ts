@@ -191,7 +191,7 @@ export function standing(p: Person, now: Date): { text: string; tone: 'muted' | 
 export const strongRules = (r: Rules, shared: boolean, local = true): boolean =>
   !local || !shared && (!r.password || (r.twoStep !== 'optional'));
 
-/** On a panel for one person, the accounts that open nothing: left over from a version that let several in. */
+/** On a panel for one person, the accounts that open nothing: anyone's but the owner's. */
 export const leftOver = (info: Pick<PeopleInfo, 'people' | 'owner'>): Person[] => (info.owner ? info.people.filter((p) => p.id !== info.owner) : []);
 
 /** The people of the tailnet who have no account. */

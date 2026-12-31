@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"cirrusux/internal/execx"
 	"cirrusux/internal/seal"
 )
 
@@ -246,7 +245,7 @@ func TestSetAndOff(t *testing.T) {
 
 // With the real tools: rclone serves the other place over SFTP itself.
 func TestCopyWithRclone(t *testing.T) {
-	for _, tool := range []string{"rclone", "ssh-keygen", "ssh-keyscan"} {
+	for _, tool := range []string{"rclone", "ssh-keyscan"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skip(tool + " isn't installed")
 		}
@@ -261,10 +260,9 @@ func TestCopyWithRclone(t *testing.T) {
 	st := Store{Dir: filepath.Join(t.TempDir(), "copy"), Now: time.Now, Run: RunTool, Box: testBox}
 	// The key is made before the server starts, as the owner would add it.
 	os.MkdirAll(st.Dir, 0o700)
-	if out, err := execx.Run(context.Background(), execx.Options{Combined: true}, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", st.file(keyFile)); err != nil {
-		t.Fatalf("%v %s", err, out)
+	if err := st.newKey(); err != nil {
+		t.Fatal(err)
 	}
-	// As 0.16.0 left it: a file in the open, locked the first time it is read.
 	pub, _ := os.ReadFile(st.file(keyFile + ".pub"))
 	os.WriteFile(keys, pub, 0o600)
 	cmd := exec.Command("rclone", "serve", "sftp", there, "--addr", "127.0.0.1:"+strconv.Itoa(port), "--authorized-keys", keys)
@@ -308,8 +306,7 @@ func TestCopyWithRclone(t *testing.T) {
 	}
 }
 
-// The key it makes, and a bucket's secret, are never files in the open; an
-// older release can still have them back.
+// The key it makes, and a bucket's secret, are never files in the open.
 func TestSecretsAreLocked(t *testing.T) {
 	st, _, _ := setUp(t, Settings{Kind: SFTP, Host: "nas.example.net", Port: 22, User: "copy", Folder: "b"})
 	raw, _ := os.ReadFile(st.file(keyFile))
@@ -324,17 +321,5 @@ func TestSecretsAreLocked(t *testing.T) {
 	st, _, _ = setUp(t, Settings{Kind: S3, Endpoint: "https://s3.example.com", Bucket: "home-backups", AccessKey: "AK0001"})
 	if raw, _ := os.ReadFile(st.file(secretFile)); !seal.Sealed(string(raw)) {
 		t.Errorf("the secret: %q", raw)
-	}
-	if err := st.Unlock(); err != nil {
-		t.Fatal(err)
-	}
-	if raw, _ := os.ReadFile(st.file(secretFile)); string(raw) != "hush-hush" {
-		t.Errorf("opened: %q", raw)
-	}
-	if err := st.Lock(); err != nil {
-		t.Fatal(err)
-	}
-	if raw, _ := os.ReadFile(st.file(secretFile)); !seal.Sealed(string(raw)) {
-		t.Errorf("locked again: %q", raw)
 	}
 }

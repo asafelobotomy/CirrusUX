@@ -4,7 +4,7 @@
 // of containers' variables and settings, trim.go), plus
 // start/stop/restart of an existing container (Phase 2). Creating, deleting,
 // exec, pulls and everything else get 403. Unix sockets don't count as activity
-// for the idle check, unlike a TCP proxy container would (PLAN §3.4).
+// for the idle check, unlike a TCP proxy container would.
 package main
 
 import (

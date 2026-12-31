@@ -38,19 +38,6 @@ off.
 Passkeys aren't there: browsers refuse them on an IP address and on a
 certificate they don't trust, which is what a home panel usually has.
 
-## Coming from a version without accounts
-
-You keep your way in:
-
-- The login in `CIRRUS_ALLOWED_USERS` becomes the owner's account. **If
-  there are several, only the first opens the panel** (version 0.14.0 let
-  them all in). The gateway's log says which one that is, and the People page
-  lists accounts left over from before, to remove. If the wrong one is
-  first, put yours first and restart the gateway.
-- The home network password of the local address keeps working until you
-  switch it off on the People page. It asks for no code, so do that once you
-  can sign in with your own account.
-
 ## If you're locked out
 
 Someone with root on the gateway's machine can always get back in:

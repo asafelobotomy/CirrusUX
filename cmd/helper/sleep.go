@@ -54,7 +54,7 @@ func holdAwake(ctx context.Context, c conf, arg string) (helperapi.Result, error
 }
 
 // nudgeAwake keeps the server up for at least 10 minutes after an action
-// (decision D3) without shortening a hold that is already longer.
+// without shortening a hold that is already longer.
 func nudgeAwake(ctx context.Context, c conf) (helperapi.Result, error) {
 	if b, err := os.ReadFile(c.StayAwakeFile); err == nil {
 		s := strings.TrimSpace(string(b))

@@ -1,4 +1,4 @@
-// Values a custom widget can show (docs/history/PHASES-4-6 §6d, customisation level 5):
+// Values a custom widget can show:
 // a fixed, named list, worked out from what the panel already knows. A
 // widget only picks names from here, so nothing anyone types runs as code.
 import { live } from './state/live.svelte';

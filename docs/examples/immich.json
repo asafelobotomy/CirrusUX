@@ -7,7 +7,6 @@
   "color": "#4250af",
   "group": "Files",
   "notes": "Runs four containers and needs about 6 GB of memory. Make your account right after installing: the first one becomes the admin.",
-  "minVersion": "0.16.0",
   "image": "ghcr.io/immich-app/immich-server",
   "tag": "v4.0.1",
   "digest": "sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907",

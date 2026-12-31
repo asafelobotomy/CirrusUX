@@ -22,7 +22,7 @@ Label=io.cirrusux.app=jellyfin
 Label=io.cirrusux.version=12.4.20261026-211555
 
 [Service]
-ExecStartPre=/bin/sh -c "/usr/local/sbin/cirrusux-helper media-check /srv/media/media || [ $$? -ne 3 ]"
+ExecStartPre=/usr/local/sbin/cirrusux-helper media-check /srv/media/media
 Restart=always
 
 [Install]

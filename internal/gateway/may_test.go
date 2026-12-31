@@ -297,12 +297,11 @@ func TestOwnRepositories(t *testing.T) {
 
 func TestSettingsArePersonal(t *testing.T) {
 	s, h := newTestServer(t)
-	s.store.ui = UIDoc{Version: 3, Data: json.RawMessage(`{"css":"old"}`)}
 	vic := addPerson(t, s, "vic", people.Viewer, nil)
-	if w := do(h, "PUT", "/api/ui", `{"baseVersion":3,"data":{"css":"vic's"}}`, vic); w.Code != http.StatusOK {
+	if w := do(h, "PUT", "/api/ui", `{"baseVersion":0,"data":{"css":"vic's"}}`, vic); w.Code != http.StatusOK {
 		t.Fatal(w.Code, w.Body)
 	}
-	if b := do(h, "GET", "/api/ui", "", actor).Body.String(); !strings.Contains(b, "old") {
+	if b := do(h, "GET", "/api/ui", "", actor).Body.String(); !strings.Contains(b, `"version":0`) {
 		t.Errorf("the owner got %s", b)
 	}
 	if b := do(h, "GET", "/api/ui", "", vic).Body.String(); !strings.Contains(b, "vic's") {

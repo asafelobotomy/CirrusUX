@@ -192,7 +192,7 @@ export async function restore(d: Deleted): Promise<void> {
 }
 const freed = (list: Deleted[]): string => {
   const size = list.reduce((n, d) => n + d.size, 0);
-  const over = list.some((d) => d.more || (d.type === 'folder' && !d.counted));
+  const over = list.some((d) => d.more);
   return size || !over ? `Frees ${over ? 'over ' : ''}${fmtBytes(size, false, true)}.` : 'Frees the space it takes.';
 };
 export function purge(d: Deleted): void {

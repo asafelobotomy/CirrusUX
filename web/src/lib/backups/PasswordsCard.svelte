@@ -13,7 +13,6 @@
   import { countLine, tokenProblem } from './passwordsWire';
 
   const p = $derived(live.passwords);
-  const newer = $derived(needsAgent('passwords_signin')); // an older agent takes only a token
   const why = $derived(needsAgent('passwords_set') ?? (power.state === 'awake' ? undefined : `Wake ${mode.server} first`));
   let wizard = $state(false);
   let editing = $state(false);
@@ -21,7 +20,7 @@
   let tried = $state(false);
   const problem = $derived(tokenProblem(token));
 
-  const setUp = () => (newer ? open() : (wizard = true));
+  const setUp = () => { wizard = true; };
   function open() { token = ''; tried = false; editing = true; }
   function close() { token = ''; editing = false; }
   function save() {

@@ -9,7 +9,7 @@ import { readPasswords, type WirePasswords } from './backups/passwordsWire';
 import { live } from './state/live.svelte';
 import { power, type PowerState } from './state/power.svelte';
 import { settings } from './state/settings.svelte';
-import { boards, migrateBoards, OVERVIEW } from './state/layout.svelte';
+import { boards, OVERVIEW } from './state/layout.svelte';
 import { loadCatalogue, runningJob, store, type AppsHost, type ArchiveEntry, type StorageResult } from './state/store.svelte';
 import { toast } from './state/ui.svelte';
 import { fmtTime, useRealClock } from './time.svelte';
@@ -209,7 +209,7 @@ export function refreshSoon(): void {
   void refresh().then(schedule);
 }
 
-// ---- settings and boards live on the gateway (PLAN §4.5) ----
+// ---- settings and boards live on the gateway ----
 
 interface UIDoc { version: number; data: { settings?: typeof settings; boards?: typeof boards } | null }
 
@@ -224,7 +224,7 @@ function applyUI(doc: UIDoc): void {
   uiVersion = doc.version;
   if (doc.data?.settings) Object.assign(settings, doc.data.settings);
   if (doc.data?.boards?.list) {
-    boards.list = migrateBoards(doc.data.boards.list);
+    boards.list = doc.data.boards.list;
     boards.active = doc.data.boards.active ?? OVERVIEW;
   }
   lastSaved = JSON.stringify(currentUI());

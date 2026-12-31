@@ -1,4 +1,4 @@
-// Power state shown in the UI (PLAN §3.1): set from the gateway in live mode
+// Power state shown in the UI: set from the gateway in live mode
 // (sync.svelte.ts), simulated in demo mode.
 import { at, clock, fmtDuration, now } from '../time.svelte';
 import { live } from './live.svelte';

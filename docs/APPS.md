@@ -100,11 +100,11 @@ are plain too, as the tables below say.
 
 CirrusUX refuses fields it doesn't know, so a definition that uses a field
 added in a later release would fail to read on an older CirrusUX, with a
-parse error that doesn't say why. Set `minVersion` whenever a definition
-uses a field or feature that was added after an older release. Before
+parse error that doesn't say why. No definition needs `minVersion` yet: it
+is for fields added once CirrusUX is in use. Before
 reading anything else, every CirrusUX looks at `minVersion` alone. An older
-one lists the app as **Needs CirrusUX 0.8.0**, can't install or update to
-it, and says: "This app needs CirrusUX 0.8.0 or newer: run sudo
+one lists the app as **Needs CirrusUX 1.2.0**, can't install or update to
+it, and says: "This app needs CirrusUX 1.2.0 or newer: run sudo
 cirrusux-setup upgrade on the server." A CirrusUX that is new enough reads
 the definition as usual, and it is still checked strictly.
 
@@ -123,17 +123,12 @@ after 10 seconds. An app that has to finish a write or close a database
 first can ask for more:
 
 ```json
-"minVersion": "0.17.0",
 "stopSeconds": 60
 ```
 
 - It counts for every container of the app, and whenever CirrusUX, the
   server's shutdown or an update stops it. It is a limit, not a wait: an app
   that stops sooner is done sooner.
-- `stopSeconds` needs `minVersion` 0.17.0 or later.
-- With Docker, a server set up before 0.17.0 needs
-  `sudo cirrusux-setup apply apps` once. Without it, a shutdown may cut a
-  long stop short.
 
 ## The image
 
@@ -184,13 +179,11 @@ needs nothing for it. An app that must know its own address gets it with
 `{{url:name}}`, with the name of its main port:
 
 ```json
-"minVersion": "0.17.0",
 "env": [{ "name": "PUBLIC_URL", "value": "{{url:web}}" }]
 ```
 
 - The value has no slash at the end, and is empty while the app has no
   HTTPS address. The app restarts with the new value when that changes.
-- `{{url:name}}` needs `minVersion` 0.17.0 or later.
 - The app gets plain HTTP with the original `Host`, and `X-Forwarded-Proto`,
   `X-Forwarded-For` and `X-Forwarded-Host`. WebSockets work.
 - The server needs Tailscale with MagicDNS and HTTPS certificates switched on
@@ -353,8 +346,6 @@ own database, or a key the app signs its sessions with.
   starts, so start such an app from CirrusUX, not with `docker compose up`. The owner can't
   look a secret up in the panel, so don't use one for a password the owner
   has to type.
-- A definition that uses one must set `minVersion` to `0.16.0` or later;
-  an older CirrusUX then says the app needs a newer one.
 
 ### The apps' user
 
@@ -387,8 +378,7 @@ can't reach another app by the server's own address. Apps that have to talk
 to each other name the same `network`, a lower-case word:
 
 ```json
-"network": "media",
-"minVersion": "0.16.0"
+"network": "media"
 ```
 
 They then reach each other by `id`, on the port **inside** the container:
@@ -402,7 +392,6 @@ Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
   for an app that doesn't.
 - The official catalogue has one, `media`: the Arr apps, their download
   apps, Seerr and Jellyfin.
-- `network`, `same` and `{{port:name}}` need `minVersion` 0.16.0 or later.
 
 ## Several containers
 
@@ -445,8 +434,7 @@ publishers, and the tests install, update and remove such an app.
 - They are one app: installed, updated, stopped for a backup, rolled back
   and removed together. An update always comes as a newer definition with
   every version in it, never as a newer tag of the main image alone.
-- At most 8, and `minVersion` must be `0.16.0` or later. The built-in
-  catalogue has none; such apps come from a CirrusStore source, or are your
+- At most 8. The built-in catalogue has none; such apps come from a CirrusStore source, or are your
   own.
 
 ## Your own images

@@ -1,5 +1,5 @@
 // Package osupdate checks for and installs Debian package updates, only
-// when the owner asks (docs/history/PHASES-4-6 §6b). Both run as root background jobs
+// when the owner asks. Both run as root background jobs
 // in the helper; the result is a file the agent reports.
 package osupdate
 

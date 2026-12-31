@@ -1,4 +1,4 @@
-// CirrusStore (docs/history/PHASES-4-6 §5c): the catalogue, what's installed, and jobs
+// CirrusStore: the catalogue, what's installed, and jobs
 // in progress. Live, installed apps and jobs come from the agent's reports
 // (sync.svelte.ts); in demo mode they're simulated.
 import { demoStoreCatalogue } from '../demo/cirrusstore';
@@ -26,11 +26,11 @@ export interface InstalledApp {
   /** The CirrusStore source it came from; empty for the built-in catalogue. */
   source?: string;
   serial?: number;
-  /** The image its own definition names (newer agents report it). */
+  /** The image its own definition names. */
   image?: string;
   /** The containers it runs beside its main one, by name. */
   services?: string[];
-  /** The choices it runs with (newer agents report them). */
+  /** The choices it runs with. */
   options?: AppOptions;
 }
 

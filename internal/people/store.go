@@ -60,22 +60,21 @@ var ErrLastOwner = errors.New("nobody could sign in as the owner any more. Set u
 var ErrNoPerson = errors.New("there's no such person")
 
 // Load reads the accounts, and makes an owner of each login the gateway's
-// settings name and the file hasn't seen: those people could do everything
-// before there were accounts. With one, that is only the first (one.go).
+// settings name and the file hasn't seen. With one, that is only the
+// first (one.go).
 func Load(path string, box *seal.Box, logins []string, one bool) *Store {
 	st := &Store{path: path, box: box, One: one, Now: time.Now, d: doc{Rules: DefaultRules},
 		WayIn: func(p Person, _ Rules) bool { return p.Tailscale != "" || p.Password != "" }, SharedOn: func(string) bool { return false }}
 	b, err := os.ReadFile(path)
-	plain := false
 	if err == nil {
 		if err = json.Unmarshal(b, &st.d); err == nil {
-			plain, err = openSecrets(box, &st.d)
+			err = openSecrets(box, &st.d)
 		}
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		st.broken, st.d = fmt.Errorf("the accounts file can't be read: %w", err), doc{Rules: DefaultRules}
 	}
-	if (st.settle(logins) || plain && box.Ready()) && st.broken == nil {
+	if st.settle(logins) && st.broken == nil {
 		_ = st.write(st.d) // tried again at the next change
 	}
 	return st
@@ -86,13 +85,10 @@ func (st *Store) Broken() error { return st.broken }
 
 // settle brings the accounts in line with the gateway's settings.
 func (st *Store) settle(logins []string) (changed bool) {
-	if st.One && st.d.Owner == "" && len(st.d.People) == 1 && st.d.People[0].Role == Owner {
-		st.d.Owner, changed = st.d.People[0].ID, true // from a version that didn't write it down
-	}
 	i := st.index(st.d.Owner)
 	cameByLogin := i >= 0 && st.d.People[i].Tailscale != ""
 	for i := range st.d.People {
-		// Taken out of the settings: that has always shut a login out.
+		// Taken out of the settings: that shuts the login out.
 		if p := &st.d.People[i]; p.FromConfig && !slices.Contains(logins, p.Tailscale) {
 			p.Tailscale, p.FromConfig, changed = "", false, true
 		}

@@ -341,8 +341,8 @@ func writeRequest(c command) error {
 	return os.Rename(tmp, filepath.Join(requestsDir, c.ID+".json"))
 }
 
-// nudgeAwake gives an action at least 10 minutes before the server may sleep
-// (decision D3). A failure here doesn't stop the action.
+// nudgeAwake gives an action at least 10 minutes before the server may sleep.
+// A failure here doesn't stop the action.
 func (a *Agent) nudgeAwake(ctx context.Context) {
 	if !a.collector.has(helperapi.ModStayAwake) {
 		return // nothing sleeps here

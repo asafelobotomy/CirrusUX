@@ -1,13 +1,10 @@
 package main
 
 import (
-	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 
 	"cirrusux/internal/appjob"
-	"cirrusux/internal/catalogue"
 	"cirrusux/internal/helperapi"
 )
 
@@ -36,8 +33,8 @@ func mediaArgs(a []string) bool {
 	return len(a) > 0
 }
 
-// mediaCheck is for apps' units (catalogue's mediaCheck). It ends with
-// MediaRefused for no, and also when it can't tell.
+// mediaCheck is for apps' units (catalogue's mediaCheck). It fails
+// for no, and also when it can't tell.
 func mediaCheck(folders []string) {
 	c, err := loadAll(configPath, confDir)
 	for _, f := range folders {
@@ -46,7 +43,6 @@ func mediaCheck(folders []string) {
 		}
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "cirrusux-helper: not starting the app: %v\n", err)
-		os.Exit(catalogue.MediaRefused)
+		fail("not starting the app: %v", err)
 	}
 }

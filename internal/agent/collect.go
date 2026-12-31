@@ -30,7 +30,7 @@ import (
 
 // Collector gathers one snapshot. Every source is read locally: files,
 // unix sockets and short commands. Nothing opens a TCP connection to a
-// port the idle check watches (PLAN §2).
+// port the idle check watches.
 type Collector struct {
 	// IdleConf is the idle checker's config (IDLE_MIN, GRACE_MIN,
 	// WAKE_TIMERS), read without root. Optional.

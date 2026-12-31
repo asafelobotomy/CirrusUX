@@ -24,7 +24,6 @@ test('the form makes a definition and opens again as it was', () => {
     env: [{ name: 'PASS', value: '{{secret:password}}' }, { name: ' ', value: '' }] };
   const a = definitionFrom(f, 'docker.io/library/nginx', digest);
   assert.equal(a.id, 'my-site');
-  assert.equal(a.minVersion, '0.16.0');
   assert.equal(a.ports[0].host, 8080);
   assert.deepEqual(a.volumes.map((v) => v.name), ['data', 'data-2']);
   assert.equal(a.env?.length, 1);

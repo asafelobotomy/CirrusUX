@@ -12,7 +12,7 @@ const downloader = `{"id":"demo","name":"Demo","description":"d","group":"Apps",
 "volumes":[{"name":"config","path":"/config","kind":"config"},{"name":"files","path":"/files","kind":"data"},
 {"name":"thumbs","path":"/cache","kind":"cache"},{"name":"music","path":"/music","kind":"media"},{"name":"data","path":"/data","kind":"media"}],
 "env":[{"name":"WEBUI_PORT","value":"{{port:web}}"},{"name":"SSH_PORT","value":"{{port:ssh}}"}],
-"network":"media","minVersion":"0.16.0"}`
+"network":"media"}`
 
 var twoDisks = Host{AppsDir: "/srv/apps", MediaRoots: []string{"/mnt/pool", "/srv/media"}, Places: []string{"/mnt/big/apps"}, TZ: "UTC", UID: 990, GID: 990}
 
@@ -50,13 +50,11 @@ func TestPortsInside(t *testing.T) {
 
 func TestNetworkChecked(t *testing.T) {
 	for name, edit := range map[string][2]string{
-		"no minVersion":      {`,"minVersion":"0.16.0"`, ``},
-		"an older one":       {`"minVersion":"0.16.0"`, `"minVersion":"0.15.0"`},
-		"a name with a dot":  {`"network":"media"`, `"network":"me.dia"`},
-		"a port it lacks":    {`{{port:web}}`, `{{port:nope}}`},
-		"unknown word":       {`{{port:web}}`, `{{ports:web}}`},
-		"no name of a port":  {`{{port:web}}`, `{{port:}}`},
-		"port without a use": {`"network":"media","minVersion":"0.16.0"`, `"group2":""`},
+		"a name with a dot": {`"network":"media"`, `"network":"me.dia"`},
+		"a port it lacks":   {`{{port:web}}`, `{{port:nope}}`},
+		"unknown word":      {`{{port:web}}`, `{{ports:web}}`},
+		"no name of a port": {`{{port:web}}`, `{{port:}}`},
+		"an unknown field":  {`"network":"media"`, `"group2":""`},
 	} {
 		if !strings.Contains(downloader, edit[0]) {
 			t.Fatalf("%s: the edit doesn't apply", name)
