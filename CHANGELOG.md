@@ -67,6 +67,12 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **The steps to remove CirrusUX leave nothing behind.** Its sudo rule stayed,
+  because only root can list that folder, and so did the apps' group and the
+  builds' network. The guide now says to remove every app first: one left in
+  place couldn't start again.
+- **A commit with an impossible date** (GitLab's test repository has one in the
+  year 292278994) no longer empties the whole list of repositories.
 - **A new repository no longer gets a deleted one's things.** Build secrets,
   webhooks, build settings, the copy address with its token, waiting release
   tags and access tokens stay with a repository in Deleted repositories, come

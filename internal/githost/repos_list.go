@@ -87,12 +87,18 @@ func (h *Host) summary(ctx context.Context, name string) (Summary, error) {
 	return s, nil
 }
 
+// The years a time can have in JSON, 1 to 9999, in Unix seconds.
+const minUnix, maxUnix = -62135596800, 253402300799
+
+// unixTime reads a time git printed. A commit can carry any date at all, and
+// one JSON can't hold would leave the whole answer it is in empty (the list
+// of every repository, for one), so it is kept within those years.
 func unixTime(s string) (time.Time, bool) {
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
 		return time.Time{}, false
 	}
-	return time.Unix(n, 0).UTC(), true
+	return time.Unix(min(max(n, minUnix), maxUnix), 0).UTC(), true
 }
 
 // sizeTTL is how long a folder's size is kept. A push shows up in the

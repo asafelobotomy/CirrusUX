@@ -587,9 +587,9 @@ others) stay, and so do the time zone and your own accounts.
 
 - Git repositories are in `/var/lib/cirrusux-gateway/git`, which step 3
   deletes. Clone the ones you want, or copy that folder away.
-- Remove the apps you don't want on the **Installed** page: each one's
-  folders move to the archive. An app left in place keeps running, without
-  a panel to manage it.
+- Remove every app on the **Installed** page: each one's folders move to the
+  archive in `/srv/cirrusux/archive`. An app left in place can't start again
+  after these steps, because it needs CirrusUX's helper and stored passwords.
 - Keep a copy of `/etc/cirrusux/host.env` if you may set this machine up
   again: it has every answer you gave.
 - With the `ssh` module, do this at the machine or over a login that
@@ -600,7 +600,7 @@ others) stay, and so do the time zone and your own accounts.
    ```bash
    sudo tailscale serve reset    # only if the panel was published there; it clears all of tailscale serve
    for u in /etc/systemd/system/cirrusux-*.timer /etc/systemd/system/cirrusux-*.socket /etc/systemd/system/cirrusux-*.service; do
-     [ -e "$u" ] && sudo systemctl disable --now "$(basename "$u")"
+     [ -e "$u" ] && sudo systemctl disable --now --no-warn "$(basename "$u")"
    done
    ```
 
@@ -614,18 +614,21 @@ others) stay, and so do the time zone and your own accounts.
    ```bash
    sudo rm -rf /etc/systemd/system/cirrusux-* /etc/systemd/system/docker.service.d/cirrusux-stop.conf
    sudo rm -f /usr/local/bin/cirrusux /usr/local/bin/cirrusux-* /usr/local/sbin/cirrusux-*
-   sudo rm -f /etc/sudoers.d/cirrusux*
+   sudo sh -c 'rm -f /etc/sudoers.d/cirrusux*'                   # only root can list that folder
    sudo rm -f /usr/lib/systemd/system-sleep/cirrusux-idle /etc/systemd/network/50-cirrusux-wol.link
    sudo rm -f /etc/sysctl.d/60-cirrusux-conntrack.conf /etc/modules-load.d/cirrusux-conntrack.conf
    sudo rm -f /etc/udev/rules.d/60-cirrusux-no-wakeup.rules /etc/fail2ban/jail.d/cirrusux.local
    sudo rm -f /etc/ssh/sshd_config.d/50-restrict-sources.conf    # the ssh module; then: sudo systemctl reload ssh
    sudo rm -rf /etc/sv/cirrusux-gateway                          # runit only
+   sudo rm -f /var/lib/systemd/timers/stamp-cirrusux-*
+   sudo podman network rm cirrusux-build                         # only if builds were on; docker instead of podman if you chose it
    sudo systemctl daemon-reload
    sudo systemctl restart fail2ban                               # if you keep fail2ban: it loses CirrusUX's jail settings
    ```
 
-   Apps you left in place have their units in `/etc/containers/systemd/`
-   (`cirrusux-*`). Leave those, or delete them to stop the apps for good.
+   `sudo ls /etc/sudoers.d` shows no `cirrusux` file now. Images that apps
+   and builds downloaded stay until you run `sudo podman image prune -a`,
+   which removes every image no container uses.
 
 3. Delete CirrusUX's settings, data and releases. This can't be undone: it
    takes the Git repositories, the panel's accounts and every stored
@@ -635,18 +638,19 @@ others) stay, and so do the time zone and your own accounts.
    sudo rm -rf /etc/cirrusux /var/lib/cirrusux /var/lib/cirrusux-gateway /var/lib/cirrusux-keys /var/log/cirrusux /opt/cirrusux
    ```
 
-4. Remove its users, once nothing of theirs runs. Files in `/srv` that
+4. Remove its users and the apps' group. Files in `/srv` that
    belonged to `cirrusux-apps` then show a number as their owner, until
    you give them one (`sudo chown -R you: /srv/media`):
 
    ```bash
    sudo userdel cirrusux
-   sudo userdel cirrusux-apps    # not while apps you kept still run
+   sudo userdel cirrusux-apps
+   sudo groupdel cirrusux-apps    # its group stays while your account is in it; "does not exist" is fine
    ```
 
 5. Put back what setup switched off, if you want it:
-   `sudo systemctl enable --now apt-daily-upgrade.timer` for apt's
-   automatic upgrades, `clamav-freshclam` for ClamAV's own update daemon
+   `sudo systemctl enable --now apt-daily-upgrade.timer unattended-upgrades`
+   for apt's automatic upgrades, `clamav-freshclam` for ClamAV's own update daemon
    and `smartmontools` for the disks' own checker. The `ftps` module's
    pure-ftpd keeps running until you remove its package. To take Tailscale
    off the machine as well: `sudo tailscale logout`, then remove its
