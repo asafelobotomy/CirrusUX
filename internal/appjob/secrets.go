@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/fsutil"
@@ -141,8 +142,14 @@ func (e *Env) plan(app catalogue.App, o catalogue.Options, create bool) (catalog
 	if err != nil {
 		return catalogue.Plan{}, err
 	}
-	if o.Tailnet != 0 {
-		h.TailnetName = e.tailnetName(app.ID)
+	if o.Tailnet != 0 || app.WantsHosts() {
+		name := e.tailnetName(app.ID)
+		if name != "" {
+			h.Names = append(slices.Clone(h.Names), name)
+		}
+		if o.Tailnet != 0 {
+			h.TailnetName = name
+		}
 	}
 	return catalogue.Resolve(app, o, h)
 }

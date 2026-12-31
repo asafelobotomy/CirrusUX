@@ -3,23 +3,23 @@
   // not on the network at all. The server checks both again.
   import Toggle from '../components/Toggle.svelte';
   import { mode } from '../api.svelte';
-  import { tailnetPort, type AppOptions } from '../catalogue';
+  import { tailnetPort, webPorts, type AppOptions } from '../catalogue';
   import { needsAgent, UPDATE_HINT } from '../state/live.svelte';
   import { store } from '../state/store.svelte';
 
-  let { options = $bindable(), app }: { options: AppOptions; app: string } = $props();
+  let { options = $bindable(), app, needed = false }: { options: AppOptions; app: string; needed?: boolean } = $props();
 
   const net = $derived(store.host?.tailnet);
   const on = $derived(options.tailnet !== undefined);
   const problem = $derived(net ? (net.problem ?? '') : (needsAgent('app_install') ?? UPDATE_HINT));
-  const taken = $derived(store.installed.filter((a) => a.id !== app).flatMap((a) => [a.mainPort, ...(a.options?.tailnet ? [a.options.tailnet] : [])]));
+  const taken = $derived(webPorts(store.installed.filter((a) => a.id !== app)));
 </script>
 
 <Toggle
   bind:checked={() => on, (v) => (options.tailnet = v ? tailnetPort(taken) : undefined)}
   disabled={!on && !!problem}
   label="HTTPS address on your tailnet"
-  hint={!on && problem ? problem : 'Tailscale gives it a certificate. Only devices on your tailnet can open it.'}
+  hint={!on && problem ? problem : (needed ? 'This app only works over HTTPS. ' : '') + 'Tailscale gives it a certificate. Only devices on your tailnet can open it.'}
 />
 {#if on}
   <div class="c-grid" style:--min="240px">

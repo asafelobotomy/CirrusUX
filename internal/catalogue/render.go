@@ -32,6 +32,9 @@ type Host struct {
 	// AppArmor: "" where it's off, AppProfile where setup's profile is
 	// loaded, NoAppProfile where it isn't.
 	AppArmor string
+	// Names are what this server is called on the network and the tailnet,
+	// for {{hosts}}.
+	Names []string
 	// Secrets are this app's generated secrets, by name, for
 	// {{secret:name}}. Only the root helper has them; without one, its
 	// place shows masked.
@@ -93,6 +96,8 @@ type Plan struct {
 	User     string
 	Labels   [][2]string
 	Services []Box // the containers beside the main one
+	// Files are written before the first start, where they aren't there.
+	Files []SeedFile
 	// Network is the one it shares with other apps (network.go), or "".
 	Network  string
 	AppArmor string // Host.AppArmor
@@ -225,7 +230,11 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 			p.Env = append(p.Env, [2]string{e.Name, v})
 			continue
 		}
-		p.Env = append(p.Env, [2]string{e.Name, fill(e.Value, vars, h.Secrets)})
+		// Only an address the app doesn't have fills in to nothing, and some
+		// apps refuse an empty one.
+		if v := fill(e.Value, vars, h.Secrets); v != "" {
+			p.Env = append(p.Env, [2]string{e.Name, v})
+		}
 	}
 
 	for k := range o.Devices {
@@ -254,6 +263,7 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 		p.SecretValues = h.Secrets
 	}
 	p.Services = resolveServices(a, o, h, vars)
+	p.Files = a.seeds(o, h, vars)
 	if a.Network != "" {
 		p.Network = "cirrusux." + a.Network
 	}

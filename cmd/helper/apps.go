@@ -64,7 +64,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 		Runtime: rt, Catalogue: cat, Sources: sources, OwnApps: c.OwnApps, Now: time.Now,
 		Host: catalogue.Host{
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
-			Groups: deviceGroups(hostGroups("/etc/group"), cat), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind, AppArmor: appsAppArmor(rt.Name()),
+			Groups: deviceGroups(hostGroups("/etc/group"), cat), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind, Names: serverNames(), AppArmor: appsAppArmor(rt.Name()),
 		},
 		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, SerialsDir: appSerialsDir, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(), Tailnet: tailnet.Client{Run: tailnet.Command},
 		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Lchown, Free: appjob.DiskFree,
@@ -111,7 +111,7 @@ func appsInfo(c conf) (helperapi.AppsInfo, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tn := env.Tailnet.Info(ctx)
-	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: h.Groups, AppArmor: h.AppArmor, Sources: sources, OwnApps: c.OwnApps, Places: c.appPlaces(), Registries: registries, Tailnet: &tn}, nil
+	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, Names: h.Names, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: h.Groups, AppArmor: h.AppArmor, Sources: sources, OwnApps: c.OwnApps, Places: c.appPlaces(), Registries: registries, Tailnet: &tn}, nil
 }
 
 // appJob takes the oldest request the agent left, checks it in full, and
@@ -268,6 +268,19 @@ func hostGroups(p string) map[string]int {
 		}
 	}
 	return m
+}
+
+// serverNames is what the server calls itself, whole and up to the first dot.
+func serverNames() []string {
+	name, err := os.Hostname()
+	if err != nil || name == "" {
+		return nil
+	}
+	short, _, dotted := strings.Cut(name, ".")
+	if !dotted {
+		return []string{name}
+	}
+	return []string{short, name}
 }
 
 // localZone is the machine's IANA zone name, for apps' TZ.

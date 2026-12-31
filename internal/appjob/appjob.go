@@ -303,6 +303,9 @@ func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o cata
 	if err := e.ownFolders(p); err != nil {
 		return err
 	}
+	if err := e.writeStarting(p); err != nil {
+		return err
+	}
 	if err := e.makeMedia(st, p); err != nil {
 		return err
 	}

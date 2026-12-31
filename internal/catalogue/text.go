@@ -62,6 +62,11 @@ func (a App) textFields() (string, bool) {
 			fields = append(fields, [2]string{"service " + s.Name + ": env " + e.Name, e.Value}, [2]string{"service " + s.Name + ": env " + e.Name + ": label", e.Label})
 		}
 	}
+	for _, f := range a.Files {
+		for _, l := range f.Lines {
+			fields = append(fields, [2]string{"file " + f.Path, l})
+		}
+	}
 	for _, d := range a.Devices {
 		fields = append(fields, [2]string{"a device's why", d.Why})
 	}

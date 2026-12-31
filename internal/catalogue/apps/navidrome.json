@@ -36,7 +36,7 @@
       "value": "{{tz}}"
     },
     {
-      "name": "ND_SCANSCHEDULE",
+      "name": "ND_SCANNER_SCHEDULE",
       "choices": [
         "@every 1h",
         "@every 24h",
@@ -44,6 +44,10 @@
       ],
       "default": "@every 24h",
       "label": "Scan the music folder"
+    },
+    {
+      "name": "ND_ENABLEINSIGHTSCOLLECTOR",
+      "value": "false"
     }
   ],
   "runAsUser": true,

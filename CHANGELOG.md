@@ -9,6 +9,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **Apps start with the settings they need.** A definition can give an app a
+  settings file before its first start (`files`). Home Assistant uses it to
+  accept its HTTPS address, which it refused before.
+- **An app that only works over HTTPS starts with an HTTPS address**, in the
+  panel and the setup wizard, where the tailnet allows it (`needsHTTPS`).
+  Vaultwarden is the built-in one. It can be turned off before installing.
+- **Docker keeps apps' logs to a size.** They grew without end.
 - **Installing takes one line:**
   `curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash`.
   Setup's questions are still answered in the terminal. A download that is
@@ -67,6 +74,14 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
+- **Navidrome's "Scan the music folder" choice did nothing**: the setting has
+  another name now.
+- **Syncthing's new folders went into the app's own folder**, not the one
+  picked for them.
+- **Nextcloud redirected to `http://`** when opened at its HTTPS address, and
+  Vaultwarden didn't know that address.
+- **Seerr couldn't find a Jellyfin installed from the built-in list**: it now
+  joins the network they share.
 - **The steps to remove CirrusUX leave nothing behind.** Its sudo rule stayed,
   because only root can list that folder, and so did the apps' group and the
   networks of apps and builds. The guide now says to remove every app first: one left in

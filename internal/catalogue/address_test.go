@@ -23,7 +23,7 @@ func TestAddressChoices(t *testing.T) {
 		return "none"
 	}
 	p, err := Resolve(a, Options{Media: media}, h)
-	if err != nil || urlOf(p) != "" {
+	if err != nil || urlOf(p) != "none" {
 		t.Errorf("not published: %v, %q", err, urlOf(p))
 	}
 	p, err = Resolve(a, Options{Media: media, Tailnet: 8443, Local: true}, h)

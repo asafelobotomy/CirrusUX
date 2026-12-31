@@ -28,6 +28,14 @@
     {
       "name": "TZ",
       "value": "{{tz}}"
+    },
+    {
+      "name": "TRUSTED_PROXIES",
+      "value": "10.88.0.0/15 172.16.0.0/12 192.168.0.0/16"
+    },
+    {
+      "name": "OVERWRITECLIURL",
+      "value": "{{url:web}}"
     }
   ],
   "check": {
@@ -35,5 +43,5 @@
     "path": "/status.php"
   },
   "minMemoryMB": 512,
-  "notes": "Uses SQLite, which suits a household. The first visit creates the admin account; add this server's address to the trusted domains it suggests."
+  "notes": "Uses SQLite, which suits a household. The first visit creates the admin account. Make it at the address you will use, such as its HTTPS address: Nextcloud answers only at that one until you add others to trusted_domains in its config.php."
 }

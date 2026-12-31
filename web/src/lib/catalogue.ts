@@ -34,6 +34,10 @@ export interface CatalogueApp {
   needsVersion?: string;
   /** The oldest CirrusUX that can install it (from the definition). */
   minVersion?: string;
+  /** It only works over HTTPS. */
+  needsHTTPS?: boolean;
+  /** Files written before its first start. */
+  files?: { volume: string; path: string; lines: string[] }[];
   /** How long its containers may take to stop. */
   stopSeconds?: number;
 }
@@ -101,6 +105,19 @@ export function tailnetPort(taken: number[]): number {
   let port = 8444; // 8443 is often the panel's own local address
   while (taken.includes(port)) port++;
   return port;
+}
+
+/** What the server says about its tailnet (tailnet.Info). */
+export interface TailnetInfo { name?: string; problem?: string }
+
+/** The ports installed apps' pages have, on the network and the tailnet. */
+export const webPorts = (installed: { mainPort: number; options?: { tailnet?: number } }[]): number[] =>
+  installed.flatMap((a) => [a.mainPort, ...(a.options?.tailnet ? [a.options.tailnet] : [])]);
+
+/** The HTTPS port to start with for an app that only works over HTTPS;
+ *  undefined for any other, and while the server can't give it an address. */
+export function suggestedHTTPS(app: CatalogueApp, net: TailnetInfo | undefined, taken: number[]): number | undefined {
+  return app.needsHTTPS && net?.name && !net.problem ? tailnetPort([...taken, ...app.ports.map((p) => p.host)]) : undefined;
 }
 
 /** The options a page starts with: suggested ports, defaults, and a folder

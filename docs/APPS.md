@@ -94,6 +94,8 @@ are plain too, as the tables below say.
 | `notes` | no | Shown on the app's page before installing: the first steps after it starts |
 | `minMemoryMB` | no | Shown before installing; not enforced |
 | `minVersion` | no | The oldest CirrusUX that can install the app, as `X.Y.Z` (see below) |
+| `needsHTTPS` | no | `true` if it only works over HTTPS, so the panel starts it with [an HTTPS address](#an-https-address-on-the-tailnet) |
+| `files` | no | Settings files it needs before its first start (see [Starting files](#starting-files)) |
 | `stopSeconds` | no | How long the app may take to stop, 1 to 600 seconds (see [Time to stop](#time-to-stop)) |
 
 ### Needing a newer CirrusUX
@@ -182,8 +184,8 @@ needs nothing for it. An app that must know its own address gets it with
 "env": [{ "name": "PUBLIC_URL", "value": "{{url:web}}" }]
 ```
 
-- The value has no slash at the end, and is empty while the app has no
-  HTTPS address. The app restarts with the new value when that changes.
+- The value has no slash at the end. While the app has no HTTPS address, a
+  variable that is only `{{url:web}}` is left out. The app restarts with the new value when that changes.
 - The app gets plain HTTP with the original `Host`, and `X-Forwarded-Proto`,
   `X-Forwarded-For` and `X-Forwarded-Host`. WebSockets work.
 - The server needs Tailscale with MagicDNS and HTTPS certificates switched on
@@ -196,6 +198,16 @@ needs nothing for it. An app that must know its own address gets it with
   cookies. The panel protects its own: while an app has such an address, a
   password isn't accepted at that name. Signing in with Tailscale, or at the
   server's address on your network, works as before.
+
+An app that doesn't work over plain HTTP says `"needsHTTPS": true`. Where the
+server can give it an HTTPS address, the panel and the setup wizard then start
+with one, and the owner can still turn it off.
+
+An app behind this address sees the server's side of its own network as the
+sender, with the visitor's address in `X-Forwarded-For`. Some apps refuse that
+until they are told whom to trust. Podman's networks are in `10.88.0.0/15` and
+Docker's in `172.16.0.0/12` or `192.168.0.0/16`; devices on a tailnet are in
+`100.64.0.0/10`. Try a new app through its HTTPS address too.
 
 ### Closing the port to the network
 
@@ -347,6 +359,36 @@ own database, or a key the app signs its sessions with.
   look a secret up in the panel, so don't use one for a password the owner
   has to type.
 
+### Starting files
+
+Some settings can only be made in the app's own settings file. `files` gives
+the app such a file before its first start:
+
+```json
+"files": [
+  {
+    "volume": "config",
+    "path": "sabnzbd.ini",
+    "lines": ["[misc]", "complete_dir = /data/downloads/complete", "host_whitelist = sabnzbd, {{hosts}}"]
+  }
+]
+```
+
+| Field | What it is |
+|---|---|
+| `volume` | One of the app's own `config` or `data` volumes. Not a media folder, and not a service's |
+| `path` | Where in it: plain names with `/` between them |
+| `lines` | The file's text, a line each. `{{tz}}`, `{{uid}}`, `{{gid}}`, `{{port:name}}` and `{{url:name}}` work as in a variable |
+
+- It is written once, at the install, and only if it isn't there. From then on
+  it is the app's: updates and changed settings leave it alone.
+- `{{hosts}}` is what the server is called, on the network and the tailnet,
+  with commas between: `homeserver, homeserver.example.ts.net`. For apps that
+  refuse names they don't know.
+- `{{secret:name}}` is refused: the file is plain text.
+- The preview shows the files under what an install writes.
+- Prefer a variable where the app has one: it can still change later.
+
 ### The apps' user
 
 Files should belong to the apps' user, so apps that share a folder can use
@@ -367,6 +409,9 @@ as "Allow new accounts" can be open for the first visit and closed after.
 |---|---|
 | `runAsUser` | `true` runs the container as the apps' own user instead of the image's default. Use it for images that run as any user; images that take `PUID`/`PGID` use those instead |
 | `check` | How an install or update knows the app is up: `{"port": "<port name>", "path": "/health"}`, an HTTP GET that must answer (a plain path: letters, digits and `. _ ~ / ? = & % @ + -`). Without it, the container running is enough. An update whose check fails is rolled back by itself, so give one wherever the app has a health or status URL |
+
+With Docker, its log is kept to a size (the `local` log driver); Podman's goes
+to the server's journal.
 
 Every container restarts unless stopped, and carries the labels
 `io.cirrusux.app` and `io.cirrusux.version`.

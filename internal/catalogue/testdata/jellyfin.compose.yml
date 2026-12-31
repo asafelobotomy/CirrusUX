@@ -7,6 +7,11 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: local
+    hostname: "jellyfin"
+    networks:
+      - shared
     user: "990:990"
     environment:
       TZ: "Europe/London"
@@ -24,3 +29,7 @@ services:
     labels:
       io.cirrusux.app: "jellyfin"
       io.cirrusux.version: "12.4.20261026-211555"
+networks:
+  shared:
+    name: "cirrusux.media"
+    external: true
