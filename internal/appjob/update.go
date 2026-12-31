@@ -110,6 +110,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	}
 
 	e.step(st, "Recording the update", "")
+	e.sawSerial(from.Source, app.ID, from.Serial)
 	// Only the version before this one is kept, to go back to: the one
 	// before that has no use any more.
 	e.dropImages(ctx, e.previousImages(rec), append(images(current), images(next)...))

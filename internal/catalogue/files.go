@@ -29,6 +29,10 @@ func (p Plan) Compose() string {
 		w("    image: %s", q(x.Image))
 		w("    container_name: %s", q(x.Name))
 		w("    restart: unless-stopped")
+		// Nothing in it gains rights it didn't start with (a set-user-ID
+		// program, say, in a folder it can write).
+		w("    security_opt:")
+		w("      - no-new-privileges:true")
 		if p.App.StopSeconds > 0 {
 			w("    stop_grace_period: %ds", p.App.StopSeconds)
 		}
@@ -191,6 +195,7 @@ func (p Plan) unit(x Box) string {
 	if len(p.Services) > 0 || p.shares(x) {
 		w("PodmanArgs=--network-alias=%s", x.Alias)
 	}
+	w("NoNewPrivileges=true")
 	if len(x.Command) > 0 {
 		var args []string
 		for _, c := range x.Command {
@@ -209,7 +214,10 @@ func (p Plan) unit(x Box) string {
 		w("PodmanArgs=--stop-timeout=%d", p.App.StopSeconds)
 	}
 	for _, e := range x.Env {
-		w("Environment=%s", unitQuote(e[0]+"="+e[1]))
+		// Quadlet copies the value into the service's command line, where
+		// systemd fills in ${NAME} and $NAME from its own variables; a
+		// doubled $ stays one.
+		w("Environment=%s", unitQuote(e[0]+"="+strings.ReplaceAll(e[1], "$", "$$")))
 	}
 	for _, pm := range x.Ports {
 		w("PublishPort=%s", pm.publish())

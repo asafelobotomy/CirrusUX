@@ -119,14 +119,24 @@ trust:
   envelope, and the helper verifies it against its own keys (signature,
   source name, expiry, serial) before the definition is even parsed. A
   compromised gateway or panel can't install an unsigned app, swap an app
-  for another source's, or move an installed app back to an older
-  definition. (For a first install the helper has no earlier serial to
-  compare with, so an older definition that hasn't expired would pass.)
+  for another source's, give a built-in app's id to a third-party source, or
+  bring back an older definition: the helper remembers the newest one it
+  ran from each source, also after the app was removed. (On a server that
+  never ran the app, an older definition that hasn't expired would pass.)
+- **The signature covers the definition, not later versions.** A signed
+  definition pins one image by digest. **Update** then moves the app to a
+  newer version of that same image, and the version and its digest come
+  from the image's registry at that moment, not from the catalogue. The
+  helper holds the image's name, and lets an app go forwards only, or back
+  to the one version it ran before; it can't tell a good new version from
+  a bad one. Trusting an app means trusting whoever publishes its image.
 - **Definitions stay limited.** A signed definition is checked like a
   built-in one: pinned by digest, no privileged mode, host networking,
   capabilities or arbitrary mounts, unknown fields refused, and every text
   and path held to one plain line, so nothing in it can add a setting to
-  the file the runtime reads. Trusting a
+  the file the runtime reads. Its containers can't gain privileges they
+  didn't start with, join only the usual device groups, and share a network
+  only with apps of the same source. Trusting a
   source means trusting its publisher to pick sensible images; it doesn't
   give the publisher root.
 - **Old files can't come back.** Every file carries a serial and an expiry.

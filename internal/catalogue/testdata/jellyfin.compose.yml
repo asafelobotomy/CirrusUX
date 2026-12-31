@@ -5,6 +5,8 @@ services:
     image: "docker.io/jellyfin/jellyfin:12.4.20261026-211555@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771"
     container_name: "jellyfin"
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     user: "990:990"
     environment:
       TZ: "Europe/London"

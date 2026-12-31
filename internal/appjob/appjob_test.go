@@ -88,7 +88,7 @@ func TestInstallAndRemove(t *testing.T) {
 	if err := e.Run(context.Background(), navidrome(media)); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(rt.calls, ",") != "pull docker.io/deluan/navidrome:0.64.2@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52,up navidrome 0.64.2" {
+	if strings.Join(rt.calls, ",") != "pull docker.io/deluan/navidrome:0.66.0@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f,up navidrome 0.66.0" {
 		t.Errorf("calls = %v", rt.calls)
 	}
 	if fi, err := os.Stat(filepath.Join(e.Host.AppsDir, "navidrome", "data")); err != nil || !fi.IsDir() {
@@ -263,26 +263,26 @@ func TestUpdateAndRollback(t *testing.T) {
 	data := filepath.Join(e.Host.AppsDir, "navidrome", "data")
 	os.WriteFile(filepath.Join(data, "navidrome.db"), []byte("v1 library"), 0o644)
 
-	up := Request{Job: "dddd1111", Action: "update", App: "navidrome", Tag: "0.65.0", Digest: newDigest}
+	up := Request{Job: "dddd1111", Action: "update", App: "navidrome", Tag: "0.67.0", Digest: newDigest}
 	rt.calls = nil
 	if err := e.Run(ctx, up); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if strings.Join(rt.calls, ",") != "pull docker.io/deluan/navidrome:0.65.0@"+newDigest+",stop navidrome,up navidrome 0.65.0" {
+	if strings.Join(rt.calls, ",") != "pull docker.io/deluan/navidrome:0.67.0@"+newDigest+",stop navidrome,up navidrome 0.67.0" {
 		t.Errorf("calls = %v", rt.calls)
 	}
 	if s := status(t, e, "dddd1111"); s.Step != "Navidrome is updated" || !strings.Contains(s.Detail, "backup in") {
 		t.Errorf("update status = %+v", s)
 	}
 	rec := Records(e.RecordsDir)[0]
-	if rec.Tag != "0.65.0" || rec.Digest != newDigest || rec.PreviousTag != "0.64.2" || !strings.HasPrefix(rec.PreviousDigest, "sha256:38dc") || rec.Options.Media["music"] == "" {
+	if rec.Tag != "0.67.0" || rec.Digest != newDigest || rec.PreviousTag != "0.66.0" || !strings.HasPrefix(rec.PreviousDigest, "sha256:3df0") || rec.Options.Media["music"] == "" {
 		t.Errorf("record = %+v", rec)
 	}
-	backups, _ := filepath.Glob(filepath.Join(e.ArchiveDir, "navidrome-from-0.64.2-*", "data", "navidrome.db"))
+	backups, _ := filepath.Glob(filepath.Join(e.ArchiveDir, "navidrome-from-0.66.0-*", "data", "navidrome.db"))
 	if len(backups) != 1 {
 		t.Fatal("settings not backed up before the update")
 	}
-	if err := e.Run(ctx, Request{Job: "dddd2222", Action: "update", App: "navidrome", Tag: "0.65.0", Digest: newDigest}); err == nil {
+	if err := e.Run(ctx, Request{Job: "dddd2222", Action: "update", App: "navidrome", Tag: "0.67.0", Digest: newDigest}); err == nil {
 		t.Error("updating to the version it already runs")
 	}
 
@@ -291,17 +291,17 @@ func TestUpdateAndRollback(t *testing.T) {
 	e.HealthTimeout = 50 * time.Millisecond
 	e.Runtime = &breakingRuntime{fakeRuntime: rt, data: data}
 	rt.calls = nil
-	err := e.Run(ctx, Request{Job: "eeee1111", Action: "update", App: "navidrome", Tag: "0.66.0", Digest: newDigest[:70] + "2"})
-	if err == nil || !strings.Contains(err.Error(), "is back on 0.65.0") {
+	err := e.Run(ctx, Request{Job: "eeee1111", Action: "update", App: "navidrome", Tag: "0.68.0", Digest: newDigest[:70] + "2"})
+	if err == nil || !strings.Contains(err.Error(), "is back on 0.67.0") {
 		t.Fatalf("failed update: %v", err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(data, "navidrome.db")); string(b) != "v1 library" {
 		t.Errorf("data not restored: %q", b)
 	}
-	if n := len(rt.calls); rt.calls[n-2] != "up navidrome 0.65.0" || rt.calls[n-1] != "rmi docker.io/deluan/navidrome@"+newDigest[:70]+"2" {
+	if n := len(rt.calls); rt.calls[n-2] != "up navidrome 0.67.0" || rt.calls[n-1] != "rmi docker.io/deluan/navidrome@"+newDigest[:70]+"2" {
 		t.Errorf("old version not restarted, or the broken one's image kept: %v", rt.calls)
 	}
-	if rec := Records(e.RecordsDir)[0]; rec.Tag != "0.65.0" {
+	if rec := Records(e.RecordsDir)[0]; rec.Tag != "0.67.0" {
 		t.Errorf("record changed by a failed update: %+v", rec)
 	}
 	if s := status(t, e, "eeee1111"); s.State != "failed" {
@@ -314,10 +314,10 @@ func TestUpdateAndRollback(t *testing.T) {
 	if err := e.Run(ctx, back); err != nil {
 		t.Fatalf("roll back: %v", err)
 	}
-	if rec := Records(e.RecordsDir)[0]; rec.Tag != "0.64.2" || rec.PreviousTag != "0.65.0" {
+	if rec := Records(e.RecordsDir)[0]; rec.Tag != "0.66.0" || rec.PreviousTag != "0.67.0" {
 		t.Errorf("after rollback: %+v", rec)
 	}
-	if s := status(t, e, "ffff1111"); s.Step != "Navidrome is back on 0.64.2" {
+	if s := status(t, e, "ffff1111"); s.Step != "Navidrome is back on 0.66.0" {
 		t.Errorf("going back isn't an update: step = %q", s.Step)
 	}
 
@@ -338,7 +338,7 @@ type breakingRuntime struct {
 }
 
 func (b *breakingRuntime) Up(ctx context.Context, p catalogue.Plan, dir string) error {
-	if p.App.Tag == "0.66.0" {
+	if p.App.Tag == "0.68.0" {
 		os.WriteFile(filepath.Join(b.data, "navidrome.db"), []byte("migrated by 0.66, broken"), 0o644)
 	}
 	return b.fakeRuntime.Up(ctx, p, dir)

@@ -21,6 +21,7 @@ import (
 	"cirrusux/internal/fsutil"
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/regauth"
+	"cirrusux/internal/registry"
 	"cirrusux/internal/seal"
 	"cirrusux/internal/store"
 	"cirrusux/internal/tailnet"
@@ -112,6 +113,9 @@ type Env struct {
 	ArchiveDir string         // removed apps' folders go here
 	RecordsDir string         // installed apps
 	SecretsDir string         // apps' generated secrets (root only)
+	// SerialsDir remembers the newest definition run from each source
+	// (serials.go); "" keeps no memory (tests).
+	SerialsDir string
 	// Box opens root's box, which locks those secrets.
 	Box func() (*seal.Box, error)
 	// SignIns are root's, for private images; nil: none.
@@ -219,6 +223,13 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 			if rec.Tag == r.Tag && rec.Digest == r.Digest {
 				return app, o, fmt.Errorf("%s is already at %s", app.Name, r.Tag)
 			}
+			// Forwards only, whatever asks: the one way back is to the
+			// version it ran before, which the record names. An older
+			// version may have holes that were closed since.
+			back := r.Tag == rec.PreviousTag && r.Digest == rec.PreviousDigest
+			if !back && registry.Newer(rec.Tag, r.Tag) {
+				return app, o, fmt.Errorf("%s runs %s, and %s is older: an update only goes forwards, or back to the version before", app.Name, rec.Tag, r.Tag)
+			}
 		}
 		oldPlan, newPlan, err := e.updatePlans(app, rec, r.Tag, r.Digest, r.Options, false)
 		if err == nil {
@@ -320,6 +331,7 @@ func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o cata
 	}
 
 	e.step(st, "Recording the install", "")
+	e.sawSerial(from.Source, app.ID, from.Serial)
 	rec := Record{App: app.ID, Name: app.Name, Tag: app.Tag, Digest: app.Digest, Runtime: e.Runtime.Name(), MainPort: hostPortOf(p, app.MainPort()), HTTPS: app.MainPort().HTTPS, Options: o, Installed: e.Now(), URL: e.urlOf(app.ID, o),
 		Source: from.Source, Serial: from.Serial, Definition: from.Signed}
 	return fsutil.WriteJSON(filepath.Join(e.RecordsDir, app.ID+".json"), rec, 0o644)

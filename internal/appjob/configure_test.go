@@ -84,11 +84,11 @@ func TestConfigure(t *testing.T) {
 	if err := e.Run(ctx, Request{Job: "aaaa0004", Action: "configure", App: "music-box", Options: closed}); err != nil {
 		t.Fatalf("configure: %v", err)
 	}
-	if got := strings.Join(rt.calls, ","); got != "up music-box 0.64.2" {
+	if got := strings.Join(rt.calls, ","); got != "up music-box 0.66.0" {
 		t.Errorf("calls = %v: its folders and image are left alone", rt.calls)
 	}
 	rec, _ := e.record("music-box")
-	if rec.Options.Env["SIGNUPS"] != "false" || rec.MainPort != 4600 || rec.Tag != "0.64.2" || rec.Serial != 1 {
+	if rec.Options.Env["SIGNUPS"] != "false" || rec.MainPort != 4600 || rec.Tag != "0.66.0" || rec.Serial != 1 {
 		t.Errorf("record = %+v", rec)
 	}
 	if s := status(t, e, "aaaa0004"); s.Step != "Music Box has its new settings" {
@@ -117,7 +117,7 @@ func TestUpdateToChangedDefinition(t *testing.T) {
 	e, rt, media, sec := signedEnv(t)
 	ctx := context.Background()
 	later := e.Now().Add(24 * time.Hour)
-	const first = "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52"
+	const first = "sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f"
 	v1 := sealed(t, sec, 1, later, func(d map[string]any) { d["env"] = append(d["env"].([]any), signups) })
 	music := map[string]string{"music": filepath.Join(media, "music")}
 	opts := catalogue.Options{Media: music, Env: map[string]string{"SIGNUPS": "false"}}
@@ -129,13 +129,13 @@ func TestUpdateToChangedDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Serial 2 drops the choice, adds a folder and a port, and still pins 0.64.2.
+	// Serial 2 drops the choice, adds a folder and a port, and still pins 0.66.0.
 	os.MkdirAll(filepath.Join(media, "podcasts"), 0o755)
 	v2 := sealed(t, sec, 2, later, func(d map[string]any) {
 		d["volumes"] = append(d["volumes"].([]any), map[string]any{"name": "podcasts", "path": "/podcasts", "kind": "media", "label": "Podcasts folder"})
 		d["ports"] = append(d["ports"].([]any), map[string]any{"name": "extra", "container": 9000, "host": 4999})
 	})
-	up := Request{Job: "bbbb0003", Action: "update", App: "music-box", Source: "extra", Definition: v2, Tag: "0.64.2", Digest: first}
+	up := Request{Job: "bbbb0003", Action: "update", App: "music-box", Source: "extra", Definition: v2, Tag: "0.66.0", Digest: first}
 	if _, err := e.Check(up); err == nil || !strings.Contains(err.Error(), "Podcasts folder") {
 		t.Errorf("a folder nobody chose: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestUpdateNeedsRoom(t *testing.T) {
 	os.WriteFile(filepath.Join(e.Host.AppsDir, "navidrome", "data", "navidrome.db"), make([]byte, 4<<20), 0o644)
 	e.Free = func(string) (uint64, error) { return 1 << 20, nil }
 	rt.calls = nil
-	err := e.Run(ctx, Request{Job: "cccc0001", Action: "update", App: "navidrome", Tag: "0.65.0", Digest: newDigest})
+	err := e.Run(ctx, Request{Job: "cccc0001", Action: "update", App: "navidrome", Tag: "0.67.0", Digest: newDigest})
 	if err == nil || !strings.Contains(err.Error(), "make room") {
 		t.Fatalf("update without room: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestUpdateNeedsRoom(t *testing.T) {
 		}
 	}
 	e.Free = func(string) (uint64, error) { return 1 << 30, nil }
-	if err := e.Run(ctx, Request{Job: "cccc0002", Action: "update", App: "navidrome", Tag: "0.65.0", Digest: newDigest}); err != nil {
+	if err := e.Run(ctx, Request{Job: "cccc0002", Action: "update", App: "navidrome", Tag: "0.67.0", Digest: newDigest}); err != nil {
 		t.Fatal(err)
 	}
 }

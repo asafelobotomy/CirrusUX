@@ -12,7 +12,7 @@ import (
 	"cirrusux/internal/catalogue"
 )
 
-// updated is navidrome after an update from 0.64.2 to 0.65.0 that changed
+// updated is navidrome after an update from 0.66.0 to 0.67.0 that changed
 // its data.
 func updated(t *testing.T) (*Env, *fakeRuntime, string) {
 	t.Helper()
@@ -24,7 +24,7 @@ func updated(t *testing.T) (*Env, *fakeRuntime, string) {
 	}
 	db := filepath.Join(e.Host.AppsDir, "navidrome", "data", "navidrome.db")
 	os.WriteFile(db, []byte("old format"), 0o644)
-	if err := e.Run(t.Context(), Request{Job: "dddd1111", Action: "update", App: "navidrome", Tag: "0.65.0", Digest: newDigest}); err != nil {
+	if err := e.Run(t.Context(), Request{Job: "dddd1111", Action: "update", App: "navidrome", Tag: "0.67.0", Digest: newDigest}); err != nil {
 		t.Fatal(err)
 	}
 	os.WriteFile(db, []byte("new format"), 0o644)
@@ -57,7 +57,7 @@ func TestBackWithTheOldData(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := Records(e.RecordsDir)[0]
-	if rec.Tag != "0.64.2" || rec.PreviousTag != "0.65.0" || rec.PreviousCopy == first {
+	if rec.Tag != "0.66.0" || rec.PreviousTag != "0.67.0" || rec.PreviousCopy == first {
 		t.Errorf("record %+v", rec)
 	}
 	// What was written since is kept, and so is the copy itself.
@@ -87,10 +87,10 @@ func TestBackWithTheOldDataFails(t *testing.T) {
 	}
 	check := func(what string, err error) {
 		t.Helper()
-		if err == nil || read(db) != "new format" || Records(e.RecordsDir)[0].Tag != "0.65.0" || Records(e.RecordsDir)[0].PreviousCopy != before.PreviousCopy {
+		if err == nil || read(db) != "new format" || Records(e.RecordsDir)[0].Tag != "0.67.0" || Records(e.RecordsDir)[0].PreviousCopy != before.PreviousCopy {
 			t.Errorf("%s: %v, data %q, record %+v", what, err, read(db), Records(e.RecordsDir)[0])
 		}
-		if last := rt.last.App.Tag; last != "0.65.0" {
+		if last := rt.last.App.Tag; last != "0.67.0" {
 			t.Errorf("%s: %s runs", what, last)
 		}
 	}
@@ -103,7 +103,7 @@ func TestBackWithTheOldDataFails(t *testing.T) {
 func TestBackWithDataRefused(t *testing.T) {
 	e, _, _ := updated(t)
 	other := goBack(e)
-	other.Tag = "0.66.0"
+	other.Tag = "0.68.0"
 	if _, err := e.Check(other); err == nil || !strings.Contains(err.Error(), "only going back") {
 		t.Errorf("another version: %v", err)
 	}

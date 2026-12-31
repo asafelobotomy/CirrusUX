@@ -24,11 +24,11 @@ func TestLateCopyStartsTheAppAgain(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	err := e.Run(ctx, Request{Job: "bbbb1111", Action: "update", App: "navidrome", Tag: "0.65.0", Digest: "sha256:" + strings.Repeat("a", 64)})
-	if err == nil || !strings.Contains(err.Error(), "runs on 0.64.2 as before") {
+	err := e.Run(ctx, Request{Job: "bbbb1111", Action: "update", App: "navidrome", Tag: "0.67.0", Digest: "sha256:" + strings.Repeat("a", 64)})
+	if err == nil || !strings.Contains(err.Error(), "runs on 0.66.0 as before") {
 		t.Fatalf("err = %v", err)
 	}
-	if last := rt.calls[len(rt.calls)-1]; last != "up navidrome 0.64.2" {
+	if last := rt.calls[len(rt.calls)-1]; last != "up navidrome 0.66.0" {
 		t.Errorf("calls = %v", rt.calls)
 	}
 	if err := CopyTree(ctx, t.TempDir(), filepath.Join(t.TempDir(), "x")); err == nil {

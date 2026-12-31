@@ -7,8 +7,8 @@
   "color": "#0082c9",
   "group": "Files",
   "image": "docker.io/library/nextcloud",
-  "tag": "35.0.2-apache",
-  "digest": "sha256:786c102155d2717ba0f53a62b3fdd7a1354edc48e800b94dbe32294d9a5752a2",
+  "tag": "35.0.4-apache",
+  "digest": "sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1",
   "ports": [
     {
       "name": "web",
