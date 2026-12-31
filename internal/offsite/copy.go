@@ -27,7 +27,7 @@ func (st Store) environment(s Settings) ([]string, error) {
 	set := map[string]string{}
 	switch s.Kind {
 	case SFTP:
-		key, err := st.readSecret(keyFile)
+		key, err := st.readSecret(KeyFile)
 		if err != nil {
 			return nil, fmt.Errorf("the copy's SSH key can't be used: %w", err)
 		}
@@ -38,7 +38,7 @@ func (st Store) environment(s Settings) ([]string, error) {
 			// No commands are run there: the account may be SFTP only.
 			"DISABLE_HASHCHECK": "true", "SHELL_TYPE": "none"}
 	case S3:
-		secret, err := st.readSecret(secretFile)
+		secret, err := st.readSecret(SecretFile)
 		if err != nil {
 			return nil, fmt.Errorf("the secret access key can't be used (fill in the copy's settings again): %w", err)
 		}

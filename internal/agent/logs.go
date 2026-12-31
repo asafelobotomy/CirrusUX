@@ -5,10 +5,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
@@ -38,7 +40,11 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 		if !slices.ContainsFunc(cs, func(x snapshot.Container) bool { return x.Name == name }) {
 			return nil, fmt.Errorf("no container named %q", name)
 		}
-		return a.collector.containerLogs(ctx, name, n)
+		lines, err := a.collector.containerLogs(ctx, name, n)
+		if err != nil || !storeApp(name) {
+			return lines, err
+		}
+		return a.collector.maskSecrets(ctx, name, lines)
 	case "unit":
 		if !helperapi.UnitRe.MatchString(name) {
 			return nil, fmt.Errorf("not a CirrusUX unit: %q", name)
@@ -53,6 +59,25 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 		return plainLines(cutLines(l.Lines, logBytes)), nil
 	}
 	return nil, fmt.Errorf("unknown log source %q", source)
+}
+
+// maskSecrets has the helper take an app's secrets out of its log: some
+// apps print the password they are started with. Without it, no log.
+func (c *Collector) maskSecrets(ctx context.Context, name string, lines []string) ([]string, error) {
+	if len(c.Helper) == 0 {
+		return nil, errors.New("no helper configured")
+	}
+	ctx, cancel := context.WithTimeout(ctx, helperTimeout(helperapi.CmdVaultMask))
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.Helper[0], append(slices.Clone(c.Helper[1:]), helperapi.CmdVaultMask, name)...)
+	cmd.Stdin = strings.NewReader(strings.Join(lines, "\n"))
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("the app's passwords couldn't be taken out of its log, so it isn't shown: %w", helperSaid(err, stderr.String(), helperapi.CmdVaultMask))
+	}
+	return strings.Split(string(out), "\n"), nil
 }
 
 func (c *Collector) containerLogs(ctx context.Context, name string, n int) ([]string, error) {

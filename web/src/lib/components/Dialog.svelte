@@ -8,8 +8,9 @@
     wide = false,
     danger = false,
     full = false,
+    keep = false,
     children,
-  }: { open?: boolean; label: string; wide?: boolean; /** Can't be undone: a red border. */ danger?: boolean; /** Nearly the whole window, for pictures and films. */ full?: boolean; children: Snippet } = $props();
+  }: { open?: boolean; label: string; wide?: boolean; /** Can't be undone: a red border. */ danger?: boolean; /** Nearly the whole window, for pictures and films. */ full?: boolean; /** Closes only by its own button: what it shows can't be seen again. */ keep?: boolean; children: Snippet } = $props();
 
   let el: HTMLDialogElement;
 
@@ -25,8 +26,8 @@
   class:danger
   class:full
   aria-label={label}
-  onclose={() => (open = false)}
-  onclick={(e) => e.target === el && (open = false)}
+  onclose={() => { if (open && keep) el.showModal(); else open = false; }}
+  onclick={(e) => e.target === el && !keep && (open = false)}
 >
   {#if open}<div class="inner">{@render children()}</div>{/if}
 </dialog>

@@ -57,6 +57,7 @@ var actionAbouts = map[string]actionAbout{
 	"app_update":         {About: "Move an installed app to another version, as GET /api/updates gives it. Its data is backed up first. For the previous version, data=before also puts back its data from before the update", Args: "app tag digest [store] [data]", Undo: true},
 	"app_own":            {About: "Run an image of your own, or change that app. definition is JSON (docs/APPS.md). Root must allow it on the server", Args: "app definition [options]", Undo: true},
 	"app_configure":      {About: "Change an installed app's settings and restart it. options is JSON, all of them", Args: "app options", Undo: true},
+	"app_password":       {About: "Give an app a new password to sign in with, and restart it. The panel shows it, once", Args: "app"},
 	"app_remove":         {About: "Remove an app. Its folder is kept in the archive", Args: "app"},
 	"os_check":           {About: "Look for updates to the operating system"},
 	"os_upgrade":         {About: "Install the operating system's updates. This can't be undone, and services may restart"},

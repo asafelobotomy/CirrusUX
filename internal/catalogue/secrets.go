@@ -1,6 +1,8 @@
 package catalogue
 
 import (
+	"cmp"
+	"fmt"
 	"regexp"
 	"slices"
 	"sort"
@@ -8,7 +10,8 @@ import (
 
 // Generated secrets. A variable's value may use {{secret:name}}: a long
 // random value the server makes when the app is installed, keeps for as
-// long as the app is there, and never sends to the panel. Every use of one
+// long as the app is there, and never sends to the panel, except a login's
+// password, once. Every use of one
 // name in an app gets the same value, so two of its variables (a database
 // and the app that signs in to it) can share a password nobody chose.
 
@@ -23,7 +26,7 @@ var (
 	secretNameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,30}$`)
 	// A secret's value: what the server generates, and nothing a compose
 	// file or a unit reads specially.
-	secretValueRe = regexp.MustCompile(`^[A-Za-z0-9]{16,128}$`)
+	secretValueRe = regexp.MustCompile(`^[A-Za-z0-9]{8,128}$`)
 )
 
 // IsSecretValue reports whether v looks like what the server generates.
@@ -82,4 +85,47 @@ func fill(value string, vars, secrets map[string]string) string {
 		}
 		return MaskedSecret
 	})
+}
+
+// Login is how the owner signs in to an app whose password the server
+// makes. The app must read the password each time it starts, so that a new
+// one can take its place.
+type Login struct {
+	User string `json:"user,omitempty"` // "" when it asks for a password only
+	// Secret is the name of the generated secret that is the password.
+	Secret string `json:"secret"`
+	// Length is how long to make it, for an app that takes no more; 0 is
+	// the usual length.
+	Length int `json:"length,omitempty"`
+}
+
+const (
+	secretLength   = 40
+	loginLength    = 24 // it may have to be typed
+	minLoginLength = 8
+)
+
+var loginUserRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
+
+func (a App) checkLogin() error {
+	l := a.Login
+	switch {
+	case l == nil:
+		return nil
+	case !slices.Contains(a.SecretNames(), l.Secret):
+		return fmt.Errorf("login: no variable uses {{secret:%s}}", l.Secret)
+	case l.User != "" && !loginUserRe.MatchString(l.User):
+		return fmt.Errorf("login: user %q: letters, digits and . _ @ -", l.User)
+	case l.Length != 0 && (l.Length < minLoginLength || l.Length > secretLength):
+		return fmt.Errorf("login: length %d to %d", minLoginLength, secretLength)
+	}
+	return nil
+}
+
+// SecretLength is how long to make one of the app's secrets.
+func (a App) SecretLength(name string) int {
+	if a.Login == nil || a.Login.Secret != name {
+		return secretLength
+	}
+	return cmp.Or(a.Login.Length, loginLength)
 }

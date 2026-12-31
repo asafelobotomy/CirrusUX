@@ -21,6 +21,7 @@ var cliNeeds = func() map[string]int {
 		}
 	}
 	add(cliNever,
+		"GET /api/vault", "POST /api/vault/apps/{app}/show",
 		"GET /api/cli", "POST /api/cli/keys", "PUT /api/cli/keys/{id}", "DELETE /api/cli/keys/{id}",
 		"GET /api/mcp", "PUT /api/mcp", "POST /api/mcp/check", "POST /api/mcp/apps", "PUT /api/mcp/apps/{id}", "DELETE /api/mcp/apps/{id}",
 		"GET /api/people", "POST /api/people", "PUT /api/people/{id}", "DELETE /api/people/{id}", "POST /api/people/{id}/invite", "POST /api/people/{id}/reset",

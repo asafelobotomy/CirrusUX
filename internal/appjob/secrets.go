@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/fsutil"
@@ -16,16 +17,26 @@ import (
 
 // An app's generated secrets ({{secret:name}} in its definition) live in
 // SecretsDir/<id>.json, a file and a folder only root reads, each value
-// locked with root's key (internal/seal). A value is made once, when the app is first installed, and stays the same through
-// updates, changed settings and rollbacks, so a database keeps the password
-// its data was made with. The file stays when the app is removed: its
+// locked with root's key (internal/seal). A value is made once, when the
+// app is first installed, and stays the same through updates, changed
+// settings and rollbacks, so a database keeps the password its data was
+// made with. A login's password is another matter (login.go). The file stays when the app is removed: its
 // archived folder is only usable with it.
 
 const secretAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
-// newSecret is 40 random letters and digits (about 238 bits).
-func newSecret() (string, error) {
-	out := make([]byte, 0, 40)
+// kept is one secret as its file has it.
+type kept struct {
+	Value string    `json:"value"` // locked
+	Made  time.Time `json:"made"`
+	// Shown is when the owner saw it. Only a login's password is ever shown,
+	// and once (login.go).
+	Shown *time.Time `json:"shown,omitempty"`
+}
+
+// newSecret is n random letters and digits (40 are about 238 bits).
+func newSecret(n int) (string, error) {
+	out := make([]byte, 0, n)
 	buf := make([]byte, 64)
 	for len(out) < cap(out) {
 		if _, err := rand.Read(buf); err != nil {
@@ -52,9 +63,29 @@ func (e *Env) box() (*seal.Box, error) {
 	return e.Box()
 }
 
-// secrets are the app's secrets, opened; none is an empty map.
-func (e *Env) secrets(id string) (map[string]string, error) {
-	have := map[string]string{}
+// readSecrets are the app's secrets as they are kept, opened; none is an
+// empty map.
+func (e *Env) readSecrets(id string) (map[string]kept, error) {
+	have, err := e.keptSecrets(id)
+	if err != nil || len(have) == 0 {
+		return have, err
+	}
+	box, err := e.box()
+	if err != nil {
+		return nil, err
+	}
+	for n, k := range have {
+		if k.Value, err = box.Open(secretName(id, n), k.Value); err != nil {
+			return nil, err
+		}
+		have[n] = k
+	}
+	return have, nil
+}
+
+// keptSecrets are the same, still locked.
+func (e *Env) keptSecrets(id string) (map[string]kept, error) {
+	have := map[string]kept{}
 	b, err := os.ReadFile(e.secretsFile(id))
 	if errors.Is(err, fs.ErrNotExist) {
 		return have, nil
@@ -62,31 +93,37 @@ func (e *Env) secrets(id string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(b, &have); err != nil {
-		return nil, err
-	}
-	box, err := e.box()
+	return have, json.Unmarshal(b, &have)
+}
+
+// secrets are the app's secrets by name.
+func (e *Env) secrets(id string) (map[string]string, error) {
+	have, err := e.readSecrets(id)
 	if err != nil {
 		return nil, err
 	}
-	for n, v := range have {
-		if have[n], err = box.Open(secretName(id, n), v); err != nil {
-			return nil, err
-		}
-	}
-	return have, nil
+	return valuesOf(have), nil
 }
 
-func (e *Env) saveSecrets(id string, secrets map[string]string) error {
+func valuesOf(have map[string]kept) map[string]string {
+	out := map[string]string{}
+	for n, k := range have {
+		out[n] = k.Value
+	}
+	return out
+}
+
+func (e *Env) saveSecrets(id string, secrets map[string]kept) error {
 	box, err := e.box()
 	if err != nil {
 		return err
 	}
-	locked := map[string]string{}
-	for n, v := range secrets {
-		if locked[n], err = box.Seal(secretName(id, n), v); err != nil {
+	locked := map[string]kept{}
+	for n, k := range secrets {
+		if k.Value, err = box.Seal(secretName(id, n), k.Value); err != nil {
 			return err
 		}
+		locked[n] = k
 	}
 	if err := os.MkdirAll(e.SecretsDir, 0o700); err != nil {
 		return err
@@ -108,18 +145,20 @@ func (e *Env) hostFor(app catalogue.App, create bool) (catalogue.Host, error) {
 	if e.SecretsDir == "" {
 		return h, errors.New("this server has nowhere to keep an app's secrets")
 	}
-	have, err := e.secrets(app.ID)
+	have, err := e.readSecrets(app.ID)
 	if err != nil {
 		return h, fmt.Errorf("%s's secrets can't be read: %w", app.Name, err)
 	}
 	changed := false
 	for _, n := range names {
-		if have[n] != "" || !create {
+		if have[n].Value != "" || !create {
 			continue
 		}
-		if have[n], err = newSecret(); err != nil {
+		v, err := newSecret(app.SecretLength(n))
+		if err != nil {
 			return h, err
 		}
+		have[n] = kept{Value: v, Made: e.Now()}
 		changed = true
 	}
 	if changed {
@@ -127,7 +166,7 @@ func (e *Env) hostFor(app catalogue.App, create bool) (catalogue.Host, error) {
 			return h, err
 		}
 	}
-	h.Secrets = have
+	h.Secrets = valuesOf(have)
 	return h, nil
 }
 

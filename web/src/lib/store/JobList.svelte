@@ -5,7 +5,7 @@
 
   let { app, actions }: { app?: string; actions?: string[] } = $props();
   const jobs = $derived(store.jobs.filter((j) => (!app || j.app === app) && (!actions || actions.includes(j.action))));
-  const verb = { install: 'Installing', remove: 'Removing', update: 'Updating', configure: 'Changing', 'os-check': 'Checking', 'os-upgrade': 'Upgrading', 'storage-scan': 'Measuring', 'archive-delete': 'Deleting', 'self-upgrade': 'Upgrading', 'self-rollback': 'Putting back', restore: 'Restoring', 'backup-check': 'Checking' };
+  const verb = { install: 'Installing', remove: 'Removing', update: 'Updating', configure: 'Changing', password: 'Changing', 'os-check': 'Checking', 'os-upgrade': 'Upgrading', 'storage-scan': 'Measuring', 'archive-delete': 'Deleting', 'self-upgrade': 'Upgrading', 'self-rollback': 'Putting back', restore: 'Restoring', 'backup-check': 'Checking' };
 </script>
 
 <ul class="jobs" aria-live="polite">

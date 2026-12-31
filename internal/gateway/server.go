@@ -244,6 +244,7 @@ func (s *Server) Handler() http.Handler {
 	s.fileRoutes(mux, api)
 	s.peopleRoutes(api)
 	s.mcpRoutes(mux, api)
+	s.vaultRoutes(api)
 	s.cliRoutes(mux, apiMux, api)
 	// Everything that believes an identity header first checks the name it
 	// was asked for (hosts.go); /agent/ has its own token instead.
@@ -298,7 +299,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	a := accessOf(r)
-	snap := viewFor(a, s.store.Snapshot())
+	snap := loginsOnly(viewFor(a, s.store.Snapshot()))
 	unread := 0
 	if a.Owner() {
 		unread = s.notices.view().Unread

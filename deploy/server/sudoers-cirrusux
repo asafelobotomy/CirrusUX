@@ -1,7 +1,8 @@
 # /etc/sudoers.d/cirrusux on the server (mode 440; check with `visudo -cf`).
 # The agent may run only these helper command lines as root, exactly as
 # written. The wildcards are checked again by the helper: journal's unit
-# against cirrusux-<name>.service, app-media's and app-service's container, archive-delete's name against the archive,
+# against cirrusux-<name>.service, the container of app-media, app-service and vault-mask,
+# vault-show's app, archive-delete's name against the archive,
 # self-upgrade's release against vX.Y.Z, and the job IDs that build-job,
 # build-cancel, image-look, copy-set, passwords-set, passwords-signin and backup-open take. The vaults
 # passwords-choose takes are numbers.
@@ -16,6 +17,8 @@ Cmnd_Alias CIRRUS_READ = /usr/local/sbin/cirrusux-helper features, \
                          /usr/local/sbin/cirrusux-helper apps-info, \
                          /usr/local/sbin/cirrusux-helper app-media *, \
                          /usr/local/sbin/cirrusux-helper image-look *, \
+                         /usr/local/sbin/cirrusux-helper vault-list, \
+                         /usr/local/sbin/cirrusux-helper vault-mask *, \
                          /usr/local/sbin/cirrusux-helper journal *, \
                          /usr/local/sbin/cirrusux-helper idle-status, \
                          /usr/local/sbin/cirrusux-helper idle-log, \
@@ -54,6 +57,7 @@ Cmnd_Alias CIRRUS_ACT = /usr/local/sbin/cirrusux-helper stay-awake 30, \
                         /usr/local/sbin/cirrusux-helper backup-open *, \
                         /usr/local/sbin/cirrusux-helper av-run, \
                         /usr/local/sbin/cirrusux-helper app-job *, \
+                        /usr/local/sbin/cirrusux-helper vault-show *, \
                         /usr/local/sbin/cirrusux-helper app-service *, \
                         /usr/local/sbin/cirrusux-helper os-check, \
                         /usr/local/sbin/cirrusux-helper os-upgrade, \

@@ -17,7 +17,7 @@ connected apps and the command line tool.
 | `/var/lib/cirrusux-gateway` | Build secrets, tokens for copies to GitHub, model keys, webhook addresses and their secrets, the notice address, the secrets of two-step codes and connected apps, the key that signs builds, the terminal's SSH key, the AUR key (left out of the system backup), the local address's certificate key |
 | `/etc/cirrusux/gateway.env`, `agent.env` | `CIRRUS_AGENT_TOKEN`, `ASSISTANT_API_KEY`, and a proxy's address if it has a password in it |
 | `/etc/cirrusux/router.env` | `ROUTER_PASSWORD`, and `ROUTER_PROXY` if it has a password in it |
-| `/var/lib/cirrusux/app-secrets` | The passwords made for apps |
+| `/var/lib/cirrusux/app-secrets` | The passwords made for apps, and when one was shown |
 | `/var/lib/cirrusux/registries.json` | The tokens for private images |
 | `/var/lib/cirrusux/backup-copy` | The SSH key or bucket key for backup copies |
 | `/var/lib/cirrusux/passwords` | The token that reads Proton Pass. The copies there are encrypted with [age](https://age-encryption.org) to your backup key instead ([BACKUPS.md](BACKUPS.md#a-copy-of-your-password-manager)) |
@@ -29,6 +29,30 @@ private image while it downloads are in files in `/run`, which is memory, for ro
 
 You can still write a value into an env file as it is. The next
 `sudo cirrusux-setup apply` locks it, in the file and in its dated copies.
+
+## The Vault
+
+The **Vault** page lists every secret CirrusUX keeps: what it is for, what
+uses it, and where to change it. Only the owner sees it, and only in the
+panel, not from the command line or a connected app.
+
+- **No value can be read back there.** To replace a secret, change it where
+  it is used.
+- **It is one list over three locks.** Each secret stays with the part that
+  uses it, locked with that part's key (below). One store with one key would
+  let whoever takes over the panel open them all.
+- **An app's own password is shown once.** Some apps, such as Picard, need a
+  password that CirrusUX makes. The panel shows it one time, when you ask for
+  it after the install. The server first writes down that it was shown, so a
+  page that is closed too early means making a new one, with **New
+  password…** on the app's page.
+- If a password says it was shown and you never saw it, make a new one and
+  look at Activity: somebody else may have.
+- **Proton Pass:** the Vault has the token that reads it. The copies of your
+  passwords are locked to your backup key, which the server doesn't have, so
+  neither the Vault nor CirrusUX can open them.
+
+Apps' generated secrets are also taken out of the logs the panel shows.
 
 ## The keys
 

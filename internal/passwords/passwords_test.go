@@ -309,7 +309,7 @@ func TestTheFullestCopyIsNeverDeleted(t *testing.T) {
 	if s := r.Status(); s.On || s.Copies != KeepCopies+1 {
 		t.Errorf("%+v", s)
 	}
-	if _, err := os.Stat(r.file(tokenFile)); err == nil {
+	if _, err := os.Stat(r.file(TokenFile)); err == nil {
 		t.Error("the token is still there")
 	}
 }

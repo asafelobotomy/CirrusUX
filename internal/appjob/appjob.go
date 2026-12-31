@@ -30,7 +30,7 @@ import (
 // Request is what the agent asks for: one file per job.
 type Request struct {
 	Job    string `json:"job"`
-	Action string `json:"action"` // install, remove, update or configure
+	Action string `json:"action"` // install, remove, update, configure or password
 	App    string `json:"app"`
 	// Options are the owner's choices: all of them for an install or a
 	// configure; for an update, only those a newer definition newly asks for.
@@ -69,14 +69,14 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Source != "" && r.Source != store.BuiltIn && !store.ValidName(r.Source) {
 		return r, fmt.Errorf("bad source %q", r.Source)
 	}
-	if r.Definition != nil && (r.Source == "" || r.Source == store.BuiltIn || r.Action == "remove" || r.Action == "configure") {
+	if r.Definition != nil && (r.Source == "" || r.Source == store.BuiltIn || r.Action != "install" && r.Action != "update") {
 		return r, errors.New("a signed definition comes with an install or update from a CirrusStore source")
 	}
 	if r.WithData && (r.Action != "update" || r.Definition != nil) {
 		return r, errors.New("only going back to the previous version takes the data from before")
 	}
 	switch r.Action {
-	case "install", "remove", "configure":
+	case "install", "remove", "configure", "password":
 		if r.Tag != "" || r.Digest != "" {
 			return r, fmt.Errorf("%s takes no version", r.Action)
 		}
@@ -185,15 +185,18 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 		if err := e.checkTailnet(0, r.Options.Tailnet); err != nil {
 			return app, o, err
 		}
-	case "remove", "update", "configure":
+	case "remove", "update", "configure", "password":
 		if !installed {
 			return app, o, fmt.Errorf("%s isn't installed from CirrusStore", app.Name)
 		}
-		if r.Action == "remove" {
+		if r.Action == "remove" || r.Action == "password" {
 			if !r.Options.Empty() {
-				return app, o, errors.New("remove takes no options")
+				return app, o, fmt.Errorf("%s takes no options", r.Action)
 			}
-			break
+			if r.Action == "password" {
+				_, _, err = e.loginOf(r.App)
+			}
+			return app, o, err
 		}
 		rec, err := e.record(app.ID)
 		if err != nil {
@@ -267,6 +270,8 @@ func (e *Env) Run(ctx context.Context, r Request) error {
 		return e.finish(&st, e.remove(ctx, &st, app))
 	case "update":
 		return e.finish(&st, e.update(ctx, &st, app, r.Tag, r.Digest, o, r.Options, r.WithData))
+	case "password":
+		return e.finish(&st, e.newPassword(ctx, &st, r.App))
 	case "configure":
 		return e.finish(&st, e.configure(ctx, &st, app, r.Options))
 	}
@@ -293,6 +298,9 @@ func (e *Env) Queue(r Request) error {
 }
 
 func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o catalogue.Options, from origin) error {
+	if err := e.forgetLogin(app); err != nil {
+		return err
+	}
 	p, err := e.plan(app, o, true)
 	if err != nil {
 		return err
@@ -351,7 +359,7 @@ func (e *Env) finish(st *Status, err error) error {
 	} else if st.done != "" {
 		st.Step = st.done
 	} else {
-		st.Step = st.Name + map[string]string{"install": " is installed", "update": " is updated", "remove": " is removed", "configure": " has its new settings", "restore": " is restored"}[st.Action]
+		st.Step = st.Name + map[string]string{"install": " is installed", "update": " is updated", "remove": " is removed", "configure": " has its new settings", "restore": " is restored", "password": " has a new password"}[st.Action]
 	}
 	if werr := e.writeStatus(st); werr != nil && err == nil {
 		err = werr

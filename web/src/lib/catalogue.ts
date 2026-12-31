@@ -17,6 +17,8 @@ export interface CatalogueApp {
   volumes: { name: string; path: string; kind: 'config' | 'cache' | 'data' | 'media'; writable?: boolean; label?: string }[];
   devices?: { path: string; optional?: boolean; why: string; hostGroups?: string[] }[];
   env?: { name: string; value?: string; choices?: string[]; default?: string; label?: string }[];
+  /** The password the server makes for signing in to it. */
+  login?: { user?: string; secret: string; length?: number };
   runAsUser?: boolean;
   /** The private network it shares with other apps that name it. */
   network?: string;

@@ -45,14 +45,34 @@
       "value": "0002"
     },
     {
+      "name": "WEB_AUTHENTICATION",
+      "value": "1"
+    },
+    {
+      "name": "WEB_AUTHENTICATION_ALLOW_INSECURE",
+      "value": "1"
+    },
+    {
+      "name": "WEB_AUTHENTICATION_USERNAME",
+      "value": "admin"
+    },
+    {
+      "name": "WEB_AUTHENTICATION_PASSWORD",
+      "value": "{{secret:web}}"
+    },
+    {
       "name": "TZ",
       "value": "{{tz}}"
     }
   ],
+  "login": {
+    "user": "admin",
+    "secret": "web"
+  },
   "check": {
     "port": "web",
     "path": "/"
   },
   "minMemoryMB": 512,
-  "notes": "It runs as a desktop in the browser, with no password of its own: keep it to your LAN and tailnet. Your music is in /storage, written as the apps' user. Turn off Picard's own update check in its Options: CirrusStore updates it."
+  "notes": "It runs as a desktop in the browser, behind the password CirrusUX makes for it. Its plain address sends that password unencrypted, so give it an HTTPS address if you can. Your music is in /storage, written as the apps' user. Turn off Picard's own update check in its Options: CirrusStore updates it."
 }

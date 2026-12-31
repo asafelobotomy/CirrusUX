@@ -219,6 +219,7 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 			s.NetEdit = &st
 		}
 	}
+	c.collectVault(ctx, &s, errf)
 	net := netinfo.Read(c.netPaths())
 	s.Network = &net
 	return s

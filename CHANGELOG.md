@@ -9,6 +9,13 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **The CirrusUX Vault** lists every key, token and password CirrusUX keeps,
+  from Proton Pass, the system and your apps, with where to change each. No
+  value can be read back. docs/SECRETS.md has the details.
+- **Picard and tinyMediaManager install with a password.** CirrusUX makes it
+  and shows it once. **New password…** on the app's page replaces it. An app
+  definition asks for this with `login`.
+- **Apps' generated passwords are masked in the Logs page.**
 - **Installing takes one line:**
   `curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash`.
   Setup's questions are still answered in the terminal. A download that is

@@ -21,7 +21,8 @@ var (
 	placeholder = regexp.MustCompile(`^<[^>]*>$`)
 )
 
-func secretSetting(name, value string) bool {
+// SecretSetting reports whether a setting holds a secret that isn't locked.
+func SecretSetting(name, value string) bool {
 	if value == "" || Sealed(value) || placeholder.MatchString(value) {
 		return false
 	}
@@ -49,7 +50,7 @@ func EnvPlain(path string) ([]string, error) {
 	}
 	var out []string
 	for _, l := range strings.Split(string(raw), "\n") {
-		if n, v, ok := envValue(l); ok && secretSetting(n, v) {
+		if n, v, ok := envValue(l); ok && SecretSetting(n, v) {
 			out = append(out, n)
 		}
 	}
@@ -72,7 +73,7 @@ func (b *Box) LockEnv(path string) (locked []string, err error) {
 	lines := strings.Split(string(raw), "\n")
 	for i, l := range lines {
 		n, v, ok := envValue(l)
-		if !ok || !secretSetting(n, v) {
+		if !ok || !SecretSetting(n, v) {
 			continue
 		}
 		text, err := b.Seal(n, v)
