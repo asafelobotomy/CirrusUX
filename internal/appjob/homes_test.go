@@ -199,7 +199,7 @@ func TestDataOnAnotherDisk(t *testing.T) {
 	if text(db) != "today" {
 		t.Errorf("after going back: %q", text(db))
 	}
-	if l, _ := filepath.Glob(filepath.Join(PlaceArchive(big), "navidrome-before-*")); len(l) != 1 {
+	if l, _ := filepath.Glob(filepath.Join(PlaceArchive(big), "navidrome-from-*")); len(l) != 1 {
 		t.Errorf("the copy isn't on its own disk: %v", l)
 	}
 	rt.onUp = nil

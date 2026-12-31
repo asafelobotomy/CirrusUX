@@ -198,6 +198,7 @@ func (c *Collector) Collect(ctx context.Context) snapshot.Snapshot {
 		if err := c.helper(ctx, helperapi.CmdAVLast, &av); err != nil {
 			errf("virus scan: %v", err)
 		}
+		s.Security.Scanning = av.Running
 		if s.Security.ClamAV = parseClamAV(av.Lines); s.Security.ClamAV != nil {
 			s.Security.ClamAV.Running = av.Running
 		}

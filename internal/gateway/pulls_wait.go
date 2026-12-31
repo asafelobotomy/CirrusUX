@@ -116,7 +116,7 @@ func (s *Server) landWait(ctx context.Context, repo string, p githost.Pull) erro
 	}
 	e := AuditEntry{Who: p.Wait.Who, Area: people.Code, What: "Merged " + pullLabel(repo, done) + " " + mergeLabels[done.Method] + ": its builds passed",
 		UndoAction: gitUndo("git_pull_unmerge", gitArgs{"name": repo, "number": strconv.Itoa(p.Number)})}
-	e.Undo = s.label(actionSpecs[e.UndoAction.Action], e.UndoAction.Args)
+	e.Undo = s.undoLabel(e.UndoAction)
 	s.record(e)
 	s.syncPullsOnly(ctx, repo, p.Wait.Who) // others this one carried along
 	if after, err := s.git.Refs(ctx, repo); err == nil && before != nil {

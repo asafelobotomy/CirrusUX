@@ -31,7 +31,7 @@
   // newer result has come: the first scan has no result to say it with. After
   // six hours without one, something else is wrong.
   let startedHere = $state(0);
-  const scanning = $derived(!!sec?.clamav?.running || (startedHere > 0 && clock.now - startedHere < 6 * 3600_000 && (sec?.clamav?.at.getTime() ?? 0) < startedHere));
+  const scanning = $derived(!!sec?.scanning || !!sec?.clamav?.running || (startedHere > 0 && clock.now - startedHere < 6 * 3600_000 && (sec?.clamav?.at.getTime() ?? 0) < startedHere));
   const nextScan = $derived(live.nextWakes.find((w) => /av-scan/.test(w.unit))?.at);
   const noScan = $derived(!has('av') ? "Not set up on this server (SEC_AV in host.env)." : nextScan ? `No scan yet. The first one runs ${fmtDayTime(nextScan)}.` : 'No scan yet. Press Scan now to run one.');
 

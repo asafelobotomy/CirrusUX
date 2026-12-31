@@ -178,7 +178,7 @@ func TestLivePodmanUpdate(t *testing.T) {
 		t.Errorf("data lost in the update: %q %v", b, err)
 	}
 	// The backup's files belong to the container's user too: look as it.
-	if out, err := exec.Command("podman", "unshare", "sh", "-c", "cat "+env.ArchiveDir+"/syncthing-before-2.1.6-*/data/cirrusux-marker").Output(); err != nil || strings.TrimSpace(string(out)) != "before-update" {
+	if out, err := exec.Command("podman", "unshare", "sh", "-c", "cat "+env.ArchiveDir+"/syncthing-from-2.1.6-*/data/cirrusux-marker").Output(); err != nil || strings.TrimSpace(string(out)) != "before-update" {
 		t.Errorf("no backup of the data before the update: %q %v", out, err)
 	}
 	rec := Records(env.RecordsDir)[0]

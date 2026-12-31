@@ -65,8 +65,7 @@ var gitActionSpecs = map[string]actionSpec{
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 			err := s.git.Create(ctx, a["name"], a["description"])
 			if err == nil {
-				s.gitTokens.dropRepo(a["name"]) // tokens of an earlier repository of this name
-				s.buildsNew(a["name"])
+				s.repoForget(a["name"]) // what an earlier repository of this name left
 			}
 			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, err
 		},
@@ -83,8 +82,7 @@ var gitActionSpecs = map[string]actionSpec{
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 			err := s.git.Import(ctx, a["name"], a["url"])
 			if err == nil {
-				s.gitTokens.dropRepo(a["name"])
-				s.buildsNew(a["name"])
+				s.repoForget(a["name"])
 			}
 			return gitUndo("git_delete", gitArgs{"name": a["name"]}), nil, err
 		},
@@ -99,17 +97,8 @@ var gitActionSpecs = map[string]actionSpec{
 		},
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 			err := s.git.Rename(ctx, a["name"], a["to"])
-			if err == nil && s.buildSettings != nil {
-				s.buildSettings.rename(a["name"], a["to"])
-				s.tagWaits.rename(a["name"], a["to"])
-				s.secrets.rename(a["name"], a["to"])
-				s.mirror.rename(a["name"], a["to"])
-			}
 			if err == nil {
-				s.webhooks.rename(a["name"], a["to"])
-				s.deps.move(a["name"], a["to"])
-				s.gitTokens.renameRepo(a["name"], a["to"])
-				s.buildsMoved(a["name"], a["to"])
+				s.repoMoved(a["name"], a["to"])
 			}
 			return gitUndo("git_rename", gitArgs{"name": a["to"], "to": a["name"]}), nil, err
 		},
@@ -120,8 +109,9 @@ var gitActionSpecs = map[string]actionSpec{
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 			id, err := s.git.Delete(ctx, a["name"])
 			if err == nil {
-				// Its builds wait with it, out of a new repository's way.
-				s.buildsMoved(a["name"], trashBuilds(id))
+				// All that is kept for it waits with it, out of the way of a
+				// new repository of that name.
+				s.repoMoved(a["name"], trashBuilds(id))
 			}
 			return gitUndo("git_restore", gitArgs{"trash": id}), nil, err
 		},
@@ -132,7 +122,7 @@ var gitActionSpecs = map[string]actionSpec{
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 			name, err := s.git.Restore(ctx, a["trash"])
 			if err == nil {
-				s.buildsMoved(trashBuilds(a["trash"]), name)
+				s.repoMoved(trashBuilds(a["trash"]), name)
 			}
 			return gitUndo("git_delete", gitArgs{"name": name}), nil, err
 		},
@@ -144,16 +134,7 @@ var gitActionSpecs = map[string]actionSpec{
 		local: func(s *Server, ctx context.Context, a gitArgs) (*ActionReq, []string, error) {
 			err := s.git.Purge(ctx, a["trash"], a["confirm"])
 			if err == nil {
-				s.buildsPurged(a["trash"])
-			}
-			if err == nil && s.secrets != nil && !s.git.Exists(githost.TrashName(a["trash"])) {
-				// Gone for good: so are its secrets, unless a new
-				// repository has taken the name since.
-				s.secrets.drop(githost.TrashName(a["trash"]))
-			}
-			if err == nil && s.webhooks != nil && !s.git.Exists(githost.TrashName(a["trash"])) {
-				s.webhooks.drop(githost.TrashName(a["trash"]))
-				s.deps.move(githost.TrashName(a["trash"]), "")
+				s.repoForget(trashBuilds(a["trash"])) // gone for good, with all that waited with it
 			}
 			return nil, nil, err
 		},

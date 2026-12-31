@@ -10,6 +10,8 @@ cat > $T/stub/systemctl <<'S'
 f="$STUBDIR/enabled"; touch "$f"; echo "systemctl $*" >> "$STUBDIR/calls"
 case "$1" in
 is-enabled|is-active) grep -qx "$3" "$f" ;;
+is-failed) grep -qx "$2" "$STUBDIR/failed" 2>/dev/null && echo failed ;;
+reset-failed) : > "$STUBDIR/failed" ;;
 enable) shift; [ "$1" = --now ] && shift; for u; do echo "$u" >> "$f"; done ;;
 disable) shift; [ "$1" = --now ] && shift; sed -i "/^$1\$/d" "$f" ;;
 *) exit 0 ;;
@@ -77,6 +79,15 @@ grep -qx age $T/installed && grep -qx zstd $T/installed || fail "packages"
 grep -q "WakeSystem=yes" $ROOT/etc/systemd/system/cirrusux-backup.timer || fail "timer doesn't wake"
 grep -qx cirrusux-backup.timer $T/enabled || fail "timer not on"
 grep -q "BACKUP_UNIT=cirrusux-backup.service" $ROOT/etc/cirrusux/helper.d/backup.env || fail "helper.d"
+# A timer that is enabled but has failed is not "on": check says so, and
+# apply starts it again.
+echo cirrusux-backup.timer > $T/failed
+$H/cirrusux-setup check backup > $T/out 2>&1; [ $? = 2 ] || { cat $T/out; fail "check called a failed timer fine"; }
+grep -q "again (it had failed)" $T/out || { cat $T/out; fail "check doesn't name the failed timer"; }
+: > $T/calls
+$H/cirrusux-setup apply backup > $T/out 2>&1 || { cat $T/out; fail "apply with a failed timer"; }
+grep -q "systemctl restart cirrusux-backup.timer" $T/calls || fail "the failed timer was not started again"
+$H/cirrusux-setup check backup > $T/out 2>&1 || { cat $T/out; fail "re-check after starting the failed timer"; }
 [ "$(stat -c %a $ROOT/etc/cirrusux/backup.env)" = 600 ] || fail "backup.env mode"
 for i in 1 2 3; do
 	CONF=$ROOT/etc/cirrusux/backup.env $ROOT/usr/local/sbin/cirrusux-backup > $T/run.out 2>&1 || { cat $T/run.out; fail "backup run $i"; }

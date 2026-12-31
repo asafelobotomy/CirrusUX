@@ -215,11 +215,19 @@ release_dir() { echo "${CIRRUS_RELEASE:-$(cd "$HERE/../.." && pwd)}"; }
 # short_host: this machine's short host name.
 short_host() { hostname -s 2>/dev/null || echo server; }
 
+# unit_failed UNIT: whether systemd gave up on a timer or socket: it stays
+# enabled, and does nothing. unit_again starts it once more.
+unit_failed() {
+	case "$1" in *.timer | *.socket) ! is_runit && [ "$(systemctl is-failed "$1" 2>/dev/null)" = failed ] ;; *) false ;; esac
+}
+unit_again() { systemctl reset-failed "$1" 2>/dev/null || true; systemctl restart "$1"; }
 # start_unit UNIT [WHAT]: enable and start UNIT unless it already is. WHAT
 # names it in the report (default: the unit's own name).
 start_unit() {
 	local what=${2:-$1}
-	if unit_enabled "$1"; then
+	if unit_enabled "$1" && unit_failed "$1"; then
+		change "start $what again (it had failed)" "—" unit_again "$1"
+	elif unit_enabled "$1"; then
 		ok "$what on"
 	else
 		change "start $what" "$(disable_how "$1")" enable_unit "$1"

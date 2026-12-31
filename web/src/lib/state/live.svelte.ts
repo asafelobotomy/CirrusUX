@@ -20,6 +20,8 @@ export interface SecurityInfo {
   banned: number | null;
   /** Configured firewall rule checks. */
   firewall: { chain: string; ok: boolean }[];
+  /** A virus scan runs now, the first one too. */
+  scanning?: boolean;
   /** found: the infected files' paths, the first 20. running: the next scan runs now. */
   clamav: { at: Date; files: number; infected: number; found?: string[]; running?: boolean } | null;
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import PageHead from '../lib/components/PageHead.svelte';
   import Card from '../lib/components/Card.svelte';
   import Button from '../lib/components/Button.svelte';
@@ -69,7 +70,9 @@
     fm.match = '';
     viewing = '';
     drawer = false;
-    void openFolder(path);
+    // The order is read when the folder is asked for; a change of order is
+    // sortBy's to act on, not a reason to open the folder again.
+    untrack(() => void openFolder(path));
   });
   $effect(() => stopCounting);
   let timer = 0;

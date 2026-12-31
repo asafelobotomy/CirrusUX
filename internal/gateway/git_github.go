@@ -168,8 +168,7 @@ func init() {
 			if err := s.git.Import(ctx, a["name"], from); err != nil {
 				return nil, nil, err
 			}
-			s.gitTokens.dropRepo(a["name"])
-			s.buildsNew(a["name"])
+			s.repoForget(a["name"])
 			if a["copy"] == "on" {
 				st.mu.Lock()
 				if st.f.Repos == nil {

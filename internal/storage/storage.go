@@ -85,7 +85,7 @@ type Du func(ctx context.Context, args ...string) (string, error)
 const childrenKept = 12
 
 var (
-	preUpdateRe = regexp.MustCompile(`^([a-z][a-z0-9-]*)-before-([A-Za-z0-9._-]+)-(\d{8}-\d{6})$`)
+	preUpdateRe = regexp.MustCompile(`^([a-z][a-z0-9-]*)-from-([A-Za-z0-9._-]+)-(\d{8}-\d{6})$`)
 	removedRe   = regexp.MustCompile(`^([a-z][a-z0-9-]*)-(\d{8}-\d{6})$`)
 )
 
