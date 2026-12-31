@@ -195,7 +195,16 @@ func (p Plan) unit(x Box) string {
 	if len(p.Services) > 0 || p.shares(x) {
 		w("PodmanArgs=--network-alias=%s", x.Alias)
 	}
-	w("NoNewPrivileges=true")
+	// With NoNewPrivileges, Podman's own AppArmor profile keeps a
+	// container's processes from signalling each other: the app can't stop
+	// its programs, and is killed at every stop. Ours allows it; without
+	// ours, stopping cleanly matters more.
+	if p.AppArmor != NoAppProfile {
+		w("NoNewPrivileges=true")
+	}
+	if p.AppArmor == AppProfile {
+		w("PodmanArgs=--security-opt=apparmor=%s", AppProfile)
+	}
 	if len(x.Command) > 0 {
 		var args []string
 		for _, c := range x.Command {

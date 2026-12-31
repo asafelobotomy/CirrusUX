@@ -28,11 +28,23 @@ type Host struct {
 	// TailnetName is this server's name on the tailnet, for {{url:name}};
 	// "" when it has none.
 	TailnetName string
+	// AppArmor is how Podman's containers get along with the server's
+	// AppArmor: "" where it's off, AppProfile where setup's profile is
+	// loaded, NoAppProfile where it isn't.
+	AppArmor string
 	// Secrets are this app's generated secrets, by name, for
 	// {{secret:name}}. Only the root helper has them; without one, its
 	// place shows masked.
 	Secrets map[string]string
 }
+
+// AppProfile is the AppArmor profile apps run with under Podman
+// (deploy/host/files/cirrusux-app.apparmor), and NoAppProfile says the
+// server has AppArmor but not that.
+const (
+	AppProfile   = "cirrusux-app"
+	NoAppProfile = "missing"
+)
 
 // Options are the owner's choices on the app's page. Every key must name a
 // port, volume, variable or device of the app.
@@ -82,7 +94,8 @@ type Plan struct {
 	Labels   [][2]string
 	Services []Box // the containers beside the main one
 	// Network is the one it shares with other apps (network.go), or "".
-	Network string
+	Network  string
+	AppArmor string // Host.AppArmor
 	// Secrets: a variable holds a generated secret, so the files this plan
 	// is written to are for root only.
 	Secrets bool
@@ -123,7 +136,7 @@ var hostPathRe = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*$`)
 
 // Resolve applies the owner's options to a definition, checking each one.
 func Resolve(a App, o Options, h Host) (Plan, error) {
-	p := Plan{App: a, Name: a.ID}
+	p := Plan{App: a, Name: a.ID, AppArmor: h.AppArmor}
 	bad := func(f string, args ...any) (Plan, error) { return Plan{}, fmt.Errorf(a.ID+": "+f, args...) }
 
 	for k := range o.Ports {

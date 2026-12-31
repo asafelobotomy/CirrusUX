@@ -135,7 +135,8 @@ trust:
   capabilities or arbitrary mounts, unknown fields refused, and every text
   and path held to one plain line, so nothing in it can add a setting to
   the file the runtime reads. Its containers can't gain privileges they
-  didn't start with, join only the usual device groups, and share a network
+  didn't start with (with Podman and AppArmor, only while the profile
+  `cirrusux-app` that setup installs is loaded), join only the usual device groups, and share a network
   only with apps of the same source. Trusting a
   source means trusting its publisher to pick sensible images; it doesn't
   give the publisher root.

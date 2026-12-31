@@ -151,7 +151,8 @@ func envOfUnit(text string, secrets map[string]string) (string, error) {
 		if len(v) > 1 && strings.HasPrefix(v, `"`) {
 			v = strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(v[1 : len(v)-1])
 		}
-		v, err := fillPlaces(unitPlace, strings.ReplaceAll(v, "%%", "%"), secrets)
+		// A unit doubles % and $; the file is read as it is.
+		v, err := fillPlaces(unitPlace, strings.NewReplacer("%%", "%", "$$", "$").Replace(v), secrets)
 		if err != nil {
 			return "", err
 		}

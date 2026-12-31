@@ -100,7 +100,7 @@ func TestDockerGetsSecretsFromMemory(t *testing.T) {
 func TestUnitsLock(t *testing.T) {
 	secrets := map[string]string{"db": plainSecret, "api-key": "Z" + plainSecret}
 	unit := "[Unit]\nDescription=x\n\n[Container]\nEnvironment=TZ=UTC\nEnvironment=DB=" + plainSecret +
-		"\nEnvironment=\"URL=pg://a \\\"b\\\" c\\\\d 100%%:" + "Z" + plainSecret + "@db\"\nPublishPort=1:1\n\n[Service]\nRestart=always\n"
+		"\nEnvironment=\"URL=pg://a \\\"b\\\" c\\\\d 100%% $$5:" + "Z" + plainSecret + "@db\"\nPublishPort=1:1\n\n[Service]\nRestart=always\n"
 	locked := lockUnit("demo.db", unit, secrets)
 	if strings.Contains(locked, plainSecret) || !strings.Contains(locked, "${CIRRUS_SECRET_apiDkey}@db") {
 		t.Fatalf("locked:\n%s", locked)
@@ -114,7 +114,7 @@ func TestUnitsLock(t *testing.T) {
 		t.Error("locking twice changes it")
 	}
 	env, err := envOfUnit(locked, secrets)
-	if err != nil || env != "DB="+plainSecret+"\nURL=pg://a \"b\" c\\d 100%:Z"+plainSecret+"@db\n" {
+	if err != nil || env != "DB="+plainSecret+"\nURL=pg://a \"b\" c\\d 100% $5:Z"+plainSecret+"@db\n" {
 		t.Errorf("env: %v\n%s", err, env)
 	}
 	if _, err := envOfUnit(locked, map[string]string{"db": plainSecret}); err == nil {
