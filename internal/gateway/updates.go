@@ -101,7 +101,33 @@ func (s *Server) checkApp(ctx context.Context, a snapshot.App) AppUpdate {
 }
 
 func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.withDefinitionUpdates(s.store.Updates(), s.store.Snapshot()))
+	snap := s.store.Snapshot()
+	writeJSON(w, s.withDefinitionUpdates(asInstalledNow(s.store.Updates(), snap), snap))
+}
+
+// asInstalledNow is the last check read against what is installed now, so
+// an app updated since isn't listed as waiting until the next check: an
+// app that has the version the check found is up to date, one on another
+// version shows that one, and one that was removed is left out.
+func asInstalledNow(u Updates, snap *snapshot.Snapshot) Updates {
+	if snap == nil {
+		return u
+	}
+	now := Updates{Checked: u.Checked, Apps: []AppUpdate{}}
+	for _, up := range u.Apps {
+		i := slices.IndexFunc(snap.Apps, func(a snapshot.App) bool { return a.ID == up.App })
+		if i < 0 {
+			continue
+		}
+		if a := snap.Apps[i]; a.Tag != up.Current {
+			up.Current = a.Tag
+			if a.Tag == up.Latest {
+				up.Latest, up.Digest = "", ""
+			}
+		}
+		now.Apps = append(now.Apps, up)
+	}
+	return now
 }
 
 // withDefinitionUpdates adds the newer signed definitions CirrusStore's

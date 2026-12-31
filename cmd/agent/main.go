@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -72,7 +73,12 @@ func main() {
 		slog.Error("config", "err", err)
 		os.Exit(2)
 	}
-	a := agent.New(agent.Config{GatewayURL: *gateway, Token: token, Interval: *interval, DemoFile: *demo}, c)
+	cfg := agent.Config{GatewayURL: *gateway, Token: token, Interval: *interval, DemoFile: *demo}
+	// The unit's own folder in /run (RuntimeDirectory), where setup leaves word.
+	if dir := os.Getenv("RUNTIME_DIRECTORY"); dir != "" {
+		cfg.AskFile = filepath.Join(strings.Split(dir, ":")[0], "report-now")
+	}
+	a := agent.New(cfg, c)
 	if err := a.Run(ctx); err != nil {
 		slog.Error("agent stopped", "err", err)
 		os.Exit(1)

@@ -2,8 +2,13 @@ package agent
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"cirrusux/internal/offsite"
+	"cirrusux/internal/snapshot"
 )
 
 func TestFirstScheduleRetriesSoonWhenTheFirstReportFails(t *testing.T) {
@@ -26,7 +31,7 @@ func TestFirstScheduleRetriesSoonWhenTheFirstReportFails(t *testing.T) {
 // An action that starts a job is followed by reports until one has the job:
 // the panel must not wait for the next regular report to show it.
 func TestReportsComeSoonAfterAJobStarts(t *testing.T) {
-	for action, want := range map[string]bool{"app_configure": true, "app_install": true, "os_upgrade": true, "os_check": true, "storage_scan": true, "container_stop": false, "logs": false, "backup_run": false} {
+	for action, want := range map[string]bool{"app_configure": true, "app_install": true, "os_upgrade": true, "os_check": true, "storage_scan": true, "container_stop": false, "logs": false, "backup_run": true, "av_run": true, "backup_copy_now": true} {
 		if startsJob(action) != want {
 			t.Errorf("startsJob(%q) = %v", action, !want)
 		}
@@ -50,5 +55,47 @@ func TestReportsComeSoonAfterAJobStarts(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("still looking for a job a report already had")
+	}
+}
+
+// Setup leaves a file when it has changed the server; the agent takes it as
+// a call for a report, once.
+func TestSetupCanAskForAReport(t *testing.T) {
+	ask := filepath.Join(t.TempDir(), "report-now")
+	a := New(Config{AskFile: ask}, &Collector{})
+	if a.asked() {
+		t.Fatal("asked with no file there")
+	}
+	if err := os.WriteFile(ask, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !a.asked() {
+		t.Fatal("the file wasn't seen")
+	}
+	if a.asked() {
+		t.Fatal("asked twice for one file")
+	}
+	if New(Config{}, &Collector{}).asked() {
+		t.Fatal("asked with no file named")
+	}
+}
+
+// A copy of the backups and a virus scan, the first one too, keep reports
+// coming until they end, as a backup does.
+func TestOtherWorkKeepsReportsComing(t *testing.T) {
+	now := time.Now()
+	for name, c := range map[string]struct {
+		s    snapshot.Snapshot
+		want bool
+	}{
+		"nothing":    {snapshot.Snapshot{Security: &snapshot.Security{}}, false},
+		"backup":     {snapshot.Snapshot{Backups: snapshot.Backups{RunningSince: &now}}, true},
+		"copy":       {snapshot.Snapshot{Backups: snapshot.Backups{Copy: &offsite.Status{Running: true}}}, true},
+		"copy idle":  {snapshot.Snapshot{Backups: snapshot.Backups{Copy: &offsite.Status{}}}, false},
+		"first scan": {snapshot.Snapshot{Security: &snapshot.Security{Scanning: true}}, true},
+	} {
+		if got := otherWork(c.s); got != c.want {
+			t.Errorf("%s: otherWork = %v", name, got)
+		}
 	}
 }

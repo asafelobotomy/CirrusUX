@@ -42,7 +42,7 @@ func places(t *testing.T) Places {
 		BackupDir:    filepath.Join(root, "backups"),
 		BackupPrefix: "atlas-system-",
 	}
-	for _, d := range []string{"media/Films", "media/Music", "archive/navidrome-20261101-120000/data", "archive/jellyfin-before-12.3-20261102-090000/config", "archive/stray-folder", "backups"} {
+	for _, d := range []string{"media/Films", "media/Music", "archive/navidrome-20261101-120000/data", "archive/jellyfin-from-12.3-20261102-090000/config", "archive/stray-folder", "backups"} {
 		os.MkdirAll(filepath.Join(root, d), 0o755)
 	}
 	os.WriteFile(filepath.Join(root, "media/Films/film.mkv"), make([]byte, 64<<10), 0o644)
@@ -90,7 +90,7 @@ func TestDelete(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(outside, "Films", "film.mkv")); err != nil {
 		t.Error("deleting a link removed what it points at")
 	}
-	for _, name := range []string{"navidrome-20261101-120000", "jellyfin-before-12.3-20261102-090000", "atlas-system-2026-11-01_033053.tar.zst.age"} {
+	for _, name := range []string{"navidrome-20261101-120000", "jellyfin-from-12.3-20261102-090000", "atlas-system-2026-11-01_033053.tar.zst.age"} {
 		path, err := Delete(p, name)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)

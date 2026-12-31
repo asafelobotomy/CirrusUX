@@ -73,6 +73,12 @@ func TestUpdates(t *testing.T) {
 	// After the update, going back to the previous version is allowed.
 	snap.Apps[0] = snapshot.App{ID: "navidrome", Name: "Navidrome", Tag: "0.65.1", Digest: newDigest, PreviousTag: "0.64.2", PreviousDigest: oldDigest}
 	_ = s.store.SaveSnapshot(snap)
+	// And the list no longer offers what is installed now, before any new check.
+	var after Updates
+	_ = json.Unmarshal(do(h, "GET", "/api/updates", "", actor).Body.Bytes(), &after)
+	if len(after.Apps) != 1 || after.Apps[0].Current != "0.65.1" || after.Apps[0].Latest != "" || after.Apps[0].Digest != "" {
+		t.Errorf("the list after the update: %+v", after.Apps)
+	}
 	if w := post("0.64.2", oldDigest); w.Code != http.StatusAccepted {
 		t.Errorf("rollback: %d %s", w.Code, w.Body)
 	}
@@ -101,5 +107,17 @@ func TestBackWithOldData(t *testing.T) {
 	c := s.queue.Next(t.Context())
 	if c.Args["data"] != "before" || c.Undo.Args["data"] != "before" || c.Undo.Args["tag"] != "0.65.1" || !strings.Contains(c.Label, "back to 0.64.2 with its data") {
 		t.Errorf("queued %+v, undo %+v", c, c.Undo)
+	}
+}
+
+func TestTheLastCheckIsReadAgainstWhatIsInstalled(t *testing.T) {
+	u := Updates{Apps: []AppUpdate{{App: "a", Current: "1", Latest: "2", Digest: newDigest}, {App: "gone", Current: "1", Latest: "2"}, {App: "back", Current: "2"}}}
+	snap := &snapshot.Snapshot{Apps: []snapshot.App{{ID: "a", Tag: "1"}, {ID: "back", Tag: "1"}}}
+	got := asInstalledNow(u, snap)
+	if len(got.Apps) != 2 || got.Apps[0].Latest != "2" || got.Apps[1].Current != "1" {
+		t.Errorf("unchanged app or one that went back: %+v", got.Apps)
+	}
+	if got := asInstalledNow(u, nil); len(got.Apps) != 3 {
+		t.Errorf("with no report the check should stand: %+v", got.Apps)
 	}
 }

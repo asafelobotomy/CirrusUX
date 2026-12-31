@@ -34,7 +34,7 @@ func (e *Env) update(ctx context.Context, st *Status, app catalogue.App, tag, di
 	}
 
 	// Settings and data are copied aside first; the cache isn't worth it.
-	stamp := fmt.Sprintf("%s-before-%s-%s", app.ID, rec.Tag, e.Now().Format("20060102-150405"))
+	stamp := fmt.Sprintf("%s-from-%s-%s", app.ID, rec.Tag, e.Now().Format("20060102-150405"))
 	backup := filepath.Join(e.ArchiveDir, stamp)
 	kept := e.keeps(current, rec.Options, stamp)
 	var old []keep

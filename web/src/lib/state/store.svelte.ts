@@ -178,7 +178,7 @@ export function startDemoStore(): void {
       { path: '/srv/cirrusux/apps', label: 'Apps', bytes: 3.4 * GB, diskSize: 240 * GB, diskFree: 181 * GB, children: [{ name: 'jellyfin', bytes: 3.1 * GB }, { name: 'navidrome', bytes: 0.3 * GB }] },
     ],
     archive: [
-      { name: 'jellyfin-before-12.3.20261023-013714-20261026-210000', kind: 'pre-update', app: 'jellyfin', tag: '12.3.20261023-013714', bytes: 1.4 * GB, modified: day(7) },
+      { name: 'jellyfin-from-12.3.20261023-013714-20261026-210000', kind: 'pre-update', app: 'jellyfin', tag: '12.3.20261023-013714', bytes: 1.4 * GB, modified: day(7) },
       { name: 'kavita-20261020-181500', kind: 'removed-app', app: 'kavita', bytes: 0.2 * GB, modified: day(13) },
       { name: 'homeserver-system-2026-10-30_0935.tar.zst', kind: 'backup', bytes: 2.3 * GB, modified: day(3) },
     ],
@@ -278,7 +278,7 @@ export function demoJob(action: 'install' | 'remove' | 'update', app: CatalogueA
       rec.serial = app.serial;
       store.updates.apps = store.updates.apps.filter((u) => u.app !== app.id);
       j.step = `${app.name} is updated`;
-      j.detail = `backup in /srv/cirrusux/archive/${app.id}-before-${rec.previousTag}-…`;
+      j.detail = `backup in /srv/cirrusux/archive/${app.id}-from-${rec.previousTag}-…`;
     } else if (action === 'install') {
       const main = app.ports.find((p) => p.main) ?? app.ports[0];
       store.installed.push({ id: app.id, name: app.name, tag: app.tag, runtime: 'podman', mainPort: main.host, https: main.https, installed: now(), options: {},

@@ -110,3 +110,12 @@ grep -q "run it in a terminal" $T/out || fail "panel-passwd's refusal: $(cat $T/
 printf 'CIRRUS_ROLE=single\nCIRRUS_LOCAL=yes\nCIRRUS_LOCAL_PORT=80\n' > $L/etc/cirrusux/host.env
 ROOT=$L CONFIG=$L/etc/cirrusux/host.env $H/cirrusux-setup check cirrusux > $T/out 2>&1 && fail "port 80 accepted"
 echo "8 CIRRUS_LOCAL=yes opens the local address once, needs no login, asks for a password"
+
+# A run that may have changed things leaves word for the agent to report
+# now, so the panel doesn't show the old state for minutes; check doesn't.
+mkdir -p $ROOT/run/cirrusux-agent
+$H/cirrusux-setup check cirrusux > /dev/null 2>&1
+[ ! -e $ROOT/run/cirrusux-agent/report-now ] || fail "check asked the agent for a report"
+$H/cirrusux-setup apply cirrusux > /dev/null 2>&1
+[ -e $ROOT/run/cirrusux-agent/report-now ] || fail "apply didn't ask the agent for a report"
+echo "9 apply asks the agent for a report at once; check doesn't"

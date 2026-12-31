@@ -168,7 +168,7 @@ func (s *Server) recordCommand(c Command) {
 	}
 	e := AuditEntry{ID: c.ID, Who: c.Who, What: c.Label, Area: areaOf(c.Action), UndoAction: c.Undo}
 	if c.Undo != nil {
-		e.Undo = s.label(actionSpecs[c.Undo.Action], c.Undo.Args)
+		e.Undo = s.undoLabel(c.Undo)
 	}
 	if c.end == endNoAnswer && c.State == "done" {
 		e.Result = cameLate

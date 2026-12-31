@@ -55,7 +55,7 @@ func TestGitActionsAuditAndUndo(t *testing.T) {
 	e := lastAudit(s)
 	if e.What != "Created repository notes" || e.Who != "owner@example.com" || e.UndoAction == nil ||
 		e.UndoAction.Action != "git_delete" || e.UndoAction.Args["name"] != "notes" ||
-		e.Undo != "Deleted repository notes (kept in Deleted repositories)" {
+		e.Undo != "Delete repository notes (kept in Deleted repositories)" {
 		t.Fatalf("audit: %+v", e)
 	}
 	if _, c := postGit(t, h, *e.UndoAction); c.State != "done" {
