@@ -81,7 +81,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			s.turnAway(w, r, login)
 			return
 		}
-		if site := r.Header.Get("Sec-Fetch-Site"); strings.HasPrefix(r.URL.Path, "/api/") && (site == "cross-site" || site == "same-site") {
+		if strings.HasPrefix(r.URL.Path, "/api/") && crossSite(r) {
 			http.Error(w, "cross-site request refused", http.StatusForbidden)
 			return
 		}
@@ -163,6 +163,13 @@ func (s *Server) fromTrustedProxy(r *http.Request) bool {
 	}
 	ip := ap.Addr().Unmap()
 	return slices.ContainsFunc(s.cfg.TrustedProxies, func(p netip.Prefix) bool { return p.Contains(ip) })
+}
+
+// crossSite reports a request the browser itself says another site's page
+// made. No page can set or remove that header; other clients send none.
+func crossSite(r *http.Request) bool {
+	site := r.Header.Get("Sec-Fetch-Site")
+	return site == "cross-site" || site == "same-site"
 }
 
 func sameOrigin(r *http.Request) bool {

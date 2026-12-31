@@ -116,6 +116,43 @@ func TestGitHTTPBadPaths(t *testing.T) {
 	}
 }
 
+// Tailscale names the person on every request a browser makes, so a page
+// of another site must not get to post to git's own address as them.
+func TestGitHTTPCrossSite(t *testing.T) {
+	s, h := newGitServer(t)
+	if err := s.git.Create(t.Context(), "notes", ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, service := range []string{"git-receive-pack", "git-upload-pack"} {
+		for _, site := range []string{"cross-site", "same-site"} {
+			hdr := map[string]string{"Tailscale-User-Login": "Owner@Example.com", "Sec-Fetch-Site": site, "Content-Type": "text/plain"}
+			if w := do(h, "POST", "/git/notes.git/"+service, "0000", hdr); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "cross-site") {
+				t.Errorf("%s from a %s page: %d %q", service, site, w.Code, w.Body.String())
+			}
+		}
+	}
+	// git sends no such header, and the panel's own pages are the same site.
+	for _, site := range []string{"", "same-origin", "none"} {
+		hdr := map[string]string{"Tailscale-User-Login": "Owner@Example.com", "Content-Type": "application/x-git-upload-pack-request"}
+		if site != "" {
+			hdr["Sec-Fetch-Site"] = site
+		}
+		if w := do(h, "POST", "/git/notes.git/git-upload-pack", "0000", hdr); w.Code == http.StatusForbidden {
+			t.Errorf("git's own request (Sec-Fetch-Site %q) was refused: %q", site, w.Body.String())
+		}
+	}
+}
+
+// Every answer says that no other site's page may load it.
+func TestResourcePolicy(t *testing.T) {
+	_, h := newGitServer(t)
+	for _, p := range []string{"/", "/api/me", "/git/notes.git/info/refs?service=git-upload-pack"} {
+		if got := do(h, "GET", p, "", owner).Header().Get("Cross-Origin-Resource-Policy"); got != "same-origin" {
+			t.Errorf("%s: Cross-Origin-Resource-Policy %q", p, got)
+		}
+	}
+}
+
 func TestGitHTTPTokenRules(t *testing.T) {
 	s, h := newGitServer(t)
 	if err := s.git.Create(t.Context(), "notes", ""); err != nil {

@@ -79,6 +79,8 @@ func buildJob(ctx context.Context, c conf, job string) (helperapi.Result, error)
 	if err := os.MkdirAll(buildsDir, 0o755); err != nil {
 		return helperapi.Result{}, err
 	}
+	// A build's log shows what its commands printed: not for other accounts.
+	servicesOnly(buildsDir)
 	dir := filepath.Join(buildsDir, job)
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		removeAgentFile(helperapi.RequestsDir, job+".tar.gz")

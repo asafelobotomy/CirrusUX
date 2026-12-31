@@ -146,6 +146,14 @@ func (s *Server) gitHTTP(w http.ResponseWriter, r *http.Request) {
 		s.gitRefuse(w, r, "", githost.Errf(githost.CodeAddress, "This isn't an address git can clone from or push to"))
 		return
 	}
+	// Tailscale signs a browser in by itself, so a page of another site
+	// must not be able to push or fetch as its person (the addresses beside
+	// this one have gitMayWrite). git never says where a request is from; a
+	// browser always does.
+	if r.Method == http.MethodPost && crossSite(r) {
+		http.Error(w, "cross-site request refused", http.StatusForbidden)
+		return
+	}
 	// A token for one repository sees no other: the rest don't exist to it.
 	if !s.git.Exists(repo) || caller.Repo != "" && caller.Repo != repo {
 		s.gitRefuse(w, r, repo, errNoRepo(repo))

@@ -26,6 +26,9 @@ These are design rules; a way around any of them is a security problem:
   never reaches the panel at all.
 - Secrets are never stored unencrypted. docs/SECRETS.md says where the keys
   are, and what this can't stop: someone who is root on the running server.
+- A page of another site can't act as the person signed in, or load
+  anything of the panel's: requests a browser marks as cross-site are
+  refused, and changes also need the panel's own header.
 - The panel is reachable only from the LAN and the tailnet by default,
   and answers only on names it knows (`CIRRUS_HOSTS`), so a DNS-rebinding
   page can't reach it through a local browser.

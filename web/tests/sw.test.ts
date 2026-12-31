@@ -78,3 +78,38 @@ test('anything that changes the server goes to the gateway', () => {
   assert.equal(ask('/signout', { method: 'POST' }), 'network');
   assert.equal(ask('/api/actions', { method: 'POST', mode: 'cors' }), 'network');
 });
+
+// Runs the worker's answer to one read the panel saves, with the gateway
+// answering `status`, and reports which saved data it threw away.
+async function savedAfter(status: number): Promise<string[]> {
+  const handlers: Record<string, (e: unknown) => void> = {};
+  const dropped: string[] = [];
+  const res = { ok: status >= 200 && status < 300, status, clone: () => res };
+  const context = vm.createContext({
+    self: {
+      location: { href: 'https://homeserver.example/sw.js?v=1.2.3', origin: 'https://homeserver.example' },
+      addEventListener: (name: string, fn: (e: unknown) => void) => (handlers[name] = fn),
+    },
+    URL,
+    caches: {
+      open: async () => ({ match: async () => undefined, put: async () => {} }),
+      delete: async (name: string) => dropped.push(name),
+    },
+    fetch: async () => res,
+  });
+  vm.runInContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
+  let answer: Promise<unknown> = Promise.resolve();
+  handlers.fetch({
+    request: { url: 'https://homeserver.example/api/state', method: 'GET', mode: 'cors' },
+    respondWith: (p: Promise<unknown>) => (answer = p),
+  });
+  assert.equal(await answer, res);
+  return dropped;
+}
+
+test('what was saved about the server goes when the sign-in has ended', async () => {
+  assert.deepEqual(await savedAfter(200), []);
+  assert.deepEqual(await savedAfter(502), [], 'a gateway that is down is no reason');
+  assert.deepEqual(await savedAfter(401), ['cirrusux-data']);
+  assert.deepEqual(await savedAfter(403), ['cirrusux-data']);
+});

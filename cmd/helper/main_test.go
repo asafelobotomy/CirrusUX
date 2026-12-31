@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -258,4 +259,52 @@ func loadConf(p string) (conf, error) {
 	var c conf
 	err := loadInto(&c, p)
 	return c, err
+}
+
+// A folder the agent reads is closed to other accounts once it belongs to
+// the services' group, and left alone when it can't be handed to it.
+func TestServicesOnly(t *testing.T) {
+	oldLookup, oldChown := lookupGroup, chown
+	defer func() { lookupGroup, chown = oldLookup, oldChown }()
+	mode := func(dir string) os.FileMode {
+		fi, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fi.Mode().Perm()
+	}
+	open := func() string {
+		dir := t.TempDir()
+		if err := os.Chmod(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+
+	var gave [2]int
+	lookupGroup = func(name string) (*user.Group, error) {
+		if name != "cirrusux" {
+			t.Errorf("looked up %q", name)
+		}
+		return &user.Group{Gid: "989"}, nil
+	}
+	chown = func(_ string, uid, gid int) error { gave = [2]int{uid, gid}; return nil }
+	dir := open()
+	servicesOnly(dir)
+	if mode(dir) != 0o750 || gave != [2]int{0, 989} {
+		t.Errorf("mode %o, given to %v; want 750 and root with group 989", mode(dir), gave)
+	}
+
+	chown = func(string, int, int) error { return os.ErrPermission }
+	dir = open()
+	if servicesOnly(dir); mode(dir) != 0o755 {
+		t.Errorf("a folder that couldn't be handed over was closed: %o", mode(dir))
+	}
+
+	lookupGroup = func(string) (*user.Group, error) { return nil, user.UnknownGroupError("cirrusux") }
+	chown = func(string, int, int) error { t.Error("chown without the group"); return nil }
+	dir = open()
+	if servicesOnly(dir); mode(dir) != 0o755 {
+		t.Errorf("without the group the folder was closed: %o", mode(dir))
+	}
 }

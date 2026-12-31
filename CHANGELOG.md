@@ -306,6 +306,19 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Security
 
+- **Builds' logs and job statuses are closed to other accounts on the
+  server.** `/var/lib/cirrusux/builds` and `/run/cirrusux-jobs` could be read
+  by every login account; now only root and the `cirrusux` group can, as with
+  setup's log.
+- **A page of another site can't post to git's own address** as the person
+  Tailscale signs in. Git itself already refused such a request; now the
+  gateway does first. The same check covers the forms for signing in and for
+  letting an app in.
+- **No other site's page can load anything of the panel's into itself:** every
+  answer carries `Cross-Origin-Resource-Policy: same-origin`.
+- **The browser forgets what it saved for offline use once the sign-in has
+  ended**, not only after Sign out: the last state and Activity it kept could
+  still be opened without a connection.
 - **The Terminal's Files (sftp) could run commands on the gateway machine**
   and read or write files there as the gateway's own user (`!command`, `lls`,
   `get`, `put`), the panel's keys included. `ssh` and `sftp` now run in a
