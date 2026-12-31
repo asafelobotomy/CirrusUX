@@ -46,11 +46,19 @@ func (e *Env) resolve(r Request) (catalogue.App, origin, error) {
 		default:
 			return catalogue.App{}, origin{}, fmt.Errorf("%s didn't come from %s: an installed app keeps its source. Remove it first to install that one", rec.Name, r.Source)
 		}
+		// Nor older than any this server has run from that source, installed
+		// now or not: a removed app can't come back as an old definition.
+		min = max(min, e.seenSerial(r.Source, r.App))
 		a, err := src.OpenApp(r.App, *r.Definition, e.Now(), min)
 		if err != nil {
 			return catalogue.App{}, origin{}, err
 		}
-		return a.Def, origin{Source: r.Source, Serial: a.Serial, Signed: r.Definition}, nil
+		if b, taken := e.find(r.App); taken && !src.Official {
+			// Only the official source may bring a newer definition of a
+			// built-in app; the gateway lists any other as unavailable.
+			return catalogue.App{}, origin{}, fmt.Errorf("CirrusUX has an app with the id %s already (%s): the source %s can't replace it", b.ID, b.Name, r.Source)
+		}
+		return scoped(a.Def, r.Source), origin{Source: r.Source, Serial: a.Serial, Signed: r.Definition}, nil
 	}
 	if r.Action == "install" && r.Source != "" && r.Source != store.BuiltIn {
 		return catalogue.App{}, origin{}, fmt.Errorf("an app from %s needs its signed definition", r.Source)
@@ -85,7 +93,7 @@ func (e *Env) ownApp(r Request, rec Record, hasRec bool) (catalogue.App, origin,
 	if err != nil {
 		return none(err)
 	}
-	return a.Def, origin{Source: store.Own, Serial: a.Serial, Signed: r.Definition}, nil
+	return scoped(a.Def, store.Own), origin{Source: store.Own, Serial: a.Serial, Signed: r.Definition}, nil
 }
 
 // recorded is a definition a record kept, or the built-in one if it kept
@@ -95,7 +103,7 @@ func (e *Env) recorded(id, source string, serial int64, f *store.Signed) (catalo
 		return e.builtIn(id)
 	}
 	a, err := store.Recorded(id, *f)
-	return a.Def, origin{Source: source, Serial: serial, Signed: f}, err
+	return scoped(a.Def, source), origin{Source: source, Serial: serial, Signed: f}, err
 }
 
 func (e *Env) builtIn(id string) (catalogue.App, origin, error) {
@@ -119,4 +127,15 @@ func (e *Env) source(name string) (store.Source, bool) {
 func (e *Env) installedApp(rec Record) (catalogue.App, error) {
 	app, _, err := e.recorded(rec.App, rec.Source, rec.Serial, rec.Definition)
 	return app, err
+}
+
+// scoped keeps a shared network within its source. The official catalogue's
+// apps (and the built-in ones) share "media" among themselves; an app from
+// another source, or one of the owner's own, that names "media" gets a
+// network of that source's, so it can't join theirs just by asking.
+func scoped(a catalogue.App, source string) catalogue.App {
+	if a.Network != "" && source != "" && source != store.BuiltIn && source != store.Official {
+		a.Network = source + "." + a.Network
+	}
+	return a
 }

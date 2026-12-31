@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/user"
@@ -63,6 +64,8 @@ func TestHelperVerifiesDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	def, _ := os.ReadFile("../../internal/catalogue/apps/navidrome.json")
+	// Under an id of its own: a built-in app's id is not a third party's to use.
+	def = bytes.Replace(def, []byte(`"id": "navidrome"`), []byte(`"id": "music-box"`), 1)
 	signed := func(s store.Secret) *store.Signed {
 		b, _, err := store.SealApp("extra", 1, time.Now().Add(time.Hour), def)
 		if err != nil {
@@ -70,7 +73,7 @@ func TestHelperVerifiesDefinitions(t *testing.T) {
 		}
 		return &store.Signed{Data: b, Sig: string(s.Sign(b))}
 	}
-	req := appjob.Request{Job: "aaaa1111", Action: "install", App: "navidrome", Source: "extra"}
+	req := appjob.Request{Job: "aaaa1111", Action: "install", App: "music-box", Source: "extra"}
 	if _, err := env.Check(req); err == nil || !strings.Contains(err.Error(), "needs its signed definition") {
 		t.Errorf("unsigned: %v", err)
 	}
@@ -81,5 +84,11 @@ func TestHelperVerifiesDefinitions(t *testing.T) {
 	req.Definition = signed(sec)
 	if _, err := env.Check(req); err != nil && (errors.Is(err, store.ErrSignature) || strings.Contains(err.Error(), "trusts")) {
 		t.Errorf("correctly signed: %v", err)
+	}
+	// The same key can't sign its way onto a built-in app's id.
+	def = bytes.Replace(def, []byte(`"id": "music-box"`), []byte(`"id": "navidrome"`), 1)
+	req.App, req.Definition = "navidrome", signed(sec)
+	if _, err := env.Check(req); err == nil || !strings.Contains(err.Error(), "can't replace it") {
+		t.Errorf("a third party's definition of a built-in app: %v", err)
 	}
 }

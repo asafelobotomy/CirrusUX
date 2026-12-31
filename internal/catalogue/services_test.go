@@ -66,7 +66,7 @@ func TestServicesRender(t *testing.T) {
 }
 
 // A dollar sign is an ordinary character in a value, though compose would
-// fill it in.
+// fill it in, and so would systemd in the command line Quadlet writes.
 func TestDollarInCompose(t *testing.T) {
 	a := immich(t)
 	a.Services[0].Env[4].Value = "a$HOME"
@@ -74,7 +74,7 @@ func TestDollarInCompose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(p.Compose(), `"a$$HOME"`) || !strings.Contains(p.Quadlet(), "=a$HOME\n") {
+	if !strings.Contains(p.Compose(), `"a$$HOME"`) || !strings.Contains(p.Quadlet(), "=a$$HOME\n") {
 		t.Error("$ isn't kept as it is")
 	}
 }

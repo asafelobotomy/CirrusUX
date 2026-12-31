@@ -98,6 +98,9 @@ type Config struct {
 	// StorePreviewPrivate lets Add a source check a catalogue on this
 	// machine or its network (CIRRUS_STORE_PREVIEW_PRIVATE=1).
 	StorePreviewPrivate bool
+	// RegistryPrivate lets version checks ask an image registry on this
+	// machine or its network (CIRRUS_REGISTRY_PRIVATE=1).
+	RegistryPrivate bool
 	// StoreMirrors are more addresses for the official catalogue, tried
 	// when its own doesn't give one (CIRRUS_STORE_MIRRORS).
 	StoreMirrors []string
@@ -159,6 +162,7 @@ func ConfigFromEnv() (Config, error) {
 		AssistantDailyTokens: envInt("CIRRUS_ASSISTANT_DAILY_TOKENS", 200_000),
 		DigestAssistant:      os.Getenv("CIRRUS_DIGEST_ASSISTANT") == "1",
 		StorePreviewPrivate:  os.Getenv("CIRRUS_STORE_PREVIEW_PRIVATE") == "1",
+		RegistryPrivate:      os.Getenv("CIRRUS_REGISTRY_PRIVATE") == "1",
 	}
 	c.ServerHost = env("CIRRUS_SERVER_HOST", c.ServerName)
 	var merr error

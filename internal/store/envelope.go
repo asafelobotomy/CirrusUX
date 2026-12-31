@@ -167,6 +167,16 @@ func (s Source) OpenIndex(f Signed, now time.Time, minSerial int64) (Index, erro
 	if err := decode(f.Data, &ix, false); err != nil {
 		return Index{}, fmt.Errorf("index: %v", err)
 	}
+	// An app's envelope has the same header and a valid signature, so it
+	// would read as an index with no apps. Only an index has "apps", and
+	// only an envelope has "app".
+	var kind struct {
+		App  json.RawMessage `json:"app"`
+		Apps json.RawMessage `json:"apps"`
+	}
+	if err := json.Unmarshal(f.Data, &kind); err != nil || kind.App != nil || kind.Apps == nil || ix.Apps == nil {
+		return Index{}, errors.New("index: this is not an index (it is an app's file, or lists no apps)")
+	}
 	if err := s.checkHeader(ix.Source, ix.Serial, ix.Expires, now, minSerial); err != nil {
 		return Index{}, fmt.Errorf("index: %w", err)
 	}

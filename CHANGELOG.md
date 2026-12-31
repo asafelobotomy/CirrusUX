@@ -334,6 +334,29 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Security
 
+- **CirrusStore audit of 31 December 2026.** The root helper now holds more
+  by itself, whatever the gateway asks:
+  - a third-party source can't sign a definition for a built-in app's id;
+  - an app removed and installed again can't come back as an older signed
+    definition (the helper remembers the newest it ran from each source, in
+    `/var/lib/cirrusux/app-serials`);
+  - an update goes forwards only, or back to the one version before.
+- **An app's signed file is no longer accepted as a catalogue's index**, which
+  would have shown a validly signed, empty catalogue.
+- **Apps can't gain new privileges**: every container runs with
+  `no-new-privileges` (Docker) or `NoNewPrivileges=true` (Podman). Apps
+  installed already get it at their next update or change of settings.
+- **A shared network stays within its source.** An app from a third-party
+  source, or one of your own, that names `media` gets a network of that
+  source's, not the official apps'.
+- **Version checks don't ask a registry inside your network** unless
+  `CIRRUS_REGISTRY_PRIVATE=1` is set in `gateway.env`. A trusted catalogue
+  is no longer followed to another host, and **Add a source** behind
+  `HTTPS_PROXY` connects to the very address it checked.
+- **Podman:** a `$` in an app's variable reached systemd, which could fill
+  in one of its own variables. It is now passed as it is.
+- **The built-in apps are at the catalogue's versions** (ten were older).
+
 - **Builds' logs and job statuses are closed to other accounts on the
   server.** `/var/lib/cirrusux/builds` and `/run/cirrusux-jobs` could be read
   by every login account; now only root and the `cirrusux` group can, as with

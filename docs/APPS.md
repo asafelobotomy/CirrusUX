@@ -387,6 +387,10 @@ Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
 
 - Only the main container joins; an app's `services` stay on their own
   network.
+- A network belongs to its source. The official catalogue's apps and the
+  built-in ones share theirs; an app from another source, or one of your
+  own, that names `media` gets that source's own `media`, and doesn't
+  reach the official apps on theirs.
 - Every app on a shared network can reach every port of the others on it,
   published or not. Use one network for apps that need each other, and none
   for an app that doesn't.

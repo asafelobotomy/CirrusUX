@@ -41,8 +41,8 @@ func TestSignedApps(t *testing.T) {
 	_, other, _ := store.GenerateKey("extra", nil)
 	e.Sources = []store.Source{{Name: "extra", URL: "https://example.org/", Keys: []store.Key{key}}}
 	later := e.Now().Add(24 * time.Hour)
-	const firstDigest = "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52"
-	v1 := musicBox(t, sec, 1, "0.64.2", firstDigest, later)
+	const firstDigest = "sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f"
+	v1 := musicBox(t, sec, 1, "0.66.0", firstDigest, later)
 	install := func(job string, src string, def *store.Signed) error {
 		return e.Run(context.Background(), Request{Job: job, Action: "install", App: "music-box", Source: src, Definition: def,
 			Options: catalogue.Options{Media: map[string]string{"music": filepath.Join(media, "music")}}})
@@ -54,8 +54,8 @@ func TestSignedApps(t *testing.T) {
 		want string
 	}{
 		"unsigned":      {"extra", nil, "needs its signed definition"},
-		"wrong key":     {"extra", musicBox(t, other, 1, "0.64.2", firstDigest, later), store.ErrSignature.Error()},
-		"expired":       {"extra", musicBox(t, sec, 1, "0.64.2", firstDigest, e.Now().Add(-time.Hour)), "expired"},
+		"wrong key":     {"extra", musicBox(t, other, 1, "0.66.0", firstDigest, later), store.ErrSignature.Error()},
+		"expired":       {"extra", musicBox(t, sec, 1, "0.66.0", firstDigest, e.Now().Add(-time.Hour)), "expired"},
 		"untrusted":     {"elsewhere", v1, "isn't a CirrusStore source this server trusts"},
 		"not built in":  {"", nil, `no app "music-box"`},
 		"other source":  {"extra", tamperSource(t, sec, v1), store.ErrSource.Error()},
@@ -79,7 +79,7 @@ func TestSignedApps(t *testing.T) {
 
 	// A newer definition updates it; the old one can't come back as an
 	// "update", but rolling back to the previous version uses it.
-	v2 := musicBox(t, sec, 2, "0.65.0", nextDigest, later)
+	v2 := musicBox(t, sec, 2, "0.67.0", nextDigest, later)
 	update := func(job string, def *store.Signed, tag, digest string) error {
 		r := Request{Job: job, Action: "update", App: "music-box", Tag: tag, Digest: digest, Definition: def}
 		if def != nil {
@@ -87,22 +87,22 @@ func TestSignedApps(t *testing.T) {
 		}
 		return e.Run(context.Background(), r)
 	}
-	if err := update("cccc0003", v2, "0.65.0", nextDigest); err != nil {
+	if err := update("cccc0003", v2, "0.67.0", nextDigest); err != nil {
 		t.Fatal(err)
 	}
-	if rec, _ = e.record("music-box"); rec.Serial != 2 || rec.PreviousSerial != 1 || rec.Tag != "0.65.0" || rt.calls[len(rt.calls)-1] != "up music-box 0.65.0" {
+	if rec, _ = e.record("music-box"); rec.Serial != 2 || rec.PreviousSerial != 1 || rec.Tag != "0.67.0" || rt.calls[len(rt.calls)-1] != "up music-box 0.67.0" {
 		t.Fatalf("after the definition update: %+v %v", rec, rt.calls)
 	}
-	if err := update("cccc0004", v1, "0.64.2", firstDigest); !errors.Is(err, store.ErrReplay) {
+	if err := update("cccc0004", v1, "0.66.0", firstDigest); !errors.Is(err, store.ErrReplay) {
 		t.Errorf("an older definition: %v", err)
 	}
-	if err := update("cccc0005", v2, "0.65.0", nextDigest); err == nil || !strings.Contains(err.Error(), "already has that definition") {
+	if err := update("cccc0005", v2, "0.67.0", nextDigest); err == nil || !strings.Contains(err.Error(), "already has that definition") {
 		t.Errorf("the same definition again: %v", err)
 	}
-	if err := update("cccc0006", nil, "0.64.2", firstDigest); err != nil {
+	if err := update("cccc0006", nil, "0.66.0", firstDigest); err != nil {
 		t.Fatal(err)
 	}
-	if rec, _ = e.record("music-box"); rec.Serial != 1 || rec.Tag != "0.64.2" || rec.PreviousSerial != 2 {
+	if rec, _ = e.record("music-box"); rec.Serial != 1 || rec.Tag != "0.66.0" || rec.PreviousSerial != 2 {
 		t.Fatalf("after rolling back: %+v", rec)
 	}
 
@@ -114,12 +114,12 @@ func TestSignedApps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	takeover := Request{Job: "cccc0008", Action: "update", App: "music-box", Tag: "0.65.0", Digest: nextDigest, Source: "second",
+	takeover := Request{Job: "cccc0008", Action: "update", App: "music-box", Tag: "0.67.0", Digest: nextDigest, Source: "second",
 		Definition: &store.Signed{Data: env, Sig: string(sec2.Sign(env))}}
 	if err := e.Run(context.Background(), takeover); err == nil || !strings.Contains(err.Error(), "keeps its source") {
 		t.Errorf("a definition from another source: %v", err)
 	}
-	if rec, _ = e.record("music-box"); rec.Source != "extra" || rec.Tag != "0.64.2" {
+	if rec, _ = e.record("music-box"); rec.Source != "extra" || rec.Tag != "0.66.0" {
 		t.Fatalf("after the refused takeover: %+v", rec)
 	}
 

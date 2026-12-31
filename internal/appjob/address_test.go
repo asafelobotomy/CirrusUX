@@ -79,7 +79,7 @@ func TestTailnetAddress(t *testing.T) {
 		t.Errorf("published %+v", tn.now)
 	}
 	// An update keeps it.
-	if err := e.Run(ctx, Request{Job: "aaaa0003", Action: "update", App: "navidrome", Tag: "0.65.0", Digest: newDigest}); err != nil || tn.now != want || rec().Options.Tailnet != 8444 {
+	if err := e.Run(ctx, Request{Job: "aaaa0003", Action: "update", App: "navidrome", Tag: "0.67.0", Digest: newDigest}); err != nil || tn.now != want || rec().Options.Tailnet != 8444 {
 		t.Errorf("after an update: %v, %+v, %+v", err, tn.now, rec())
 	}
 	// One that can't be published goes back to what it had.

@@ -156,7 +156,7 @@ func (s *Server) Close() {
 }
 
 func NewServer(cfg Config, store *Store, power *Power, web fs.FS) *Server {
-	s := &Server{zone: time.UTC, protocol: snapshot.Protocol, cfg: cfg, store: store, power: power, web: web, queue: NewQueue(), registry: &registry.Client{}, storeClient: newStoreClient()}
+	s := &Server{zone: time.UTC, protocol: snapshot.Protocol, cfg: cfg, store: store, power: power, web: web, queue: NewQueue(), registry: &registry.Client{HTTP: newRegistryClient(cfg.RegistryPrivate)}, storeClient: newStoreClient()}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	s.previewClient = newPreviewClient(cfg.StorePreviewPrivate)
 	if s.box = cfg.Box; s.box == nil {

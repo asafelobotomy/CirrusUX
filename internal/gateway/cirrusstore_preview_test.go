@@ -3,6 +3,7 @@ package gateway
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -106,4 +107,29 @@ func TestPreviewRefusesInsideAddresses(t *testing.T) {
 		t.Fatalf("a loopback source: %d %s", w.Code, w.Body.String())
 	}
 	_ = s
+}
+
+// A registry on this machine isn't asked about an image unless the gateway
+// is told to (CIRRUS_REGISTRY_PRIVATE), and a trusted catalogue isn't
+// followed to another host.
+func TestRegistryAndCatalogueStayOutside(t *testing.T) {
+	inside := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("asked %s on this machine", r.URL.Path)
+	}))
+	defer inside.Close()
+	t.Setenv("HTTPS_PROXY", "")
+	t.Setenv("https_proxy", "")
+	if _, err := newRegistryClient(false).Get(inside.URL + "/v2/"); !errors.Is(err, errRegistryInside) {
+		t.Errorf("a registry inside: %v", err)
+	}
+
+	elsewhere := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://other.example/index.json", http.StatusFound)
+	}))
+	defer elsewhere.Close()
+	c := newStoreClient()
+	c.Transport = elsewhere.Client().Transport
+	if _, err := c.Get(elsewhere.URL + "/index.json"); err == nil || !strings.Contains(err.Error(), "another host") {
+		t.Errorf("a catalogue redirected elsewhere: %v", err)
+	}
 }

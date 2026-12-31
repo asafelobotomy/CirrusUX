@@ -30,6 +30,10 @@ const jobsQueue = "/var/lib/cirrusux/jobs"
 // takes with the rest of CirrusUX's state.
 const appSecretsDir = "/var/lib/cirrusux/app-secrets"
 
+// appSerialsDir remembers the newest definition run from each CirrusStore
+// source (appjob/serials.go). Root's alone.
+const appSerialsDir = "/var/lib/cirrusux/app-serials"
+
 // podmanUnits is where Podman finds the units it makes services of.
 const podmanUnits = "/etc/containers/systemd"
 
@@ -62,7 +66,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
 			Groups: deviceGroups(hostGroups("/etc/group"), cat), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind,
 		},
-		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(), Tailnet: tailnet.Client{Run: tailnet.Command},
+		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, SerialsDir: appSerialsDir, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(), Tailnet: tailnet.Client{Run: tailnet.Command},
 		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Lchown, Free: appjob.DiskFree,
 		Mounted: diskMounted, RootOnly: rootAlone, CanUse: appsCanUse(uid, gid),
 	}, nil
