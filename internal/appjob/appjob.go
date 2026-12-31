@@ -227,7 +227,7 @@ func (e *Env) check(r Request, inJob bool) (catalogue.App, origin, error) {
 			// version it ran before, which the record names. An older
 			// version may have holes that were closed since.
 			back := r.Tag == rec.PreviousTag && r.Digest == rec.PreviousDigest
-			if !back && registry.Newer(rec.Tag, r.Tag) {
+			if !back && registry.Older(r.Tag, rec.Tag) {
 				return app, o, fmt.Errorf("%s runs %s, and %s is older: an update only goes forwards, or back to the version before", app.Name, rec.Tag, r.Tag)
 			}
 		}

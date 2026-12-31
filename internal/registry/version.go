@@ -110,3 +110,14 @@ func Newer(a, b string) bool {
 	y, ok2 := parse(b)
 	return ok1 && ok2 && x.shape == y.shape && cmpInts(x.nums, y.nums) > 0
 }
+
+// Older reports whether tag a is an earlier version than tag b, whatever
+// form they have: "1.27.5-alpine" and "1.27" are both older than "1.28".
+// Only the numbers both have count, so "1.28.1" isn't older than "1.28", nor
+// the other way round.
+func Older(a, b string) bool {
+	x, ok1 := parse(a)
+	y, ok2 := parse(b)
+	n := min(len(x.nums), len(y.nums))
+	return ok1 && ok2 && cmpInts(x.nums[:n], y.nums[:n]) < 0
+}
