@@ -89,9 +89,11 @@ func (h *Host) remote(ctx context.Context, addr, user, token string) (to string,
 		}
 	}
 	if !IsGitHub(addr) {
-		if err := h.checkImportHost(ctx, u.Hostname()); err != nil {
+		pin, err := h.vetted(ctx, u)
+		if err != nil {
 			return "", nil, nil, err
 		}
+		conf = append(conf, pin...)
 	}
 	return addr, conf, []string{"GIT_ALLOW_PROTOCOL=https"}, nil
 }
