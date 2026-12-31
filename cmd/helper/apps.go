@@ -60,7 +60,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 		Runtime: rt, Catalogue: cat, Sources: sources, OwnApps: c.OwnApps, Now: time.Now,
 		Host: catalogue.Host{
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
-			Groups: hostGroups("/etc/group"), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind,
+			Groups: deviceGroups(hostGroups("/etc/group"), cat), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind,
 		},
 		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(), Tailnet: tailnet.Client{Run: tailnet.Command},
 		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Lchown, Free: appjob.DiskFree,
@@ -68,31 +68,37 @@ func appEnv(c conf) (*appjob.Env, error) {
 	}, nil
 }
 
-// appsInfo reports the facts installs use (groups only those apps' devices
-// ask for) and the CirrusStore sources the helper trusts.
+// deviceGroups are the host groups a container may join to use a device:
+// the usual ones for graphics, sound and serial ports, and whatever the
+// built-in apps name. A definition from a source, or one of the owner's
+// own, gets no other: not docker's group, say, or a person's.
+func deviceGroups(all map[string]int, cat []catalogue.App) map[string]int {
+	groups := map[string]int{}
+	add := func(g string) {
+		if gid, ok := all[g]; ok {
+			groups[g] = gid
+		}
+	}
+	for _, g := range []string{"render", "video", "audio", "dialout"} {
+		add(g)
+	}
+	for _, a := range cat {
+		for _, d := range a.Devices {
+			for _, g := range d.HostGroups {
+				add(g)
+			}
+		}
+	}
+	return groups
+}
+
+// appsInfo reports the facts installs use (those groups among them) and the CirrusStore sources the helper trusts.
 func appsInfo(c conf) (helperapi.AppsInfo, error) {
 	env, err := appEnv(c)
 	if err != nil {
 		return helperapi.AppsInfo{}, err
 	}
 	h := env.Host
-	groups := map[string]int{}
-	// The device groups apps from any CirrusStore source may ask for, and
-	// whatever the built-in ones name.
-	for _, g := range []string{"render", "video", "audio", "dialout"} {
-		if gid, ok := h.Groups[g]; ok {
-			groups[g] = gid
-		}
-	}
-	for _, a := range env.Catalogue {
-		for _, d := range a.Devices {
-			for _, g := range d.HostGroups {
-				if gid, ok := h.Groups[g]; ok {
-					groups[g] = gid
-				}
-			}
-		}
-	}
 	_, sources := storeSources(c)
 	registries, err := env.SignIns.List()
 	if err != nil {
@@ -101,7 +107,7 @@ func appsInfo(c conf) (helperapi.AppsInfo, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tn := env.Tailnet.Info(ctx)
-	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: groups, Sources: sources, OwnApps: c.OwnApps, Places: c.appPlaces(), Registries: registries, Tailnet: &tn}, nil
+	return helperapi.AppsInfo{Runtime: env.Runtime.Name(), AppsDir: h.AppsDir, MediaRoots: h.MediaRoots, Bind: h.BindAddress, TZ: h.TZ, UID: h.UID, GID: h.GID, Groups: h.Groups, Sources: sources, OwnApps: c.OwnApps, Places: c.appPlaces(), Registries: registries, Tailnet: &tn}, nil
 }
 
 // appJob takes the oldest request the agent left, checks it in full, and

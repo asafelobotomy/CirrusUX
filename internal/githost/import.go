@@ -34,7 +34,7 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Opaque != "" || u.Path == "" || u.Path == "/" {
 		return Errf(CodeImportAddress, "Only https:// addresses can be imported")
 	}
-	if err := h.checkImportHost(ctx, u.Hostname()); err != nil {
+	if _, err := h.vetted(ctx, u); err != nil {
 		return err
 	}
 	unlock, err := h.lock(name)
@@ -69,7 +69,12 @@ func (h *Host) Import(ctx context.Context, name, rawURL string) error {
 		}
 		params = append(params, "http.followRedirects", "false")
 	}
-	extra = append(extra, "GIT_CONFIG_PARAMETERS="+configParams(params...))
+	// After any redirect: git connects to the addresses checked here.
+	pin, err := h.vetted(ctx, u)
+	if err != nil {
+		return err
+	}
+	extra = append(extra, "GIT_CONFIG_PARAMETERS="+configParams(append(params, pin...)...))
 	if err := os.Mkdir(tmp, 0o700); err != nil {
 		return err
 	}
@@ -125,6 +130,41 @@ func (h *Host) checkImportHost(ctx context.Context, host string) error {
 		}
 	}
 	return nil
+}
+
+// vetted looks an address's host up once and refuses one that points
+// inside this network. It returns the git setting that makes git connect to
+// the addresses it saw and to no others: a name that answers differently a
+// moment later (to pass the check, then lead git inside) gets nowhere. An
+// older git (before 2.37) doesn't know the setting and looks the name up
+// again.
+func (h *Host) vetted(ctx context.Context, u *url.URL) (conf []string, err error) {
+	if h.AllowPrivateImport {
+		return nil, nil
+	}
+	host := u.Hostname()
+	if ip, err := netip.ParseAddr(host); err == nil {
+		if h.inside(ip) {
+			return nil, errInside
+		}
+		return nil, nil
+	}
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil || len(ips) == 0 {
+		return nil, Errf(CodeImportReach, "%s couldn't be found. Check the address", host)
+	}
+	list := make([]string, len(ips))
+	for i, ip := range ips {
+		if h.inside(ip) {
+			return nil, errInside
+		}
+		list[i] = ip.Unmap().String()
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+	}
+	return []string{"http.curloptResolve", host + ":" + port + ":" + strings.Join(list, ",")}, nil
 }
 
 var errInside = Errf(CodeImportInside, "That address points inside your own network. Set CIRRUS_GIT_IMPORT_PRIVATE=1 to allow it")

@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"cirrusux/internal/people"
 )
 
 // The command line tool's way in (docs/CLI.md). It uses the panel's own
@@ -266,4 +269,13 @@ func (s *Server) deleteCLIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	s.recordPeople(userOf(r), "Removed the command line key "+gone[0].Name)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// cliActivity is Activity as a key gets it: one that only looks gets no
+// files or their names (lookWords), so not what was done with them either.
+func cliActivity(r *http.Request, list []AuditEntry) []AuditEntry {
+	if k, ok := cliKeyOf(r); ok && k.May != mcpFull {
+		return slices.DeleteFunc(list, func(e AuditEntry) bool { return e.Area == people.Files })
+	}
+	return list
 }

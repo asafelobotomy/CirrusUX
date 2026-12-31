@@ -37,8 +37,14 @@ func (e *Env) resolve(r Request) (catalogue.App, origin, error) {
 			return catalogue.App{}, origin{}, fmt.Errorf("%s isn't a CirrusStore source this server trusts", r.Source)
 		}
 		var min int64
-		if hasRec && rec.Source == r.Source {
+		switch {
+		case !hasRec:
+		case rec.Source == r.Source:
 			min = rec.Serial
+		case (rec.Source == "" || rec.Source == store.BuiltIn) && src.Official:
+			// A built-in app takes its newer definitions from the official source.
+		default:
+			return catalogue.App{}, origin{}, fmt.Errorf("%s didn't come from %s: an installed app keeps its source. Remove it first to install that one", rec.Name, r.Source)
 		}
 		a, err := src.OpenApp(r.App, *r.Definition, e.Now(), min)
 		if err != nil {

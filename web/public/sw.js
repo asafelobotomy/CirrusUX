@@ -64,6 +64,10 @@ async function networkFirst(req, cacheName, markOffline) {
   try {
     const res = await fetch(req);
     if (res.ok) await cache.put(req, res.clone());
+    // The sign-in ended, or this person is no longer let in: what was saved
+    // about the server isn't theirs to read any more, with or without a
+    // connection.
+    if (markOffline && (res.status === 401 || res.status === 403)) await caches.delete(cacheName);
     // A gateway that's down behind a proxy answers 5xx: like no answer at all.
     if (res.status >= 500) {
       const saved = await cache.match(req);

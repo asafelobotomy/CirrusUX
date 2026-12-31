@@ -114,6 +114,9 @@ func refuseLocal(w http.ResponseWriter, r *http.Request, next http.Handler) {
 // so there the browser's own Sec-Fetch-Site, which no page can set, says
 // where it came from.
 func formSameOrigin(r *http.Request) bool {
+	if crossSite(r) {
+		return false
+	}
 	if r.Header.Get("Origin") == "null" {
 		return r.Header.Get("Sec-Fetch-Site") == "same-origin"
 	}

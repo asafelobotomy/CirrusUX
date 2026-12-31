@@ -106,6 +106,23 @@ func TestSignedApps(t *testing.T) {
 		t.Fatalf("after rolling back: %+v", rec)
 	}
 
+	// Another source this server trusts can't take the app over, whatever
+	// asks: the gateway isn't trusted with that choice.
+	key2, sec2, _ := store.GenerateKey("second", nil)
+	e.Sources = append(e.Sources, store.Source{Name: "second", URL: "https://example.net/", Keys: []store.Key{key2}})
+	env, _, err := store.SealApp("second", 9, later, appOf(t, v2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	takeover := Request{Job: "cccc0008", Action: "update", App: "music-box", Tag: "0.65.0", Digest: nextDigest, Source: "second",
+		Definition: &store.Signed{Data: env, Sig: string(sec2.Sign(env))}}
+	if err := e.Run(context.Background(), takeover); err == nil || !strings.Contains(err.Error(), "keeps its source") {
+		t.Errorf("a definition from another source: %v", err)
+	}
+	if rec, _ = e.record("music-box"); rec.Source != "extra" || rec.Tag != "0.64.2" {
+		t.Fatalf("after the refused takeover: %+v", rec)
+	}
+
 	// The source going away doesn't strand the app: removal uses the record.
 	e.Sources = nil
 	if err := e.Run(context.Background(), Request{Job: "cccc0007", Action: "remove", App: "music-box"}); err != nil {
@@ -136,4 +153,16 @@ func TestParseRequestSigned(t *testing.T) {
 	if _, err := ParseRequest([]byte(`{"job":"aaaa1111","action":"install","app":"music-box","source":"extra","definition":` + def + `}`)); err != nil {
 		t.Errorf("a signed install: %v", err)
 	}
+}
+
+// appOf is the definition inside a signed app, as its source wrote it.
+func appOf(t *testing.T, v *store.Signed) json.RawMessage {
+	t.Helper()
+	var env struct {
+		App json.RawMessage `json:"app"`
+	}
+	if err := json.Unmarshal(v.Data, &env); err != nil || len(env.App) == 0 {
+		t.Fatalf("no definition in the envelope: %v %s", err, v.Data)
+	}
+	return env.App
 }

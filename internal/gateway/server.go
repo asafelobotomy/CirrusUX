@@ -264,6 +264,9 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		// Another site's page can't load anything of the panel's into itself,
+		// a picture or a file included, whatever the browser sends along.
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -362,7 +365,7 @@ func (s *Server) changelog(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 {
 		n = min(v, 1000) // the Activity page asks for more than the pages that show the latest few
 	}
-	writeJSON(w, s.auditFor(accessOf(r), n))
+	writeJSON(w, cliActivity(r, s.auditFor(accessOf(r), n)))
 }
 
 // ---- static UI ----

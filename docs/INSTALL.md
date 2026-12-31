@@ -411,8 +411,12 @@ gateway's own local address (below):
   `CIRRUS_SOCKET_GROUP` set to the proxy's group): Caddy
   `reverse_proxy unix//run/cirrusux-gateway/gateway.sock`, nginx
   `proxy_pass http://unix:/run/cirrusux-gateway/gateway.sock:;`. Have it set
-  `X-Forwarded-Host`, and list its name in `CIRRUS_HOSTS`. A proxy that can
-  only reach TCP can use 127.0.0.1:8064 without `CIRRUS_SOCKET`.
+  `X-Forwarded-Host` itself, replacing any the visitor sent (Caddy does;
+  nginx needs `proxy_set_header X-Forwarded-Host $host;`): the gateway
+  believes that header from the socket, and it is how a page from another
+  site that only points a name at your server is turned away. List the
+  proxy's name in `CIRRUS_HOSTS`. A proxy that can only reach TCP can use
+  127.0.0.1:8064 without `CIRRUS_SOCKET`.
 
 The login in `CIRRUS_ALLOWED_USERS` is the owner's, and the panel is for
 that one person ([PEOPLE.md](PEOPLE.md)). Anyone else gets 403.

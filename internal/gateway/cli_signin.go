@@ -28,7 +28,7 @@ func (s *Server) cliSignin(w http.ResponseWriter, r *http.Request) {
 	}
 	id := newSecret()
 	s.mcpAsks.mu.Lock()
-	putAsk(&s.mcpAsks.pending, id, mcpAsk{cli: true, name: name, redirect: "http://127.0.0.1:" + strconv.Itoa(port) + "/callback",
+	putAsk(&s.mcpAsks.pending, id, mcpAsk{cli: true, from: askedFrom(r), name: name, redirect: "http://127.0.0.1:" + strconv.Itoa(port) + "/callback",
 		state: q.Get("state"), challenge: q.Get("challenge"), issuer: s.mcpBase(r)}, mcpPendingFor)
 	s.mcpAsks.mu.Unlock()
 	http.Redirect(w, r, "/oauth/approve?request="+url.QueryEscape(id), http.StatusSeeOther)
