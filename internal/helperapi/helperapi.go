@@ -186,6 +186,7 @@ var Commands = []string{
 	CmdCopyStatus, CmdCopySet, CmdCopyOff, CmdCopyNow, CmdBackupOpen,
 	CmdPasswordsStatus, CmdPasswordsSet, CmdPasswordsOff, CmdPasswordsNow,
 	CmdPasswordsSignin, CmdPasswordsProgress, CmdPasswordsChoose, CmdPasswordsCancel,
+	CmdVaultList, CmdVaultShow, CmdVaultMask,
 }
 
 // GatewayCommands are the only ones the gateway's machine allows in a split

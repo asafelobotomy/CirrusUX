@@ -235,7 +235,7 @@ func TestSetAndOff(t *testing.T) {
 	if err := st.Set(context.Background(), Request{Settings: s}); err == nil {
 		t.Error("the old secret was kept for a new address")
 	}
-	if err := st.Off(); err != nil || st.Settings() != nil || st.has(secretFile) {
+	if err := st.Off(); err != nil || st.Settings() != nil || st.has(SecretFile) {
 		t.Errorf("off: %v", err)
 	}
 	if err := st.Copy(context.Background(), dir, "x-", func(string) {}); err != nil {
@@ -263,7 +263,7 @@ func TestCopyWithRclone(t *testing.T) {
 	if err := st.newKey(); err != nil {
 		t.Fatal(err)
 	}
-	pub, _ := os.ReadFile(st.file(keyFile + ".pub"))
+	pub, _ := os.ReadFile(st.file(KeyFile + ".pub"))
 	os.WriteFile(keys, pub, 0o600)
 	cmd := exec.Command("rclone", "serve", "sftp", there, "--addr", "127.0.0.1:"+strconv.Itoa(port), "--authorized-keys", keys)
 	cmd.Env = append(os.Environ(), "XDG_CACHE_HOME="+t.TempDir(), "HOME="+t.TempDir())
@@ -293,7 +293,7 @@ func TestCopyWithRclone(t *testing.T) {
 	if got := names(t, filepath.Join(there, "home/backups")); !slices.Equal(got, []string{day("21")}) {
 		t.Errorf("there: %v", got)
 	}
-	if raw, _ := os.ReadFile(st.file(keyFile)); !seal.Sealed(string(raw)) {
+	if raw, _ := os.ReadFile(st.file(KeyFile)); !seal.Sealed(string(raw)) {
 		t.Error("the key is still in the open")
 	}
 	if got := st.Status(context.Background()); !strings.HasPrefix(got.HostKey, "SHA256:") {
@@ -309,8 +309,8 @@ func TestCopyWithRclone(t *testing.T) {
 // The key it makes, and a bucket's secret, are never files in the open.
 func TestSecretsAreLocked(t *testing.T) {
 	st, _, _ := setUp(t, Settings{Kind: SFTP, Host: "nas.example.net", Port: 22, User: "copy", Folder: "b"})
-	raw, _ := os.ReadFile(st.file(keyFile))
-	pub, _ := os.ReadFile(st.file(keyFile + ".pub"))
+	raw, _ := os.ReadFile(st.file(KeyFile))
+	pub, _ := os.ReadFile(st.file(KeyFile + ".pub"))
 	if !seal.Sealed(string(raw)) || !strings.HasPrefix(string(pub), "ssh-ed25519 ") || !strings.HasSuffix(string(pub), " cirrusux-backup-copy\n") {
 		t.Errorf("the key: %.30q %q", raw, pub)
 	}
@@ -319,7 +319,7 @@ func TestSecretsAreLocked(t *testing.T) {
 		t.Errorf("rclone gets %v", err)
 	}
 	st, _, _ = setUp(t, Settings{Kind: S3, Endpoint: "https://s3.example.com", Bucket: "home-backups", AccessKey: "AK0001"})
-	if raw, _ := os.ReadFile(st.file(secretFile)); !seal.Sealed(string(raw)) {
+	if raw, _ := os.ReadFile(st.file(SecretFile)); !seal.Sealed(string(raw)) {
 		t.Errorf("the secret: %q", raw)
 	}
 }

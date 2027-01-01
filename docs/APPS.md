@@ -93,6 +93,7 @@ are plain too, as the tables below say.
 | `color` | no | The tile's colour, `#rrggbb` in lowercase |
 | `notes` | no | Shown on the app's page before installing: the first steps after it starts |
 | `minMemoryMB` | no | Shown before installing; not enforced |
+| `login` | no | The password the owner signs in with, made by the server ([below](#a-password-to-sign-in-with)) |
 | `minVersion` | no | The oldest CirrusUX that can install the app, as `X.Y.Z` (see below) |
 | `needsHTTPS` | no | `true` if it only works over HTTPS, so the panel starts it with [an HTTPS address](#an-https-address-on-the-tailnet) |
 | `files` | no | Settings files it needs before its first start (see [Starting files](#starting-files)) |
@@ -331,7 +332,8 @@ Each variable has either a fixed `value` or a list of `choices`, not both.
 
 There is no free-text variable, and nothing the owner types is a secret:
 an app that needs an admin password should ask for it on its first visit
-(say so in `notes`).
+(say so in `notes`). For one that can only be given its password from
+outside, the server makes it ([below](#a-password-to-sign-in-with)).
 
 ### Generated secrets
 
@@ -355,9 +357,33 @@ own database, or a key the app signs its sessions with.
   removed, because the archived folder is only usable with it.
 - The panel never gets it: the preview shows `********`. The compose file
   or unit has a placeholder in its place and gets the value when the app
-  starts, so start such an app from CirrusUX, not with `docker compose up`. The owner can't
-  look a secret up in the panel, so don't use one for a password the owner
-  has to type.
+  starts, so start such an app from CirrusUX, not with `docker compose up`.
+  The Vault page lists it by name only.
+
+### A password to sign in with
+
+`login` says that one of those secrets is the password the owner signs in
+to the app with. The panel shows it to them once, after the install, and
+never again. **New password…** on the app's page makes another and restarts
+the app.
+
+```json
+"env": [{ "name": "WEB_PASSWORD", "value": "{{secret:web}}" }],
+"login": { "user": "admin", "secret": "web" }
+```
+
+| Field | Required | What it is |
+|---|---|---|
+| `secret` | yes | The name of the secret, which a variable must use |
+| `user` | no | The name to sign in with. Leave it out if the app asks for a password only |
+| `length` | no | How long to make the password, 8 to 40; 24 if left out. Only set it for an app that takes no more |
+
+- Use it only if the app reads the password each time it starts. An app that
+  stores it at its first start would keep the old one.
+- An install makes a new password, also over an archived folder.
+- Some apps print the password when they start. The Logs page shows
+  `********` there; the container runtime's own log still has it.
+- An older CirrusUX can't read a definition with `login`.
 
 ### Starting files
 

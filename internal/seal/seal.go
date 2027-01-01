@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -81,6 +82,19 @@ func (b *Box) Ready() bool { return b != nil && b.aead != nil }
 
 // Sealed reports whether text is a locked secret.
 func Sealed(text string) bool { return strings.HasPrefix(text, prefix) }
+
+// Names are the names of the locked secrets in a file's text.
+func Names(text string) []string {
+	var out []string
+	for _, m := range sealedRe.FindAllStringSubmatch(text, -1) {
+		name, err := url.PathUnescape(m[1]) // as cleanName wrote it
+		if err != nil {
+			name = m[1]
+		}
+		out = append(out, name)
+	}
+	return out
+}
 
 func cleanName(name string) string {
 	var out strings.Builder

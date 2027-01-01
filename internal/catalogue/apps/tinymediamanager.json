@@ -49,14 +49,22 @@
       "value": "false"
     },
     {
+      "name": "PASSWORD",
+      "value": "{{secret:web}}"
+    },
+    {
       "name": "TZ",
       "value": "{{tz}}"
     }
   ],
+  "login": {
+    "secret": "web",
+    "length": 8
+  },
   "check": {
     "port": "web",
     "path": "/"
   },
   "minMemoryMB": 1024,
-  "notes": "It runs as a desktop in the browser, with no password of its own: keep it to your LAN and tailnet. It renames and writes files in /media as the apps' user. Turn off its update check under Settings → General → Check for updates: CirrusStore updates it."
+  "notes": "It runs as a desktop in the browser, behind the password CirrusUX makes for it. It takes no more than 8 characters, so still keep it to your LAN and tailnet. It renames and writes files in /media as the apps' user. Turn off its update check under Settings → General → Check for updates: CirrusStore updates it."
 }

@@ -68,5 +68,9 @@ func (e *Env) remove(ctx context.Context, st *Status, app catalogue.App) error {
 		_ = os.WriteFile(filepath.Join(dest, "cirrusux-record.json"), b, 0o644)
 	}
 	st.Detail = "archived to " + dest + also + stillServed
-	return os.Remove(recFile)
+	if err := os.Remove(recFile); err != nil {
+		return err
+	}
+	// Its password for signing in isn't kept: another install makes its own.
+	return e.forgetLogin(app)
 }

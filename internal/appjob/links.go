@@ -126,7 +126,7 @@ func (e *Env) link(ctx context.Context, st *Status, action string) {
 	if action == "remove" {
 		l.unlink(ctx, id, pairs)
 	} else {
-		fresh := action != "update" && action != "configure" // newly here, or with its files from a backup
+		fresh := action != "update" && action != "configure" && action != "password" // newly here, or with its files from a backup
 		if fresh {
 			l.forget(id)
 		}

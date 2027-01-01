@@ -1,6 +1,7 @@
 // Live mode: keeps the UI in step with the gateway. Polls only the gateway
 // (wherever it runs), never a sleeping server, and only while the tab is visible.
 import { api, ApiError, mode } from './api.svelte';
+import type { Secret } from './vault/describe';
 import type { AccessInfo, NetEdit, NetworkInfo } from './access';
 import { OWN, type AppOptions } from './catalogue';
 import type { BuildLimits } from './git/builds';
@@ -46,12 +47,13 @@ interface Snap {
   apps?: { id: string; name: string; tag: string; digest?: string; previousTag?: string; previousDigest?: string; previousData?: string; runtime: string; mainPort: number; https?: boolean; url?: string; installed: string; source?: string; serial?: number; image?: string; options?: AppOptions }[];
   storage?: { measured: string; roots: StorageResult['roots']; archive: (Omit<ArchiveEntry, 'modified'> & { modified: string })[] };
   osUpdates?: { checked: string; packages: { name: string; from: string; to: string; security?: boolean }[]; rebootRequired?: boolean; upgraded?: string; upgradedCount?: number };
-  jobs?: { id: string; action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback' | 'restore' | 'backup-check'; app: string; name: string; state: 'running' | 'done' | 'failed'; step: string; detail?: string; error?: string; started: string; finished?: string }[];
+  jobs?: { id: string; action: 'install' | 'remove' | 'update' | 'configure' | 'password' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback' | 'restore' | 'backup-check'; app: string; name: string; state: 'running' | 'done' | 'failed'; step: string; detail?: string; error?: string; started: string; finished?: string }[];
   appsHost?: AppsHost;
   access?: AccessInfo;
   network?: NetworkInfo;
   netEdit?: NetEdit;
   buildLimits?: BuildLimits;
+  vault?: Secret[] | null;
 }
 
 interface StateResp {
@@ -144,6 +146,7 @@ function apply(st: StateResp): void {
   store.jobs = (s.jobs ?? []).map((j) => ({ ...j, started: new Date(j.started), finished: d(j.finished) }));
   reloadOwn();
   store.host = s.appsHost ?? null;
+  store.logins = s.vault ?? [];
   store.storage = s.storage ? { ...s.storage, measured: new Date(s.storage.measured), archive: (s.storage.archive ?? []).map((e) => ({ ...e, modified: new Date(e.modified) })) } : null;
   store.os = s.osUpdates ? { ...s.osUpdates, checked: new Date(s.osUpdates.checked), upgraded: d(s.osUpdates.upgraded) } : null;
 }

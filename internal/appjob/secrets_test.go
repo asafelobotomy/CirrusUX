@@ -146,8 +146,8 @@ func TestPlanFilesWithSecrets(t *testing.T) {
 }
 
 func TestNewSecret(t *testing.T) {
-	a, _ := newSecret()
-	b, _ := newSecret()
+	a, _ := randomText(40)
+	b, _ := randomText(40)
 	if len(a) != 40 || a == b || strings.Trim(a, secretAlphabet) != "" {
 		t.Errorf("%q %q", a, b)
 	}

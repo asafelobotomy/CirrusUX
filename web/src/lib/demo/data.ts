@@ -28,7 +28,7 @@ export const containers: Container[] = [
   { id: 'abs', name: 'audiobookshelf', app: 'Audiobookshelf', image: 'advplyr/audiobookshelf', tag: '2.37.2', port: 40096, health: 'running', upSince: at('20:20'), restart: 'always', memMb: 96, cpu: 0.3, netIn: 2000, netOut: 5000 },
   { id: 'kv', name: 'kavita', app: 'Kavita', image: 'lscr.io/linuxserver/kavita', tag: 'v0.9.1.4-ls130', port: 5000, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 131, cpu: 0.2, netIn: 1000, netOut: 2000 },
   { id: 'tmm', name: 'tinymediamanager', app: 'tinyMediaManager', image: 'tinymediamanager/tinymediamanager', tag: '5.3.5', port: 4000, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 388, cpu: 1.1, netIn: 9000, netOut: 4000 },
-  { id: 'pic', name: 'musicbrainz-picard-1', app: 'Picard', image: 'mikenye/picard', tag: '2.13.3', port: 5800, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 174, cpu: 0.1, netIn: 200, netOut: 300 },
+  { id: 'pic', name: 'picard', app: 'Picard', image: 'mikenye/picard', tag: '2.13.3', port: 5800, health: 'running', upSince: at('20:20'), restart: 'unless-stopped', memMb: 174, cpu: 0.1, netIn: 200, netOut: 300 },
   { id: 'ng', name: 'nginx_server', app: 'nginx (leftover)', image: 'nginx', tag: 'latest', port: null, health: 'exited', upSince: null, restart: 'no', memMb: 0, cpu: null, netIn: null, netOut: null, leftover: true },
 ];
 

@@ -3,13 +3,14 @@
 // it is in a sentence, and opens the page where it can be dealt with.
 import type { Component } from 'svelte';
 import * as I from './icons';
-import { has, mode } from './api.svelte';
+import { has, isOwner, mode } from './api.svelte';
 import { fmtBytes, fmtGb } from './format';
 import { isNewer } from './release';
 import { diskName } from './storage/disks';
 import { live } from './state/live.svelte';
 import { release } from './state/release.svelte';
 import { pendingUpdates, store } from './state/store.svelte';
+import { waitingLogins } from './state/vault.svelte';
 import { go, type Route } from './state/ui.svelte';
 import { wizard } from './setup/wizard.svelte';
 import { fmtAgo, fmtDayTime } from './time.svelte';
@@ -74,6 +75,13 @@ function serviceNeeds(): Need[] {
   return out;
 }
 
+function passwordNeeds(): Need[] {
+  if (!isOwner()) return [];
+  return waitingLogins().map((l): Need => ({
+    id: `password-${l.app}`, tone: 'accent', icon: I.KeyRound, title: `${l.for} has a password for you`, detail: 'It is shown once.', action: 'Open the app', short: "an app's password", route: 'apps', sub: l.app,
+  }));
+}
+
 function securityNeeds(): Need[] {
   const out: Need[] = [];
   const sec = live.security;
@@ -131,7 +139,7 @@ const RANK = { bad: 0, accent: 1, warn: 2 };
 
 /** Everything waiting, the worst first. */
 export const needs = (): Need[] =>
-  [...setupNeed(), ...networkNeeds(), ...serviceNeeds(), ...securityNeeds(), ...backupNeeds(), ...storageNeeds(), ...releaseNeed(), ...updateNeeds()].sort((a, b) => RANK[a.tone] - RANK[b.tone]);
+  [...setupNeed(), ...networkNeeds(), ...serviceNeeds(), ...passwordNeeds(), ...securityNeeds(), ...backupNeeds(), ...storageNeeds(), ...releaseNeed(), ...updateNeeds()].sort((a, b) => RANK[a.tone] - RANK[b.tone]);
 
 export const openNeed = (n: Need): void => go(n.route, n.sub);
 

@@ -81,6 +81,7 @@ var routeNeeds = map[string]need{
 	"GET /api/mcp": owners, "PUT /api/mcp": owners, "POST /api/mcp/check": owners, "POST /api/mcp/apps": owners,
 	"PUT /api/mcp/apps/{id}": owners, "DELETE /api/mcp/apps/{id}": owners,
 	// The command line tool's keys (cli.go).
+	"GET /api/vault": owners, "POST /api/vault/apps/{app}/show": owners,
 	"GET /api/cli": owners, "POST /api/cli/keys": owners, "PUT /api/cli/keys/{id}": owners, "DELETE /api/cli/keys/{id}": owners,
 	"POST /api/cli/git": owners,
 	"GET /api/actions":  anyone, "POST /api/actions/check": anyone, // actionNeeds decides
@@ -233,7 +234,7 @@ func changesFile(_ *Server, a people.Access, args map[string]string) bool {
 var actionNeeds = map[string]actionNeed{
 	"stay_awake": act(anyOf(runApps, allServer)), "allow_sleep": act(anyOf(runApps, allServer)), "sleep_now": act(allServer),
 	"container_start": act(runApps), "container_stop": act(runApps), "container_restart": act(runApps),
-	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps), "app_own": act(allApps),
+	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps), "app_password": act(owners), "app_own": act(allApps),
 	"backup_run": allFiles, "backup_check": allFiles, "backup_copy_now": allFiles, "backup_copy_set": act(allServer), "backup_copy_off": act(allServer),
 	"passwords_set": act(allServer), "passwords_off": act(allServer), "passwords_now": act(allServer),
 	"passwords_signin": act(allServer), "passwords_progress": act(allServer), "passwords_choose": act(allServer), "passwords_cancel": act(allServer),

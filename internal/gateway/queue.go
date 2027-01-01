@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"slices"
 	"sync"
 	"time"
 )
@@ -29,7 +30,10 @@ type Command struct {
 	Error    string     `json:"error,omitempty"`
 	Undo     *ActionReq `json:"undo,omitempty"`
 	ReadOnly bool       `json:"-"`
-	sent     time.Time
+	// private: its answer is a password, for whoever waits for it and
+	// nobody else (vault.go).
+	private bool
+	sent    time.Time
 	// local commands run on the gateway itself (Git hosting); the agent
 	// never sees them.
 	local bool
@@ -106,6 +110,13 @@ func (q *Queue) trim() {
 // CompleteLocal records a local command's result, with its undo.
 func (q *Queue) CompleteLocal(id string, ok bool, output []string, errMsg string, undo *ActionReq) (Command, bool) {
 	return q.finish(id, true, ok, output, errMsg, undo)
+}
+
+// Drop forgets a command and its answer.
+func (q *Queue) Drop(id string) {
+	q.mu.Lock()
+	defer q.unlock()
+	q.cmds = slices.DeleteFunc(q.cmds, func(c *Command) bool { return c.ID == id })
 }
 
 func (q *Queue) Get(id string) (Command, bool) {

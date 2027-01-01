@@ -9,7 +9,7 @@ import (
 )
 
 // secretNames are the files that hold a secret, and what each is locked as.
-var secretNames = map[string]string{secretFile: "backup-copy/secret", keyFile: "backup-copy/ssh-key"}
+var secretNames = map[string]string{SecretFile: "backup-copy/secret", KeyFile: "backup-copy/ssh-key"}
 
 func (st Store) readSecret(file string) ([]byte, error) {
 	box, err := st.Box()
@@ -35,8 +35,8 @@ func (st Store) newKey() error {
 	}
 	const comment = "cirrusux-backup-copy"
 	pub := strings.TrimSpace(sshsig.PublicKey(key.Public().(ed25519.PublicKey))) + " " + comment + "\n"
-	if err := st.writeSecret(keyFile, sshsig.MarshalPrivateKey(key, comment)); err != nil {
+	if err := st.writeSecret(KeyFile, sshsig.MarshalPrivateKey(key, comment)); err != nil {
 		return err
 	}
-	return fsutil.WriteFile(st.file(keyFile+".pub"), []byte(pub), 0o644)
+	return fsutil.WriteFile(st.file(KeyFile+".pub"), []byte(pub), 0o644)
 }

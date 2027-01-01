@@ -7,7 +7,7 @@ import { splitCode } from '../git/codes';
 export type Route =
   | 'home' | 'chat' | 'models' | 'installed' | 'apps' | 'backups' | 'storage' | 'file-manager' | 'files'
   | 'resources' | 'git' | 'git-profile' | 'builds' | 'security' | 'accounts' | 'network' | 'terminal'
-  | 'people' | 'my-sign-in' | 'updates' | 'logs' | 'activity' | 'notices' | 'settings' | 'connected-apps' | 'command-line' | 'theme-editor' | 'gallery' | 'setup';
+  | 'people' | 'vault' | 'my-sign-in' | 'updates' | 'logs' | 'activity' | 'notices' | 'settings' | 'connected-apps' | 'command-line' | 'theme-editor' | 'gallery' | 'setup';
 
 /** The page is the address's first part; the rest (ui.sub) is for the
  *  page itself, e.g. #/git/notes/commits. */

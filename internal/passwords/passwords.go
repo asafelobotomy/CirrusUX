@@ -45,7 +45,7 @@ const RunDir = "/run/cirrusux-passwords"
 const Unit = "cirrusux-passwords.service"
 
 const (
-	tokenFile = "token"
+	TokenFile = "token"
 	// tokenName is bound into the sealed token.
 	tokenName  = "proton-pass-token"
 	stateFile  = "state.json" // its presence is what switches the unit on
@@ -181,7 +181,7 @@ func (st Store) set(box Box, m made) error {
 	if err := os.MkdirAll(st.Dir, 0o700); err != nil {
 		return err
 	}
-	if err := box.WriteFile(st.file(tokenFile), tokenName, []byte(m.Token)); err != nil {
+	if err := box.WriteFile(st.file(TokenFile), tokenName, []byte(m.Token)); err != nil {
 		return fmt.Errorf("sealing the token: %v", err)
 	}
 	s := st.state()
@@ -194,7 +194,7 @@ func (st Store) set(box Box, m made) error {
 
 // Off forgets the token and the tool. The copies stay.
 func (st Store) Off() error {
-	for _, f := range []string{st.file(tokenFile), st.file(stateFile), st.file(signinFile), st.ToolDir} {
+	for _, f := range []string{st.file(TokenFile), st.file(stateFile), st.file(signinFile), st.ToolDir} {
 		if err := os.RemoveAll(f); err != nil {
 			return err
 		}
@@ -221,7 +221,7 @@ func (st Store) open(ctx context.Context, unseal func() (Box, error), get Get, r
 	if err := st.installTool(ctx, get); err != nil {
 		return err
 	}
-	token, err := box.ReadFile(st.file(tokenFile), tokenName)
+	token, err := box.ReadFile(st.file(TokenFile), tokenName)
 	if err != nil {
 		return errors.New("the saved token can't be opened. Enter it again")
 	}

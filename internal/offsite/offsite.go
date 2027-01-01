@@ -201,8 +201,8 @@ func (st Store) file(name string) string { return filepath.Join(st.Dir, name) }
 
 const (
 	settingsFile = "settings.json"
-	secretFile   = "secret"
-	keyFile      = "id_ed25519"
+	SecretFile   = "secret"
+	KeyFile      = "id_ed25519"
 	hostsFile    = "known_hosts"
 	lastFile     = "last.json"
 )
@@ -230,7 +230,7 @@ func (st Store) Status(ctx context.Context) Status {
 	}
 	out := Status{Settings: s, Where: s.Where(), Last: readJSON[Last](st.file(lastFile))}
 	if s.Kind == SFTP {
-		b, _ := os.ReadFile(st.file(keyFile + ".pub"))
+		b, _ := os.ReadFile(st.file(KeyFile + ".pub"))
 		out.PublicKey = strings.TrimSpace(string(b))
 		if b, err := st.Run(ctx, nil, "ssh-keygen", "-l", "-f", st.file(hostsFile)); err == nil {
 			// "256 SHA256:… host (ED25519)", a line per key.
@@ -254,7 +254,7 @@ func (st Store) Set(ctx context.Context, q Request) error {
 	old := st.Settings()
 	switch q.Kind {
 	case SFTP:
-		if _, err := os.Stat(st.file(keyFile)); err != nil {
+		if _, err := os.Stat(st.file(KeyFile)); err != nil {
 			if err := st.newKey(); err != nil {
 				return fmt.Errorf("making the key: %w", err)
 			}
@@ -269,13 +269,13 @@ func (st Store) Set(ctx context.Context, q Request) error {
 				return err
 			}
 		}
-		_ = os.Remove(st.file(secretFile))
+		_ = os.Remove(st.file(SecretFile))
 	case S3:
 		if q.Secret != "" {
-			if err := st.writeSecret(secretFile, []byte(q.Secret)); err != nil {
+			if err := st.writeSecret(SecretFile, []byte(q.Secret)); err != nil {
 				return err
 			}
-		} else if old == nil || old.Kind != S3 || old.AccessKey != q.AccessKey || old.Endpoint != q.Endpoint || !st.has(secretFile) {
+		} else if old == nil || old.Kind != S3 || old.AccessKey != q.AccessKey || old.Endpoint != q.Endpoint || !st.has(SecretFile) {
 			return errors.New("fill in the secret access key")
 		}
 	}
@@ -288,7 +288,7 @@ func (st Store) Set(ctx context.Context, q Request) error {
 // Off forgets the place and its secrets. Copies already there stay there.
 // The SSH key stays too, so switching on again needs no new one.
 func (st Store) Off() error {
-	for _, f := range []string{settingsFile, secretFile, hostsFile, lastFile} {
+	for _, f := range []string{settingsFile, SecretFile, hostsFile, lastFile} {
 		if err := os.Remove(st.file(f)); err != nil && !os.IsNotExist(err) {
 			return err
 		}

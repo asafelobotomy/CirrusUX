@@ -244,8 +244,13 @@ func main() {
 	case helperapi.CmdBuildJob, helperapi.CmdBuildCancel, helperapi.CmdBuildSweep, helperapi.CmdBuildRun:
 		need(helperapi.ModBuilds)
 		out, err = buildCommand(ctx, c, sub, os.Args[2])
+	case helperapi.CmdVaultList, helperapi.CmdVaultShow, helperapi.CmdVaultMask:
+		out, err = vaultCommand(c, sub, os.Args[2:])
+		if err == nil && out == nil {
+			return // the log itself went out
+		}
 	case helperapi.CmdJournal:
-		out, err = command(ctx, "journalctl", "-u", os.Args[2], "-n", "1000", "-o", "short-iso", "--no-pager")
+		out, err = journal(ctx, c, os.Args[2])
 	case helperapi.CmdAccessStatus, helperapi.CmdSSHKeyAdd, helperapi.CmdSSHKeyRemove, helperapi.CmdAccountLock, helperapi.CmdAccountUnlock,
 		helperapi.CmdAccountCreate, helperapi.CmdAccountRemove:
 		need(helperapi.ModAccess)

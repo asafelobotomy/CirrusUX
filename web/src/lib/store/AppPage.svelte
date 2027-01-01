@@ -12,6 +12,7 @@
   import Toggle from '../components/Toggle.svelte';
   import AddressFields from './AddressFields.svelte';
   import JobList from './JobList.svelte';
+  import PasswordCard from '../vault/PasswordCard.svelte';
   import * as Icons from '../icons';
   import { api, can, mode } from '../api.svelte';
   import { appKey, BUILT_IN, cleanOptions, OWN, defaultOptions, needsMessage, runningOptions, sourceLabel, suggestedHTTPS, webPorts, type AppOptions, type CatalogueApp } from '../catalogue';
@@ -135,6 +136,7 @@
   <div class="c-page">
     <PageHead title={app.name} lede={app.description} />
     {#if jobsHere}<Card title="Progress"><JobList app={app.id} /></Card>{/if}
+    {#if installed}<PasswordCard {app} />{/if}
     {#if !awake && mode.live && !installed && !app.unavailable && !app.needsVersion && may}<NeedsServer what="Installing needs what is" />{/if}
     <div class="c-side">
       <div class="c-stack">
@@ -152,6 +154,7 @@
               <li><div class="c-item"><span>{installed ? 'Its port' : closed(p) ? `Opens a port only ${mode.server} can reach` : 'Opens a port on your network'}{app.ports.length > 1 ? `, ${p.name}` : ''}</span><span><code>:{installed && rec && !running && (p.main || app.ports.length === 1) ? rec.mainPort : port(p)}{p.protocol && p.protocol !== 'tcp' ? `/${p.protocol}` : ''}</code>{p.https ? ', over https' : ''}. {closed(p) ? 'Closed to your network.' : 'Not open to the internet.'}</span></div></li>
             {/each}
             {#if https}<li><div class="c-item"><span>{installed ? 'Its HTTPS address' : 'Gets an HTTPS address'}</span><span><code>{https}</code>. Only devices on your tailnet can open it.</span></div></li>{/if}
+            {#if app.login && !installed}<li><div class="c-item"><span>Makes a password to sign in with</span><span>You see it once, after the install.</span></div></li>{/if}
             {#if app.network}<li><div class="c-item"><span>{installed ? 'Shares' : 'Joins'} a private network, {app.network}</span><span>Apps on it reach {app.name} at <code>{app.id}:{app.ports.find((p) => p.main)?.same ? port(app.ports.find((p) => p.main) ?? app.ports[0]) : (app.ports.find((p) => p.main) ?? app.ports[0]).container}</code>.</span></div></li>{/if}
             {#each fixedDevices as d}<li><div class="c-item"><span>{d.why}</span><span><code>{d.path}</code>{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}</span></div></li>{/each}
           </ol>

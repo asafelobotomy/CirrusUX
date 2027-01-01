@@ -340,7 +340,7 @@ func (s *Server) enqueue(clean ActionReq, spec actionSpec, snap *snapshot.Snapsh
 
 func (s *Server) getAction(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.queue.Get(r.PathValue("id"))
-	if !ok || c.Who != userOf(r) && !accessOf(r).Owner() {
+	if !ok || c.private || c.Who != userOf(r) && !accessOf(r).Owner() {
 		http.Error(w, "no such action", http.StatusNotFound)
 		return
 	}

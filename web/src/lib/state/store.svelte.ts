@@ -1,6 +1,7 @@
 // CirrusStore: the catalogue, what's installed, and jobs
 // in progress. Live, installed apps and jobs come from the agent's reports
 // (sync.svelte.ts); in demo mode they're simulated.
+import type { Secret } from '../vault/describe';
 import { demoStoreCatalogue } from '../demo/cirrusstore';
 import { api, mode } from '../api.svelte';
 import { BUILT_IN, OWN, type AppOptions, type CatalogueApp, type StoreSource } from '../catalogue';
@@ -36,7 +37,7 @@ export interface InstalledApp {
 
 export interface Job {
   id: string;
-  action: 'install' | 'remove' | 'update' | 'configure' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback' | 'restore' | 'backup-check';
+  action: 'install' | 'remove' | 'update' | 'configure' | 'password' | 'os-check' | 'os-upgrade' | 'storage-scan' | 'archive-delete' | 'self-upgrade' | 'self-rollback' | 'restore' | 'backup-check';
   app: string;
   name: string;
   state: 'running' | 'done' | 'failed';
@@ -68,6 +69,8 @@ export interface AppsHost {
 export const store = $state({
   catalogue: [] as CatalogueApp[],
   installed: [] as InstalledApp[],
+  /** The passwords made for signing in to apps, without their values. */
+  logins: [] as Secret[],
   jobs: [] as Job[],
   host: null as AppsHost | null,
   /** CirrusStore's sources and when they were last fetched (gateway, on request). */
@@ -185,7 +188,8 @@ export function startDemoStore(): void {
   };
   store.catalogue = demoStoreCatalogue();
   store.host = { runtime: 'podman', appsDir: '/srv/cirrusux/apps', mediaRoots: ['/srv/media'], tz: 'Europe/London', tailnet: { name: 'homeserver.example.ts.net' }, ownApps: true, uid: 990, gid: 990, registries: [{ image: 'ghcr.io/example', user: 'example', added: day(4).toISOString() }] };
-  store.installed = ['jellyfin', 'navidrome'].map((id) => {
+  store.logins = [{ kind: 'app', name: 'web', for: 'MusicBrainz Picard', app: 'picard', login: true, user: 'admin', made: day(0).toISOString() }];
+  store.installed = ['jellyfin', 'navidrome', 'picard'].map((id) => {
     const a = store.catalogue.find((x) => x.id === id)!;
     const main = a.ports.find((p) => p.main) ?? a.ports[0];
     return { id, name: a.name, tag: a.tag, digest: a.digest, runtime: 'podman', mainPort: main.host, https: main.https, installed: new Date(now().getTime() - 9 * 86400_000), options: {} };
@@ -238,6 +242,12 @@ export function demoConfigure(app: CatalogueApp, options: AppOptions): void {
   rec.mainPort = options.ports?.[main.name] ?? main.host;
   rec.url = options.tailnet && store.host?.tailnet?.name ? `https://${store.host.tailnet.name}:${options.tailnet}` : undefined;
   store.jobs.unshift({ id: Math.random().toString(16).slice(2, 10), action: 'configure', app: app.id, name: app.name, state: 'done', step: `${app.name} has its new settings`, started: now(), finished: now() });
+}
+
+/** Demo mode: an app gets another password, to be shown once. */
+export function demoPassword(app: { id: string; name: string }): void {
+  store.logins = store.logins.map((l) => (l.app === app.id ? { ...l, made: now().toISOString(), shown: undefined } : l));
+  store.jobs.unshift({ id: Math.random().toString(16).slice(2, 10), action: 'password', app: app.id, name: app.name, state: 'done', step: `${app.name} has a new password`, started: now(), finished: now() });
 }
 
 /** Demo mode: an app of the owner's own is listed, then installed like others. */

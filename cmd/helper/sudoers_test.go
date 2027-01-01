@@ -60,6 +60,8 @@ var sampleArgs = map[string][]string{
 	helperapi.CmdAppService:      {"restart", "immich.db"},
 	helperapi.CmdImageLook:       {"0123456789abcdef"},
 	helperapi.CmdJournal:         {"cirrusux-agent.service"},
+	helperapi.CmdVaultShow:       {"picard"},
+	helperapi.CmdVaultMask:       {"picard"},
 	helperapi.CmdSelfUpgrade:     {"v0.9.0"},
 	helperapi.CmdSSHKeyAdd:       {"alice", "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUE"},
 	helperapi.CmdSSHKeyRemove:    {"alice", "SHA256:" + strings.Repeat("A", 43)},

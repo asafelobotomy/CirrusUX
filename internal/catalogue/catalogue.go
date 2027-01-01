@@ -46,6 +46,9 @@ type App struct {
 	Volumes []Volume `json:"volumes"`
 	Devices []Device `json:"devices,omitempty"`
 	Env     []Env    `json:"env,omitempty"`
+	// Login is what the owner signs in to it with, when the server makes
+	// the password (secrets.go).
+	Login *Login `json:"login,omitempty"`
 	// RunAsUser runs the container as the apps' own user (Host.UID:GID)
 	// instead of the image's default.
 	RunAsUser bool   `json:"runAsUser,omitempty"`
@@ -315,6 +318,9 @@ func (a App) Validate() error {
 		names[e.Name] = true
 	}
 
+	if err := a.checkLogin(); err != nil {
+		return bad("%v", err)
+	}
 	if c := a.Check; c != nil && (!ports[c.Port] || !checkPathRe.MatchString(c.Path)) {
 		return bad("check: an existing port name and a plain path starting with /")
 	}

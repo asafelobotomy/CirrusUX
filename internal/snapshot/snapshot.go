@@ -64,6 +64,9 @@ type Snapshot struct {
 	Jobs []Job `json:"jobs,omitempty"`
 	// AppsHost is what installs use here, for the panel's previews.
 	AppsHost *helperapi.AppsInfo `json:"appsHost,omitempty"`
+	// Vault is the secrets root's helper keeps, never their values; nil when
+	// it couldn't say.
+	Vault []helperapi.VaultSecret `json:"vault,omitzero"`
 	// OSUpdates is the last OS package check (os module).
 	OSUpdates *osupdate.Result `json:"osUpdates,omitempty"`
 	// Storage is the last measurement and the archive (storage module).

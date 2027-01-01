@@ -104,7 +104,7 @@ func TestSigningInMakesATokenForTheChosenVaults(t *testing.T) {
 	if !ok || p.Step != StepDone || p.Note != "" || !r.Status().On {
 		t.Fatalf("%v %+v", ok, p)
 	}
-	got, err := box{}.ReadFile(r.file(tokenFile), tokenName)
+	got, err := box{}.ReadFile(r.file(TokenFile), tokenName)
 	if err != nil || string(got) != "pst_abcdefghijklmnop::hush-hush" {
 		t.Errorf("%q %v", got, err)
 	}
@@ -223,7 +223,7 @@ func TestCancellingAChangeKeepsTheToken(t *testing.T) {
 		t.Fatal("no token")
 	}
 	read := func() string {
-		a, _ := os.ReadFile(r.file(tokenFile))
+		a, _ := os.ReadFile(r.file(TokenFile))
 		b, _ := os.ReadFile(r.file(stateFile))
 		return string(a) + string(b)
 	}
