@@ -7,6 +7,8 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
+## [0.18.0] - 2027-01-01
+
 ### Added
 
 - **Installing takes one line:**
