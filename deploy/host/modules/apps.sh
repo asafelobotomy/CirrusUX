@@ -63,6 +63,7 @@ EOF2
 			change "restart cirrusux-dockerfilter.socket" "—" \
 				systemctl restart cirrusux-dockerfilter.socket
 		fi
+		_apps_apparmor
 	else
 		if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
 			ok "docker with compose"
@@ -119,6 +120,24 @@ ${places:+APPS_PLACES=$places}
 ${APPS_BIND:+APPS_BIND=$APPS_BIND}
 APPS_OWN=${APPS_OWN:-no}
 EOF2
+}
+
+# _apps_apparmor: the AppArmor profile apps run with. With Podman's own, an
+# app that can't gain privileges can't stop its programs either. The server
+# loads what is in /etc/apparmor.d at every start, before any app.
+_apps_apparmor() {
+	local profile=/etc/apparmor.d/cirrusux-app before=$CHANGES
+	[ -d "$ROOT/etc/apparmor.d" ] || return 0
+	put_file "$profile" 644 root:root <"$HERE/files/cirrusux-app.apparmor"
+	[ "$(cat "$ROOT/sys/module/apparmor/parameters/enabled" 2>/dev/null)" = Y ] || return 0
+	if [ "$CHANGES" -ne "$before" ] || ! grep -q "^cirrusux-app (" "$ROOT/sys/kernel/security/apparmor/profiles" 2>/dev/null; then
+		change "load the AppArmor profile cirrusux-app" "apparmor_parser --remove $profile" _apps_load_profile "$ROOT$profile"
+	fi
+}
+
+_apps_load_profile() {
+	apparmor_parser --replace --skip-cache "$1" ||
+		warn "the AppArmor profile for apps couldn't be loaded, so apps run without the rule against gaining privileges: install the apparmor package, then apply again"
 }
 
 # _apps_user: the cirrusux-apps user, with the media's IDs when they're set,

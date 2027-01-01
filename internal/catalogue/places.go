@@ -61,6 +61,11 @@ var Folders = []Folder{
 	{Key: "sync", Label: "Synced files", under: []string{"sync"}},
 }
 
+// SuggestedFolder reports whether name is one such a folder goes by.
+func SuggestedFolder(name string) bool {
+	return slices.ContainsFunc(Folders, func(f Folder) bool { return slices.Contains(f.under, name) })
+}
+
 // Defaults are the owner's choices for apps not installed yet.
 type Defaults struct {
 	Folders map[string]string `json:"folders"` // Folder.Key → folder

@@ -1,6 +1,8 @@
 package helperapi
 
 import (
+	"slices"
+
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/store"
 	"cirrusux/internal/tailnet"
@@ -13,10 +15,13 @@ type AppsInfo struct {
 	AppsDir    string         `json:"appsDir"`
 	MediaRoots []string       `json:"mediaRoots"`
 	Bind       string         `json:"bind,omitempty"`
+	Names      []string       `json:"names,omitempty"` // the server's own, for {{hosts}}
 	TZ         string         `json:"tz"`
 	UID        int            `json:"uid"`
 	GID        int            `json:"gid"`
 	Groups     map[string]int `json:"groups"`
+	// AppArmor is catalogue.Host's.
+	AppArmor string `json:"appArmor,omitempty"`
 	// Sources are the CirrusStore catalogues the helper trusts, with their
 	// keys: the gateway checks what it fetches against them, and the
 	// helper checks every install again.
@@ -43,9 +48,12 @@ type Place struct {
 
 // Host is what these facts say an install resolves an app with.
 func (i AppsInfo) Host() catalogue.Host {
-	h := catalogue.Host{AppsDir: i.AppsDir, TZ: i.TZ, UID: i.UID, GID: i.GID, Groups: i.Groups, MediaRoots: i.MediaRoots, BindAddress: i.Bind}
+	h := catalogue.Host{AppsDir: i.AppsDir, TZ: i.TZ, UID: i.UID, GID: i.GID, Groups: i.Groups, MediaRoots: i.MediaRoots, BindAddress: i.Bind, AppArmor: i.AppArmor, Names: slices.Clone(i.Names)}
 	if i.Tailnet != nil {
 		h.TailnetName = i.Tailnet.Name
+		if h.TailnetName != "" {
+			h.Names = append(h.Names, h.TailnetName)
+		}
 	}
 	for _, p := range i.Places {
 		if p.Path != i.AppsDir {

@@ -1,0 +1,45 @@
+# Podman's default profile (containers/common, Apache License 2.0) with the
+# rules marked below added, for apps from CirrusStore. The apps module puts it
+# in /etc/apparmor.d, where the server loads it at every start.
+#include <tunables/global>
+
+profile cirrusux-app flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network,
+  capability,
+  file,
+  umount,
+
+  signal (receive) peer=unconfined,
+  signal (send,receive) peer=cirrusux-app,
+  signal (receive) peer={/usr/bin/,/usr/sbin/,}runc,
+  signal (receive) peer={/usr/bin/,/usr/sbin/,}crun*,
+  signal (receive) set=(int, quit, kill, term) peer={/usr/bin/,/usr/sbin/,}podman,
+  # Added: with no-new-privileges an app's label is stacked with that of the
+  # runtime that started it. Without these an app can't stop its own programs.
+  signal (send) peer=cirrusux-app//&crun,
+  signal (send) peer=cirrusux-app//&runc,
+
+  deny @{PROC}/* w,
+  deny @{PROC}/{[^1-9],[^1-9][^0-9],[^1-9s][^0-9y][^0-9s],[^1-9][^0-9][^0-9][^0-9]*}/** w,
+  deny @{PROC}/sys/[^k]** w,
+  deny @{PROC}/sys/kernel/{?,??,[^s][^h][^m]**} w,
+  deny @{PROC}/sysrq-trigger rwklx,
+  deny @{PROC}/kcore rwklx,
+
+  deny mount,
+
+  deny /sys/[^f]*/** wklx,
+  deny /sys/f[^s]*/** wklx,
+  deny /sys/fs/[^c]*/** wklx,
+  deny /sys/fs/c[^g]*/** wklx,
+  deny /sys/fs/cg[^r]*/** wklx,
+  deny /sys/firmware/** rwklx,
+  deny /sys/kernel/security/** rwklx,
+
+  ptrace (trace,read) peer=cirrusux-app,
+  # Added, for the same reason.
+  ptrace (trace,read,readby,tracedby) peer=cirrusux-app//&crun,
+  ptrace (trace,read,readby,tracedby) peer=cirrusux-app//&runc,
+}

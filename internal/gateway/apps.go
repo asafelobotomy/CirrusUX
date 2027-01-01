@@ -130,6 +130,9 @@ func (s *Server) previewApp(w http.ResponseWriter, r *http.Request) {
 	} else {
 		out["file"], out["content"] = hi.AppsDir+"/"+app.ID+"/compose.yml", p.Compose()
 	}
+	if !installed {
+		out["content"] = out["content"].(string) + p.Starting()
+	}
 	// Ports another container already publishes: the job would refuse them.
 	var clash []string
 	for _, pm := range p.Ports {

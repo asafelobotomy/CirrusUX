@@ -2,7 +2,7 @@
 // and applying them. Answers are kept on the gateway as they're given, so
 // setup can go on from another device; nothing changes until apply().
 import { api, ApiError, mode } from '../api.svelte';
-import { appKey, cleanOptions, defaultOptions, type CatalogueApp } from '../catalogue';
+import { appKey, cleanOptions, defaultOptions, suggestedHTTPS, webPorts, type CatalogueApp } from '../catalogue';
 import { settings } from '../state/settings.svelte';
 import { store } from '../state/store.svelte';
 import { go, toast, ui } from '../state/ui.svelte';
@@ -155,16 +155,29 @@ export const nextBackup = (s: Schedule): string => nextRun(s, wallClock(mode.liv
 export const chosenApps = (): CatalogueApp[] =>
   wizard.a.apps.map((k) => store.catalogue.find((x) => appKey(x) === k)).filter((x): x is CatalogueApp => !!x && !store.installed.some((i) => i.id === x.id));
 
+/** The HTTPS port each chosen app starts with, for those that need one. */
+export function chosenHTTPS(apps: CatalogueApp[]): Map<string, number> {
+  const taken = [...webPorts(store.installed), ...apps.flatMap((x) => x.ports.map((p) => p.host))], out = new Map<string, number>();
+  for (const x of apps) {
+    const port = suggestedHTTPS(x, store.host?.tailnet, taken);
+    if (!port) continue;
+    out.set(appKey(x), port);
+    taken.push(port);
+  }
+  return out;
+}
+
 export interface Group { step: StepId; title: string; lines: Line[] }
 
 export function review(): Group[] {
   const v = wizard.view!, a = wizard.a, panel = panelChanges(a, v);
+  const apps = chosenApps(), https = chosenHTTPS(apps);
   const assistant = { off: 'Assistant off', summaries: 'Assistant on, with summaries only', logs: 'Assistant on, and it may read log lines you select' }[a.assistant];
   return [
     { step: 'preferences', title: 'Preferences', lines: [{ text: 'Theme, text size and clock: already saved', change: false }, { text: assistant, change: 'assistant' in panel }] },
     { step: 'people', title: 'Your sign-in', lines: [{ text: signinLine(wizard.mine, mode.local), change: false }] },
     { step: 'server', title: 'Server', lines: serverLines(a, v, when) },
-    { step: 'pages', title: 'Pages and apps', lines: pageLines(a, v, chosenApps()) },
+    { step: 'pages', title: 'Pages and apps', lines: pageLines(a, v, apps.map((x) => ({ name: x.name, tag: x.tag, https: https.has(appKey(x)) }))) },
   ];
 }
 
@@ -179,7 +192,7 @@ export function problem(): { step: StepId; text: string } | null {
 
 export async function applySetup(): Promise<void> {
   const v = $state.snapshot(wizard.view) as SetupView, a = $state.snapshot(wizard.a) as Answers;
-  const apps = chosenApps();
+  const apps = chosenApps(), https = chosenHTTPS(apps);
   wizard.applying = true;
   wizard.error = '';
   clearTimeout(saveTimer);
@@ -195,7 +208,7 @@ export async function applySetup(): Promise<void> {
       method: 'POST',
       body: JSON.stringify({
         panel: panelChanges(a, v), host: hostChanges(a, v),
-        apps: apps.map((x) => ({ app: x.id, store: x.source || 'built-in', name: x.name, options: JSON.stringify({ ...cleanOptions(x, defaultOptions(x)), media: undefined }) })),
+        apps: apps.map((x) => ({ app: x.id, store: x.source || 'built-in', name: x.name, options: JSON.stringify({ ...cleanOptions(x, defaultOptions(x)), media: undefined, tailnet: https.get(appKey(x)) }) })),
       }),
     });
     wizard.view!.run = run;

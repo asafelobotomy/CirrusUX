@@ -130,7 +130,7 @@ export function serverLines(a: Answers, v: SetupView, when: (s: Schedule) => str
 }
 
 /** The Pages and apps group of the Review step. */
-export function pageLines(a: Answers, v: SetupView, apps: { name: string; tag: string }[]): Line[] {
+export function pageLines(a: Answers, v: SetupView, apps: { name: string; tag: string; https?: boolean }[]): Line[] {
   const is = FEATURES.filter((f) => featureOn(a.pages, f.id)), was = FEATURES.filter((f) => featureOn(v.pages.on, f.id));
   const names = (l: typeof FEATURES) => l.flatMap((f) => f.label.split(' and '));
   const verb = (l: typeof FEATURES) => (names(l).length === 1 && l[0].id !== 'builds' ? 'stays' : 'stay');
@@ -140,7 +140,7 @@ export function pageLines(a: Answers, v: SetupView, apps: { name: string; tag: s
   if (on.length) out.push({ text: `Turn on ${listed(names(on))}`, change: true });
   if (off.length) out.push({ text: `Turn off ${listed(names(off))}`, change: true });
   if (kept.length) out.push({ text: `${listed(names(kept))} ${verb(kept)} on`, change: false });
-  for (const x of apps) out.push({ text: `Install ${x.name} ${x.tag}`, change: true });
+  for (const x of apps) out.push({ text: `Install ${x.name} ${x.tag}${x.https ? ', with an HTTPS address on your tailnet' : ''}`, change: true });
   if (never.length) out.push({ text: `${listed(names(never))} ${verb(never)} off`, change: false });
   return out;
 }

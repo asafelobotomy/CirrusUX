@@ -42,6 +42,9 @@ func TestNoWayBack(t *testing.T) {
 	if err := run("dddd0002", "update", nil, "0.63.0", firstDigest); err == nil || !strings.Contains(err.Error(), "is older") {
 		t.Errorf("an update to an older version: %v", err)
 	}
+	if err := run("dddd0008", "update", nil, "0.63", firstDigest); err == nil || !strings.Contains(err.Error(), "is older") {
+		t.Errorf("an update to an older version with a shorter tag: %v", err)
+	}
 	// Forwards is an update like any other.
 	const third = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	if err := run("dddd0003", "update", nil, "0.68.0", third); err != nil {

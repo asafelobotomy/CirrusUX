@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"cirrusux/internal/catalogue"
 	"cirrusux/internal/helperapi"
@@ -79,15 +78,10 @@ func (e *Env) tryLockApp(id string) (unlock func(), err error) {
 	if err := os.MkdirAll(e.StatusDir, 0o755); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(e.StatusDir, id+".lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
+	if unlock, err = e.lockSoon(context.Background(), id, 0); err != nil {
 		return nil, errors.New("the app is being changed: wait for that to finish")
 	}
-	return func() { f.Close() }, nil
+	return unlock, nil
 }
 
 // forgetLogin drops the password of an earlier install.

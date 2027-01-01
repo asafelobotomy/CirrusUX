@@ -28,11 +28,26 @@ type Host struct {
 	// TailnetName is this server's name on the tailnet, for {{url:name}};
 	// "" when it has none.
 	TailnetName string
+	// AppArmor is how Podman's containers get along with the server's
+	// AppArmor: "" where it's off, AppProfile where setup's profile is
+	// loaded, NoAppProfile where it isn't.
+	AppArmor string
+	// Names are what this server is called on the network and the tailnet,
+	// for {{hosts}}.
+	Names []string
 	// Secrets are this app's generated secrets, by name, for
 	// {{secret:name}}. Only the root helper has them; without one, its
 	// place shows masked.
 	Secrets map[string]string
 }
+
+// AppProfile is the AppArmor profile apps run with under Podman
+// (deploy/host/files/cirrusux-app.apparmor), and NoAppProfile says the
+// server has AppArmor but not that.
+const (
+	AppProfile   = "cirrusux-app"
+	NoAppProfile = "missing"
+)
 
 // Options are the owner's choices on the app's page. Every key must name a
 // port, volume, variable or device of the app.
@@ -81,8 +96,11 @@ type Plan struct {
 	User     string
 	Labels   [][2]string
 	Services []Box // the containers beside the main one
+	// Files are written before the first start, where they aren't there.
+	Files []SeedFile
 	// Network is the one it shares with other apps (network.go), or "".
-	Network string
+	Network  string
+	AppArmor string // Host.AppArmor
 	// Secrets: a variable holds a generated secret, so the files this plan
 	// is written to are for root only.
 	Secrets bool
@@ -123,7 +141,7 @@ var hostPathRe = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*$`)
 
 // Resolve applies the owner's options to a definition, checking each one.
 func Resolve(a App, o Options, h Host) (Plan, error) {
-	p := Plan{App: a, Name: a.ID}
+	p := Plan{App: a, Name: a.ID, AppArmor: h.AppArmor}
 	bad := func(f string, args ...any) (Plan, error) { return Plan{}, fmt.Errorf(a.ID+": "+f, args...) }
 
 	for k := range o.Ports {
@@ -212,7 +230,11 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 			p.Env = append(p.Env, [2]string{e.Name, v})
 			continue
 		}
-		p.Env = append(p.Env, [2]string{e.Name, fill(e.Value, vars, h.Secrets)})
+		// Only an address the app doesn't have fills in to nothing, and some
+		// apps refuse an empty one.
+		if v := fill(e.Value, vars, h.Secrets); v != "" {
+			p.Env = append(p.Env, [2]string{e.Name, v})
+		}
 	}
 
 	for k := range o.Devices {
@@ -241,6 +263,7 @@ func Resolve(a App, o Options, h Host) (Plan, error) {
 		p.SecretValues = h.Secrets
 	}
 	p.Services = resolveServices(a, o, h, vars)
+	p.Files = a.seeds(o, h, vars)
 	if a.Network != "" {
 		p.Network = "cirrusux." + a.Network
 	}

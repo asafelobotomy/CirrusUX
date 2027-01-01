@@ -123,3 +123,11 @@ func TestVaultSecretsAndMask(t *testing.T) {
 		t.Errorf("removed: %+v", list)
 	}
 }
+
+// A new password doesn't make links again that the owner deleted.
+func TestPasswordIsNoFreshInstall(t *testing.T) {
+	src, err := os.ReadFile("links.go")
+	if err != nil || !strings.Contains(string(src), `action != "password"`) {
+		t.Fatal("link must count a new password with update and configure")
+	}
+}

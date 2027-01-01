@@ -9,6 +9,20 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Added
 
+- **The download apps find each other.** Sonarr, Radarr, Lidarr, Prowlarr,
+  Bazarr, Seerr, qBittorrent and SABnzbd are linked as they are installed, in
+  any order, with no addresses or API keys to copy. Sonarr, Radarr and Lidarr
+  also get their library folder. Removing one takes its links away, and a link
+  you delete yourself stays deleted.
+- **Apps start with the settings they need.** A definition can give an app a
+  settings file before its first start (`files`). Home Assistant uses it to
+  accept its HTTPS address, which it refused before. A key the app would ask
+  for by hand can be made there (`{{random:28}}`).
+- **An app that only works over HTTPS starts with an HTTPS address**, in the
+  panel and the setup wizard, where the tailnet allows it (`needsHTTPS`).
+  Vaultwarden is the built-in one. It can be turned off before installing.
+- **Docker keeps apps' logs to a size.** They grew without end.
+
 - **The CirrusUX Vault** lists every key, token and password CirrusUX keeps,
   from Proton Pass, the system and your apps, with where to change each. No
   value can be read back. docs/SECRETS.md has the details.
@@ -16,6 +30,22 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   and shows it once. **New password…** on the app's page replaces it. An app
   definition asks for this with `login`.
 - **Apps' generated passwords are masked in the Logs page.**
+
+### Fixed
+
+- **Navidrome's "Scan the music folder" choice did nothing**: the setting has
+  another name now.
+- **Syncthing's new folders went into the app's own folder**, not the one
+  picked for them.
+- **Nextcloud redirected to `http://`** when opened at its HTTPS address, and
+  Vaultwarden didn't know that address.
+- **Seerr couldn't find a Jellyfin installed from the built-in list**: it now
+  joins the network they share.
+
+## [0.18.0] - 2027-01-01
+
+### Added
+
 - **Installing takes one line:**
   `curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash`.
   Setup's questions are still answered in the terminal. A download that is
@@ -76,7 +106,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 - **The steps to remove CirrusUX leave nothing behind.** Its sudo rule stayed,
   because only root can list that folder, and so did the apps' group and the
-  builds' network. The guide now says to remove every app first: one left in
+  networks of apps and builds. The guide now says to remove every app first: one left in
   place couldn't start again.
 - **A commit with an impossible date** (GitLab's test repository has one in the
   year 292278994) no longer empties the whole list of repositories.
@@ -353,15 +383,23 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Apps can't gain new privileges**: every container runs with
   `no-new-privileges` (Docker) or `NoNewPrivileges=true` (Podman). Apps
   installed already get it at their next update or change of settings.
+  With Podman and AppArmor, as on Debian, setup installs an AppArmor
+  profile for them, `/etc/apparmor.d/cirrusux-app`: with Podman's own, an
+  app without new privileges can't stop its own programs, and is killed at
+  every stop. Until `cirrusux-setup apply apps` has loaded it, apps there
+  run without the rule.
 - **A shared network stays within its source.** An app from a third-party
   source, or one of your own, that names `media` gets a network of that
-  source's, not the official apps'.
+  source's, not the official apps'. With Podman, the networks CirrusUX makes
+  are also closed to each other, as Docker's are: before, an app could reach
+  another network's apps, or an app's database, by address.
 - **Version checks don't ask a registry inside your network** unless
   `CIRRUS_REGISTRY_PRIVATE=1` is set in `gateway.env`. A trusted catalogue
   is no longer followed to another host, and **Add a source** behind
   `HTTPS_PROXY` connects to the very address it checked.
 - **Podman:** a `$` in an app's variable reached systemd, which could fill
-  in one of its own variables. It is now passed as it is.
+  in one of its own variables. It is now passed as it is, in an app with
+  a generated password too.
 - **The built-in apps are at the catalogue's versions** (ten were older).
 
 - **Builds' logs and job statuses are closed to other accounts on the
