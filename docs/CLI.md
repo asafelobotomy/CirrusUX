@@ -23,7 +23,7 @@ processors, `amd64` for the rest.
 On macOS and Linux, with the version and file you need:
 
 ```sh
-v=v0.17.0 f=cirrusux-cli-$v-macos-arm64.tar.gz
+v=v0.18.0 f=cirrusux-cli-$v-macos-arm64.tar.gz
 at=https://github.com/asafelobotomy/CirrusUX/releases/download/$v
 curl -fLO $at/$f -fLO $at/SHA256SUMS
 grep $f SHA256SUMS | shasum -a 256 -c      # Linux: sha256sum -c
@@ -34,8 +34,8 @@ sudo tar -xzf $f -C /usr/local/bin cirrusux
 In PowerShell, in the folder you downloaded it to:
 
 ```powershell
-Get-FileHash cirrusux-cli-v0.17.0-windows-amd64.tar.gz   # compare with SHA256SUMS
-tar -xzf cirrusux-cli-v0.17.0-windows-amd64.tar.gz cirrusux.exe
+Get-FileHash cirrusux-cli-v0.18.0-windows-amd64.tar.gz   # compare with SHA256SUMS
+tar -xzf cirrusux-cli-v0.18.0-windows-amd64.tar.gz cirrusux.exe
 .\cirrusux.exe login https://homeserver.example.ts.net
 ```
 
