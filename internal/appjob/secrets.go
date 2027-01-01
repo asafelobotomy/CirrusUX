@@ -33,6 +33,9 @@ type kept struct {
 	// Shown is when the owner saw it. Only a login's password is ever shown,
 	// and once (login.go).
 	Shown *time.Time `json:"shown,omitempty"`
+	// Unset: the app wasn't started with it yet. A change of password that
+	// was cut short leaves it so, and it isn't shown.
+	Unset bool `json:"unset,omitempty"`
 }
 
 // randomText is random letters and digits (40 are about 238 bits).

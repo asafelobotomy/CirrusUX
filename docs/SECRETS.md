@@ -54,22 +54,29 @@ panel, not from the command line or a connected app.
 
 Apps' generated secrets are also taken out of the logs the panel shows, from
 the moment an app starts to install. That covers the command line and
-connected apps, which read the same logs.
+connected apps, which read the same logs. A secret is also found in hex and
+in base64, as in a sign-in header. The log of an app with secrets is read by
+root's helper, which takes them out: the agent's own account can't read such
+a log as it is, and it can't read what a container was started with.
+
+- **A change of password that was cut short**, by a power cut for example,
+  leaves a password the app may not use. It isn't shown. **New password…**
+  makes one that is.
+- **When you remove an app**, its password for signing in is dropped. Its
+  other secrets, such as a database's password, stay in the Vault marked as
+  removed: the app's archived folder and its backups need them to run again.
+  **Delete…** next to them removes them for good.
 
 What "once" can't cover:
 
 - **Whoever is root on the server** can open every secret, and Docker and
   Podman keep what a container was started with in their own records. An
-  account that may use Docker can read an app's password there
-  (`docker inspect`).
+  account you put in the `docker` group can read an app's password there
+  (`docker inspect`). CirrusUX puts no account in that group.
 - **The agent's own account** may ask the helper for the password, as it does
   for the panel. That marks it as shown, so it doesn't go unnoticed.
 - **A try that got no answer** is written in Activity: the password may have
   been marked as shown without reaching you.
-
-When you remove an app, its password for signing in is dropped. Its other
-secrets, such as a database's password, stay in the Vault marked as removed:
-the app's archived folder and its backups need them to run again.
 
 ## The keys
 

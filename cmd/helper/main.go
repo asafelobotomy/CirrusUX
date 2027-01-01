@@ -244,7 +244,7 @@ func main() {
 	case helperapi.CmdBuildJob, helperapi.CmdBuildCancel, helperapi.CmdBuildSweep, helperapi.CmdBuildRun:
 		need(helperapi.ModBuilds)
 		out, err = buildCommand(ctx, c, sub, os.Args[2])
-	case helperapi.CmdVaultList, helperapi.CmdVaultShow, helperapi.CmdVaultMask:
+	case helperapi.CmdVaultList, helperapi.CmdVaultShow, helperapi.CmdAppLogs, helperapi.CmdVaultForget:
 		out, err = vaultCommand(c, sub, os.Args[2:])
 		if err == nil && out == nil {
 			return // the log itself went out

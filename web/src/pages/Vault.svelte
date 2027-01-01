@@ -5,12 +5,12 @@
   import Card from '../lib/components/Card.svelte';
   import Button from '../lib/components/Button.svelte';
   import Badge from '../lib/components/Badge.svelte';
-  import { ChevronRight, Lock, TriangleAlert } from '../lib/icons';
+  import { ChevronRight, Lock, Trash2, TriangleAlert } from '../lib/icons';
   import { isOwner, mode } from '../lib/api.svelte';
-  import { live } from '../lib/state/live.svelte';
+  import { agentCan, live, needsAgent } from '../lib/state/live.svelte';
   import { store } from '../lib/state/store.svelte';
   import { go } from '../lib/state/ui.svelte';
-  import { loadVault, vault } from '../lib/state/vault.svelte';
+  import { confirmForget, loadVault, vault } from '../lib/state/vault.svelte';
   import { fmtDay } from '../lib/time.svelte';
   import { describe, grouped } from '../lib/vault/describe';
 
@@ -46,6 +46,7 @@
                 {#if v.lost}<Badge tone="bad">Can't be opened: enter it again</Badge>{/if}
                 {#if v.open}<Badge tone="warn">Not encrypted yet: run cirrusux-setup apply</Badge>{/if}
                 {#if v.login}<Badge tone={v.shown ? undefined : 'warn'}>{v.shown ? 'Shown' : 'Not shown yet'}</Badge>{/if}
+                {#if v.kind === 'app' && v.removed}<Button size="sm" variant="danger" label="Delete…" disabled={!agentCan('vault_forget')} title={needsAgent('vault_forget')} aria-label="Delete what is kept for {v.for ?? v.app}…" onclick={() => confirmForget(v)}>{#snippet icon()}<Trash2 />{/snippet}</Button>{/if}
                 {#if d.to}<Button size="sm" variant="ghost" label="Open" aria-label="Open where {d.title} is used" onclick={() => go(d.to!.route, d.to!.sub)}>{#snippet icon()}<ChevronRight />{/snippet}</Button>{/if}
               </li>
             {/each}

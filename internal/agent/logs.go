@@ -5,11 +5,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
@@ -40,12 +40,15 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 			return nil, fmt.Errorf("no container named %q", name)
 		}
 		lines, err := a.collector.containerLogs(ctx, name, n)
-		// Every container's, not only an installed app's: one that is being
-		// installed prints its password before there is a record of it.
-		if err != nil || len(a.collector.Helper) == 0 {
+		if !errors.Is(err, errKept) {
 			return lines, err
 		}
-		return a.collector.maskSecrets(ctx, name, lines)
+		// An app with secrets: the helper reads its log and takes them out.
+		var l helperapi.Lines
+		if err := a.collector.helper(ctx, helperapi.CmdAppLogs, &l, name, strconv.Itoa(n)); err != nil {
+			return nil, err
+		}
+		return plainLines(cutLines(l.Lines, logBytes)), nil
 	case "unit":
 		if !helperapi.UnitRe.MatchString(name) {
 			return nil, fmt.Errorf("not a CirrusUX unit: %q", name)
@@ -62,21 +65,9 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 	return nil, fmt.Errorf("unknown log source %q", source)
 }
 
-// maskSecrets has the helper take an app's secrets out of its log: some
-// apps print the password they are started with. Without it, no log.
-func (c *Collector) maskSecrets(ctx context.Context, name string, lines []string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(ctx, helperTimeout(helperapi.CmdVaultMask))
-	defer cancel()
-	cmd := exec.CommandContext(ctx, c.Helper[0], append(slices.Clone(c.Helper[1:]), helperapi.CmdVaultMask, name)...)
-	cmd.Stdin = strings.NewReader(strings.Join(lines, "\n"))
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("the app's passwords couldn't be taken out of its log, so it isn't shown: %w", helperSaid(err, stderr.String(), helperapi.CmdVaultMask))
-	}
-	return strings.Split(string(out), "\n"), nil
-}
+// errKept: the filter doesn't pass this container's log on, as its app has
+// secrets that it may have printed.
+var errKept = errors.New("the log is kept for the helper")
 
 func (c *Collector) containerLogs(ctx context.Context, name string, n int) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -91,6 +82,9 @@ func (c *Collector) containerLogs(ctx context.Context, name string, n int) ([]st
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden {
+		return nil, errKept
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("logs: %s", resp.Status)
 	}

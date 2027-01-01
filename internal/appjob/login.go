@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -62,6 +62,9 @@ func (e *Env) ShowLogin(id string) (user, password string, err error) {
 	if k.Shown != nil {
 		return "", "", ErrShown
 	}
+	if k.Unset {
+		return "", "", fmt.Errorf("%s's password was being changed and that didn't finish, so it isn't known which one it uses. Make a new one", app.Name)
+	}
 	// First written down, then given out: were it the other way around, a
 	// full disk would let it be shown again and again.
 	now := e.Now()
@@ -116,7 +119,15 @@ func (e *Env) newPassword(ctx context.Context, st *Status, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := e.forgetLogin(app); err != nil {
+	// The new one is kept as unset until the app answers with it: were the
+	// job cut short here, the app would still be on the old one.
+	value, err := randomText(app.SecretLength(app.Login.Secret))
+	if err != nil {
+		return err
+	}
+	next := maps.Clone(before)
+	next[app.Login.Secret] = kept{Value: value, Made: e.Now(), Unset: true}
+	if err := e.saveSecrets(id, next); err != nil {
 		return err
 	}
 	appDir := filepath.Join(e.Host.AppsDir, id)
@@ -132,7 +143,7 @@ func (e *Env) newPassword(ctx context.Context, st *Status, id string) error {
 		}
 	}
 	if err == nil {
-		return nil
+		return e.settle(id)
 	}
 	e.step(st, app.Name+" didn't start with the new password: going back", err.Error())
 	rerr := e.saveSecrets(id, before)
@@ -143,6 +154,43 @@ func (e *Env) newPassword(ctx context.Context, st *Status, id string) error {
 		return fmt.Errorf("the new password failed (%v), and so did going back: %v", err, rerr)
 	}
 	return fmt.Errorf("the new password failed (%v); %s is back on its old one", err, app.Name)
+}
+
+// settle notes that the app runs with the secrets kept for it.
+func (e *Env) settle(id string) error {
+	have, err := e.readSecrets(id)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for n, k := range have {
+		if k.Unset {
+			k.Unset, changed = false, true
+			have[n] = k
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return e.saveSecrets(id, have)
+}
+
+// ForgetSecrets deletes what is kept for an app that isn't installed. Its
+// archived folder and its backups can't be run with another install then,
+// where they hold a database with its own password.
+func (e *Env) ForgetSecrets(id string) error {
+	unlock, err := e.tryLockApp(id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if e.installed(id) {
+		return fmt.Errorf("%s is installed and uses its secrets. Remove it first", id)
+	}
+	if err := os.Remove(e.secretsFile(id)); err != nil {
+		return fmt.Errorf("nothing is kept for %s", id)
+	}
+	return nil
 }
 
 // VaultSecrets are the secrets made for apps, without their values.
@@ -178,24 +226,8 @@ func (e *Env) VaultSecrets() ([]helperapi.VaultSecret, error) {
 	return out, err
 }
 
-// maxMask is more log than the agent ever sends.
-const maxMask = 4 << 20
-
-// MaskSecrets copies a log of an app's container with the app's secrets
-// taken out: some apps print the password they are started with.
-func (e *Env) MaskSecrets(container string, in io.Reader) (string, error) {
-	b, err := io.ReadAll(io.LimitReader(in, maxMask))
-	if err != nil {
-		return "", err
-	}
-	lines, err := e.MaskLines(container, []string{string(b)})
-	if err != nil {
-		return "", err
-	}
-	return lines[0], nil
-}
-
-// MaskLines is the same for lines of text.
+// MaskLines are lines of a log of an app's container with the app's
+// secrets taken out: some apps print the password they are started with.
 func (e *Env) MaskLines(container string, lines []string) ([]string, error) {
 	id, _, _ := strings.Cut(container, ".")
 	secrets, err := e.secrets(id)
@@ -206,6 +238,15 @@ func (e *Env) MaskLines(container string, lines []string) ([]string, error) {
 	for _, n := range longestFirst(secrets) {
 		for i := range out {
 			out[i] = strings.ReplaceAll(out[i], secrets[n], catalogue.MaskedSecret)
+		}
+	}
+	// Then as a program may print it in another shape. These are shorter
+	// than the secret itself in places, so they come after it.
+	for _, n := range longestFirst(secrets) {
+		for _, shape := range shapes(secrets[n]) {
+			for i := range out {
+				out[i] = strings.ReplaceAll(out[i], shape, catalogue.MaskedSecret)
+			}
 		}
 	}
 	return out, nil

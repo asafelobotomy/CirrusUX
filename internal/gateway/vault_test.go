@@ -163,3 +163,23 @@ func TestShowLoginNoAnswer(t *testing.T) {
 		t.Errorf("Activity: %s", log)
 	}
 }
+
+// Only what is kept for a removed app can be deleted, with its id typed.
+func TestForgetAction(t *testing.T) {
+	s, h := newTestServer(t)
+	snap := loginSnap()
+	snap.Vault = append(snap.Vault, helperapi.VaultSecret{Kind: helperapi.VaultApp, App: "immich", Name: "db", Removed: true})
+	_ = s.store.SaveSnapshot(snap)
+	for body, want := range map[string]int{
+		`{"action":"vault_forget","args":{"app":"navidrome","confirm":"navidrome"}}`: http.StatusBadRequest, // installed
+		`{"action":"vault_forget","args":{"app":"immich"}}`:                          http.StatusBadRequest, // not typed
+		`{"action":"vault_forget","args":{"app":"immich","confirm":"immich"}}`:       http.StatusAccepted,
+	} {
+		if w := do(h, "POST", "/api/actions", body, actor); w.Code != want {
+			t.Errorf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+	if c := s.queue.Next(t.Context()); c == nil || c.Action != "vault_forget" || c.Args["app"] != "immich" {
+		t.Errorf("sent: %+v", c)
+	}
+}

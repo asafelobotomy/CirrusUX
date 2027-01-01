@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,28 +28,26 @@ const settingsDir = "/etc/cirrusux"
 
 func init() {
 	argChecks[helperapi.CmdVaultShow] = func(a []string) bool { return len(a) == 1 && store.ValidName(a[0]) }
-	argChecks[helperapi.CmdVaultMask] = func(a []string) bool { return len(a) == 1 && containerRe.MatchString(a[0]) }
+	argChecks[helperapi.CmdVaultForget] = argChecks[helperapi.CmdVaultShow]
+	argChecks[helperapi.CmdAppLogs] = func(a []string) bool {
+		n, err := strconv.Atoi(a[len(a)-1])
+		return len(a) == 2 && containerRe.MatchString(a[0]) && err == nil && n >= 1 && n <= 5000
+	}
 }
 
 func vaultCommand(c conf, sub string, args []string) (any, error) {
 	if sub == helperapi.CmdVaultList {
 		return vaultList(c, settingsDir)
 	}
-	if sub == helperapi.CmdVaultMask && !hasSecrets(args[0]) {
-		_, err := io.Copy(os.Stdout, os.Stdin) // not an app's, or an app without any
-		return nil, err
+	if sub == helperapi.CmdAppLogs {
+		return appLogs(c, args[0], args[1])
 	}
 	env, err := appEnv(c)
 	if err != nil {
 		return nil, err
 	}
-	if sub == helperapi.CmdVaultMask {
-		text, err := env.MaskSecrets(args[0], os.Stdin)
-		if err != nil {
-			return nil, err
-		}
-		_, err = io.WriteString(os.Stdout, text)
-		return nil, err
+	if sub == helperapi.CmdVaultForget {
+		return helperapi.Result{Output: []string{}}, env.ForgetSecrets(args[0])
 	}
 	user, password, err := env.ShowLogin(args[0])
 	return helperapi.Result{Output: []string{user, password}}, err
@@ -69,6 +68,36 @@ func journal(ctx context.Context, c conf, unit string) (helperapi.Lines, error) 
 		return helperapi.Lines{}, err
 	}
 	l.Lines, err = env.MaskLines(box, l.Lines)
+	return l, err
+}
+
+// logsTool runs the container tool for a log; the tests put another here.
+var logsTool = func(ctx context.Context, tool string, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, tool, args...).CombinedOutput()
+}
+
+// appLogs is the end of a container's log without its app's secrets: some
+// apps print the password they are started with. The agent's account never
+// gets such a log as it is.
+func appLogs(c conf, container, lines string) (helperapi.Lines, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	tool := "docker"
+	if c.ContainerRuntime == "podman" {
+		tool = "podman"
+	}
+	out, err := logsTool(ctx, tool, "logs", "--timestamps", "--tail", lines, container)
+	if err != nil {
+		return helperapi.Lines{}, fmt.Errorf("%s logs: %v", tool, err) // not what it printed: that is the log
+	}
+	env, err := appEnv(c)
+	if err != nil {
+		return helperapi.Lines{}, err
+	}
+	l := helperapi.Lines{Lines: []string{}}
+	if text := strings.TrimRight(string(out), "\n"); text != "" {
+		l.Lines, err = env.MaskLines(container, strings.Split(text, "\n"))
+	}
 	return l, err
 }
 

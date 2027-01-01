@@ -10,10 +10,18 @@ const (
 	// CmdVaultShow <app> gives the name and password to sign in to an app
 	// with, one time only. It is the one secret the helper ever prints.
 	CmdVaultShow = "vault-show"
-	// CmdVaultMask <container> copies a log from its input with the app's
-	// secrets taken out.
-	CmdVaultMask = "vault-mask"
+	// CmdAppLogs <container> <lines> is the end of the log of a container
+	// whose app has secrets, with those taken out. The agent's own way to
+	// the logs (cirrusux-dockerfilter) refuses such a container.
+	CmdAppLogs = "app-logs"
+	// CmdVaultForget <app> deletes what is kept for an app that isn't
+	// installed any more.
+	CmdVaultForget = "vault-forget"
 )
+
+// AppSecretsDir holds apps' generated secrets (root only), in the folder the
+// system backup takes with the rest of CirrusUX's state.
+const AppSecretsDir = "/var/lib/cirrusux/app-secrets"
 
 // The kinds of secret root's helper keeps.
 const (
