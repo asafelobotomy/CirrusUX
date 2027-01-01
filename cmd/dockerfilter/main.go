@@ -126,6 +126,15 @@ func main() {
 			http.Error(w, "not allowed by cirrusux-dockerfilter", http.StatusForbidden)
 			return
 		}
+		if allowedLogs.MatchString(r.URL.Path) {
+			if kept, err := eng.kept(r.Context(), r.URL.Path); kept {
+				if err != nil {
+					slog.Warn("a log wasn't passed on", "path", r.URL.Path, "err", err)
+				}
+				http.Error(w, keptAnswer, http.StatusForbidden)
+				return
+			}
+		}
 		proxy.ServeHTTP(w, r)
 	})
 	// IdleTimeout closes keep-alive connections a client stopped using;

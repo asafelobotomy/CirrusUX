@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cirrusux/internal/helperapi"
@@ -16,8 +19,9 @@ func TestVaultArguments(t *testing.T) {
 			t.Errorf("vault-show %q: %v", arg, got)
 		}
 	}
-	if !argChecks[helperapi.CmdVaultMask]([]string{"picard.web"}) || argChecks[helperapi.CmdVaultMask]([]string{"a/b"}) {
-		t.Error("vault-mask takes a container's name")
+	logs := argChecks[helperapi.CmdAppLogs]
+	if !logs([]string{"picard.web", "200"}) || logs([]string{"a/b", "200"}) || logs([]string{"picard", "--follow"}) || logs([]string{"picard", "9999999"}) || logs([]string{"picard"}) {
+		t.Error("app-logs takes a container's name and a number of lines")
 	}
 
 	old := appSecretsDir
@@ -46,5 +50,24 @@ func TestVaultSettings(t *testing.T) {
 	}
 	if list, err := vaultSettings(f + ".none"); err != nil || len(list) != 0 {
 		t.Errorf("no file: %+v %v", list, err)
+	}
+}
+
+// The helper reads the log of an app with secrets itself, by a fixed
+// command, and says nothing of what the tool printed when it fails.
+func TestAppLogsCommand(t *testing.T) {
+	old := logsTool
+	t.Cleanup(func() { logsTool = old })
+	var ran []string
+	logsTool = func(_ context.Context, tool string, args ...string) ([]byte, error) {
+		ran = append([]string{tool}, args...)
+		return []byte("password is hunter22hunter22"), errors.New("exit status 1")
+	}
+	_, err := appLogs(conf{ContainerRuntime: "podman"}, "picard", "200")
+	if err == nil || strings.Contains(err.Error(), "hunter22") {
+		t.Errorf("error: %v", err)
+	}
+	if got := strings.Join(ran, " "); got != "podman logs --timestamps --tail 200 picard" {
+		t.Errorf("ran %q", got)
 	}
 }

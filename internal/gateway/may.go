@@ -234,7 +234,7 @@ func changesFile(_ *Server, a people.Access, args map[string]string) bool {
 var actionNeeds = map[string]actionNeed{
 	"stay_awake": act(anyOf(runApps, allServer)), "allow_sleep": act(anyOf(runApps, allServer)), "sleep_now": act(allServer),
 	"container_start": act(runApps), "container_stop": act(runApps), "container_restart": act(runApps),
-	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps), "app_password": act(owners), "app_own": act(allApps),
+	"app_install": act(allApps), "app_update": act(allApps), "app_remove": act(allApps), "app_configure": act(allApps), "app_password": act(owners), "vault_forget": act(owners), "app_own": act(allApps),
 	"backup_run": allFiles, "backup_check": allFiles, "backup_copy_now": allFiles, "backup_copy_set": act(allServer), "backup_copy_off": act(allServer),
 	"passwords_set": act(allServer), "passwords_off": act(allServer), "passwords_now": act(allServer),
 	"passwords_signin": act(allServer), "passwords_progress": act(allServer), "passwords_choose": act(allServer), "passwords_cancel": act(allServer),
@@ -327,7 +327,7 @@ func areaOf(action string) string {
 		return people.Files
 	case strings.HasPrefix(action, "git_"), strings.HasPrefix(action, "build_"):
 		return people.Code
-	case strings.HasPrefix(action, "container_"), strings.HasPrefix(action, "app_"):
+	case strings.HasPrefix(action, "container_"), strings.HasPrefix(action, "app_"), action == "vault_forget":
 		return people.Apps
 	}
 	return ""

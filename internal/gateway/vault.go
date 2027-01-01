@@ -171,6 +171,19 @@ func loginsOnly(snap *snapshot.Snapshot) *snapshot.Snapshot {
 }
 
 func init() {
+	// What is kept for an app that was removed, deleted for good.
+	actionSpecs["vault_forget"] = actionSpec{
+		label: func(a map[string]string) string { return "Deleted the secrets kept for " + appName(a["app"]) },
+		check: func(a map[string]string, snap *snapshot.Snapshot) error {
+			if snap == nil || !slices.ContainsFunc(snap.Vault, func(v helperapi.VaultSecret) bool { return v.App == a["app"] && v.Removed }) {
+				return errors.New("nothing is kept for a removed app called " + a["app"])
+			}
+			if a["confirm"] != a["app"] {
+				return errors.New("type the app's id exactly to confirm")
+			}
+			return nil
+		},
+	}
 	actionSpecs["app_password"] = actionSpec{
 		label: func(a map[string]string) string { return "Started giving " + appName(a["app"]) + " a new password" },
 		check: func(a map[string]string, snap *snapshot.Snapshot) error {

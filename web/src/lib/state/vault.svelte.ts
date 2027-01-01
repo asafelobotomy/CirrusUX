@@ -12,7 +12,7 @@ interface Doc { secrets: Secret[]; /** The server said what it keeps. */ server:
 
 export const vault = $state<Doc & { loaded: boolean; error: string }>({ secrets: [], server: true, locks: true, loaded: false, error: '' });
 
-const DEMO: Secret[] = [
+let demo: Secret[] = [
   { kind: 'app', name: 'db', for: 'Immich', app: 'immich', removed: true, made: '2026-09-12T18:00:00Z' },
   { kind: 'registry', name: 'token', for: 'ghcr.io/example', user: 'example', made: '2026-10-29T10:00:00Z' },
   { kind: 'proton', name: 'token', made: '2026-10-20T18:00:00Z' },
@@ -23,7 +23,7 @@ const DEMO: Secret[] = [
 
 export async function loadVault(): Promise<void> {
   if (!mode.live) {
-    Object.assign(vault, { secrets: [...store.logins, ...DEMO], loaded: true });
+    Object.assign(vault, { secrets: [...store.logins, ...demo], loaded: true });
     return;
   }
   try {
@@ -63,6 +63,28 @@ export function confirmNewPassword(app: { id: string; name: string }): void {
     run: () => {
       if (!mode.live) return demoPassword(app);
       void sendAction({ action: 'app_password', args: { app: app.id } }, `Started giving ${app.name} a new password`).then(() => refreshSoon());
+    },
+  });
+}
+
+/** Deletes what is kept for an app that was removed. */
+export function confirmForget(v: Secret): void {
+  if (!v.app || offline('vault_forget')) return;
+  const app = v.app;
+  ask({
+    title: `Delete what is kept for ${v.for ?? app}?`,
+    body: `${v.for ?? app} was removed. Its archived folder and its backups may not run again without these secrets, for example where they hold a database with its own password.${d3()}`,
+    command: `cirrusux-helper vault-forget ${app}`,
+    confirmLabel: 'Delete for good',
+    danger: true,
+    typed: app,
+    changelog: `Deleted the secrets kept for ${v.for ?? app}`,
+    run: () => {
+      if (!mode.live) {
+        demo = demo.filter((x) => x.app !== app);
+        return void loadVault();
+      }
+      void sendAction({ action: 'vault_forget', args: { app, confirm: app } }, `Deleted the secrets kept for ${v.for ?? app}`).then(() => refreshSoon()).then(() => setTimeout(() => void loadVault(), 3000));
     },
   });
 }

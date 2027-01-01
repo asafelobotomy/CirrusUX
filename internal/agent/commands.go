@@ -144,7 +144,7 @@ var containerVerbs = map[string]string{"container_start": "start", "container_st
 // come on top. Actions() reports both, and execute() refuses anything else, so
 // what the agent says it can do and what it does stay one list.
 var fixedActions = []string{"stay_awake", "allow_sleep", "backup_run", "egress_report", "storage_scan",
-	"archive_delete", "os_check", "os_upgrade", "logs", "app_install", "app_remove", "app_update", "app_configure", "app_password", "vault_show",
+	"archive_delete", "os_check", "os_upgrade", "logs", "app_install", "app_remove", "app_update", "app_configure", "app_password", "vault_show", "vault_forget",
 	"self_upgrade", "self_rollback", "build_run", "build_cancel", "ssh_key_add", "ssh_key_remove", "account_lock", "account_unlock",
 	"account_create", "account_remove", "net_dns_set", "net_tailscale_set", "net_confirm", "net_revert", "sleep_now", "transfers",
 	"files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_copy", "files_part", "files_thumb", "files_sizes",
@@ -244,8 +244,8 @@ func (a *Agent) execute(ctx context.Context, c command) ([]string, error) {
 		return a.netAction(ctx, c, helper)
 	case "files_places", "files_list", "files_folder", "files_move", "files_permit", "files_delete", "files_restore", "files_purge", "files_get", "files_put", "files_copy", "files_part", "files_thumb", "files_sizes":
 		return a.fileAction(ctx, c, helper)
-	case "vault_show":
-		return helper(helperapi.CmdVaultShow, c.Args["app"])
+	case "vault_show", "vault_forget":
+		return helper(strings.ReplaceAll(c.Action, "_", "-"), c.Args["app"])
 	case "image_look":
 		q := helperapi.ImageLook{Image: c.Args["image"], Tag: c.Args["tag"], Newest: c.Args["newest"] == "true"}
 		return a.withRequest(ctx, c.ID, q, helperapi.CmdImageLook, helper)

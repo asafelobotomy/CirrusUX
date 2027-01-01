@@ -279,6 +279,9 @@ func (e *Env) Run(ctx context.Context, r Request) error {
 	default:
 		err = e.install(ctx, &st, app, r.Options, o)
 	}
+	if err == nil && r.Action != "remove" {
+		err = e.settle(r.App) // it runs with what is kept for it
+	}
 	if err == nil {
 		e.link(ctx, &st, r.Action)
 	}

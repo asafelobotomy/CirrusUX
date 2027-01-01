@@ -30,7 +30,12 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
   definition asks for this with `login`.
 - **Apps' generated passwords are masked in every log the panel gives out**,
   also to the command line and connected apps, from the moment an app starts
-  to install.
+  to install, and also where a log has them in hex or base64. The agent's own
+  account no longer gets the log of an app with secrets as it is: root's
+  helper reads it and takes them out.
+- **Secrets kept for a removed app can be deleted** on the Vault page.
+- **A change of password that was cut short** no longer leaves a password to
+  show that the app doesn't use.
 
 ### Fixed
 

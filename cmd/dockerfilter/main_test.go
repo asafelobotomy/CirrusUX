@@ -107,3 +107,40 @@ func TestNoEngineYetIsSaidOnceAndPlainly(t *testing.T) {
 		t.Errorf("logged: %s", got)
 	}
 }
+
+// The log of an app with secrets isn't passed on, by its name or by its id.
+func TestKeptLogs(t *testing.T) {
+	old := secretsDir
+	secretsDir = t.TempDir()
+	t.Cleanup(func() { secretsDir = old })
+	if err := os.WriteFile(secretsDir+"/picard.json", []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sock := t.TempDir() + "/docker.sock"
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{"picard": "/picard", "abc123": "/picard.web", "kavita": "/kavita", "podman1": "picard", "odd": ""}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ref := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/containers/"), "/json")
+		name, ok := names[ref]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(`{"Name":"` + name + `","Config":{"Env":["PASSWORD=x"]}}`))
+	})}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close() })
+	e := &engine{socket: sock}
+	for ref, want := range map[string]bool{"picard": true, "abc123": true, "podman1": true, "odd": true, "kavita": false, "gone": false} {
+		if got, _ := e.kept(t.Context(), "/v1.43/containers/"+ref+"/logs"); got != want {
+			t.Errorf("%s: kept = %v", ref, got)
+		}
+	}
+	// An engine that doesn't answer keeps every log.
+	if got, err := (&engine{socket: sock + ".none"}).kept(t.Context(), "/containers/kavita/logs"); !got || err == nil {
+		t.Errorf("no engine: %v %v", got, err)
+	}
+}

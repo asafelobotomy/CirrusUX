@@ -28,7 +28,7 @@ func fakeHelper(t *testing.T) (argv []string, calls func() []string) {
 	// It keeps a copy of an app request, as the real helper reads it then.
 	os.WriteFile(script, []byte("#!/bin/sh\necho \"$*\" >> "+log+"\n"+
 		"[ \"$1\" = app-job ] && cp \"$REQS/$2.json\" "+filepath.Join(dir, "request")+"\n"+
-		"[ \"$1\" = vault-mask ] && { sed s/ready/masked/; exit 0; }\n"+
+		"[ \"$1\" = app-logs ] && { echo '{\"lines\":[\"2026-11-02T12:00:01Z password ********\"]}'; exit 0; }\n"+
 		"echo '{\"output\":[\"ok\"]}'\n"), 0o755)
 	return []string{script}, func() []string {
 		b, _ := os.ReadFile(log)
@@ -56,6 +56,10 @@ func fakeDocker(t *testing.T) (socket string, posts func() []string) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if r.URL.Path == "/containers/picard/logs" { // the filter keeps an app's with secrets
+			http.Error(w, "this app has secrets", http.StatusForbidden)
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, "/logs") {
 			if r.URL.Query().Get("follow") != "" || r.URL.Query().Get("tail") != "50" {
 				w.WriteHeader(http.StatusBadRequest)
@@ -68,7 +72,7 @@ func fakeDocker(t *testing.T) (socket string, posts func() []string) {
 			return
 		}
 		if r.URL.Path == "/containers/json" {
-			io.WriteString(w, `[{"Id":"0123456789abcdef","Names":["/kavita"],"Image":"kavita:1","State":"running","Status":"Up 1 hour"}]`)
+			io.WriteString(w, `[{"Id":"0123456789abcdef","Names":["/kavita"],"Image":"kavita:1","State":"running","Status":"Up 1 hour"},{"Id":"1123456789abcdef","Names":["/picard"],"Image":"picard:1","State":"running","Status":"Up 1 hour"}]`)
 			return
 		}
 		io.WriteString(w, `{"State":{"StartedAt":"2026-11-01T20:20:00Z"},"Config":{`+fakeStopTimeout+`}}`)
@@ -330,10 +334,12 @@ func TestAppRequest(t *testing.T) {
 func TestLogs(t *testing.T) {
 	a, calls, _ := testAgent(t)
 	got, err := a.logs(context.Background(), "container:kavita", "50")
-	// Every container's log goes through the helper, which takes apps'
-	// secrets out: also one that isn't recorded as installed yet.
-	if err != nil || strings.Join(got, "|") != "2026-11-02T12:00:00Z starting|2026-11-02T12:00:01Z masked" {
+	if err != nil || strings.Join(got, "|") != "2026-11-02T12:00:00Z starting|2026-11-02T12:00:01Z ready" {
 		t.Errorf("container logs = %q, %v", got, err)
+	}
+	// The log of an app with secrets comes from the helper, masked.
+	if got, err := a.logs(context.Background(), "container:picard", "50"); err != nil || strings.Join(got, "|") != "2026-11-02T12:00:01Z password ********" {
+		t.Errorf("an app's logs = %q, %v", got, err)
 	}
 	if _, err := a.logs(context.Background(), "container:not-there", "50"); err == nil {
 		t.Error("logs of an unknown container")
@@ -344,11 +350,11 @@ func TestLogs(t *testing.T) {
 	if _, err := a.logs(context.Background(), "unit:cirrusux-backup.service", "50"); err != nil {
 		t.Errorf("unit logs: %v", err)
 	}
-	if c := calls(); len(c) != 2 || c[0] != "vault-mask_kavita" || c[1] != "journal_cirrusux-backup.service" {
+	if c := calls(); len(c) != 2 || c[0] != "app-logs_picard_50" || c[1] != "journal_cirrusux-backup.service" {
 		t.Errorf("helper calls = %v", c)
 	}
 	a.collector.Helper = []string{"/bin/false"}
-	if got, err := a.logs(context.Background(), "container:kavita", "50"); err == nil || len(got) != 0 {
+	if got, err := a.logs(context.Background(), "container:picard", "50"); err == nil || len(got) != 0 {
 		t.Errorf("shown unmasked: %q, %v", got, err)
 	}
 	out := tail{max: 100}
