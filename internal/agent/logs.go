@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -41,7 +40,9 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 			return nil, fmt.Errorf("no container named %q", name)
 		}
 		lines, err := a.collector.containerLogs(ctx, name, n)
-		if err != nil || !storeApp(name) {
+		// Every container's, not only an installed app's: one that is being
+		// installed prints its password before there is a record of it.
+		if err != nil || len(a.collector.Helper) == 0 {
 			return lines, err
 		}
 		return a.collector.maskSecrets(ctx, name, lines)
@@ -64,9 +65,6 @@ func (a *Agent) logs(ctx context.Context, source, lines string) ([]string, error
 // maskSecrets has the helper take an app's secrets out of its log: some
 // apps print the password they are started with. Without it, no log.
 func (c *Collector) maskSecrets(ctx context.Context, name string, lines []string) ([]string, error) {
-	if len(c.Helper) == 0 {
-		return nil, errors.New("no helper configured")
-	}
 	ctx, cancel := context.WithTimeout(ctx, helperTimeout(helperapi.CmdVaultMask))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.Helper[0], append(slices.Clone(c.Helper[1:]), helperapi.CmdVaultMask, name)...)

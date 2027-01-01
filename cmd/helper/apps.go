@@ -28,7 +28,7 @@ const jobsQueue = "/var/lib/cirrusux/jobs"
 
 // Apps' generated secrets (root only), in the folder the system backup
 // takes with the rest of CirrusUX's state.
-const appSecretsDir = "/var/lib/cirrusux/app-secrets"
+var appSecretsDir = "/var/lib/cirrusux/app-secrets"
 
 // appSerialsDir remembers the newest definition run from each CirrusStore
 // source (appjob/serials.go). Root's alone.

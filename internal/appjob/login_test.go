@@ -67,6 +67,9 @@ func TestLoginShownOnce(t *testing.T) {
 	if _, _, err := e.ShowLogin("picard"); err == nil {
 		t.Error("shown for a removed app")
 	}
+	if left, _ := e.VaultSecrets(); len(left) != 0 {
+		t.Errorf("kept after the removal: %+v", left)
+	}
 	installPicard(t, e, media, "aaaa0005")
 	if _, third, err := e.ShowLogin("picard"); err != nil || third == second {
 		t.Errorf("installed again: %q %v", third, err)
@@ -116,10 +119,17 @@ func TestVaultSecretsAndMask(t *testing.T) {
 	if got, err := e.MaskLines("other", []string{"a", "b"}); err != nil || !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("%v %v", got, err)
 	}
+	// A removed app keeps what its files need to be used again, such as a
+	// database's password, but not the one for signing in.
+	have, _ := e.readSecrets("picard")
+	have["db"] = kept{Value: "databasePassword123", Made: e.Now()}
+	if err := e.saveSecrets("picard", have); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.Run(context.Background(), picard("aaaa0002", "remove")); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := e.VaultSecrets(); len(list) != 1 || !list[0].Removed || list[0].Login {
+	if list, _ := e.VaultSecrets(); len(list) != 1 || !list[0].Removed || list[0].Login || list[0].Name != "db" {
 		t.Errorf("removed: %+v", list)
 	}
 }

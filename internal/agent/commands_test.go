@@ -28,6 +28,7 @@ func fakeHelper(t *testing.T) (argv []string, calls func() []string) {
 	// It keeps a copy of an app request, as the real helper reads it then.
 	os.WriteFile(script, []byte("#!/bin/sh\necho \"$*\" >> "+log+"\n"+
 		"[ \"$1\" = app-job ] && cp \"$REQS/$2.json\" "+filepath.Join(dir, "request")+"\n"+
+		"[ \"$1\" = vault-mask ] && { sed s/ready/masked/; exit 0; }\n"+
 		"echo '{\"output\":[\"ok\"]}'\n"), 0o755)
 	return []string{script}, func() []string {
 		b, _ := os.ReadFile(log)
@@ -329,7 +330,9 @@ func TestAppRequest(t *testing.T) {
 func TestLogs(t *testing.T) {
 	a, calls, _ := testAgent(t)
 	got, err := a.logs(context.Background(), "container:kavita", "50")
-	if err != nil || strings.Join(got, "|") != "2026-11-02T12:00:00Z starting|2026-11-02T12:00:01Z ready" {
+	// Every container's log goes through the helper, which takes apps'
+	// secrets out: also one that isn't recorded as installed yet.
+	if err != nil || strings.Join(got, "|") != "2026-11-02T12:00:00Z starting|2026-11-02T12:00:01Z masked" {
 		t.Errorf("container logs = %q, %v", got, err)
 	}
 	if _, err := a.logs(context.Background(), "container:not-there", "50"); err == nil {
@@ -341,8 +344,12 @@ func TestLogs(t *testing.T) {
 	if _, err := a.logs(context.Background(), "unit:cirrusux-backup.service", "50"); err != nil {
 		t.Errorf("unit logs: %v", err)
 	}
-	if c := calls(); len(c) != 1 || c[0] != "journal_cirrusux-backup.service" {
+	if c := calls(); len(c) != 2 || c[0] != "vault-mask_kavita" || c[1] != "journal_cirrusux-backup.service" {
 		t.Errorf("helper calls = %v", c)
+	}
+	a.collector.Helper = []string{"/bin/false"}
+	if got, err := a.logs(context.Background(), "container:kavita", "50"); err == nil || len(got) != 0 {
+		t.Errorf("shown unmasked: %q, %v", got, err)
 	}
 	out := tail{max: 100}
 	if err := demux(&out, strings.NewReader("plain tty output\n")); err != nil || string(out.b) != "plain tty output\n" {

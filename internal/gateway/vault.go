@@ -187,7 +187,7 @@ func init() {
 
 // showWait is how long the server has to answer; its helper gives up after
 // 30 seconds.
-const showWait = 45 * time.Second
+var showWait = 45 * time.Second
 
 // showLogin gives the owner an app's password, the one time there is.
 func (s *Server) showLogin(w http.ResponseWriter, r *http.Request) {
@@ -208,6 +208,10 @@ func (s *Server) showLogin(w http.ResponseWriter, r *http.Request) {
 	// The answer is waited for even if the browser goes away, so that
 	// Activity says it was shown.
 	user, password, err := s.askLogin(context.WithoutCancel(r.Context()), app, userOf(r))
+	if errors.Is(err, errNoAnswer) {
+		// It may have been marked as shown all the same, so this is said.
+		s.record(AuditEntry{Who: userOf(r), What: "Asked for " + appName(app) + "'s password, which is shown once (no answer)", Result: err.Error(), Area: people.Apps})
+	}
 	if err != nil {
 		http.Error(w, sentence(err.Error()), http.StatusBadGateway)
 		return

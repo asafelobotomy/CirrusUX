@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"cirrusux/internal/helperapi"
 	"cirrusux/internal/seal"
@@ -135,5 +136,30 @@ func TestNewPasswordAction(t *testing.T) {
 	// Every page learns of the logins, and of nothing else in the Vault.
 	if w := do(h, "GET", "/api/state", "", actor); !strings.Contains(w.Body.String(), `"login":true`) || strings.Contains(w.Body.String(), `"db"`) {
 		t.Errorf("state: %s", w.Body)
+	}
+}
+
+// An answer that comes too late is dropped, and Activity says that the
+// password may have been used up.
+func TestShowLoginNoAnswer(t *testing.T) {
+	s, h := newTestServer(t)
+	_ = s.store.SaveSnapshot(loginSnap())
+	showWait = 300 * time.Millisecond
+	t.Cleanup(func() { showWait = 45 * time.Second })
+	sent := make(chan string, 1)
+	go func() {
+		if c := s.queue.Next(t.Context()); c != nil {
+			sent <- c.ID
+		}
+	}()
+	if w := do(h, "POST", "/api/vault/apps/picard/show", "", actor); w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "make a new one") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if _, ok := s.queue.Complete(<-sent, true, []string{"admin", "PLAINpassword"}, ""); ok {
+		t.Error("a late answer was kept")
+	}
+	log, _ := json.Marshal(s.store.RecentAudit(10))
+	if strings.Contains(string(log), "PLAIN") || !strings.Contains(string(log), "Asked for MusicBrainz Picard's password") {
+		t.Errorf("Activity: %s", log)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"cirrusux/internal/offsite"
 	"cirrusux/internal/passwords"
 	"cirrusux/internal/seal"
+	"cirrusux/internal/store"
 )
 
 // Root's part of the CirrusUX Vault (docs/SECRETS.md): which secrets it
@@ -25,14 +26,17 @@ import (
 const settingsDir = "/etc/cirrusux"
 
 func init() {
-	one := func(a []string) bool { return len(a) == 1 && containerRe.MatchString(a[0]) }
-	argChecks[helperapi.CmdVaultShow] = one
-	argChecks[helperapi.CmdVaultMask] = one
+	argChecks[helperapi.CmdVaultShow] = func(a []string) bool { return len(a) == 1 && store.ValidName(a[0]) }
+	argChecks[helperapi.CmdVaultMask] = func(a []string) bool { return len(a) == 1 && containerRe.MatchString(a[0]) }
 }
 
 func vaultCommand(c conf, sub string, args []string) (any, error) {
 	if sub == helperapi.CmdVaultList {
 		return vaultList(c, settingsDir)
+	}
+	if sub == helperapi.CmdVaultMask && !hasSecrets(args[0]) {
+		_, err := io.Copy(os.Stdout, os.Stdin) // not an app's, or an app without any
+		return nil, err
 	}
 	env, err := appEnv(c)
 	if err != nil {
@@ -54,16 +58,26 @@ func vaultCommand(c conf, sub string, args []string) (any, error) {
 // printed, so the app's secrets are taken out.
 func journal(ctx context.Context, c conf, unit string) (helperapi.Lines, error) {
 	l, err := command(ctx, "journalctl", "-u", unit, "-n", "1000", "-o", "short-iso", "--no-pager")
-	if err != nil || c.AppsDir == "" {
+	box := strings.TrimSuffix(strings.TrimPrefix(unit, "cirrusux-"), ".service")
+	// Only an app has secrets to take out: CirrusUX's own units are shown
+	// also when the apps' settings are at fault.
+	if err != nil || c.AppsDir == "" || !hasSecrets(box) {
 		return l, err
 	}
-	box := strings.TrimSuffix(strings.TrimPrefix(unit, "cirrusux-"), ".service")
 	env, err := appEnv(c)
 	if err != nil {
 		return helperapi.Lines{}, err
 	}
 	l.Lines, err = env.MaskLines(box, l.Lines)
 	return l, err
+}
+
+// hasSecrets reports whether secrets are kept for a container's app. An
+// install has them before it has a record, and its log is shown by then.
+func hasSecrets(container string) bool {
+	id, _, _ := strings.Cut(container, ".")
+	_, err := os.Stat(filepath.Join(appSecretsDir, id+".json"))
+	return !errors.Is(err, fs.ErrNotExist)
 }
 
 // vaultList is every secret root's side keeps, without opening one.
