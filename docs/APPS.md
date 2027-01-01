@@ -94,6 +94,8 @@ are plain too, as the tables below say.
 | `notes` | no | Shown on the app's page before installing: the first steps after it starts |
 | `minMemoryMB` | no | Shown before installing; not enforced |
 | `minVersion` | no | The oldest CirrusUX that can install the app, as `X.Y.Z` (see below) |
+| `needsHTTPS` | no | `true` if it only works over HTTPS, so the panel starts it with [an HTTPS address](#an-https-address-on-the-tailnet) |
+| `files` | no | Settings files it needs before its first start (see [Starting files](#starting-files)) |
 | `stopSeconds` | no | How long the app may take to stop, 1 to 600 seconds (see [Time to stop](#time-to-stop)) |
 
 ### Needing a newer CirrusUX
@@ -182,8 +184,8 @@ needs nothing for it. An app that must know its own address gets it with
 "env": [{ "name": "PUBLIC_URL", "value": "{{url:web}}" }]
 ```
 
-- The value has no slash at the end, and is empty while the app has no
-  HTTPS address. The app restarts with the new value when that changes.
+- The value has no slash at the end. While the app has no HTTPS address, a
+  variable that is only `{{url:web}}` is left out. The app restarts with the new value when that changes.
 - The app gets plain HTTP with the original `Host`, and `X-Forwarded-Proto`,
   `X-Forwarded-For` and `X-Forwarded-Host`. WebSockets work.
 - The server needs Tailscale with MagicDNS and HTTPS certificates switched on
@@ -196,6 +198,16 @@ needs nothing for it. An app that must know its own address gets it with
   cookies. The panel protects its own: while an app has such an address, a
   password isn't accepted at that name. Signing in with Tailscale, or at the
   server's address on your network, works as before.
+
+An app that doesn't work over plain HTTP says `"needsHTTPS": true`. Where the
+server can give it an HTTPS address, the panel and the setup wizard then start
+with one, and the owner can still turn it off.
+
+An app behind this address sees the server's side of its own network as the
+sender, with the visitor's address in `X-Forwarded-For`. Some apps refuse that
+until they are told whom to trust. Podman's networks are in `10.88.0.0/15` and
+Docker's in `172.16.0.0/12` or `192.168.0.0/16`; devices on a tailnet are in
+`100.64.0.0/10`. Try a new app through its HTTPS address too.
 
 ### Closing the port to the network
 
@@ -347,6 +359,40 @@ own database, or a key the app signs its sessions with.
   look a secret up in the panel, so don't use one for a password the owner
   has to type.
 
+### Starting files
+
+Some settings can only be made in the app's own settings file. `files` gives
+the app such a file before its first start:
+
+```json
+"files": [
+  {
+    "volume": "config",
+    "path": "sabnzbd.ini",
+    "lines": ["[misc]", "complete_dir = /data/downloads/complete", "host_whitelist = sabnzbd, {{hosts}}"]
+  }
+]
+```
+
+| Field | What it is |
+|---|---|
+| `volume` | One of the app's own `config` or `data` volumes. Not a media folder, and not a service's |
+| `path` | Where in it: plain names with `/` between them |
+| `lines` | The file's text, a line each. `{{tz}}`, `{{uid}}`, `{{gid}}`, `{{port:name}}` and `{{url:name}}` work as in a variable |
+
+- It is written once, at the install, and only if it isn't there. From then on
+  it is the app's: updates and changed settings leave it alone.
+- `{{hosts}}` is what the server is called, on the network and the tailnet,
+  with commas between: `homeserver, homeserver.example.ts.net`. For apps that
+  refuse names they don't know.
+- `{{random:28}}` is that many random letters and digits, 16 to 128, made as
+  the file is written. It is for a key the app keeps in this file anyway, such
+  as qBittorrent's API key. CirrusUX keeps no copy, and the preview shows
+  `********`.
+- `{{secret:name}}` is refused: the file is plain text.
+- The preview shows the files under what an install writes.
+- Prefer a variable where the app has one: it can still change later.
+
 ### The apps' user
 
 Files should belong to the apps' user, so apps that share a folder can use
@@ -368,6 +414,9 @@ as "Allow new accounts" can be open for the first visit and closed after.
 | `runAsUser` | `true` runs the container as the apps' own user instead of the image's default. Use it for images that run as any user; images that take `PUID`/`PGID` use those instead |
 | `check` | How an install or update knows the app is up: `{"port": "<port name>", "path": "/health"}`, an HTTP GET that must answer (a plain path: letters, digits and `. _ ~ / ? = & % @ + -`). Without it, the container running is enough. An update whose check fails is rolled back by itself, so give one wherever the app has a health or status URL |
 
+With Docker, its log is kept to a size (the `local` log driver); Podman's goes
+to the server's journal.
+
 Every container restarts unless stopped, and carries the labels
 `io.cirrusux.app` and `io.cirrusux.version`.
 
@@ -383,7 +432,7 @@ to each other name the same `network`, a lower-case word:
 
 They then reach each other by `id`, on the port **inside** the container:
 Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
-`http://sabnzbd:8080`. Say so in `notes`, because the owner types it there.
+`http://sabnzbd:8080`. Say so in `notes` if the owner types it there.
 
 - Only the main container joins; an app's `services` stay on their own
   network.
@@ -396,6 +445,42 @@ Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
   for an app that doesn't.
 - The official catalogue has one, `media`: the Arr apps, their download
   apps, Seerr and Jellyfin.
+
+### Links CirrusUX makes itself
+
+After an install, the official catalogue's download apps are linked through
+their own APIs, whichever came first:
+
+| App | Is linked to |
+|---|---|
+| Sonarr, Radarr, Lidarr | qBittorrent and SABnzbd, as download clients |
+| Prowlarr | Sonarr, Radarr and Lidarr, as apps that get its indexers |
+| Bazarr | Sonarr and Radarr |
+| Seerr | Sonarr and Radarr, with the quality profile HD-1080p. Seerr restarts for it |
+
+- **The links are yours to change.** A later update or change of settings only
+  renews the address and the key. A link you delete, or turn off in Bazarr,
+  stays that way until one of the two apps is installed again. One you made to
+  another server is left alone.
+- **The library folder.** Sonarr, Radarr and Lidarr get `series`, `films` and
+  `music` in the Media and downloads folder, or the one that is there under
+  another usual name (`TV`, `Movies`). Where there are two such folders, or
+  others CirrusUX doesn't know, it sets none: pick yours in the app.
+- **Removing an app** takes away the links the others have to it, and the
+  indexers Prowlarr gave them.
+- **A link that fails doesn't fail the install.** The job says which one and
+  why. It is tried again at the next update or change of settings of either
+  app.
+- **No sign-in is made for you.** Each app's own account, Prowlarr's indexers,
+  the Usenet provider in SABnzbd and Seerr's first sign-in with Jellyfin stay
+  yours to do.
+- The API keys stay in the apps' own settings. CirrusUX reads one when it
+  makes a link, and keeps only the list of links
+  (`/var/lib/cirrusux/app-links.json`).
+- Apps from other sources, and your own, are never linked, whatever their id.
+
+The apps and their APIs are in `internal/applink`; a definition can't ask for
+a link.
 
 ## Several containers
 

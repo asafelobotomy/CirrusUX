@@ -37,6 +37,10 @@
       ],
       "default": "true",
       "label": "Allow new accounts"
+    },
+    {
+      "name": "DOMAIN",
+      "value": "{{url:web}}"
     }
   ],
   "check": {
@@ -44,5 +48,6 @@
     "path": "/alive"
   },
   "minMemoryMB": 128,
-  "notes": "The Bitwarden apps need HTTPS: reach it through tailscale serve or your reverse proxy. Turn new accounts off once yours exists."
+  "needsHTTPS": true,
+  "notes": "The Bitwarden apps need HTTPS: keep its HTTPS address on, or use your own reverse proxy. Turn new accounts off once yours exists: Settings on this app's page."
 }

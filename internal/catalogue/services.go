@@ -166,7 +166,9 @@ func resolveServices(a App, o Options, h Host, vars map[string]string) []Box {
 			b.Mounts = append(b.Mounts, Mount{Host: o.OwnFolder(h, a.ID, v), Container: v.Path})
 		}
 		for _, e := range s.Env {
-			b.Env = append(b.Env, [2]string{e.Name, fill(e.Value, vars, h.Secrets)})
+			if v := fill(e.Value, vars, h.Secrets); v != "" {
+				b.Env = append(b.Env, [2]string{e.Name, v})
+			}
 		}
 		if s.RunAsUser {
 			b.User = vars["uid"] + ":" + vars["gid"]

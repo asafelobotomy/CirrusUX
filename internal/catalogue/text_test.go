@@ -13,7 +13,7 @@ const everyField = `{"id":"demo","name":"Demo","description":"d","group":"Apps",
 "volumes":[{"name":"data","path":"/data","kind":"data"},{"name":"media","path":"/media","kind":"media","label":"Films"}],
 "devices":[{"path":"/dev/dri","why":"Video","hostGroups":["render"],"optional":true}],
 "env":[{"name":"A","value":"x"},{"name":"B","choices":["one","two"],"default":"one","label":"Pick"}],
-"check":{"port":"web","path":"/health"},"minVersion":"0.17.0","stopSeconds":60,"network":"media",
+"check":{"port":"web","path":"/health"},"needsHTTPS":true,"files":[{"volume":"data","path":"conf/app.ini","lines":["[main]","zone={{tz}}"]}],"minVersion":"0.17.0","stopSeconds":60,"network":"media",
 	"services":[{"name":"db","image":"docker.io/library/db","tag":"1.0.0","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		"command":["serve"],"env":[{"name":"A","value":"b"}],"volumes":[{"name":"db","path":"/var/db","kind":"data","label":"Database"}]}]}`
 

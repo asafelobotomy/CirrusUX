@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appKey, cleanOptions, daysLeft, defaultOptions, folderFor, needsMessage, newFolders, ownFolders, placesFor, runningOptions, sourceLabel, tailnetPort, type AppDefaults, type CatalogueApp } from '../src/lib/catalogue.ts';
+import { appKey, cleanOptions, daysLeft, defaultOptions, folderFor, needsMessage, newFolders, ownFolders, placesFor, runningOptions, sourceLabel, suggestedHTTPS, tailnetPort, type AppDefaults, type CatalogueApp } from '../src/lib/catalogue.ts';
 
 test('apps are keyed by source and id, so a taken id still lists', () => {
   assert.equal(appKey({ id: 'jellyfin' }), 'built-in/jellyfin');
@@ -76,4 +76,13 @@ test("an app's address is kept when something else changes, and an empty port is
   assert.equal(cleanOptions(vault, { ...o, tailnet: null as unknown as undefined }).tailnet, 1);
   assert.ok(!('tailnet' in cleanOptions(vault, { ...o, tailnet: undefined })));
   assert.equal(tailnetPort([8086, 8444]), 8445);
+});
+
+test('an app that only works over HTTPS starts with an address on the tailnet', () => {
+  const app = { needsHTTPS: true, ports: [{ name: 'web', container: 80, host: 8222, main: true }] } as CatalogueApp;
+  const net = { name: 'homeserver.example.ts.net' };
+  assert.equal(suggestedHTTPS(app, net, [8444]), 8445);
+  assert.equal(suggestedHTTPS({ ...app, needsHTTPS: undefined }, net, []), undefined);
+  assert.equal(suggestedHTTPS(app, { ...net, problem: 'no certificates' }, []), undefined);
+  assert.equal(suggestedHTTPS(app, undefined, []), undefined);
 });

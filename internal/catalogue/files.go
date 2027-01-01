@@ -33,6 +33,10 @@ func (p Plan) Compose() string {
 		// program, say, in a folder it can write).
 		w("    security_opt:")
 		w("      - no-new-privileges:true")
+		// Docker's usual log grows without end; this kind is rotated. Podman's
+		// goes to the journal, which has a limit of its own.
+		w("    logging:")
+		w("      driver: local")
 		if p.App.StopSeconds > 0 {
 			w("    stop_grace_period: %ds", p.App.StopSeconds)
 		}

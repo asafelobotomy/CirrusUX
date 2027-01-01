@@ -14,7 +14,7 @@
   import JobList from './JobList.svelte';
   import * as Icons from '../icons';
   import { api, can, mode } from '../api.svelte';
-  import { appKey, BUILT_IN, cleanOptions, OWN, defaultOptions, needsMessage, runningOptions, sourceLabel, type AppOptions, type CatalogueApp } from '../catalogue';
+  import { appKey, BUILT_IN, cleanOptions, OWN, defaultOptions, needsMessage, runningOptions, sourceLabel, suggestedHTTPS, webPorts, type AppOptions, type CatalogueApp } from '../catalogue';
   import { movable, ownFolders, placeLabel } from '../catalogue';
   import { defaults, loadDefaults } from '../state/appDefaults.svelte';
   import { fmtBytes } from '../format';
@@ -54,12 +54,14 @@
   // the server reports other ones (after Change settings).
   const rec = $derived(store.installed.find((a) => a.id === app?.id));
   const running = $derived(app && rec?.options ? runningOptions(app, rec.options, store.host?.mediaRoots[0]) : null);
+  // An app that only works over HTTPS starts with an address there.
+  const startHTTPS = $derived(app && !rec ? suggestedHTTPS(app, store.host?.tailnet, webPorts(store.installed)) : undefined);
   let lastId = '';
   $effect.pre(() => {
-    const key = app ? `${appKey(app)} ${rec?.options ? JSON.stringify(rec.options) : ''} ${!rec && !!defaults.now}` : '';
+    const key = app ? `${appKey(app)} ${rec?.options ? JSON.stringify(rec.options) : ''} ${!rec && !!defaults.now} ${!rec && !!startHTTPS}` : '';
     if (app && key !== lastId) {
       lastId = key;
-      options = untrack(() => (running ? structuredClone($state.snapshot(running)) : defaultOptions(app, store.host?.mediaRoots[0], defaults.now)));
+      options = untrack(() => (running ? structuredClone($state.snapshot(running)) : { ...defaultOptions(app, store.host?.mediaRoots[0], defaults.now), ...(startHTTPS ? { tailnet: startHTTPS } : {}) }));
       preview = null;
     } else if (!app) lastId = '';
   });
@@ -164,7 +166,7 @@
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
             {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}
-            {#if web}<AddressFields bind:options app={app.id} />{/if}
+            {#if web}<AddressFields bind:options app={app.id} needed={app.needsHTTPS} />{/if}
             {#if !mode.live}<p class="c-small faint">Sample data. The real panel shows the exact file here.</p>
             {:else if preview?.error}<p class="c-note c-bad" role="alert"><Icons.TriangleAlert />{preview.error}</p>
             {:else if preview?.file}
@@ -182,7 +184,7 @@
               {#each choices as e}<label class="c-field">{e.label ?? e.name}<select class="c-input" bind:value={options.env![e.name]}>{#each e.choices ?? [] as c}<option value={c}>{c}</option>{/each}</select></label>{/each}
             </div>
             {#each extras as d}<Toggle bind:checked={options.devices![d.path]} label={d.why} hint="{d.path}{d.hostGroups?.length ? `, joining ${d.hostGroups.join(', ')}` : ''}" />{/each}
-            {#if web}<AddressFields bind:options app={app.id} />{/if}
+            {#if web}<AddressFields bind:options app={app.id} needed={app.needsHTTPS} />{/if}
             <div><Button disabled={!!cantChange} title={cantChange} onclick={() => confirmConfigure(app, $state.snapshot(options))}>{#snippet icon()}<Icons.Settings />{/snippet}Change settings…</Button></div>
           </Card>
         {/if}

@@ -29,7 +29,11 @@ func (e *Env) Restore(ctx context.Context, job, app, backup string, unpack Unpac
 	if unlock, err := e.lockApp(app); err == nil {
 		defer unlock()
 	}
-	return e.finish(&st, e.restore(ctx, &st, backup, unpack))
+	err := e.restore(ctx, &st, backup, unpack)
+	if err == nil {
+		e.link(ctx, &st, st.Action)
+	}
+	return e.finish(&st, err)
 }
 
 // CheckRestore says why an app can't be restored, before a job starts.

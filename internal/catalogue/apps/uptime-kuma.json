@@ -28,6 +28,10 @@
     {
       "name": "TZ",
       "value": "{{tz}}"
+    },
+    {
+      "name": "UPTIME_KUMA_DB_TYPE",
+      "value": "sqlite"
     }
   ],
   "check": {

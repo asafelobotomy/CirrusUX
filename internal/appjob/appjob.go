@@ -116,6 +116,8 @@ type Env struct {
 	// SerialsDir remembers the newest definition run from each source
 	// (serials.go); "" keeps no memory (tests).
 	SerialsDir string
+	// Links connects the download apps to each other (links.go).
+	Links Links
 	// Box opens root's box, which locks those secrets.
 	Box func() (*seal.Box, error)
 	// SignIns are root's, for private images; nil: none.
@@ -264,13 +266,18 @@ func (e *Env) Run(ctx context.Context, r Request) error {
 	}
 	switch r.Action {
 	case "remove":
-		return e.finish(&st, e.remove(ctx, &st, app))
+		err = e.remove(ctx, &st, app)
 	case "update":
-		return e.finish(&st, e.update(ctx, &st, app, r.Tag, r.Digest, o, r.Options, r.WithData))
+		err = e.update(ctx, &st, app, r.Tag, r.Digest, o, r.Options, r.WithData)
 	case "configure":
-		return e.finish(&st, e.configure(ctx, &st, app, r.Options))
+		err = e.configure(ctx, &st, app, r.Options)
+	default:
+		err = e.install(ctx, &st, app, r.Options, o)
 	}
-	return e.finish(&st, e.install(ctx, &st, app, r.Options, o))
+	if err == nil {
+		e.link(ctx, &st, r.Action)
+	}
+	return e.finish(&st, err)
 }
 
 // Refuse records that a request failed its check, without waiting for the
@@ -301,6 +308,9 @@ func (e *Env) install(ctx context.Context, st *Status, app catalogue.App, o cata
 
 	e.step(st, "Creating the app's folders", "")
 	if err := e.ownFolders(p); err != nil {
+		return err
+	}
+	if err := e.writeStarting(p); err != nil {
 		return err
 	}
 	if err := e.makeMedia(st, p); err != nil {
