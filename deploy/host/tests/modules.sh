@@ -255,8 +255,20 @@ grep -qx "ReadWritePaths=" $ROOT/etc/systemd/system/cirrusux-dockerfilter.servic
 grep -q "systemctl restart cirrusux-dockerfilter.socket" $T/calls || fail "filter not restarted after the drop-in"
 grep -q "CONTAINER_RUNTIME=podman" $ROOT/etc/cirrusux/helper.d/apps.env && grep -q "MEDIA_ROOTS=/srv/media /mnt/disk" $ROOT/etc/cirrusux/helper.d/apps.env || fail "apps.env"
 [ -d $ROOT/srv/cirrusux/apps ] && [ -d $ROOT/var/lib/cirrusux/apps ] || fail "folders"
+[ ! -e $ROOT/etc/apparmor.d ] || fail "an AppArmor profile without AppArmor"
 grep -q "media folder /srv/media doesn't exist yet" $T/out || fail "no warning for a missing media folder"
 $H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 0 ] || { cat $T/out; fail "apps re-check"; }
+# With AppArmor: the apps' profile is written and loaded, once, and a failed load is only a warning.
+AA=$ROOT/sys/kernel/security/apparmor/profiles
+/usr/bin/mkdir -p $ROOT/etc/apparmor.d $ROOT/sys/module/apparmor/parameters $ROOT/sys/kernel/security/apparmor
+echo Y > $ROOT/sys/module/apparmor/parameters/enabled; echo "crun (unconfined)" > $AA
+printf '#!/bin/sh\necho "apparmor_parser $*" >> "$STUBDIR/calls"; exit 1\n' > $T/stub/apparmor_parser; chmod +x $T/stub/apparmor_parser
+$H/cirrusux-setup apply apps > $T/out 2>&1 && grep -q "profile for apps couldn't be loaded" $T/out || { cat $T/out; fail "a profile that doesn't load"; }
+printf '#!/bin/sh\necho "apparmor_parser $*" >> "$STUBDIR/calls"; echo "cirrusux-app (enforce)" >> "%s"\n' "$AA" > $T/stub/apparmor_parser
+$H/cirrusux-setup apply apps > $T/out 2>&1 || { cat $T/out; fail "apps apply with AppArmor"; }
+grep -q "^profile cirrusux-app " $ROOT/etc/apparmor.d/cirrusux-app && grep -q "apparmor_parser --replace --skip-cache $ROOT/etc/apparmor.d/cirrusux-app" $T/calls || { cat $T/out; fail "the apps' AppArmor profile"; }
+$H/cirrusux-setup check apps > $T/out 2>&1; [ $? = 0 ] || { cat $T/out; fail "re-check with AppArmor"; }
+rm -rf $ROOT/etc/apparmor.d $ROOT/sys
 printf 'APPS_RUNTIME=docker\n' > $CONFIG
 $H/cirrusux-setup check apps > $T/out 2>&1 || true
 grep -q "docker.service.d/cirrusux-stop.conf" $T/out || { cat $T/out; fail "Docker gets no time to stop apps at shutdown"; }

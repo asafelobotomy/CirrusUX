@@ -117,6 +117,10 @@ func (p Plan) QuadletName() string { return "cirrusux-" + p.Name + ".container" 
 // file has a dot more, so its service can't be another app's.
 func (p Plan) NetworkName() string { return "cirrusux-" + p.Name }
 
+// apart ends a network's unit. Podman passes traffic between its networks
+// unless they say not to, so an app could reach another network's by address.
+const apart = "\nOptions=isolate=true\n"
+
 // Units are the plan's Quadlet files, the main container's last. Starting
 // or stopping that one starts or stops the services with it.
 func (p Plan) Units() []UnitFile {
@@ -125,11 +129,11 @@ func (p Plan) Units() []UnitFile {
 		return fmt.Sprintf("# Written by CirrusUX (app store): %s %s. Change it through the panel;\n# edits here are replaced on the next update.\n", oneLine(p.App.Name), p.App.Tag)
 	}
 	if len(p.Services) > 0 {
-		out = append(out, UnitFile{p.NetworkName() + ".net.network", head() + "[Network]\nNetworkName=" + p.NetworkName() + "\n"})
+		out = append(out, UnitFile{p.NetworkName() + ".net.network", head() + "[Network]\nNetworkName=" + p.NetworkName() + apart})
 	}
 	if p.Network != "" {
 		// The same text whichever app writes it: it belongs to all of them.
-		out = append(out, UnitFile{p.Network + ".network", "# Written by CirrusUX (app store): the network some apps share.\n[Network]\nNetworkName=" + p.Network + "\n"})
+		out = append(out, UnitFile{p.Network + ".network", "# Written by CirrusUX (app store): the network some apps share.\n[Network]\nNetworkName=" + p.Network + apart})
 	}
 	for _, x := range p.Boxes() {
 		out = append(out, UnitFile{"cirrusux-" + x.Name + ".container", head() + p.unit(x)})
@@ -195,7 +199,16 @@ func (p Plan) unit(x Box) string {
 	if len(p.Services) > 0 || p.shares(x) {
 		w("PodmanArgs=--network-alias=%s", x.Alias)
 	}
-	w("NoNewPrivileges=true")
+	// With NoNewPrivileges, Podman's own AppArmor profile keeps a
+	// container's processes from signalling each other: the app can't stop
+	// its programs, and is killed at every stop. Ours allows it; without
+	// ours, stopping cleanly matters more.
+	if p.AppArmor != NoAppProfile {
+		w("NoNewPrivileges=true")
+	}
+	if p.AppArmor == AppProfile {
+		w("PodmanArgs=--security-opt=apparmor=%s", AppProfile)
+	}
 	if len(x.Command) > 0 {
 		var args []string
 		for _, c := range x.Command {

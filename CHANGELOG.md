@@ -69,7 +69,7 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 - **The steps to remove CirrusUX leave nothing behind.** Its sudo rule stayed,
   because only root can list that folder, and so did the apps' group and the
-  builds' network. The guide now says to remove every app first: one left in
+  networks of apps and builds. The guide now says to remove every app first: one left in
   place couldn't start again.
 - **A commit with an impossible date** (GitLab's test repository has one in the
   year 292278994) no longer empties the whole list of repositories.
@@ -346,15 +346,23 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 - **Apps can't gain new privileges**: every container runs with
   `no-new-privileges` (Docker) or `NoNewPrivileges=true` (Podman). Apps
   installed already get it at their next update or change of settings.
+  With Podman and AppArmor, as on Debian, setup installs an AppArmor
+  profile for them, `/etc/apparmor.d/cirrusux-app`: with Podman's own, an
+  app without new privileges can't stop its own programs, and is killed at
+  every stop. Until `cirrusux-setup apply apps` has loaded it, apps there
+  run without the rule.
 - **A shared network stays within its source.** An app from a third-party
   source, or one of your own, that names `media` gets a network of that
-  source's, not the official apps'.
+  source's, not the official apps'. With Podman, the networks CirrusUX makes
+  are also closed to each other, as Docker's are: before, an app could reach
+  another network's apps, or an app's database, by address.
 - **Version checks don't ask a registry inside your network** unless
   `CIRRUS_REGISTRY_PRIVATE=1` is set in `gateway.env`. A trusted catalogue
   is no longer followed to another host, and **Add a source** behind
   `HTTPS_PROXY` connects to the very address it checked.
 - **Podman:** a `$` in an app's variable reached systemd, which could fill
-  in one of its own variables. It is now passed as it is.
+  in one of its own variables. It is now passed as it is, in an app with
+  a generated password too.
 - **The built-in apps are at the catalogue's versions** (ten were older).
 
 - **Builds' logs and job statuses are closed to other accounts on the

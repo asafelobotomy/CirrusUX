@@ -620,8 +620,10 @@ others) stay, and so do the time zone and your own accounts.
    sudo rm -f /etc/udev/rules.d/60-cirrusux-no-wakeup.rules /etc/fail2ban/jail.d/cirrusux.local
    sudo rm -f /etc/ssh/sshd_config.d/50-restrict-sources.conf    # the ssh module; then: sudo systemctl reload ssh
    sudo rm -rf /etc/sv/cirrusux-gateway                          # runit only
+   sudo sh -c 'cd /etc/apparmor.d && [ -f cirrusux-app ] && apparmor_parser --remove cirrusux-app; rm -f /etc/apparmor.d/cirrusux-app /var/cache/apparmor/*/cirrusux-app'
    sudo rm -f /var/lib/systemd/timers/stamp-cirrusux-*
-   sudo podman network rm cirrusux-build                         # only if builds were on; docker instead of podman if you chose it
+   sudo rm -f /etc/containers/systemd/cirrusux.*.network         # the network some apps shared
+   for n in $(sudo podman network ls -q --filter name=^cirrusux); do sudo podman network rm "$n"; done    # docker instead of podman if you chose it
    sudo systemctl daemon-reload
    sudo systemctl restart fail2ban                               # if you keep fail2ban: it loses CirrusUX's jail settings
    ```
