@@ -385,6 +385,10 @@ the app such a file before its first start:
 - `{{hosts}}` is what the server is called, on the network and the tailnet,
   with commas between: `homeserver, homeserver.example.ts.net`. For apps that
   refuse names they don't know.
+- `{{random:28}}` is that many random letters and digits, 16 to 128, made as
+  the file is written. It is for a key the app keeps in this file anyway, such
+  as qBittorrent's API key. CirrusUX keeps no copy, and the preview shows
+  `********`.
 - `{{secret:name}}` is refused: the file is plain text.
 - The preview shows the files under what an install writes.
 - Prefer a variable where the app has one: it can still change later.
@@ -428,7 +432,7 @@ to each other name the same `network`, a lower-case word:
 
 They then reach each other by `id`, on the port **inside** the container:
 Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
-`http://sabnzbd:8080`. Say so in `notes`, because the owner types it there.
+`http://sabnzbd:8080`. Say so in `notes` if the owner types it there.
 
 - Only the main container joins; an app's `services` stay on their own
   network.
@@ -441,6 +445,42 @@ Sonarr finds qBittorrent at `http://qbittorrent:8090` and SABnzbd at
   for an app that doesn't.
 - The official catalogue has one, `media`: the Arr apps, their download
   apps, Seerr and Jellyfin.
+
+### Links CirrusUX makes itself
+
+After an install, the official catalogue's download apps are linked through
+their own APIs, whichever came first:
+
+| App | Is linked to |
+|---|---|
+| Sonarr, Radarr, Lidarr | qBittorrent and SABnzbd, as download clients |
+| Prowlarr | Sonarr, Radarr and Lidarr, as apps that get its indexers |
+| Bazarr | Sonarr and Radarr |
+| Seerr | Sonarr and Radarr, with the quality profile HD-1080p. Seerr restarts for it |
+
+- **The links are yours to change.** A later update or change of settings only
+  renews the address and the key. A link you delete, or turn off in Bazarr,
+  stays that way until one of the two apps is installed again. One you made to
+  another server is left alone.
+- **The library folder.** Sonarr, Radarr and Lidarr get `series`, `films` and
+  `music` in the Media and downloads folder, or the one that is there under
+  another usual name (`TV`, `Movies`). Where there are two such folders, or
+  others CirrusUX doesn't know, it sets none: pick yours in the app.
+- **Removing an app** takes away the links the others have to it, and the
+  indexers Prowlarr gave them.
+- **A link that fails doesn't fail the install.** The job says which one and
+  why. It is tried again at the next update or change of settings of either
+  app.
+- **No sign-in is made for you.** Each app's own account, Prowlarr's indexers,
+  the Usenet provider in SABnzbd and Seerr's first sign-in with Jellyfin stay
+  yours to do.
+- The API keys stay in the apps' own settings. CirrusUX reads one when it
+  makes a link, and keeps only the list of links
+  (`/var/lib/cirrusux/app-links.json`).
+- Apps from other sources, and your own, are never linked, whatever their id.
+
+The apps and their APIs are in `internal/applink`; a definition can't ask for
+a link.
 
 ## Several containers
 

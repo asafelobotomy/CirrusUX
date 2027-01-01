@@ -34,6 +34,9 @@ const appSecretsDir = "/var/lib/cirrusux/app-secrets"
 // source (appjob/serials.go). Root's alone.
 const appSerialsDir = "/var/lib/cirrusux/app-serials"
 
+// appLinksFile remembers the links made between apps (appjob/links.go).
+const appLinksFile = "/var/lib/cirrusux/app-links.json"
+
 // podmanUnits is where Podman finds the units it makes services of.
 const podmanUnits = "/etc/containers/systemd"
 
@@ -66,7 +69,7 @@ func appEnv(c conf) (*appjob.Env, error) {
 			AppsDir: c.AppsDir, TZ: localZone(), UID: uid, GID: gid,
 			Groups: deviceGroups(hostGroups("/etc/group"), cat), MediaRoots: c.MediaRoots, Places: c.AppsPlaces, BindAddress: c.AppsBind, Names: serverNames(), AppArmor: appsAppArmor(rt.Name()),
 		},
-		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, SerialsDir: appSerialsDir, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(), Tailnet: tailnet.Client{Run: tailnet.Command},
+		ArchiveDir: archive, RecordsDir: helperapi.AppRecordsDir, SecretsDir: appSecretsDir, SerialsDir: appSerialsDir, Links: appjob.Links{File: appLinksFile, HTTP: linkClient}, StatusDir: helperapi.JobsDir, Box: rootBox, SignIns: signIns(), Tailnet: tailnet.Client{Run: tailnet.Command},
 		PortFree: portFree, Healthy: healthy, HealthTimeout: 3 * time.Minute, Chown: os.Lchown, Free: appjob.DiskFree,
 		Mounted: diskMounted, RootOnly: rootAlone, CanUse: appsCanUse(uid, gid),
 	}, nil
@@ -229,6 +232,14 @@ var healthClient = &http.Client{
 	},
 	// The answer itself is the signal: a redirect (to a login page, say) is
 	// not followed, so the check never leaves the app's own address.
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// linkClient is for the apps' own APIs, on this server. An app tries a link
+// before it takes it, which may need some time.
+var linkClient = &http.Client{
+	Timeout:       time.Minute,
+	Transport:     &http.Transport{DisableKeepAlives: true},
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 

@@ -1,6 +1,7 @@
 package catalogue
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -47,6 +48,8 @@ func TestStartingFilesRefused(t *testing.T) {
 		"twice":          `"files":[{"volume":"data","path":"a","lines":["x"]},{"volume":"data","path":"a","lines":["y"]}]`,
 		"empty":          `"files":[{"volume":"data","path":"a","lines":[]}]`,
 		"a secret":       `"files":[{"volume":"data","path":"a","lines":["{{secret:db}}"]}]`,
+		"short random":   `"files":[{"volume":"data","path":"a","lines":["{{random:8}}"]}]`,
+		"long random":    `"files":[{"volume":"data","path":"a","lines":["{{random:129}}"]}]`,
 		"unknown place":  `"files":[{"volume":"data","path":"a","lines":["{{nope}}"]}]`,
 	} {
 		text := strings.Replace(everyField, seedOf, files, 1)
@@ -60,5 +63,25 @@ func TestStartingFilesRefused(t *testing.T) {
 	// The server's names are for files: a variable has no use for a list.
 	if _, err := Parse([]byte(strings.Replace(everyField, `"value":"x"`, `"value":"{{hosts}}"`, 1))); err == nil {
 		t.Error("{{hosts}} in a variable: accepted")
+	}
+}
+
+// A random value is made only as the file is written: the plan and the
+// preview don't have it.
+func TestRandomInFiles(t *testing.T) {
+	a, err := Parse([]byte(strings.Replace(everyField, seedOf, `"files":[{"volume":"data","path":"a","lines":["z={{tz}} k=qbt_{{random:28}}{{tz}}"]}]`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := a.seeds(Options{}, Host{}, map[string]string{"tz": "UTC"})[0]
+	if got := (Plan{Files: []SeedFile{f}}).Starting(); !strings.Contains(got, "z=UTC k=qbt_"+MaskedSecret+"UTC") {
+		t.Error(got)
+	}
+	got, err := f.Fill(func(n int) (string, error) { return strings.Repeat("x", n), nil })
+	if err != nil || got != "z=UTC k=qbt_"+strings.Repeat("x", 28)+"UTC\n" {
+		t.Errorf("%q %v", got, err)
+	}
+	if _, err := f.Fill(func(int) (string, error) { return "", errors.New("no") }); err == nil {
+		t.Error("an error is lost")
 	}
 }

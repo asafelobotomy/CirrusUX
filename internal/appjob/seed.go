@@ -52,14 +52,18 @@ func (e *Env) writeSeed(f catalogue.SeedFile) error {
 			}
 		}
 	}
-	out, err := dir.OpenFile(f.Path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	text, err := f.Fill(randomText)
+	if err != nil {
+		return err
+	}
+	out, err := dir.OpenFile(f.Path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, fs.ErrExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	_, err = out.WriteString(f.Text)
+	_, err = out.WriteString(text)
 	if err = errors.Join(err, out.Close()); err == nil {
 		err = own(f.Path)
 	}

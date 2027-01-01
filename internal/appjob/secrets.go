@@ -25,8 +25,10 @@ import (
 const secretAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
 // newSecret is 40 random letters and digits (about 238 bits).
-func newSecret() (string, error) {
-	out := make([]byte, 0, 40)
+func newSecret() (string, error) { return randomText(40) }
+
+func randomText(length int) (string, error) {
+	out := make([]byte, 0, length)
 	buf := make([]byte, 64)
 	for len(out) < cap(out) {
 		if _, err := rand.Read(buf); err != nil {

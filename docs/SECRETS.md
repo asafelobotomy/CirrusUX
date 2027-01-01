@@ -60,6 +60,9 @@ a file shown or sent by mistake. With a security chip also a stolen disk.
 - Docker and Podman write down what an app was started with, its passwords
   included, in folders of their own for root (`/var/lib/docker`,
   `/var/lib/containers`).
+- Apps keep their own API keys in their own settings, as they are. CirrusUX
+  passes them between the download apps when it
+  [links them](APPS.md#links-cirrusux-makes-itself), and keeps no copy.
 - Keys of other programs are theirs: the server's SSH host keys, Tailscale's
   state, the FTPS certificate's key, and a file you name in
   `CIRRUS_LOCAL_TLS_KEY`.

@@ -7,17 +7,37 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ## [Unreleased]
 
-## [0.18.0] - 2027-01-01
-
 ### Added
 
+- **The download apps find each other.** Sonarr, Radarr, Lidarr, Prowlarr,
+  Bazarr, Seerr, qBittorrent and SABnzbd are linked as they are installed, in
+  any order, with no addresses or API keys to copy. Sonarr, Radarr and Lidarr
+  also get their library folder. Removing one takes its links away, and a link
+  you delete yourself stays deleted.
 - **Apps start with the settings they need.** A definition can give an app a
   settings file before its first start (`files`). Home Assistant uses it to
-  accept its HTTPS address, which it refused before.
+  accept its HTTPS address, which it refused before. A key the app would ask
+  for by hand can be made there (`{{random:28}}`).
 - **An app that only works over HTTPS starts with an HTTPS address**, in the
   panel and the setup wizard, where the tailnet allows it (`needsHTTPS`).
   Vaultwarden is the built-in one. It can be turned off before installing.
 - **Docker keeps apps' logs to a size.** They grew without end.
+
+### Fixed
+
+- **Navidrome's "Scan the music folder" choice did nothing**: the setting has
+  another name now.
+- **Syncthing's new folders went into the app's own folder**, not the one
+  picked for them.
+- **Nextcloud redirected to `http://`** when opened at its HTTPS address, and
+  Vaultwarden didn't know that address.
+- **Seerr couldn't find a Jellyfin installed from the built-in list**: it now
+  joins the network they share.
+
+## [0.18.0] - 2027-01-01
+
+### Added
+
 - **Installing takes one line:**
   `curl -fsSL https://asafelobotomy.github.io/cirrusux/install | sudo bash`.
   Setup's questions are still answered in the terminal. A download that is
@@ -76,14 +96,6 @@ gets a minor version; from 1.0.0, docs/ROADMAP.md says what stays stable.
 
 ### Fixed
 
-- **Navidrome's "Scan the music folder" choice did nothing**: the setting has
-  another name now.
-- **Syncthing's new folders went into the app's own folder**, not the one
-  picked for them.
-- **Nextcloud redirected to `http://`** when opened at its HTTPS address, and
-  Vaultwarden didn't know that address.
-- **Seerr couldn't find a Jellyfin installed from the built-in list**: it now
-  joins the network they share.
 - **The steps to remove CirrusUX leave nothing behind.** Its sudo rule stayed,
   because only root can list that folder, and so did the apps' group and the
   networks of apps and builds. The guide now says to remove every app first: one left in

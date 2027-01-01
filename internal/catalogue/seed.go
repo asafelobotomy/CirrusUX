@@ -1,10 +1,12 @@
 package catalogue
 
 import (
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -19,8 +21,10 @@ type File struct {
 	Volume string `json:"volume"`
 	Path   string `json:"path"` // inside the volume
 	// Lines are its text. They may use the placeholders of Env, but no
-	// {{secret:name}} (the file is plain text), and {{hosts}}: the names this
-	// server goes by, with a comma between them.
+	// {{secret:name}} (the file is plain text), and two of their own:
+	// {{hosts}}, the names this server goes by, with a comma between them, and
+	// {{random:28}}, that many random letters and digits, for a key the app
+	// keeps in this file and would otherwise have to be given by hand.
 	Lines []string `json:"lines"`
 }
 
@@ -37,6 +41,21 @@ var (
 )
 
 const hostsPlace = "{{hosts}}"
+
+// A random value is made as the file is written, and kept nowhere else.
+var randomPlaceRe = regexp.MustCompile(`\{\{random:(1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-8])\}\}`)
+
+// Fill is the file's text with each random value from make.
+func (f SeedFile) Fill(make func(length int) (string, error)) (string, error) {
+	var err error
+	text := randomPlaceRe.ReplaceAllStringFunc(f.Text, func(m string) string {
+		n, _ := strconv.Atoi(randomPlaceRe.FindStringSubmatch(m)[1])
+		v, ferr := make(n)
+		err = errors.Join(err, ferr)
+		return v
+	})
+	return text, err
+}
 
 func (a App) checkFiles() error {
 	seen := map[string]bool{}
@@ -56,7 +75,7 @@ func (a App) checkFiles() error {
 		}
 		seen[at] = true
 		for _, l := range f.Lines {
-			l = strings.ReplaceAll(l, hostsPlace, "")
+			l = randomPlaceRe.ReplaceAllString(strings.ReplaceAll(l, hostsPlace, ""), "")
 			if strings.Contains(l, "{{secret:") {
 				return fmt.Errorf("file %s: a secret can't go in a file", f.Path)
 			}
@@ -88,8 +107,14 @@ func (a App) seeds(o Options, h Host, vars map[string]string) []SeedFile {
 		i := slices.IndexFunc(a.Volumes, func(v Volume) bool { return v.Name == f.Volume })
 		var b strings.Builder
 		for _, l := range f.Lines {
-			l = fill(strings.ReplaceAll(l, hostsPlace, strings.Join(names, ", ")), vars, nil)
-			b.WriteString(oneLine(l) + "\n")
+			l = strings.ReplaceAll(l, hostsPlace, strings.Join(names, ", "))
+			// fill knows nothing of {{random:n}}, so it goes between them.
+			at, out := 0, ""
+			for _, r := range randomPlaceRe.FindAllStringIndex(l, -1) {
+				out += fill(l[at:r[0]], vars, nil) + l[r[0]:r[1]]
+				at = r[1]
+			}
+			b.WriteString(oneLine(out+fill(l[at:], vars, nil)) + "\n")
 		}
 		out = append(out, SeedFile{Dir: o.OwnFolder(h, a.ID, a.Volumes[i]), Path: f.Path, Text: b.String()})
 	}
@@ -100,7 +125,7 @@ func (a App) seeds(o Options, h Host, vars map[string]string) []SeedFile {
 func (p Plan) Starting() string {
 	var b strings.Builder
 	for _, f := range p.Files {
-		fmt.Fprintf(&b, "\n# ---- %s, written once if it isn't there ----\n%s", path.Join(f.Dir, f.Path), f.Text)
+		fmt.Fprintf(&b, "\n# ---- %s, written once if it isn't there ----\n%s", path.Join(f.Dir, f.Path), randomPlaceRe.ReplaceAllString(f.Text, MaskedSecret))
 	}
 	return b.String()
 }
